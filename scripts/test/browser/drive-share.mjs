@@ -381,7 +381,7 @@ try {
     await A.b.shot(`${HOME}/shot-share-settings.png`);
     await A.b.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), true`);
     await A.b.go(`http://localhost:${A.port}/`);
-    await openManage(A.b, 'Limits');
+    await openManage(A.b, den, 'Limits');
     const cost = await waitFor(() => A.b.eval(`${MANAGE}?.innerText.match(/Upload needed at full load: [^\\n]*/)?.[0] || ''`), 'the upload line', 10000).catch((e) => e.message);
     report(cost.includes('Mbps'), `the den's limits say: ${cost}`);
     await A.b.eval(`[...${MANAGE}.querySelectorAll('h4')].find((h) => h.textContent === 'Calls')?.scrollIntoView(), true`);

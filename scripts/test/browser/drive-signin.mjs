@@ -12,7 +12,7 @@
 //   run.sh signin chromium|firefox
 import fs from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { BOB, HOME, checks, launch, pair, picture, waitFor } from './browsers.mjs';
+import { BOB, HOME, addDen, addDevice, checks, launch, pair, picture, waitFor } from './browsers.mjs';
 
 const [, , which] = process.argv;
 const { DEN: den, DEN_URL: denURL } = process.env;
@@ -74,16 +74,14 @@ try {
 
     step('bob opens Add device on his first device');
     await B.b.go(`http://localhost:${B.port}/`);
-    await waitFor(() => B.b.eval(`!!${button('document', 'Add device')}`), 'Add device on his den');
-    await B.b.eval(`${button('document', 'Add device')}.click(), true`);
+    await addDevice(B.b, den);
     await waitFor(() => B.b.eval(`!!document.querySelector('[role=dialog] [data-qr] path')`), "Add device's code");
     const shown = await B.b.eval(`[document.querySelector('[data-code-url]').textContent, document.querySelector('[data-code-username]').textContent]`);
     report(shown[0] === denURL && shown[1] === 'bob', `Add device shows a code, with what it holds beside it: ${shown.join(' as ')}`);
     await B.b.shot(`${HOME}/shot-signin-add-device-${which}.png`);
 
     step(scans ? 'the laptop scans it' : 'the laptop, with no camera, types what it shows');
-    await waitFor(() => L.b.eval(`!!${button('document', 'Add a den')}`), 'Add a den');
-    await L.b.eval(`${button('document', 'Add a den')}.click(), true`);
+    await addDen(L.b);
     await waitFor(() => L.b.eval(`!!${DIALOG}?.querySelector('[data-way=address] input')`), 'the dialog');
     if (scans) {
         await feed('[role=dialog] [data-qr]');

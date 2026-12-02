@@ -6,7 +6,8 @@
 #   m2a  alice, who hosts the den: page 18484, den 18485, media 17881/17882
 #   m2b  bob, a member: page 18486
 #   m2c  carol, a member when a check needs one: page 18487, on v1.15.0's
-#        build in the groups check
+#        build in the groups check; or the host of a second den: den
+#        18488, media 17883/17884
 #   m2d  dave, a member when a check needs one: page 18489
 #   m2e  bob's laptop, his second device when a check needs one: page 18490
 #   m2f  alice's laptop, her second device when a check needs one: page 18491
@@ -89,7 +90,12 @@ join() {
 # instances for alice and bob, with a den alice owns at DEN_URL, its voice
 # channel Lounge, and bob in it. It sets DEN and LOUNGE.
 fresh() {
-    local name
+    local name at
+    # A calls check cut short keeps its rules, which would put every later
+    # check's calls on TCP.
+    for at in --dport --sport; do
+        while sudo -n /usr/sbin/iptables -D INPUT -p udp "$at" 17881 -j DROP 2>/dev/null; do :; done
+    done
     for name in m2a m2b m2c m2d m2e m2f; do stop "$name"; done
     rm -rf "$HOME/.local/share/dens-dev"/m2? "$HOME"/jar-m2?
     pgrep -u "$(id -u)" -x Xvfb >/dev/null || { nohup Xvfb :99 -screen 0 1600x900x24 >xvfb.log 2>&1 & }
@@ -102,6 +108,34 @@ fresh() {
     join bob
     # shellcheck disable=SC2034 # the prep scripts print it
     LOUNGE=$(channel Lounge voice)
+}
+
+# second_den WHO... starts carol's instance, m2c, which hosts Second Den on
+# ports of its own, so it can stop while every WHO's install runs on, and
+# joins each WHO to it; its text channel is lobby. It sets SECOND_DEN, and
+# LOBBY once each WHO has the channel.
+second_den() {
+    local who invite seen
+    start m2c --port 18487 --den-port 18488 --media-udp-port 17883 --media-tcp-port 17884
+    pair carol
+    api carol POST /api/den '{"name":"Second Den","url":"http://127.0.0.1:18488","username":"carol","display_name":"Carol","password":"den password"}' >/dev/null
+    SECOND_DEN=$(api carol GET /api/dens | json 'next(x["den_id"] for x in d["dens"] if x["own"])')
+    for who; do
+        invite=$(api carol POST "/api/dens/$SECOND_DEN/invites" '{"expires_in":3600,"max_uses":1}' | json 'd["invite"]')
+        api "$who" POST /api/dens/join "{\"invite\":\"$invite\",\"username\":\"$who\",\"display_name\":\"${who^}\",\"password\":\"$who password\"}" >/dev/null
+    done
+    api carol POST "/api/dens/$SECOND_DEN/channels" '{"name":"lobby","kind":"text"}' >/dev/null
+    for who; do
+        seen=""
+        for _ in $(seq 80); do
+            seen=$(api "$who" GET "/api/dens/$SECOND_DEN/state" | json "next((c['id'] for c in d['channels'] if c['name'] == 'lobby'), '')")
+            [[ -n $seen ]] && break
+            sleep 0.25
+        done
+        [[ -n $seen ]] || { echo "$who never saw Second Den's lobby" >&2; return 1; }
+        # shellcheck disable=SC2034 # the prep scripts print it
+        LOBBY=$seen
+    done
 }
 
 # channel NAME [KIND] [GROUP] makes a channel as alice, a text one unless

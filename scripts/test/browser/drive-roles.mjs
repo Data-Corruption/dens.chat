@@ -36,7 +36,7 @@ try {
     await pair(alice, ALICE);
 
     step('alice creates Raiders and Secret in Manage → Roles and renames Raiders to Vanguard');
-    await openManage(alice, 'Roles');
+    await openManage(alice, den, 'Roles');
     await waitFor(() => alice.eval(`!!${MANAGE}?.querySelector('[data-roles-create]')`), 'Manage Roles section');
 
     const createRole = async (name) => {
@@ -99,7 +99,7 @@ try {
     step('alice assigns Vanguard and Secret to bob from Manage → Members');
     await manageFromName(alice);
     await waitFor(() => alice.eval(`!!${MANAGE}`), 'Manage dialog');
-    await openManage(alice, 'Members');
+    await openManage(alice, den, 'Members');
     const bobRow = `${MANAGE}.querySelector('[data-members] [data-member="bob"]')`;
     await waitFor(() => alice.eval(`!!${bobRow}`), "bob's row in Members");
     await alice.eval(`${bobRow}.querySelector('[data-member-menu]').click(), true`);

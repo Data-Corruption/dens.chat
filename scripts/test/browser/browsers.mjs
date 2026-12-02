@@ -67,13 +67,23 @@ export async function tileMenu(b, name) {
 }
 
 // The app's settings: the dialog, a section of it by name in the
-// list down its side, and opening it at a section from the cog on
-// either page, as expressions for a page's eval and a step that waits.
+// list down its side, and opening it at a section, or with none at the
+// one it opens at, from the cog on either page, as expressions for a
+// page's eval and a step that waits.
 export const SETTINGS = `document.querySelector('[role=dialog][aria-label="Settings"]')`;
 export const settingsTab = (name) => `[...document.querySelectorAll('[role=dialog][aria-label="Settings"] nav button')].find((t) => t.textContent.trim() === ${JSON.stringify(name)})`;
+// cog opens the settings from the page's cog, once the page has drawn it:
+// a page just paired hasn't yet.
+const COG = `document.querySelector('button[aria-label="Settings"], a[aria-label="Settings"]')`;
+async function cog(b) {
+    if (await b.eval(`!!${SETTINGS}`)) return;
+    await waitFor(() => b.eval(`!!${COG}`), 'the settings cog');
+    await b.eval(`${COG}.click(), true`);
+}
 export async function openSettings(b, tab) {
     if (tab === 'Appearance') return openAppearance(b);
-    if (!(await b.eval(`!!${SETTINGS}`))) await b.eval(`document.querySelector('button[aria-label="Settings"], a[aria-label="Settings"]').click(), true`);
+    await cog(b);
+    if (!tab) return;
     // Appearance takes the window, its list folded to ←.
     if (await b.eval(`!!${APPEARANCE}`)) await b.eval(`${SETTINGS}.querySelector('[data-back]').click(), true`);
     await waitFor(() => b.eval(`!!${settingsTab(tab)}`), 'the settings');
@@ -87,7 +97,7 @@ export async function openSettings(b, tab) {
 export const APPEARANCE = `document.querySelector('[role=dialog][aria-label="Settings"] [data-appearance]')`;
 export const paneTab = (pane) => `document.querySelector('[data-pane-tab=${pane.toLowerCase()}]')`;
 export async function openAppearance(b, pane = 'Theme') {
-    if (!(await b.eval(`!!${SETTINGS}`))) await b.eval(`document.querySelector('button[aria-label="Settings"], a[aria-label="Settings"]').click(), true`);
+    await cog(b);
     if (!(await b.eval(`!!${APPEARANCE}`))) {
         const row = `${SETTINGS}?.querySelector('[data-section=appearance]')`;
         // A phone shows another section's page over the list.
@@ -161,19 +171,11 @@ export async function openYours(b, port, den, section) {
     await openSettings(b, section);
 }
 
-// openManage opens the Manage dialog of the first den on home's list
-// at a section, from the home page.
+// MANAGE is a den's Manage dialog, as an expression for a page's eval. The
+// ways into the page's places are screens.mjs's, which the Android walk
+// has without this file.
 export const MANAGE = `document.querySelector('[role=dialog][aria-label^="Manage "]')`;
-export async function openManage(b, section) {
-    const manage = `[...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Manage')`;
-    if (!(await b.eval(`!!${MANAGE}`))) {
-        await waitFor(() => b.eval(`!!${manage}`), 'the Manage button');
-        await b.eval(`${manage}.click(), true`);
-    }
-    const item = `[...document.querySelectorAll('[role=dialog] nav button')].find((x) => x.textContent.trim() === ${JSON.stringify(section)})`;
-    await waitFor(() => b.eval(`!!${item}`), `Manage's ${section}`);
-    await b.eval(`${item}.click(), true`);
-}
+export { addDen, addDevice, openDMs, openDen, openManage, openNotes } from './screens.mjs';
 
 // The den's name opens its menu, Mark all as read, Manage and staff's
 // rows, and a channel's or a group's ⋯ its menu; a menu's rows are named
@@ -200,23 +202,29 @@ export const token = (instance) =>
 export const lib = (...args) =>
     execFileSync('bash', ['-c', 'source "$0" && "$@"', new URL('./lib.sh', import.meta.url).pathname, ...args]).toString().trim();
 
-// pair pairs a browser with a member's instance, at its page's home.
+// pair pairs a browser with a member's instance, at its page's root.
 export async function pair(b, who, previews = false) {
     await b.go(`http://localhost:${who.port}/#token=${token(who.instance)}`);
     await paired(b, `${who.name} paired`, previews);
 }
 
-// paired waits for a page just paired to reach its home, answering Link
-// previews as the page asks a browser new to Dens: off, as they
-// were before it asked, unless previews.
+// paired waits for a page just paired to be past what it asks first: the
+// service answers its status, which it does a paired browser alone, and
+// the page has its answer about Link previews, off, as they were before it
+// asked, unless previews. The page asks a browser whose storage held
+// nothing of Dens's as it loaded, and keeps the answer there, so the
+// storage says whether it will. It doesn't wait for what the page draws
+// next: whoever clicks there waits for what they click.
 export const PREVIEWS = `document.querySelector('[data-link-previews]')`;
+const KEPT = `Object.keys(localStorage).some((k) => k.startsWith('DENS_'))`;
 export async function paired(b, what, previews = false) {
-    const home = `!!document.querySelector('a[href="/settings"]')`;
-    await waitFor(() => b.eval(`${home} || !!${PREVIEWS}`), what);
-    if (!(await b.eval(`!!${PREVIEWS}`))) return;
-    if (!previews) await b.eval(`document.getElementById('link-previews').click(), true`);
-    await b.eval(`[...document.querySelectorAll('button[type=submit]')].find((x) => x.textContent.trim() === 'Continue').click(), true`);
-    await waitFor(() => b.eval(home), what);
+    await waitFor(async () => (await b.eval(`fetch('/api/status', { cache: 'no-store' }).then((r) => r.status)`)) === 200, what);
+    if (!(await b.eval(KEPT))) {
+        await waitFor(() => b.eval(`!!${PREVIEWS}`), `${what}, and asked about link previews`);
+        if (!previews) await b.eval(`document.getElementById('link-previews').click(), true`);
+        await b.eval(`[...document.querySelectorAll('button[type=submit]')].find((x) => x.textContent.trim() === 'Continue').click(), true`);
+    }
+    await waitFor(() => b.eval(`${KEPT} && !${PREVIEWS}`), what);
 }
 
 // helper stands in for the shortcut helper (dens shortcuts) on an

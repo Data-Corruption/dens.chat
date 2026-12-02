@@ -65,7 +65,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ALICE, BOB, CAROL, HOME, checks, launch, lib, pair, token } from './browsers.mjs';
+import { ALICE, BOB, CAROL, HOME, addDen, checks, launch, lib, pair, token } from './browsers.mjs';
 import {
     audits, callScreens, compact, emojiPicking, eventing, gettingAround, helpers, memberScreens, noting, ownerScreens, pages, polling, quickReacting, quieting,
     staffPress, switching, touching, waitFor,
@@ -389,7 +389,7 @@ for (const mode of modes.length ? modes : ['chromium', 'firefox', 'firefox-mouse
                 await h.wait(h.byText('button', 'Add a den'), 'home', 15000);
             });
             await h.step('join', async () => {
-                await h.click(h.byText('button', 'Add a den'));
+                await addDen(h.b, h.click);
                 await h.ev(`(() => { const t = document.querySelector('[role=dialog] [data-way=invite] input'); const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
                     s.call(t, ${JSON.stringify(invite)}); t.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
                 await h.snap('add-pasted');

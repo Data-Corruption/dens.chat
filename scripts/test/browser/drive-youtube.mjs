@@ -8,7 +8,7 @@
 //   run.sh youtube chromium|firefox chromium|firefox   (alice's, then bob's)
 import { setTimeout as sleep } from 'node:timers/promises';
 import crypto from 'node:crypto';
-import { HOME, SETTINGS, checks, launch, openSettings, paired, token, waitFor } from './browsers.mjs';
+import { HOME, SETTINGS, checks, launch, openDMs, openDen, openSettings, paired, token, waitFor } from './browsers.mjs';
 
 const [, , aName, bName] = process.argv;
 const { DEN: den, GENERAL: general, OTHER: other, DM: dm } = process.env;
@@ -115,7 +115,7 @@ try {
         await paired(s.b, `${s.browser} paired`);
         const where = await waitFor(async () => {
             const origin = await s.b.eval('location.origin');
-            return origin === `http://localhost:${s.port}` && (await s.b.eval(`!!document.querySelector('a[href="/settings"]')`)) && origin;
+            return origin === `http://localhost:${s.port}` && origin;
         }, `${s.browser} paired`).catch((e) => e.message);
         report(where === `http://localhost:${s.port}`, `${s.browser}: a link to 127.0.0.1 paired the page at ${where}`);
     }
@@ -270,7 +270,7 @@ try {
     // In a DM, sealed end to end.
     const dmLabel = `${tag}-dm`;
     await post(A, dm, `${dmLabel} https://www.youtube.com/watch?v=${RICK}&t=1m30s`);
-    await B.b.eval(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Direct messages').click(), true`);
+    await openDMs(B.b, den);
     await waitFor(() => B.b.eval(`!![...document.querySelectorAll('nav[aria-label="Direct messages"] button')].find((b) => b.textContent.includes('Alice'))`), `${B.browser} DM list`);
     await B.b.eval(`[...document.querySelectorAll('nav[aria-label="Direct messages"] button')].find((b) => b.textContent.includes('Alice')).click(), true`);
     const dmCover = await waitFor(() => B.b.eval(`(() => { const c = ${COVER(dmLabel, RICK)}; return c && c.textContent.includes('Rick Astley') ? 'cover' : false; })()`), `${B.browser} DM cover`).catch((e) => e.message);
@@ -287,7 +287,7 @@ try {
         await B.b.answer(`/api/youtube/${refused}`, 200, '{"playable":false}');
         await B.b.answer(`/api/youtube/${missing}`, 404, '{"error":"YouTube doesn\'t have this video."}');
         const label = `${tag}-notices`;
-        await B.b.eval(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Den').click(), true`);
+        await openDen(B.b, den);
         await B.b.eval(`[...document.querySelectorAll('nav[aria-label=Channels] button')].find((b) => b.textContent.trim() === 'general').click(), true`);
         await waitFor(() => B.b.eval(`document.body.textContent.includes('${tag} filler 29')`), `${B.browser} general loaded`);
         console.log('posted notices:', await post(A, general, `${label} https://www.youtube.com/watch?v=${refused} https://www.youtube.com/watch?v=${missing}`));
@@ -320,11 +320,11 @@ try {
     // From a DM back to a channel, as the notices step did, a message
     // posted as the channel opens shows (#17).
     for (const wait of [0, 3000]) {
-        await B.b.eval(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Direct messages').click(), true`);
+        await openDMs(B.b, den);
         await waitFor(() => B.b.eval(`!![...document.querySelectorAll('nav[aria-label="Direct messages"] button')].find((b) => b.textContent.includes('Alice'))`), 'DM list');
         await B.b.eval(`[...document.querySelectorAll('nav[aria-label="Direct messages"] button')].find((b) => b.textContent.includes('Alice')).click(), true`);
         await sleep(2000);
-        await B.b.eval(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Den').click(), true`);
+        await openDen(B.b, den);
         await B.b.eval(`[...document.querySelectorAll('nav[aria-label=Channels] button')].find((b) => b.textContent.trim() === 'general').click(), true`);
         await sleep(wait);
         const race = `${tag}-dmrace-${wait}`;

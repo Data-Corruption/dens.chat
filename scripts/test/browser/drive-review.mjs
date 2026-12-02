@@ -14,7 +14,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ALICE, BOB, CAROL, HOME, checks, launch, lib, pair, token } from './browsers.mjs';
+import { ALICE, BOB, CAROL, HOME, addDen, addDevice, checks, launch, lib, pair, token } from './browsers.mjs';
 import { callReview, helpers, memberScreens, ownerScreens, reviewScreens, waitFor } from './screens.mjs';
 
 const args = process.argv.slice(2);
@@ -155,7 +155,7 @@ for (const pass of passes.length ? passes : ['desk-dark', 'desk-light', 'phone-d
                 await h.snap('home-empty');
             });
             await h.step('join', async () => {
-                await h.click(h.byText('button', 'Add a den'));
+                await addDen(h.b, h.click);
                 await h.snap('add-empty');
                 await h.ev(setAll('[role=dialog] [data-way=invite] input', invite));
                 await h.snap('add-pasted');
@@ -211,8 +211,7 @@ for (const pass of passes.length ? passes : ['desk-dark', 'desk-light', 'phone-d
             const hb = helpers(B, `http://localhost:${BOB.port}`, out, 'signin-bob-');
             const hl = helpers(L, `http://localhost:${LAPTOP.port}`, out, 'signin-laptop-');
             await hb.go('/');
-            await hb.wait(button('document', 'Add device'), 'Add device');
-            await hb.click(button('document', 'Add device'), 'Add device');
+            await addDevice(B, den, hb.click);
             await hb.wait(`document.querySelector('[role=dialog] [data-qr]')`, "Add device's code");
             await hb.snap('add-device');
             await hl.step('signin', async () => {
@@ -220,7 +219,7 @@ for (const pass of passes.length ? passes : ['desk-dark', 'desk-light', 'phone-d
                 await hl.wait(`document.querySelector('input[type=password]')`, 'the local password');
                 await hl.ev(setAll('input[type=password]', 'local password'));
                 await hl.click(hl.byText('button', 'Set password'));
-                await hl.click(button('document', 'Add a den'), 'Add a den');
+                await addDen(L, hl.click);
                 await hl.wait(`${DIALOG}?.querySelector('[data-way=address] input')`, 'the dialog');
                 await hl.ev(set(`${DIALOG}.querySelector('[data-way=address] input')`, denURL));
                 await hl.snap('add-address');
