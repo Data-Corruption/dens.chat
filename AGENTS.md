@@ -70,7 +70,7 @@ holds.
 | `scripts/flatpak.sh`, `scripts/flatpak/` | Makes the Flatpak's commit from a release's binary and commits it to a repository with its deltas and summary; beside them, the public key it's signed with (`dens.asc`) |
 | `scripts/test.sh`, `scripts/test-*`, `scripts/test/` | Test entrypoints, lifecycle harnesses, fixture releases, the docs' link check (`scripts/test/links/`), the browser checks (`scripts/test/browser/`), and the Android e2e's container, drivers and den (`scripts/test/android/`), whose `phone.sh` and `bg.sh` also work a real phone |
 | `scripts/dev/` | Manual testing's helpers: a manual test's builds staged as a prerelease (`stage.sh`) and its app put on a phone (`phone.sh`), a Flatpak made from this tree for a VM, and a development den filled with messages or files |
-| `spikes/` | When one is under way, a throwaway experiment that answers a design question before code depends on it, in its own Go module; it goes when the work it informs lands, its findings in the design docs, which name the commit that last held it |
+| `spikes/` | When one is under way, a throwaway experiment that answers a design question before code depends on it, in its own Go module, or for the page a patch with its README; it goes when the work it informs lands, its findings in the design docs, which name the commit that last held it |
 | `docs/dev/` | Internal docs: the design (`design.md` and `design/`, a part per area) and each deployment form's, the den protocol (`protocol.md` and `protocol/`), the milestones and loose ideas, a step's loop (`workflow.md`), running the harnesses (`testing.md`), the lifecycle and the release process |
 | `docs/` (everything else) | The public dens.chat site (Hugo and Hextra), with its own `README.md` and `DEPLOYMENT.md` |
 
@@ -284,7 +284,8 @@ scripts/test/android/phone.sh SERIAL COMMAND  # a phone through the Android cont
 scripts/test/android/bg.sh SERIAL [SECONDS]   # a phone's call with its screen off, ten minutes unless given, watched and summed up
 ./scripts/test.sh -windows     # from WSL: the Go tests, run natively on the Windows host. 5 min
 scripts/test/browser/setup.sh  # the browser checks' Incus container, with this tree's build and the site's in it
-scripts/test/browser/run.sh CHECK [ARGS...]  # one check, with the arguments its header lists, mostly browsers, before a manual test. Up to 15 min for a chain
+scripts/test/browser/run.sh CHECK [ARGS...]  # one check, with the arguments its header lists, mostly browsers. Under a minute for most, 8 for a mode of phone
+scripts/test/browser/all.sh    # every browser check in Chromium and Firefox, one at a time, summed up under out/browser-pass, before a manual test. 1 h 40 min, or 53 min with a second container taking a pass
 ./scripts/build.sh             # dev binary: runs a development instance as you, -dev storage, debug logs. 10 s, 2 s again
 ./scripts/build.sh --prod      # production-mode binary for this architecture, after the Go tests. 1 min with them cached
 ./scripts/build.sh --prod-all  # all release binaries, after the Go tests. 80 s with them cached
@@ -304,7 +305,8 @@ runs them; run one heavy suite at a time. The scripts run go.mod's Go through
 
 The `-release`, `-e2e`, `-den-e2e`, `-flatpak-e2e` and `-android-e2e` harnesses,
 and the browser checks, run on Linux only, the Android e2e on x86_64 with KVM.
-The e2e harnesses' logs land under `out/`, the browser checks' stay in their
+The e2e harnesses' logs land under `out/`, as does a full browser pass's
+summary, while the checks' pictures and their instances' logs stay in their
 container; `./scripts/build.sh` empties `out/` in every mode but `--android`,
 and with it the media module's build cache. The Windows harnesses (`scripts/test-lifecycle-e2e.ps1`,
 `scripts/test-den-e2e.ps1`) install real services, so they run in CI or on a

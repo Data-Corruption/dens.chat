@@ -78,7 +78,19 @@ They run under `Set-StrictMode`, which throws as they run on what parsing passes
 
 CI doesn't run the browser checks: they're run by hand, before a manual test. `scripts/test/browser/setup.sh` makes or updates the container `dens-browsers`, which stays (`CONTAINER` renames it, for `run.sh` too). It needs x86_64, Incus as you, the `images:` remote or the alias `dens-e2e/debian-13`, and the network for Debian's packages and vendor.sh's Node, test media and Hugo; it builds the page and the site, running `./scripts/build.sh` unless given `--no-build`. Run it again after changing the page or the site: both are in the container.
 
-`scripts/test/browser/run.sh CHECK [ARGS...]` runs a check, its arguments listed in `run.sh`'s header, printing OK or BAD for each thing it checks and exiting nonzero on any BAD; its development instances keep running after it, until the next check's prep starts them afresh, and the browsers and drivers of one cut short are stopped as the next starts. Screenshots stay in the container, `/home/tester/shot-<check>-*.png` and review's under `/home/tester/shot-review/`, as do the instances' logs, `/home/tester/m2a.log` to `m2f.log`: fetch one with `incus file pull dens-browsers/home/tester/FILE .`. By earlier runs, a check takes a few minutes, `calls` and Firefox's `events` more than ten, a pass of `review` about twelve, and a chain up to fifteen. `incus delete -f dens-browsers` starts over.
+`scripts/test/browser/run.sh CHECK [ARGS...]` runs a check, its arguments listed in `run.sh`'s header, printing OK or BAD for each thing it checks and exiting nonzero on any BAD; its development instances keep running after it, until the next check's prep starts them afresh, and the browsers and drivers of one cut short are stopped as the next starts. Screenshots stay in the container, `/home/tester/shot-<check>-*.png` and review's under `/home/tester/shot-review/`, as do the instances' logs, `/home/tester/m2a.log` to `m2f.log`: fetch one with `incus file pull dens-browsers/home/tester/FILE .`. Most checks take under a minute, `calls` and `settings` two, a pass of `review` five, and a mode of `phone` seven to eight. `incus delete -f dens-browsers` starts over.
+
+`scripts/test/browser/all.sh` is the full pass: every check in Chromium and in Firefox, one at a time through `run.sh`, as 93 entries, each a check with one set of its arguments, which `--list` prints. It builds nothing, so `setup.sh` comes first after a change to the page. An entry ends OK, BAD, FAIL, where its prep or its driver broke, or TIMEOUT, at 20 minutes unless `--limit` says otherwise; the pass goes on past each, and exits nonzero unless every entry ended OK. `--only ID...` runs entries again alone, `--from ID` starts again from one, and `--continue DIR` adds to an earlier run's summary. A run leaves `out/browser-pass/<run>/`: `summary.txt`, a line an entry with its result and seconds, and each entry's output as a log beside it. Chromium's pass takes 53 minutes and Firefox's 44.
+
+A second container takes one pass while the first takes the other, each as fast as alone, so both end in 53 minutes. `CONTAINER=dens-browsers-2 scripts/test/browser/setup.sh --no-build` makes it from the build the first `setup.sh` left in `out/`, and after each later build brings it up to date, and then:
+
+```sh
+CONTAINER=dens-browsers scripts/test/browser/all.sh --pass chromium &
+CONTAINER=dens-browsers-2 scripts/test/browser/all.sh --pass firefox &
+wait
+```
+
+An entry can fail once and pass alone, in one container or two: `firefox/youtube` misses the tab Chromium opens at a cover's channel about one run in seven, and a Firefox check can hang as it starts until its limit, neither for a cause confirmed. Run one again with `--only` before reading its failure as the page's.
 
 ## The Go tests on Windows
 
