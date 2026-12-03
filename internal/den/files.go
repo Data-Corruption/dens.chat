@@ -565,9 +565,9 @@ func (d *Den) preview(ctx context.Context, orig *part, blob []byte, kind media.K
 
 // OpenFile opens a file, or its preview, for a member who may see it:
 // anyone who can see the message it's on, anyone in the den for a picture
-// on a profile or an emoji, which every page draws, staff alone for
-// a sound, since only the den plays one, anyone who sees its event
-// for an event's banner, and only its uploader while it waits to
+// on a profile, an emoji or the den's icon, which every page draws, staff
+// alone for a sound, since only the den plays one, anyone who sees its
+// event for an event's banner, and only its uploader while it waits to
 // be used.
 func (d *Den) OpenFile(ctx context.Context, s *Session, id string, thumb bool) (StoredFile, error) {
 	none := StoredFile{}
@@ -601,10 +601,10 @@ func (d *Den) OpenFile(ctx context.Context, s *Session, id string, thumb bool) (
 	}
 	switch {
 	case named.Valid:
-		// An emoji's opens to everyone, a badge's to whoever sees its event,
-		// and a sound's to staff.
+		// An emoji's and the den's icon open to everyone, a badge's to
+		// whoever sees its event, and a sound's to staff.
 		switch {
-		case named.String == kindEmoji:
+		case named.String == kindEmoji, named.String == kindIcon:
 		case named.String == kindBadge && seeBadge:
 		case !IsStaff(s.Role):
 			return none, errFileNotFound
@@ -800,8 +800,8 @@ const unused = `message_id IS NULL AND NOT EXISTS (SELECT 1 FROM den_members WHE
 // eventBanner selects files an event's banner uses.
 const eventBanner = `EXISTS (SELECT 1 FROM den_events WHERE banner_id = den_files.id)`
 
-// named selects files one of the den's names uses, as a sound or
-// an emoji.
+// named selects files one of the den's names uses, as a sound, an emoji
+// or the den's icon.
 const named = `EXISTS (SELECT 1 FROM den_named_files WHERE file_id = den_files.id)`
 
 // scheduleSweep makes sure pending uploads are swept by at.

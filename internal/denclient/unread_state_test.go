@@ -98,3 +98,97 @@ func TestMessageDeletedUpdatesReadState(t *testing.T) {
 		t.Fatalf("malformed events changed reads: %+v", r)
 	}
 }
+
+// The marks say the DMs' part of what's unread and of the mentions, a
+// closed DM and the member's notes aside, and the members in the den's
+// calls.
+func TestMarksCountDMsAndCalls(t *testing.T) {
+	s := newState()
+	s.channels["1"] = denproto.Channel{ID: "1", Kind: denproto.KindText}
+	s.channels["2"] = denproto.Channel{ID: "2", Kind: denproto.KindDM, Members: []string{"7", "8"}}
+	s.channels["3"] = denproto.Channel{ID: "3", Kind: denproto.KindDM, Members: []string{"7", "9"}}
+	s.channels["4"] = denproto.Channel{ID: "4", Kind: denproto.KindNotes, Members: []string{"7"}}
+	s.channels["5"] = denproto.Channel{ID: "5", Kind: denproto.KindVoice}
+	s.channels["6"] = denproto.Channel{ID: "6", Kind: denproto.KindDM, Members: []string{"7", "10"}}
+	s.channels["7"] = denproto.Channel{ID: "7", Kind: denproto.KindVoice}
+	s.reads["1"] = denproto.ReadState{ChannelID: "1", LastMessage: "10", MentionCount: 2}
+	s.reads["2"] = denproto.ReadState{ChannelID: "2", LastMessage: "11", ReadPosition: "5", MentionCount: 3}
+	s.reads["3"] = denproto.ReadState{ChannelID: "3", LastMessage: "12", MentionCount: 1, Closed: true}
+	s.reads["4"] = denproto.ReadState{ChannelID: "4", LastMessage: "13"}
+	s.reads["6"] = denproto.ReadState{ChannelID: "6", LastMessage: "14", ReadPosition: "14"}
+	if got, want := s.marks(), (marks{unread: 2, mentions: 5, dmUnread: 1, dmMentions: 3}); got != want {
+		t.Errorf("the marks: %+v, not %+v", got, want)
+	}
+	s.calls["5"] = denproto.Call{ChannelID: "5", Members: []denproto.CallMember{{ID: "8"}, {ID: "9"}}}
+	s.calls["7"] = denproto.Call{ChannelID: "7", Members: []denproto.CallMember{{ID: "10"}}}
+	if got, want := s.marks(), (marks{unread: 2, mentions: 5, dmUnread: 1, dmMentions: 3, inCalls: 3}); got != want {
+		t.Errorf("the marks with two calls: %+v, not %+v", got, want)
+	}
+}
+
+// The time of a channel's last message moves with the message: a den's
+// delete and its read states say it, a message brings its own, reading
+// keeps it, and it goes with the last message. A negative one is a den
+// breaking the protocol.
+func TestLastMessageAtMovesWithTheMessage(t *testing.T) {
+	me := denproto.Member{ID: "7"}
+	s := newState()
+	s.channels["1"] = denproto.Channel{ID: "1", Kind: denproto.KindText, Name: "general"}
+	s.reads["1"] = denproto.ReadState{ChannelID: "1", LastMessage: "11", LastMessageAt: 1100, ReadPosition: "10"}
+	apply := func(typ string, seq uint64, d any) error {
+		t.Helper()
+		e, err := denproto.NewEvent(typ, seq, d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _, err = s.applyEvent(nil, e, me, time.Now())
+		return err
+	}
+	check := func(what string, want denproto.ReadState) {
+		t.Helper()
+		if got := s.reads["1"]; got != want {
+			t.Errorf("%s: %+v, not %+v", what, got, want)
+		}
+	}
+
+	if err := apply(denproto.EventMessageCreated, 1, denproto.Message{ID: "12", ChannelID: "1", AuthorID: "8", CreatedAt: 1200, Revision: 1, Text: "hi"}); err != nil {
+		t.Fatal(err)
+	}
+	check("a message", denproto.ReadState{ChannelID: "1", LastMessage: "12", LastMessageAt: 1200, ReadPosition: "10"})
+	// The den's event says where the member read to, and no last message.
+	if err := apply(denproto.EventReadStateUpdated, 2, denproto.ReadState{ChannelID: "1", ReadPosition: "12", LastMessage: "99", LastMessageAt: 9900}); err != nil {
+		t.Fatal(err)
+	}
+	check("the member read", denproto.ReadState{ChannelID: "1", LastMessage: "12", LastMessageAt: 1200, ReadPosition: "12"})
+	if err := apply(denproto.EventMessageDeleted, 3, denproto.MessageDeleted{ID: "12", ChannelID: "1", LastMessage: strPtr("11"), LastMessageAt: 1100}); err != nil {
+		t.Fatal(err)
+	}
+	check("a delete that says the time", denproto.ReadState{ChannelID: "1", LastMessage: "11", LastMessageAt: 1100, ReadPosition: "12"})
+	// An older den's names the message alone.
+	if err := apply(denproto.EventMessageDeleted, 4, denproto.MessageDeleted{ID: "11", ChannelID: "1", LastMessage: strPtr("10")}); err != nil {
+		t.Fatal(err)
+	}
+	check("a delete that says no time", denproto.ReadState{ChannelID: "1", LastMessage: "10", ReadPosition: "12"})
+	if err := apply(denproto.EventMessageDeleted, 5, denproto.MessageDeleted{ID: "10", ChannelID: "1", LastMessage: strPtr("9"), LastMessageAt: -1}); err != errMalformed {
+		t.Errorf("a delete with a negative time: %v", err)
+	}
+	check("after a delete that didn't read", denproto.ReadState{ChannelID: "1", LastMessage: "10", ReadPosition: "12"})
+	// A time with no message left is no time.
+	if err := apply(denproto.EventMessageDeleted, 6, denproto.MessageDeleted{ID: "10", ChannelID: "1", LastMessage: strPtr(""), LastMessageAt: 900}); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.reads["1"]; got.LastMessage != "" || got.LastMessageAt != 0 {
+		t.Errorf("a delete that left no message: %+v", got)
+	}
+
+	// A snapshot's read states, checked alike.
+	if r, ok := cleanRead(denproto.ReadState{ChannelID: "1", LastMessage: "5", LastMessageAt: 500}); !ok || r.LastMessageAt != 500 {
+		t.Errorf("a read state with a time: %+v %t", r, ok)
+	}
+	if r, ok := cleanRead(denproto.ReadState{ChannelID: "1", LastMessageAt: 500}); !ok || r.LastMessageAt != 0 {
+		t.Errorf("a read state with a time and no message: %+v %t", r, ok)
+	}
+	if _, ok := cleanRead(denproto.ReadState{ChannelID: "1", LastMessage: "5", LastMessageAt: -500}); ok {
+		t.Error("a read state with a negative time read")
+	}
+}

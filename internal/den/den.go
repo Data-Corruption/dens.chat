@@ -252,7 +252,11 @@ func Open(ctx context.Context, db *sql.DB, v *vault.Vault, log *xlog.Logger, sto
 	d.info = &denproto.Den{ID: denproto.ID(pub), Name: name, URL: url, Limits: limits, CallLimits: calls, Retention: retention,
 		SoundLimits: sounds, EmojiLimits: &emoji, EventLimits: &events, SealedCalls: true, Disappearing: true, Spoilers: true, MoveMembers: true, Away: true,
 		NameStyles: true, Relay: true, ReadAll: true, AuditLog: true, MembersSeen: true, Forward: true, ForwardLinks: true, DeviceNames: true, Status: true, Roles: true,
-		Collections: true}
+		Collections: true, Icons: true}
+	if err := d.loadIcon(ctx); err != nil {
+		d.key.Close()
+		return nil, fmt.Errorf("load the icon: %w", err)
+	}
 	if err := d.loadRoleSlots(ctx); err != nil {
 		d.key.Close()
 		return nil, fmt.Errorf("load roles: %w", err)
@@ -403,7 +407,8 @@ func (d *Den) Create(ctx context.Context, name, url string) ([]byte, error) {
 	}
 	d.info = &denproto.Den{ID: denproto.ID(pub), Name: name, URL: url, Limits: limits, CallLimits: calls, SoundLimits: sounds,
 		EmojiLimits: &emoji, EventLimits: &events, SealedCalls: true, Disappearing: true, Spoilers: true, MoveMembers: true, Away: true, NameStyles: true,
-		Relay: true, ReadAll: true, AuditLog: true, MembersSeen: true, Forward: true, ForwardLinks: true, DeviceNames: true, Status: true, Roles: true, Collections: true}
+		Relay: true, ReadAll: true, AuditLog: true, MembersSeen: true, Forward: true, ForwardLinks: true, DeviceNames: true, Status: true, Roles: true, Collections: true,
+		Icons: true}
 	d.log.Infof("Den created")
 	return code, nil
 }
@@ -761,6 +766,8 @@ func (d *Den) Preview(ctx context.Context, code []byte) (denproto.Den, error) {
 	info.SoundLimits = denproto.SoundLimits{}
 	info.EmojiLimits = nil
 	info.EventLimits = nil
+	// The icon's file opens to members alone.
+	info.Icon = ""
 	return info, nil
 }
 

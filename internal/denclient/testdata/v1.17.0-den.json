@@ -1,0 +1,510 @@
+{
+  "ready": {
+    "epoch": "6045297a61ab9e94",
+    "seq": 0,
+    "den": {
+      "id": "4qYVhQzIt8CxCwVgo27XfTl8ar6Qx44N74qKb5eee9Y",
+      "name": "Test Den",
+      "url": "https://den.test",
+      "limits": {
+        "file_size": 26214400,
+        "member_storage": 2147483648,
+        "den_storage": 21474836480
+      },
+      "call_limits": {
+        "members": 15,
+        "callers": 30,
+        "shares": 1,
+        "share_viewers": 8,
+        "share_bitrate": 2000000,
+        "share_height": 1080,
+        "share_fps": 30
+      },
+      "sound_limits": {
+        "sounds": 50,
+        "longest": 10,
+        "wait": 5
+      },
+      "emoji_limits": {
+        "emojis": 50
+      },
+      "event_limits": {
+        "member_events": 0
+      },
+      "sealed_calls": true,
+      "disappearing": true,
+      "spoilers": true,
+      "move_members": true,
+      "name_styles": true,
+      "away": true,
+      "read_all": true,
+      "relay": true,
+      "audit_log": true,
+      "members_seen": true,
+      "forward": true,
+      "forward_links": true,
+      "device_names": true,
+      "status": true,
+      "roles": true,
+      "collections": true
+    },
+    "me": {
+      "id": "2",
+      "username": "bob",
+      "display_name": "Name of bob",
+      "role": "member",
+      "joined_at": 1759000000000,
+      "identity": "OZK73BFbsuSnu1qU7hnsqpsxC6Y8Qfiw8rg5UqBPYLc"
+    },
+    "members": [
+      {
+        "id": "1",
+        "username": "alice",
+        "display_name": "Name of alice",
+        "role": "owner",
+        "joined_at": 1759000000000,
+        "identity": "CJTdQaxr_io0OTlZ_KNPQ_CNok0Ot-8mrBqbTOh0Buk"
+      },
+      {
+        "id": "2",
+        "username": "bob",
+        "display_name": "Name of bob",
+        "role": "member",
+        "joined_at": 1759000000000,
+        "identity": "OZK73BFbsuSnu1qU7hnsqpsxC6Y8Qfiw8rg5UqBPYLc"
+      },
+      {
+        "id": "3",
+        "username": "carol",
+        "display_name": "Name of carol",
+        "role": "member",
+        "joined_at": 1790000180000,
+        "identity": "dNLLOuOOdszwD6Z8e3aLbJixNmNjTxPyN8vDxKBRPXQ"
+      }
+    ],
+    "groups": [],
+    "channels": [
+      {
+        "id": "1",
+        "group_id": null,
+        "name": "general",
+        "kind": "text",
+        "position": 0,
+        "staff_only": false
+      },
+      {
+        "id": "2",
+        "group_id": null,
+        "name": "",
+        "kind": "dm",
+        "position": 0,
+        "staff_only": false,
+        "members": [
+          "1",
+          "2"
+        ]
+      },
+      {
+        "id": "3",
+        "group_id": null,
+        "name": "",
+        "kind": "dm",
+        "position": 0,
+        "staff_only": false,
+        "members": [
+          "2",
+          "3"
+        ]
+      },
+      {
+        "id": "4",
+        "group_id": null,
+        "name": "",
+        "kind": "notes",
+        "position": 0,
+        "staff_only": false,
+        "members": [
+          "2"
+        ]
+      }
+    ],
+    "read_states": [
+      {
+        "channel_id": "1",
+        "last_message_id": "1",
+        "mention_count": 0
+      },
+      {
+        "channel_id": "2",
+        "last_message_id": "3",
+        "message_id": "3",
+        "mention_count": 0
+      },
+      {
+        "channel_id": "3",
+        "last_message_id": "4",
+        "mention_count": 1
+      },
+      {
+        "channel_id": "4",
+        "last_message_id": "5",
+        "message_id": "5",
+        "mention_count": 0
+      }
+    ],
+    "online": [],
+    "seal_check": "WfxDeLSlYFmLOQ7mVE1NyYDePKBMfNGFx2DDIJAHDCw",
+    "dm_keys": [],
+    "device_requests": [],
+    "calls": [],
+    "sync": {
+      "epoch": "yy7SlLplNCxNpgS4qJqI2w",
+      "version": 6,
+      "floor": 0
+    },
+    "sounds": [],
+    "emoji": [],
+    "signed_keys": [
+      {
+        "id": "1",
+        "channel_id": "2",
+        "made_by": "1",
+        "made_at": 1790000120000,
+        "kid": "6-bT1NBcbrz9L8FJ3fQ0VQ",
+        "commit": "EZELQY7QOgloacJpv1lQ5ejBGqU3V3_pkz8pZV649Q4",
+        "members": [
+          {
+            "member_id": "1",
+            "identity": "CJTdQaxr_io0OTlZ_KNPQ_CNok0Ot-8mrBqbTOh0Buk"
+          },
+          {
+            "member_id": "2",
+            "identity": "OZK73BFbsuSnu1qU7hnsqpsxC6Y8Qfiw8rg5UqBPYLc"
+          }
+        ],
+        "maker": {
+          "kem_hash": "UmIerDPP2f2ZpdPp8y2oKdqhsLagfVziK7QiQCc0Lk4",
+          "sig": "XFpTbMaUlXJbWCWa3J6ERi8pFFVrcVjTNTqURFj3Kk8"
+        },
+        "signature": "HXnzO_CD-cuklGVttlomkeB0gC9ztSpuDULn3gUWavmVgRlSBZmekMOK5ivLD7mYtrzMTpoJSxLdgqLZzR6aCw",
+        "copy": "KUrlmTHaC96oiO5TAlv3BipwqZiZofUOHs_P5DWe8p0HOGshCDkt7ySMTSqdmZoKruw5UC1p47Qg_TG2EmmWTZ7RNBB6ZDH7C1BCDIppqs5C5J0Zjp6YH9tjNrMgTiURW9sXUKQyDSirc5Rtd0TpmGlCqwL7QO-NVRTowHQ0Us_qlqytKTWwJvs4CNPXpxjc76Ay52-6olY5aSsm2EGHLTGVdEVBLYQKOcf_H3r_14Crxpu-M-DS2ABzNqikFHFVzwCBiNbMtdYXCWPzRlCtRhWts4Oo5Z4ShICRpAkEr084IU1cVlrfr_hZ4GyiCJUHp2tRDCvhWITXmZLNxrXqnlT48uZWkL5LUpedtAqVDXpYjO_ex5Gn_imwKwrfb_zkk-OjmoPwXuOCKO3h-4J54O3lUWBDUQKlFWokQ027DY2svzNUTpUortbFx5L4gDZFtDyhx7539gmV8iodyrqpeq_e69iMQ4RXi6w2Eg7lbV8JxnVTWrMM2W1fVqqaH7P1gC69sfQCExuL7K-ax5xYXPWkWKZ-VwHGQ68aVZy-N_TyretpBy3wsw874pEEQKkLrBKSqSDDiRU4v9wA6HxyXlGjo6Xa5JQDaFXUet2xiBd5ojggT8x3PgO7sMwQFJLEqfQniBwgefjvzylOiZiUpNSap9RzbDojApnXHltSZZOSzsUBEX7v0zR2LCfOgRvnPMdrloeTri_15TJ8Gz7XNR-CLVD8hCpSVYMCvLQjY5VSvaaL0J-2oRdrkcBLsO61ont8kx2t5i3KDtpvrdIjcOaue3d9uvBLYSRCJtHzxnd52n6sEI3n-yB6Z1zzYtQ-tsTFRIld2xxkXFdhOztiUDCEE5QxY5N5H5y6GMxzCTeTX06jfjN51dXcDZz8LdFTMOKhyauX2fDNaM6pCPfHskox_hetjVUCXBYvLMJj1yDbZpcZm819jpaaE9FIxRuYfe2aeWNXk6FMKiV__a2t1YpB3yrwUYtnfC5dJ-6BKkri6b9Ire6FijhSH6wA8uXmofw4aLZSOVV4KT8c97towm1b_Cn3JG0h9bUECMmKUf3K5pyyzENqfzEo4Mck-tknL8gvA7bwJABmSxOEUojR6k11p2Y2RiPJoWl4eD7Ywe6BoRozyhYEOgZtvkOciuChK5caMyYVzHylPZB7oT6BHgJjiRvcs8e46AIMDlZNYTZbsOLwMhmRHnfxDoP2n0XuNuw-xFlYWk4KbY4iGEBYBz_5ce27tb8n_4gFx74E592siUDCrqwDWTp9c7CT0bU67LayMSOTP_zkmDsoi4DMawhHaax842kwLVZwfOaYSPXxCuPf23opNNoh_Txs_aNpdgL5mEAwe-GVcHaHOMHMdm1VFEwE0uW5pXzMvlYhZaC0khlb6H3sI4nxsiL4TOKM9Arv23rI7ZK9yxk6tQPRWzUfZayQ2lMJWrrr4a0YiCPUFdVGC5DxvB_7BD2joyescS2rngFksekA-FjrDMpXSd8pWj-IkxIRuAw4hVog2-0i43lvkIoyFQe7Hox83MxDFTwkt6pM6a0Ocjjc3QXK4w"
+      },
+      {
+        "id": "2",
+        "channel_id": "3",
+        "made_by": "3",
+        "made_at": 1790000240000,
+        "kid": "Dfd738TH1gtu0w7lH8Y6OA",
+        "commit": "iFVmYAu12oRLPvTnJI3JS_I1f2jFFOt3S1fvfw8zdPU",
+        "members": [
+          {
+            "member_id": "2",
+            "identity": "OZK73BFbsuSnu1qU7hnsqpsxC6Y8Qfiw8rg5UqBPYLc"
+          },
+          {
+            "member_id": "3",
+            "identity": "dNLLOuOOdszwD6Z8e3aLbJixNmNjTxPyN8vDxKBRPXQ"
+          }
+        ],
+        "maker": {
+          "kem_hash": "SeR1l3D8IuaDmGQXcR1ImqjaMAB17OkanOyGabv8BMc",
+          "sig": "CEqYB1iNCrog_Uep1jjd6jmYxc5xniZkghyxrCJABgI"
+        },
+        "signature": "2A7DjmKJEs9WJw_jJ6Ug8C5um_AUB57zYbAZI59bcrcJVoxFlWy8w1JXbATv0m6x7p6zH1PNp67Y6FaMNpkjDw",
+        "copy": "p0AVUNa7Ocws-ZdCP-R9msoyFhTOdIozKh0Z7uzHeSgHnPq1s6y0fEpyRPcw-7D1FBi2UwNk1LQ7YkooHmoujrahfXSMal-eUZgcNakBx7PqdRQyh5dPkp9jg92thLdIP-nku8UMTVjPRQp_tHPYQka5CF7yNM_4MOMciUeZXPUfTyGHbrKfndkO_dG8RnXBCOKbiUqNfqNmaZ3OCaLpacnQ8o-aPjJOoU3QNcaqAVtUi2XbqqAaMufVEUMSXsY6GpeLqids6aGFbXxtHn9qQodqUP7eLVcGVQ9OUREAnguqxKqwWSSBMypOWHj6qKphQ0cQW_BYZRQjnhW2YjTJMoFUTfcnugc8vmcpBUUjGUcOjyO5r8yZ7rXjFmcuqo3owP97lhEPnUuYfbEeeJhvbeEXifqq4j7oq81dagnQng0Kvr6ZL-KKPGr5Ixf34co4mzLpQVH5WPXpinYGYYnlvgrI79fSDmAXJXLCyCzREQTUt_NtgJqZqDBC0mR4z2rIbMiVw9bvcI_2XltdlG61KCUQZXZMIBxuqFaM2MDUde-PSk2FI3RuSCJ-gF2TtMOUgrRB_JjeKFI64VVQ6RNfZerDCMnOJCGaVaJCVhFlG-w1NzS_o2RQsGpB2RTg8AYTzie9AzdIXJ95sgZkV0XDcC7QoGjRQugI3Y30_t9oReEA9RG1U5YSKeDDP3ia0Hu7QlhPEmEBPUiqiczZwr6tqy-ujltaqHf2Jjp_09scMNrp66CoqvMCoXlvc6T0ApGqsOud9E87p80-dKffR_WPwmDs2GkdvCWC2R-MjHMmEqyJmY9Ve-yYIgs1P4kqx_-JZxz4qgybUdOgwN1Ferrga0Fp-z-IVrnwYiBFgkX4fdw19KYw9Z0cjxCn3BQiVggnuP5oBExRBD52Hh04aEUInt--tBiuJq9UZNdUoZyxUOqwWAdTJXEBfU0mqdDBEb-T9dYvpXEp1zj7c7XSVH_-IxVzGo30yV5bmVz6ovxNGM1luvahHxtEWCLDpLgOTKbsS9x3xWHkRCrB8qjnsJGg7tB79Wa3RzH8IyctwLqzcEYw4hlVDAFrbTd6W1nlr8zbluOgBbAdU5pd7lpCHhEmyJvSpMtS3VoQvLgKxPaoJLSahF8NbOazZOCZdcZTm0oKa-mjDJnDil3sHpDnmVJFTD104i9DtdgoXzXJUCQ_qiSnWkfvHjSKYvCBQuey-gDqGINNGxq7rjdvYQhmhPY0Poc6RPC6qKVKBFpDzbDs5EVkhvidj3t3UAPT22-VDd674JZmtfKRLEKHTWpU-3OV62Iq_gK_TQPYdhEq9S2oOxZ4Fq60j3krwPsMq_PeD5Gxq3UGX5_iUf2WL-g6n4P4hnEMQx_JM6Lkpsu1si5zPEf2kvD1zKIRKJJ0-EUsnBEKfXQeQ5phtBEi-YtD4xo9wHpPYcVHiviSt2lcXgjmVhINp8jZL_L76PQOTt5H36PBoTnDt3OsJmi37_8E7JgxDJOFJwgwZRyHiL9f450GxzD8rjmsK3y2EjpFVA_4QefZ8FxvFkC10Mq6hWVHsKHJkQ"
+      }
+    ],
+    "events": []
+  },
+  "events": [
+    {
+      "t": "message.created",
+      "seq": 27,
+      "d": {
+        "id": "6",
+        "channel_id": "2",
+        "author_id": "1",
+        "created_at": 1790000360000,
+        "revision": 1,
+        "text": "",
+        "nonce": "Dh5bvlsvdxCTYo6l3o7tVg",
+        "sealed": "0jgC0Bo39t-XwLZnSC7qYZuhoue8qRZo-gu7lOiHJrzzwLZHlUS6V1A7IpRG7Ev9JJM45DkrAl0p",
+        "key_id": "1"
+      }
+    },
+    {
+      "t": "read_state.updated",
+      "seq": 29,
+      "d": {
+        "channel_id": "2",
+        "message_id": "6",
+        "mention_count": 0
+      }
+    },
+    {
+      "t": "message.deleted",
+      "seq": 30,
+      "d": {
+        "id": "6",
+        "channel_id": "2",
+        "last_message_id": "3"
+      }
+    },
+    {
+      "t": "read_state.updated",
+      "seq": 31,
+      "d": {
+        "channel_id": "2",
+        "message_id": "6",
+        "mention_count": 0
+      }
+    },
+    {
+      "t": "den.updated",
+      "seq": 32,
+      "d": {
+        "id": "4qYVhQzIt8CxCwVgo27XfTl8ar6Qx44N74qKb5eee9Y",
+        "name": "Renamed",
+        "url": "https://den.test",
+        "limits": {
+          "file_size": 26214400,
+          "member_storage": 2147483648,
+          "den_storage": 21474836480
+        },
+        "call_limits": {
+          "members": 15,
+          "callers": 30,
+          "shares": 1,
+          "share_viewers": 8,
+          "share_bitrate": 2000000,
+          "share_height": 1080,
+          "share_fps": 30
+        },
+        "sound_limits": {
+          "sounds": 50,
+          "longest": 10,
+          "wait": 5
+        },
+        "emoji_limits": {
+          "emojis": 50
+        },
+        "event_limits": {
+          "member_events": 0
+        },
+        "sealed_calls": true,
+        "disappearing": true,
+        "spoilers": true,
+        "move_members": true,
+        "name_styles": true,
+        "away": true,
+        "read_all": true,
+        "relay": true,
+        "audit_log": true,
+        "members_seen": true,
+        "forward": true,
+        "forward_links": true,
+        "device_names": true,
+        "status": true,
+        "roles": true,
+        "collections": true
+      }
+    }
+  ],
+  "kept": {
+    "den": {
+      "id": "",
+      "name": "",
+      "url": "",
+      "limits": {
+        "file_size": 26214400,
+        "member_storage": 2147483648,
+        "den_storage": 21474836480
+      },
+      "call_limits": {
+        "members": 15,
+        "callers": 30,
+        "shares": 1,
+        "share_viewers": 8,
+        "share_bitrate": 2000000,
+        "share_height": 1080,
+        "share_fps": 30
+      },
+      "sound_limits": {
+        "sounds": 50,
+        "longest": 10,
+        "wait": 5
+      },
+      "emoji_limits": {
+        "emojis": 50
+      },
+      "event_limits": {
+        "member_events": 0
+      },
+      "sealed_calls": true,
+      "disappearing": true,
+      "spoilers": true,
+      "move_members": true,
+      "name_styles": true,
+      "away": true,
+      "read_all": true,
+      "roles": true,
+      "collections": true
+    },
+    "groups": null,
+    "channels": [
+      {
+        "id": "1",
+        "group_id": null,
+        "name": "general",
+        "kind": "text",
+        "position": 0,
+        "staff_only": false
+      },
+      {
+        "id": "2",
+        "group_id": null,
+        "name": "",
+        "kind": "dm",
+        "position": 0,
+        "staff_only": false,
+        "members": [
+          "1",
+          "2"
+        ]
+      },
+      {
+        "id": "3",
+        "group_id": null,
+        "name": "",
+        "kind": "dm",
+        "position": 0,
+        "staff_only": false,
+        "members": [
+          "2",
+          "3"
+        ]
+      },
+      {
+        "id": "4",
+        "group_id": null,
+        "name": "",
+        "kind": "notes",
+        "position": 0,
+        "staff_only": false,
+        "members": [
+          "2"
+        ]
+      }
+    ],
+    "reads": [
+      {
+        "channel_id": "3",
+        "last_message_id": "4",
+        "mention_count": 1
+      },
+      {
+        "channel_id": "4",
+        "last_message_id": "5",
+        "message_id": "5",
+        "mention_count": 0
+      },
+      {
+        "channel_id": "1",
+        "last_message_id": "1",
+        "mention_count": 0
+      },
+      {
+        "channel_id": "2",
+        "last_message_id": "3",
+        "message_id": "3",
+        "mention_count": 0
+      }
+    ],
+    "keys": null,
+    "seal_check": "WfxDeLSlYFmLOQ7mVE1NyYDePKBMfNGFx2DDIJAHDCw",
+    "signed_keys": [
+      {
+        "id": "1",
+        "channel_id": "2",
+        "made_by": "1",
+        "made_at": 1790000120000,
+        "kid": "6-bT1NBcbrz9L8FJ3fQ0VQ",
+        "commit": "EZELQY7QOgloacJpv1lQ5ejBGqU3V3_pkz8pZV649Q4",
+        "members": [
+          {
+            "member_id": "1",
+            "identity": "CJTdQaxr_io0OTlZ_KNPQ_CNok0Ot-8mrBqbTOh0Buk"
+          },
+          {
+            "member_id": "2",
+            "identity": "OZK73BFbsuSnu1qU7hnsqpsxC6Y8Qfiw8rg5UqBPYLc"
+          }
+        ],
+        "maker": {
+          "kem_hash": "UmIerDPP2f2ZpdPp8y2oKdqhsLagfVziK7QiQCc0Lk4",
+          "sig": "XFpTbMaUlXJbWCWa3J6ERi8pFFVrcVjTNTqURFj3Kk8"
+        },
+        "signature": "HXnzO_CD-cuklGVttlomkeB0gC9ztSpuDULn3gUWavmVgRlSBZmekMOK5ivLD7mYtrzMTpoJSxLdgqLZzR6aCw",
+        "copy": "KUrlmTHaC96oiO5TAlv3BipwqZiZofUOHs_P5DWe8p0HOGshCDkt7ySMTSqdmZoKruw5UC1p47Qg_TG2EmmWTZ7RNBB6ZDH7C1BCDIppqs5C5J0Zjp6YH9tjNrMgTiURW9sXUKQyDSirc5Rtd0TpmGlCqwL7QO-NVRTowHQ0Us_qlqytKTWwJvs4CNPXpxjc76Ay52-6olY5aSsm2EGHLTGVdEVBLYQKOcf_H3r_14Crxpu-M-DS2ABzNqikFHFVzwCBiNbMtdYXCWPzRlCtRhWts4Oo5Z4ShICRpAkEr084IU1cVlrfr_hZ4GyiCJUHp2tRDCvhWITXmZLNxrXqnlT48uZWkL5LUpedtAqVDXpYjO_ex5Gn_imwKwrfb_zkk-OjmoPwXuOCKO3h-4J54O3lUWBDUQKlFWokQ027DY2svzNUTpUortbFx5L4gDZFtDyhx7539gmV8iodyrqpeq_e69iMQ4RXi6w2Eg7lbV8JxnVTWrMM2W1fVqqaH7P1gC69sfQCExuL7K-ax5xYXPWkWKZ-VwHGQ68aVZy-N_TyretpBy3wsw874pEEQKkLrBKSqSDDiRU4v9wA6HxyXlGjo6Xa5JQDaFXUet2xiBd5ojggT8x3PgO7sMwQFJLEqfQniBwgefjvzylOiZiUpNSap9RzbDojApnXHltSZZOSzsUBEX7v0zR2LCfOgRvnPMdrloeTri_15TJ8Gz7XNR-CLVD8hCpSVYMCvLQjY5VSvaaL0J-2oRdrkcBLsO61ont8kx2t5i3KDtpvrdIjcOaue3d9uvBLYSRCJtHzxnd52n6sEI3n-yB6Z1zzYtQ-tsTFRIld2xxkXFdhOztiUDCEE5QxY5N5H5y6GMxzCTeTX06jfjN51dXcDZz8LdFTMOKhyauX2fDNaM6pCPfHskox_hetjVUCXBYvLMJj1yDbZpcZm819jpaaE9FIxRuYfe2aeWNXk6FMKiV__a2t1YpB3yrwUYtnfC5dJ-6BKkri6b9Ire6FijhSH6wA8uXmofw4aLZSOVV4KT8c97towm1b_Cn3JG0h9bUECMmKUf3K5pyyzENqfzEo4Mck-tknL8gvA7bwJABmSxOEUojR6k11p2Y2RiPJoWl4eD7Ywe6BoRozyhYEOgZtvkOciuChK5caMyYVzHylPZB7oT6BHgJjiRvcs8e46AIMDlZNYTZbsOLwMhmRHnfxDoP2n0XuNuw-xFlYWk4KbY4iGEBYBz_5ce27tb8n_4gFx74E592siUDCrqwDWTp9c7CT0bU67LayMSOTP_zkmDsoi4DMawhHaax842kwLVZwfOaYSPXxCuPf23opNNoh_Txs_aNpdgL5mEAwe-GVcHaHOMHMdm1VFEwE0uW5pXzMvlYhZaC0khlb6H3sI4nxsiL4TOKM9Arv23rI7ZK9yxk6tQPRWzUfZayQ2lMJWrrr4a0YiCPUFdVGC5DxvB_7BD2joyescS2rngFksekA-FjrDMpXSd8pWj-IkxIRuAw4hVog2-0i43lvkIoyFQe7Hox83MxDFTwkt6pM6a0Ocjjc3QXK4w"
+      },
+      {
+        "id": "2",
+        "channel_id": "3",
+        "made_by": "3",
+        "made_at": 1790000240000,
+        "kid": "Dfd738TH1gtu0w7lH8Y6OA",
+        "commit": "iFVmYAu12oRLPvTnJI3JS_I1f2jFFOt3S1fvfw8zdPU",
+        "members": [
+          {
+            "member_id": "2",
+            "identity": "OZK73BFbsuSnu1qU7hnsqpsxC6Y8Qfiw8rg5UqBPYLc"
+          },
+          {
+            "member_id": "3",
+            "identity": "dNLLOuOOdszwD6Z8e3aLbJixNmNjTxPyN8vDxKBRPXQ"
+          }
+        ],
+        "maker": {
+          "kem_hash": "SeR1l3D8IuaDmGQXcR1ImqjaMAB17OkanOyGabv8BMc",
+          "sig": "CEqYB1iNCrog_Uep1jjd6jmYxc5xniZkghyxrCJABgI"
+        },
+        "signature": "2A7DjmKJEs9WJw_jJ6Ug8C5um_AUB57zYbAZI59bcrcJVoxFlWy8w1JXbATv0m6x7p6zH1PNp67Y6FaMNpkjDw",
+        "copy": "p0AVUNa7Ocws-ZdCP-R9msoyFhTOdIozKh0Z7uzHeSgHnPq1s6y0fEpyRPcw-7D1FBi2UwNk1LQ7YkooHmoujrahfXSMal-eUZgcNakBx7PqdRQyh5dPkp9jg92thLdIP-nku8UMTVjPRQp_tHPYQka5CF7yNM_4MOMciUeZXPUfTyGHbrKfndkO_dG8RnXBCOKbiUqNfqNmaZ3OCaLpacnQ8o-aPjJOoU3QNcaqAVtUi2XbqqAaMufVEUMSXsY6GpeLqids6aGFbXxtHn9qQodqUP7eLVcGVQ9OUREAnguqxKqwWSSBMypOWHj6qKphQ0cQW_BYZRQjnhW2YjTJMoFUTfcnugc8vmcpBUUjGUcOjyO5r8yZ7rXjFmcuqo3owP97lhEPnUuYfbEeeJhvbeEXifqq4j7oq81dagnQng0Kvr6ZL-KKPGr5Ixf34co4mzLpQVH5WPXpinYGYYnlvgrI79fSDmAXJXLCyCzREQTUt_NtgJqZqDBC0mR4z2rIbMiVw9bvcI_2XltdlG61KCUQZXZMIBxuqFaM2MDUde-PSk2FI3RuSCJ-gF2TtMOUgrRB_JjeKFI64VVQ6RNfZerDCMnOJCGaVaJCVhFlG-w1NzS_o2RQsGpB2RTg8AYTzie9AzdIXJ95sgZkV0XDcC7QoGjRQugI3Y30_t9oReEA9RG1U5YSKeDDP3ia0Hu7QlhPEmEBPUiqiczZwr6tqy-ujltaqHf2Jjp_09scMNrp66CoqvMCoXlvc6T0ApGqsOud9E87p80-dKffR_WPwmDs2GkdvCWC2R-MjHMmEqyJmY9Ve-yYIgs1P4kqx_-JZxz4qgybUdOgwN1Ferrga0Fp-z-IVrnwYiBFgkX4fdw19KYw9Z0cjxCn3BQiVggnuP5oBExRBD52Hh04aEUInt--tBiuJq9UZNdUoZyxUOqwWAdTJXEBfU0mqdDBEb-T9dYvpXEp1zj7c7XSVH_-IxVzGo30yV5bmVz6ovxNGM1luvahHxtEWCLDpLgOTKbsS9x3xWHkRCrB8qjnsJGg7tB79Wa3RzH8IyctwLqzcEYw4hlVDAFrbTd6W1nlr8zbluOgBbAdU5pd7lpCHhEmyJvSpMtS3VoQvLgKxPaoJLSahF8NbOazZOCZdcZTm0oKa-mjDJnDil3sHpDnmVJFTD104i9DtdgoXzXJUCQ_qiSnWkfvHjSKYvCBQuey-gDqGINNGxq7rjdvYQhmhPY0Poc6RPC6qKVKBFpDzbDs5EVkhvidj3t3UAPT22-VDd674JZmtfKRLEKHTWpU-3OV62Iq_gK_TQPYdhEq9S2oOxZ4Fq60j3krwPsMq_PeD5Gxq3UGX5_iUf2WL-g6n4P4hnEMQx_JM6Lkpsu1si5zPEf2kvD1zKIRKJJ0-EUsnBEKfXQeQ5phtBEi-YtD4xo9wHpPYcVHiviSt2lcXgjmVhINp8jZL_L76PQOTt5H36PBoTnDt3OsJmi37_8E7JgxDJOFJwgwZRyHiL9f450GxzD8rjmsK3y2EjpFVA_4QefZ8FxvFkC10Mq6hWVHsKHJkQ"
+      }
+    ],
+    "identities": true,
+    "notes": true,
+    "kinds": {
+      "1": "text",
+      "2": "dm",
+      "3": "dm",
+      "4": "notes"
+    }
+  },
+  "kept_members": [
+    {
+      "id": "1",
+      "username": "alice",
+      "display_name": "Name of alice",
+      "role": "owner",
+      "joined_at": 1759000000000,
+      "identity": "CJTdQaxr_io0OTlZ_KNPQ_CNok0Ot-8mrBqbTOh0Buk"
+    },
+    {
+      "id": "2",
+      "username": "bob",
+      "display_name": "Name of bob",
+      "role": "member",
+      "joined_at": 1759000000000,
+      "identity": "OZK73BFbsuSnu1qU7hnsqpsxC6Y8Qfiw8rg5UqBPYLc"
+    },
+    {
+      "id": "3",
+      "username": "carol",
+      "display_name": "Name of carol",
+      "role": "member",
+      "joined_at": 1790000180000,
+      "identity": "dNLLOuOOdszwD6Z8e3aLbJixNmNjTxPyN8vDxKBRPXQ"
+    }
+  ]
+}

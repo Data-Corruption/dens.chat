@@ -347,6 +347,10 @@ func (m *Manager) OpenFile(ctx context.Context, denID, fileID string, at FileAt,
 		}
 		where = place{channel: channel, message: message}
 	}
+	// The den's icon answers only as it checks.
+	if at == (FileAt{}) && c.isIcon(fileID) {
+		return c.openIcon(ctx, fileID, thumb)
+	}
 	ref, err := c.fileRef(fileID, where, thumb)
 	if err != nil {
 		return nil, err

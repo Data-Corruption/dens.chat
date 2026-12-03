@@ -286,6 +286,40 @@ func TestAChunkThatDoesntOpenDropsItsFile(t *testing.T) {
 	}
 }
 
+// The format is v1.17.0's: a cache that release wrote opens as it is, and a
+// change to the format would empty every member's cache.
+func TestTheFormatIsV117s(t *testing.T) {
+	if Format != 4 {
+		t.Fatalf("the cache's format is %d, not 4", Format)
+	}
+	f := newFixture(t)
+	var version int
+	if err := f.s.db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != 4 {
+		t.Fatalf("a new cache says its format is %d, %v", version, err)
+	}
+	// Each kind of thing a cached file is on has its column, and no other.
+	rows, err := f.s.db.Query(`SELECT name FROM pragma_table_info('files') ORDER BY cid`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var columns []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			t.Fatal(err)
+		}
+		columns = append(columns, name)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"den", "id", "thumb", "name", "size", "held", "message", "channel", "member", "named", "used_at"}
+	if !slices.Equal(columns, want) {
+		t.Fatalf("the cache's files have the columns %q, v1.17.0's being %q", columns, want)
+	}
+}
+
 func TestAnotherKeyOrFormatEmptiesTheCache(t *testing.T) {
 	f := newFixture(t)
 	d := newDen(t, chunkSize)

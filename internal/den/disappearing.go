@@ -97,7 +97,7 @@ func (d *Den) deleteBatch(ctx context.Context) (int, error) {
 	var gone []disappeared
 	var blobs [][]byte
 	var readers []reader
-	lastByChannel := map[int64]*string{}
+	lastByChannel := map[int64]lastLeft{}
 	err := d.tx(ctx, func(tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx, `SELECT id, channel_id FROM den_messages WHERE expires_at <= ? ORDER BY expires_at, id LIMIT ?`,
 			now.UnixMilli(), expireBatch)
@@ -178,7 +178,8 @@ func (d *Den) deleteBatch(ctx context.Context) (int, error) {
 			continue
 		}
 		errs = append(errs, d.Hub.Publish(denproto.EventMessageDeleted,
-			denproto.MessageDeleted{ID: denproto.FormatID(g.id), ChannelID: c.ID, Files: g.files, LastMessage: lastByChannel[g.channel]}, d.audienceOf(*c)))
+			denproto.MessageDeleted{ID: denproto.FormatID(g.id), ChannelID: c.ID, Files: g.files, LastMessage: lastByChannel[g.channel].id,
+				LastMessageAt: lastByChannel[g.channel].at}, d.audienceOf(*c)))
 	}
 	errs = append(errs, d.publishReaders(ctx, readers))
 	return len(gone), errors.Join(errs...)

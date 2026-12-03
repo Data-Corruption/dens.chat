@@ -55,9 +55,22 @@ type Status struct {
 	Retention int `json:"retention,omitempty"`
 	// Unread counts the channels and DMs with messages the member hasn't
 	// read, and Mentions the mentions waiting in them, every message in a
-	// DM among them, which the home page marks the den with.
+	// DM among them.
 	Unread   int `json:"unread,omitempty"`
 	Mentions int `json:"mentions,omitempty"`
+	// DMUnread counts the DMs among Unread, and DMMentions the messages
+	// waiting in them among Mentions: the page's DMs slot shows those, and
+	// a den's tile the rest.
+	DMUnread   int `json:"dm_unread,omitempty"`
+	DMMentions int `json:"dm_mentions,omitempty"`
+	// InCalls counts the members in the den's calls that the member sees,
+	// and is 0 unless the den is connected, since calls kept from before
+	// a drop are stale.
+	InCalls int `json:"in_calls,omitempty"`
+	// Icon is the ID of the den's icon's file, once this device holds a
+	// copy it checked is a still image, which GET
+	// /api/dens/{den}/files/{icon} serves; "" with none, or until then.
+	Icon string `json:"icon,omitempty"`
 }
 
 var errDialUnauthorized = errors.New("the den no longer accepts this session")
@@ -89,9 +102,23 @@ type conn struct {
 	// minute.
 	follows followGate
 
-	// marked is the unread channels and mentions the den's status last
-	// said, so a change to them updates the pages' dens list.
+	// marked is the unread channels and mentions, and the members in
+	// calls, the den's status last said, so a change to them updates the
+	// pages' dens list.
 	marked marks
+	// telling lets one telling of the pages run at a time, so read states
+	// reach them in the order they were taken.
+	telling sync.Mutex
+
+	// The den's icon. Guarded by mu: iconKept is the file this device
+	// holds a copy of that it checked is an icon, which the status names
+	// while the den names it too, and iconRefused one that didn't check,
+	// which isn't fetched again. iconDue wakes iconWork, and iconMu lets
+	// one read of the file run at a time.
+	iconKept    string
+	iconRefused string
+	iconMu      sync.Mutex
+	iconDue     chan struct{}
 
 	stop context.CancelFunc // ends run, when the den is forgotten
 	done chan struct{}      // closed when run has returned
@@ -185,6 +212,12 @@ func (c *conn) status() Status {
 		s.Retention = c.den.retention
 		m := c.den.marks()
 		s.Unread, s.Mentions = m.unread, m.mentions
+		s.DMUnread, s.DMMentions = m.dmUnread, m.dmMentions
+		// The calls kept from before a drop are stale.
+		if c.state == StateConnected {
+			s.InCalls = m.inCalls
+		}
+		s.Icon = c.iconLocked()
 	}
 	return s
 }
@@ -627,28 +660,45 @@ func (c *conn) stream(ctx context.Context) (connectedAt time.Time, code websocke
 			}
 		}
 		// The den forgets focus with each connection and snapshot, and a
-		// rename made while the socket was down reached no den.
+		// rename made while the socket was down reached no den. Neither
+		// did a read of its icon, and a socket that resumes brings no
+		// snapshot to ask for it by.
 		if fresh {
 			c.mu.Lock()
 			focus := c.focus
 			c.mu.Unlock()
 			c.send(ws, denproto.EventFocus, denproto.Focus{Channels: append([]string{}, focus...)})
 			c.wakeLabel()
+			c.kickIcon()
 		}
-		var reads []denproto.ReadState
-		remarked := false
-		c.mu.Lock()
-		if c.den != nil {
-			reads = c.den.takeTouched()
-			remarked = len(reads) > 0 && c.remarkLocked()
-		}
-		c.mu.Unlock()
-		if len(forward) > 0 || len(reads) > 0 {
-			c.m.publish(PageEvent{DenID: c.j.denID.String(), Events: forward, Reads: reads})
-		}
-		if remarked {
-			c.m.notify()
-		}
+		c.tellReads(forward)
+	}
+}
+
+// tellReads gives the pages a frame's events, with the read states that
+// changed since they were last told, each with its last message's time,
+// and updates their dens list when the den's marks changed. The marks are
+// counted again whatever the frame held: a deleted channel takes its read
+// state with it, and a call's members change with no read state at all.
+func (c *conn) tellReads(events []denproto.Event) {
+	c.telling.Lock()
+	defer c.telling.Unlock()
+	var reads []denproto.ReadState
+	var untimed []string
+	remarked := false
+	c.mu.Lock()
+	if c.den != nil {
+		reads = c.den.takeTouched()
+		untimed = c.den.untimed(reads)
+		remarked = c.remarkLocked()
+	}
+	c.mu.Unlock()
+	c.timeReads(reads, untimed)
+	if len(events) > 0 || len(reads) > 0 {
+		c.m.publish(PageEvent{DenID: c.j.denID.String(), Events: events, Reads: reads})
+	}
+	if remarked {
+		c.m.notify()
 	}
 }
 
@@ -715,6 +765,8 @@ func (c *conn) apply(ctx context.Context, e denproto.Event) (denproto.Event, boo
 		// again.
 		c.m.files.drop(c.j.denID.String())
 		c.cacheReady(r)
+		// The cache may have started again, and the icon may be another.
+		c.kickIcon()
 		c.tellReadNotices(r.ReadStates)
 		c.m.publish(PageEvent{DenID: c.j.denID.String(), Reset: true})
 		return e, false, nil
@@ -728,6 +780,10 @@ func (c *conn) apply(ctx context.Context, e denproto.Event) (denproto.Event, boo
 		}
 		c.mu.Lock()
 		retained := false
+		// The icon the den had, where it names another now or none, and
+		// whether the one the status names changed.
+		var replaced string
+		iconChanged := false
 		if c.den != nil {
 			retained = c.den.retention != d.Retention
 			c.den.limits, c.den.callLimits, c.den.retention, c.den.soundLimits = d.Limits, d.CallLimits, d.Retention, d.SoundLimits
@@ -736,20 +792,36 @@ func (c *conn) apply(ctx context.Context, e denproto.Event) (denproto.Event, boo
 			c.den.nameStyles, c.den.relay, c.den.away, c.den.readAll = d.NameStyles, d.Relay, d.Away, d.ReadAll
 			c.den.auditLog, c.den.membersSeen, c.den.forward, c.den.forwardLinks, c.den.hasRoles = d.AuditLog, d.MembersSeen, d.Forward, d.ForwardLinks, d.Roles
 			c.den.hasCollections = d.Collections
+			shown := c.iconLocked()
+			if icon := denproto.IconID(d); icon != c.den.icon || d.Icons != c.den.icons {
+				replaced = c.den.icon
+				c.den.icons, c.den.icon = d.Icons, icon
+				// The cache keeps it for the page to show while the den is away.
+				c.stateDirty = true
+			}
+			iconChanged = c.iconLocked() != shown
 		}
 		c.mu.Unlock()
 		c.m.relayChanged()
 		if err := c.updateProfile(ctx, d, nil); err != nil {
 			return e, false, err
 		}
-		if retained {
+		if replaced != "" {
+			c.m.files.drop(c.j.denID.String(), replaced)
+			c.dropFiles([]string{replaced})
+		}
+		if retained || iconChanged {
 			c.m.notify()
 		}
+		// Emoji turned on fetch their files, and another icon is fetched.
+		c.kickFill()
+		c.kickIcon()
 		// The page shows the den's name, limits and retention; the address
-		// is this install's business.
+		// is this install's business, and the icon reaches the page in the
+		// den's status, once its file is checked.
 		out, err := denproto.NewEvent(e.T, e.Seq, denproto.Den{ID: c.j.denID, Name: c.status().Name, Limits: d.Limits,
 			CallLimits: d.CallLimits, Retention: d.Retention, SoundLimits: d.SoundLimits, EmojiLimits: d.EmojiLimits,
-			SealedCalls: d.SealedCalls, ForwardLinks: d.ForwardLinks, Roles: d.Roles, Collections: d.Collections})
+			SealedCalls: d.SealedCalls, ForwardLinks: d.ForwardLinks, Roles: d.Roles, Collections: d.Collections, Icons: d.Icons})
 		return out, err == nil, err
 	case denproto.EventVoiceOffer, denproto.EventVoiceEnded, denproto.EventVoiceResumed, denproto.EventVoiceRefused, denproto.EventVoiceTalking,
 		denproto.EventVoiceSounding, denproto.EventVoiceKey, denproto.EventVoiceMove:
@@ -932,8 +1004,8 @@ func (c *conn) apply(ctx context.Context, e denproto.Event) (denproto.Event, boo
 		c.tallies.add(e)
 		c.cacheTally(e, tallied)
 	}
-	// A new emoji, a new image, or emoji turned on fetch their files.
-	if err == nil && (e.T == denproto.EventEmojiCreated || e.T == denproto.EventEmojiUpdated || e.T == denproto.EventDenUpdated) {
+	// A new emoji or a new image fetches its files.
+	if err == nil && (e.T == denproto.EventEmojiCreated || e.T == denproto.EventEmojiUpdated) {
 		c.kickFill()
 	}
 	if requests && err == nil {

@@ -218,7 +218,8 @@ func (d *Den) snapshotAt(ctx context.Context, member int64, staff bool, rolesMas
 			continue
 		}
 		r.ReadStates = append(r.ReadStates, denproto.ReadState{
-			ChannelID: ch.ID, LastMessage: last[ch.ID], ReadPosition: read[ch.ID], MentionCount: mentions[ch.ID], Closed: closed[ch.ID],
+			ChannelID: ch.ID, LastMessage: last[ch.ID].id, LastMessageAt: last[ch.ID].at,
+			ReadPosition: read[ch.ID], MentionCount: mentions[ch.ID], Closed: closed[ch.ID],
 		})
 	}
 	if err := d.db.QueryRowContext(ctx, `SELECT seal_check FROM den_members WHERE id = ?`, member).Scan(&r.SealCheck); err != nil {
@@ -255,23 +256,31 @@ var newestSeen = `
 	WHERE (c.kind = 'text' AND ` + channelVisibleSQL("?1", "?2") + `) OR (c.kind = 'dm' AND (c.dm_low = ?2 OR c.dm_high = ?2))
 		OR (?3 AND c.kind = 'notes' AND c.notes_of = ?2)`
 
+// lastMessage is a channel's newest message, and when it was sent.
+type lastMessage struct {
+	id string
+	at int64
+}
+
 // lastMessages returns the newest message in each channel and DM a member
-// sees that has any, by channel, as newestSeen finds them.
-func (d *Den) lastMessages(ctx context.Context, member int64, staff bool, version int) (map[string]string, error) {
-	rows, err := d.db.QueryContext(ctx, newestSeen, staff, member, version >= denproto.NotesVersion)
+// sees that has any, by channel, as newestSeen finds them, each with its
+// time.
+func (d *Den) lastMessages(ctx context.Context, member int64, staff bool, version int) (map[string]lastMessage, error) {
+	rows, err := d.db.QueryContext(ctx, `SELECT id, newest, (SELECT created_at FROM den_messages WHERE id = newest) FROM (`+newestSeen+`)`,
+		staff, member, version >= denproto.NotesVersion)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	last := map[string]string{}
+	last := map[string]lastMessage{}
 	for rows.Next() {
 		var ch int64
-		var id sql.NullInt64
-		if err := rows.Scan(&ch, &id); err != nil {
+		var id, at sql.NullInt64
+		if err := rows.Scan(&ch, &id, &at); err != nil {
 			return nil, err
 		}
 		if id.Valid {
-			last[denproto.FormatID(ch)] = denproto.FormatID(id.Int64)
+			last[denproto.FormatID(ch)] = lastMessage{id: denproto.FormatID(id.Int64), at: at.Int64}
 		}
 	}
 	return last, rows.Err()
@@ -2166,7 +2175,7 @@ func (d *Den) Delete(ctx context.Context, s *Session, id string) error {
 	// names the author, where the den keeps nothing else of them.
 	staffs := m.AuthorID != denproto.FormatID(s.MemberID)
 	var readers []reader
-	var last *string
+	var last lastLeft
 	err = d.tx(ctx, func(tx *sql.Tx) error {
 		var err error
 		if readers, err = readersOf(ctx, tx, []int64{mid}); err != nil {
@@ -2195,24 +2204,32 @@ func (d *Den) Delete(ctx context.Context, s *Session, id string) error {
 		d.audited()
 	}
 	d.files.remove(blobs)
-	if err := d.Hub.Publish(denproto.EventMessageDeleted, denproto.MessageDeleted{ID: m.ID, ChannelID: m.ChannelID, Files: files[mid], LastMessage: last}, d.audienceOf(c)); err != nil {
+	deleted := denproto.MessageDeleted{ID: m.ID, ChannelID: m.ChannelID, Files: files[mid], LastMessage: last.id, LastMessageAt: last.at}
+	if err := d.Hub.Publish(denproto.EventMessageDeleted, deleted, d.audienceOf(c)); err != nil {
 		return err
 	}
 	return d.publishReaders(ctx, readers)
 }
 
-// channelLastMessage returns the newest message left in a channel, or ""
-// once none is left, for MessageDeleted.LastMessage.
-func channelLastMessage(ctx context.Context, q querier, channel int64) (*string, error) {
-	var maxID int64
-	if err := q.QueryRowContext(ctx, `SELECT coalesce(max(id), 0) FROM den_messages WHERE channel_id = ?`, channel).Scan(&maxID); err != nil {
-		return nil, err
+// lastLeft is the newest message left in a channel once others went, for
+// MessageDeleted: its ID, "" with none left, and when it was sent.
+type lastLeft struct {
+	id *string
+	at int64
+}
+
+// channelLastMessage returns the newest message left in a channel.
+func channelLastMessage(ctx context.Context, q querier, channel int64) (lastLeft, error) {
+	var id, at int64
+	err := q.QueryRowContext(ctx, `SELECT id, created_at FROM den_messages WHERE channel_id = ? ORDER BY id DESC LIMIT 1`, channel).Scan(&id, &at)
+	if errors.Is(err, sql.ErrNoRows) {
+		return lastLeft{id: new(string)}, nil
 	}
-	var last string
-	if maxID > 0 {
-		last = denproto.FormatID(maxID)
+	if err != nil {
+		return lastLeft{}, err
 	}
-	return &last, nil
+	last := denproto.FormatID(id)
+	return lastLeft{id: &last, at: at}, nil
 }
 
 // reader is a member a message counted for in their unread count, in its

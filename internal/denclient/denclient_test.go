@@ -123,6 +123,11 @@ type denHost struct {
 	// swaps answers a file's GET with another's, as a den that serves
 	// bytes of its own under a file would.
 	swaps map[string]string
+	// held are the files whose GETs the den answers with headers and no
+	// body, each until its channel closes, and holding counts those it
+	// holds now.
+	held    map[string]chan struct{}
+	holding atomic.Int64
 }
 
 // swap has the den answer GETs of file's blob with other's, until restore.
@@ -139,6 +144,21 @@ func (h *denHost) restore() {
 	h.upgradeMu.Lock()
 	defer h.upgradeMu.Unlock()
 	clear(h.swaps)
+}
+
+// hold has the den answer GETs of file's blob with its headers and no
+// body, as a den that stalls would, until the test ends or the request
+// does.
+func (h *denHost) hold(file string) {
+	h.t.Helper()
+	release := make(chan struct{})
+	h.upgradeMu.Lock()
+	if h.held == nil {
+		h.held = map[string]chan struct{}{}
+	}
+	h.held["/api/files/"+file] = release
+	h.upgradeMu.Unlock()
+	h.t.Cleanup(func() { close(release) })
 }
 
 func startDen(t *testing.T, s store, lifetime time.Duration) *denHost {
@@ -175,7 +195,20 @@ func (h *denHost) open(lifetime time.Duration, tlsConfig *tls.Config, publicAddr
 			if other, ok := h.swaps[p]; ok {
 				r.URL.Path = other
 			}
+			release := h.held[p]
 			h.upgradeMu.Unlock()
+			if release != nil {
+				h.holding.Add(1)
+				defer h.holding.Add(-1)
+				w.Header().Set("Content-Length", "4096")
+				w.WriteHeader(http.StatusOK)
+				_ = http.NewResponseController(w).Flush()
+				select {
+				case <-release:
+				case <-r.Context().Done():
+				}
+				return
+			}
 		case r.Method == http.MethodGet && strings.HasPrefix(p, "/api/channels/") && strings.HasSuffix(p, "/messages"):
 			h.history.Add(1)
 		case p == "/api/changes":

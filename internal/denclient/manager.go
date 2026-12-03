@@ -167,6 +167,9 @@ type Manager struct {
 	// one, before the module makes it instead.
 	PageOfferWait time.Duration
 	PageQuiet     time.Duration
+	// IconTimeout is how long a read of a den's icon may take, its wait for
+	// another read of it and the den's answer together; tests shorten it.
+	IconTimeout time.Duration
 
 	// LookupHost resolves a den's name to the addresses its calls' media
 	// goes to, and LocalAddrs lists this machine's, for a den on it; tests
@@ -243,6 +246,7 @@ func New(db *sql.DB, v *vault.Vault, log *xlog.Logger, userAgent string, own Own
 		PingInterval:  20 * time.Second,
 		PingTimeout:   10 * time.Second,
 		RecordEvery:   DefaultRecordEvery,
+		IconTimeout:   requestTimeout,
 		Now:           time.Now,
 		watches:       map[chan struct{}]struct{}{},
 		streams:       map[chan PageEvent]struct{}{},
@@ -382,7 +386,7 @@ func (m *Manager) newConn(j *joined, token denproto.Bytes, expires time.Time) *c
 		labelDue: make(chan struct{}, 1), dmFiles: map[string]map[int64]dmFile{},
 		uploads: map[string]dmUpload{}, approvals: map[string]*approval{}, approved: map[string]RequestView{},
 		kept: map[string]*kept{}, owners: map[string]fileOwner{}, syncDue: make(chan struct{}, 1),
-		fillDue: make(chan struct{}, 1)}
+		fillDue: make(chan struct{}, 1), iconDue: make(chan struct{}, 1)}
 	c.api, c.own = m.apiFor(j.denID, j.profile.URL)
 	// The page shows the den as it last was until it sends a snapshot, or
 	// while it's away.
@@ -414,10 +418,16 @@ func (m *Manager) runLocked(c *conn) {
 			defer close(syncing)
 			c.cacheWork(ctx)
 		}()
+		icon := make(chan struct{})
+		go func() {
+			defer close(icon)
+			c.iconWork(ctx)
+		}()
 		c.run(ctx)
 		<-work
 		<-labeling
 		<-syncing
+		<-icon
 	}()
 }
 
