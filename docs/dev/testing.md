@@ -90,7 +90,7 @@ CONTAINER=dens-browsers-2 scripts/test/browser/all.sh --pass firefox &
 wait
 ```
 
-An entry can fail once and pass alone, in one container or two: `firefox/youtube` misses the tab Chromium opens at a cover's channel about one run in seven, and a Firefox check can hang as it starts until its limit, neither for a cause confirmed. Run one again with `--only` before reading its failure as the page's.
+An entry can fail once and pass alone, in one container or two: a Firefox check can hang as it starts until its limit, for a cause not confirmed. Run one again with `--only` before reading its failure as the page's.
 
 ## The Go tests on Windows
 

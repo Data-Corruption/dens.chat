@@ -553,7 +553,7 @@ try {
         await openManage(b, den, 'General');
         await waitFor(() => b.eval(`!!${MANAGE}?.querySelector('input[type=url]')`), "Manage's General");
         const manage = await b.eval(`[...document.querySelectorAll('[role=dialog][aria-label^="Manage "] nav button')].map((x) => x.textContent.trim())`);
-        c.report(manage.join('|') === 'General|Members|Invites|Bans|Audit log|Soundboard|Emoji|Events|Limits',
+        c.report(manage.join('|') === 'General|Members|Roles|Invites|Bans|Audit log|Soundboard|Emoji|Events|Limits',
             `Manage lists what staff manage, the owner's Events and Limits last: ${manage.join(', ')}`);
         for (const name of manage) {
             await openManage(b, den, name);
@@ -580,7 +580,7 @@ try {
             const keys = await b.eval(`[...document.querySelectorAll('[data-menu-item]')].map((i) => i.dataset.menuItem)`);
             return keys.length > 0 && keys;
         }, "bob's row's menu").catch(() => []);
-        c.report(items.join() === 'promote,remove', `bob's row opens the menu his card has: ${items.join(', ')}`);
+        c.report(items.join() === 'roles,promote,remove', `bob's row opens the menu his card has: ${items.join(', ')}`);
         await h.snap('manage-members-menu');
         await b.key('Escape');
         await waitFor(async () => !(await b.eval(`!!document.querySelector('[data-menu-item]')`)), "the row's menu closing");

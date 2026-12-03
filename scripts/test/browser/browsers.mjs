@@ -396,9 +396,14 @@ async function chromium(port, { media, screen, autoplay, preload, size = [1400, 
             if (r.exceptionDetails) throw new Error(r.exceptionDetails.text + ' ' + (r.exceptionDetails.exception?.description || ''));
             return r.result.value;
         },
+        // Chromium answers before a tab slow to close has left its
+        // targets, so this waits until it has: a count read next doesn't
+        // hold it.
         async closeWindow() {
             const w = await newest();
-            if (w) await cdp('Target.closeTarget', { targetId: w.target }, null);
+            if (!w) return;
+            await cdp('Target.closeTarget', { targetId: w.target }, null);
+            await waitFor(async () => !(await windows()).some((t) => t.targetId === w.target), 'the window closing', 10000);
         },
         async windowShot(file) {
             const w = await newest();
