@@ -160,7 +160,8 @@ export function SharePlayer() {
 }
 
 // DockedPlayer is the player on the phone layout: across the top of
-// a text channel's pane, under the call's bar, or under Home's call box, at
+// a text channel's pane, under the call's bar; above the frame's panes
+// where no den's channel shows; or under a screen's call box; at
 // the screen's width and the share's shape, up to half the screen's
 // height. It shows one share at a time, the one the member last began to
 // watch, with a button to the next; a tap on its picture plays it full

@@ -9,7 +9,7 @@ import { h, render as mount } from 'preact';
 import { isNotes, isPrivate, notesGate, ownNotes } from '../src/private/private.js';
 import { NotesRow } from '../src/chat/notes.jsx';
 import { DMGate } from '../src/private/private.jsx';
-import { lastDM, recentDMs } from '../src/chat/chat.jsx';
+import { recentDMs } from '../src/chat/chat.jsx';
 import { listed } from '../src/chat/lists.js';
 import { fileWhere } from '../src/chat/files.jsx';
 import { messageLink } from '../src/chat/links.js';
@@ -40,7 +40,7 @@ function find(node, match) {
 
 const button = (text) => (n) => n.localName === 'button' && n.textContent.trim() === text;
 
-test("the member's notes are sealed and in the Direct messages tab, apart from the DMs", () => {
+test("the member's notes are sealed, and apart from the DMs and the den's channels", () => {
     const notes = view.channels[2];
     assert.ok(isPrivate(notes) && isNotes(notes) && !isNotes(view.channels[1]));
     assert.equal(ownNotes(view), notes);
@@ -53,8 +53,6 @@ test("the member's notes are sealed and in the Direct messages tab, apart from t
     // not, and so does the den's channel list.
     assert.deepEqual(recentDMs(view, reads, '50').map((c) => c.id), ['40']);
     assert.deepEqual(listed(view).ungrouped.map((c) => c.id), ['10']);
-    // The Direct messages tab opens them when they were last open there.
-    assert.equal(lastDM(view, reads, '50'), notes);
 });
 
 test('the notes take notes once this device holds the DM recovery key, which their key comes from', () => {

@@ -171,14 +171,18 @@ export function notices(call, notice, denID, staffMuted, shareNotice, holds) {
 }
 
 // CallBlock holds the page's call at the foot of a den's channel list,
-// above the member's panel and in the message box's shade: its notices,
+// or of the DMs list, above the member's panel and in the message box's shade: its notices,
 // then, while the member shares their screen, the share's row, then
 // its controls in a row. On the phone layout it keeps clear of the call's
 // button in the screen's corner, as roomy says.
-export function CallBlock({ denID, staffMuted, roomy }) {
+export function CallBlock({ denID, roomy }) {
     const { call, notice, share, shareNotice, den, sounding, board } = useCall();
     const holds = useHoldsButton();
-    const lines = notices(call, notice, denID, staffMuted, shareNotice, holds);
+    // A staff mute is the call's den's to say, which the block does
+    // wherever it shows: under another den's list or the DMs list, the
+    // member talks unheard all the same.
+    const mine = call && den?.calls.find((c) => c.channel_id === call.channel)?.members.find((m) => m.id === den.me);
+    const lines = notices(call, notice, call?.den, !!mine?.staff_muted, shareNotice, holds);
     if (!call && !lines.length) return null;
     return (
         <div class={`flex flex-col gap-1 border-t border-base-300 bg-bar py-1.5 pl-2 ${roomy && call ? 'pr-10' : 'pr-2'}`}>
@@ -211,8 +215,8 @@ function StatusLine({ denID, call }) {
     );
 }
 
-// CallBox is the call, and its notices, on the pages other than a den's,
-// in the box it shares with Relay's bar, as a den's channel list holds
+// CallBox is the call, and its notices, on a screen outside the frame, as
+// Dens with no den, in the box it shares with Relay's bar, as a den's channel list holds
 // them at its foot.
 export function CallBox() {
     const { call, notice, share, shareNotice, den, sounding, board } = useCall();
@@ -444,7 +448,7 @@ function ShareButton({ call, share, den }) {
 // deafen and leave, spread evenly, with how the call stands for a screen
 // reader, which the block's line and the channel's row show; the voice
 // settings open from the call's pane. labeled spells out where and how it
-// stands, before the buttons, for pages with room for it, Home's box,
+// stands, before the buttons, for pages with room for it, a screen's box,
 // which holds the lock, the soundboard, where the den has one, and the
 // voice settings in the row. They show only what the browser can do: a
 // share where it can share.

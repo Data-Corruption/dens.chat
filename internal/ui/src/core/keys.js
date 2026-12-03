@@ -3,8 +3,8 @@
 // opens the list of keys, and Esc, with nothing open to close and the
 // message box empty, marks the channel read and goes to its newest
 // message. One listener on the window hears them, and what shows sets
-// what each does: the app the switcher's and the list's, a den's page the
-// rest. A voice key bound over one takes the press: the voice keys'
+// what each does: the app the switcher's and the list's, a den's panes
+// the rest. A voice key bound over one takes the press: the voice keys'
 // listener hears it first, capturing, and takes its default.
 
 import { keyMatches } from '../voice/voice.js';

@@ -1,0 +1,371 @@
+// The rail, drawn from the dens list alone: a tile a den in the list's
+// order, its icon or its name's letters, its marks, the place shown, its
+// one Tab stop and the arrow keys, a tile's tip, and its menu by how its
+// den stands.
+
+import { answers, asked, browser, click, findAll, has, later, layout, list, settle, status, until, view } from './page.js';
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import { h, render as mount } from 'preact';
+
+browser.open('/');
+const { Rail } = await import('../src/rail.jsx');
+const { dens, useDensList } = await import('../src/chat/denstore.js');
+const { LONG_PRESS } = await import('../src/core/touch.js');
+const { onOpenAddDen, onOpenAddDevice, onOpenManage } = await import('../src/ui/dialogs.js');
+
+const root = document.createElement('div');
+after(() => {
+    mount(null, root);
+    dens().stop();
+});
+
+// The rail as the frame holds it, under the store's list.
+function Page(place) {
+    const listed = useDensList();
+    return listed ? h(Rail, { dens: listed.dens, shown: '', dms: false, ...place }) : null;
+}
+const draw = (place) => mount(h(Page, place), root);
+
+const slot = () => root.find(has('data-rail-dms'));
+const add = () => root.find(has('data-rail-add'));
+const tiles = () => findAll(root, has('data-rail-den'));
+const tile = (id) => root.find(has('data-rail-den', id));
+const part = (id, name) => tile(id).find(has(name));
+const tip = () => root.find(has('data-rail-tip'));
+const items = () => findAll(root, has('data-menu-item')).map((n) => n.textContent.trim());
+const item = (text) => findAll(root, has('data-menu-item')).find((n) => n.textContent.trim() === text);
+// The stops a Tab reaches.
+const tabbed = () => [slot(), ...tiles(), add()].filter((n) => n.attributes.tabIndex === '0')
+    .map((n) => n.attributes['data-rail-den'] || ('data-rail-dms' in n.attributes ? 'dms' : 'add'));
+const requests = (key) => asked.filter((k) => k === key).length;
+
+function key(node, name) {
+    let taken = false;
+    node.dispatch('keydown', { key: name, preventDefault: () => { taken = true; } });
+    return taken;
+}
+
+// A tile's menu opens on a long press here, a window that says yes to
+// every media query being a touch screen's.
+async function menuOf(id) {
+    tile(id).parentNode.dispatch('pointerdown', { button: 0, clientX: 3, clientY: 4, pointerId: 1 });
+    await until(() => items().length > 0, `the menu of ${id}`);
+}
+
+const opened = { addDen: [], addDevice: [], manage: [] };
+onOpenAddDen((start) => opened.addDen.push(start));
+onOpenAddDevice((id) => opened.addDevice.push(id));
+onOpenManage((what) => opened.manage.push(what));
+
+// Den a is this member's own, with an icon; b is a v1.17 den's row, which
+// names no icon; c is offline, and names one in no ID's shape; d let this
+// device go.
+const rows = [
+    status('a', { name: 'Alpha Den', icon: '77', own: true, role: 'owner', display_name: 'Me', mentions: 5, dm_mentions: 2, unread: 9, dm_unread: 2, in_calls: 2 }),
+    status('b', { name: '·∙ 東京 ∙·', display_name: 'Me', unread: 3, dm_unread: 3, dm_mentions: 1 }),
+    status('c', { name: 'Crew', display_name: 'Me', state: 'offline', error: 'no route to it', icon: '../../status', mentions: 1, in_calls: 4, dm_mentions: 0 }),
+    status('d', { name: 'Old <b>den</b>', state: 'revoked', mentions: 4, dm_mentions: 9, unread: 20 }),
+];
+const stateA = later();
+const stateB = later();
+Object.assign(answers, {
+    'GET /api/dens': list(1, ...rows),
+    'GET /api/dens/a/state': stateA.answer,
+    'GET /api/dens/b/state': stateB.answer,
+    'GET /api/dens/c/state': later().answer,
+    'GET /api/dens/d/state': later().answer,
+});
+
+test('the rail draws the slot, a tile a den in the list\'s order and Add a den, before any den\'s state is in', async () => {
+    draw({ dms: true });
+    await until(() => root.find(has('data-rail')), 'the rail');
+    const rail = root.find(has('data-rail'));
+    assert.equal(rail.localName, 'nav');
+    assert.equal(rail.attributes['aria-label'], 'Dens');
+    assert.ok(!dens().den('a').loaded, 'no state is in');
+    assert.deepEqual(tiles().map((n) => n.attributes['data-rail-den']), ['a', 'b', 'c', 'd']);
+    assert.deepEqual(tiles().map((n) => n.attributes['data-state']), ['connected', 'connected', 'offline', 'revoked']);
+    assert.ok(tiles().every((n) => n.localName === 'button'));
+    assert.ok(slot() && add());
+    assert.equal(add().attributes['aria-label'], 'Add a den');
+
+    assert.equal(part('a', 'data-rail-icon').attributes.src, '/api/dens/a/files/77', "an icon is the den's file, by its ID");
+    assert.ok(!part('a', 'data-rail-letters'));
+    // The released format: a den of before icons names none.
+    assert.ok(!part('b', 'data-rail-icon'));
+    assert.equal(part('b', 'data-rail-letters').textContent, '東京', "a tile with no icon shows its name's first two letters");
+    assert.ok(!part('c', 'data-rail-icon'), 'what is no ID goes into no address');
+    assert.equal(part('c', 'data-rail-letters').textContent, 'Cr');
+    assert.equal(part('d', 'data-rail-letters').textContent, 'Ol');
+    assert.equal(findAll(root, (n) => n.localName === 'b').length, 0, "a den's name is text");
+});
+
+test("a tile's marks are its channels', the DMs' count on the slot alone, and its label says them", () => {
+    assert.equal(part('a', 'data-rail-mentions').textContent, '3', "the list's mentions less the DMs'");
+    assert.ok(!part('a', 'data-rail-unread'), 'a count in place of the dot');
+    assert.match(part('a', 'data-rail-call').textContent, /^2$/);
+    assert.ok(!part('b', 'data-rail-mentions'));
+    assert.ok(!part('b', 'data-rail-unread'), 'unread DMs alone mark no tile');
+    assert.ok(!part('b', 'data-rail-call'));
+    assert.equal(part('c', 'data-rail-mentions').textContent, '1', 'what waited as the den dropped');
+    assert.ok(!part('c', 'data-rail-call'), 'its calls are from before it dropped');
+    assert.ok(!part('d', 'data-rail-mentions'), 'nothing to read in a den that let this device go');
+    assert.ok(!part('d', 'data-rail-unread'));
+    assert.equal(slot().find(has('data-rail-count')).textContent, '3', "every den's DMs but the one's that let this device go");
+    assert.equal(slot().attributes['aria-label'], 'Direct messages, 3 unread');
+
+    assert.equal(tile('a').attributes['aria-label'], 'Alpha Den, a.example, 3 mentions, 2 in calls');
+    assert.equal(tile('b').attributes['aria-label'], '·∙ 東京 ∙·, b.example');
+    assert.equal(tile('c').attributes['aria-label'], 'Crew, c.example, 1 mention, Offline');
+    assert.equal(tile('d').attributes['aria-label'], 'Old <b>den</b>, d.example, Signed out');
+});
+
+test("an icon that doesn't load gives way to the letters", async () => {
+    part('a', 'data-rail-icon').dispatch('Error');
+    await until(() => part('a', 'data-rail-letters'), 'the letters');
+    assert.equal(part('a', 'data-rail-letters').textContent, 'Al');
+    assert.ok(!part('a', 'data-rail-icon'));
+});
+
+test('the place shown is marked on its stop alone, and a click moves there', async () => {
+    const marked = () => [slot(), ...tiles(), add()].map((n) => n.attributes['aria-current']);
+    assert.deepEqual(marked(), ['page', undefined, undefined, undefined, undefined, undefined], 'the DMs place');
+    draw({ shown: 'b' });
+    assert.deepEqual(marked(), [undefined, undefined, 'page', undefined, undefined, undefined], "a den's");
+    draw({ shown: '' });
+    assert.deepEqual(marked(), [undefined, undefined, undefined, undefined, undefined, undefined], "neither, while the place isn't known");
+
+    click(tile('c'));
+    assert.equal(browser.path(), '/den/c');
+    click(slot());
+    await until(() => browser.path() === '/', 'the page at /');
+    click(add());
+    assert.deepEqual(opened.addDen, [{}], 'Add a den at its start');
+});
+
+test('the rail is one Tab stop, the place shown, which the arrow keys, Home and End move', async () => {
+    draw({ dms: true });
+    assert.deepEqual(tabbed(), ['dms']);
+    draw({ shown: 'b' });
+    assert.deepEqual(tabbed(), ['b']);
+
+    const focused = [];
+    for (const n of [slot(), ...tiles(), add()]) n.focus = () => focused.push(n);
+    const stopAt = (id) => until(() => tabbed().join() === id, `the stop at ${id}`);
+    assert.equal(key(tile('b'), 'ArrowDown'), true, 'the key is the rail\'s');
+    assert.ok(focused.length === 1 && focused[0] === tile('c'), 'the focus on the next tile');
+    await stopAt('c');
+    assert.equal(key(tile('c'), 'ArrowUp'), true);
+    await stopAt('b');
+    assert.equal(key(tile('b'), 'ArrowUp'), true);
+    await stopAt('a');
+    assert.equal(key(tile('a'), 'ArrowUp'), true);
+    await stopAt('dms');
+    assert.ok(focused.at(-1) === slot(), 'up from the first tile is the slot');
+    key(slot(), 'ArrowUp');
+    assert.ok(focused.at(-1) === slot(), 'and no further');
+    key(slot(), 'End');
+    assert.ok(focused.at(-1) === add(), 'End is Add a den');
+    await stopAt('add');
+    key(add(), 'ArrowDown');
+    assert.ok(focused.at(-1) === add(), 'nor past the end');
+    key(add(), 'Home');
+    await stopAt('dms');
+    assert.equal(key(slot(), 'ArrowRight'), false, 'another key is left alone');
+    assert.equal(key(slot(), 'a'), false);
+    await settle(20);
+    assert.deepEqual(tabbed(), ['dms']);
+
+    // The focus coming some other way, as by a click, moves the stop too.
+    tile('d').dispatch('Focus', { currentTarget: tile('d') });
+    await stopAt('d');
+    draw({ shown: 'a' });
+    assert.deepEqual(tabbed(), ['a'], 'another place shown is the stop again');
+    for (const n of [slot(), ...tiles(), add()]) delete n.focus;
+});
+
+test("a tile's tip says the den's name, its host, who the member is there and how it stands, and who is in its calls once its state is in", async () => {
+    const tipOf = (id) => until(() => (id ? tip()?.attributes['data-rail-tip'] === id : !tip()), id ? `the tip of ${id}` : 'no tip');
+    assert.ok(!tip());
+    tile('a').dispatch('pointerenter', { pointerType: 'touch' });
+    await settle(20);
+    assert.ok(!tip(), 'a finger has no hover');
+    tile('a').dispatch('pointerenter', { pointerType: 'mouse' });
+    await tipOf('a');
+    assert.equal(tip().attributes.role, 'tooltip');
+    assert.equal(tile('a').attributes['aria-describedby'], tip().attributes.id);
+    assert.equal(tile('b').attributes['aria-describedby'], undefined);
+    const lines = () => tip().childNodes.filter((n) => n.nodeType === 1).map((n) => n.textContent);
+    assert.deepEqual(lines(), ['Alpha Den', 'a.example', 'Signed in as Me · Owner · Hosted here']);
+
+    await until(() => stateA.give, "the den's state asked for");
+    stateA.give(view('a', {
+        read_all: true,
+        channels: [{ id: '10', kind: 'text', name: 'general', position: 0 }, { id: '20', kind: 'voice', name: 'Lounge', position: 1 }, { id: '21', kind: 'voice', name: 'Empty', position: 2 }],
+        read_states: [{ channel_id: '10', mention_count: 0 }],
+        calls: [{ channel_id: '20', members: [{ id: '2' }, { id: '9' }] }, { channel_id: '21', members: [] }],
+    }));
+    await until(() => lines().length === 4, "the den's call");
+    assert.equal(lines()[3], 'Lounge: Bo of a, Someone');
+
+    tile('a').dispatch('pointerleave');
+    await tipOf('');
+    assert.equal(tile('a').attributes['aria-describedby'], undefined);
+
+    tile('c').dispatch('pointerenter', { pointerType: 'mouse' });
+    await tipOf('c');
+    assert.deepEqual(lines(), ['Crew', 'c.example', 'Signed in as Me · Member', 'no route to it'], 'why a den is not connected');
+    tile('c').dispatch('pointerleave');
+    tile('d').dispatch('pointerenter', { pointerType: 'mouse' });
+    await tipOf('d');
+    assert.deepEqual(lines(), ['Old <b>den</b>', 'd.example', '@me', 'Signed out']);
+    tile('d').dispatch('pointerleave');
+    await tipOf('');
+
+    // The keyboard's focus shows it as the pointer does; a click's focus
+    // doesn't.
+    const b = tile('b');
+    b.dispatch('Focus', { currentTarget: b });
+    await settle(20);
+    assert.ok(!tip());
+    b.matches = (what) => what === ':focus-visible';
+    b.dispatch('Focus', { currentTarget: b });
+    await tipOf('b');
+    b.dispatch('Blur');
+    await tipOf('');
+    delete b.matches;
+});
+
+test("a tile's menu holds what its den takes, under the words its name's menu has", { timeout: 4 * (LONG_PRESS + 2000) }, async () => {
+    await menuOf('a');
+    assert.deepEqual(items(), ['Mark all as read', 'Manage', 'Add device'], 'a den whose state says it marks all read');
+    assert.equal(item('Mark all as read').attributes.disabled, undefined);
+    assert.ok(!tip(), 'no tip under a menu');
+    click(item('Manage'));
+    await until(() => items().length === 0, 'the menu closed');
+    assert.deepEqual(opened.manage, [{ denID: 'a', section: '' }]);
+
+    await menuOf('b');
+    assert.deepEqual(items(), ['Manage', 'Add device'], 'a den whose state is not in, or does not mark all read');
+    click(item('Add device'));
+    await until(() => items().length === 0, 'the menu closed');
+    assert.deepEqual(opened.addDevice, ['b']);
+
+    await menuOf('d');
+    assert.deepEqual(items(), ['Sign in again', 'Remove from this device'], 'a den that signed this device out');
+    click(item('Sign in again'));
+    await until(() => items().length === 0, 'the menu closed');
+    assert.deepEqual(opened.addDen.at(-1), { den: 'https://d.example', username: 'me', name: 'Old <b>den</b>' });
+
+    // A pick that fails says why in the tile's tip.
+    await menuOf('a');
+    click(item('Mark all as read'));
+    await until(() => tip(), 'why it failed');
+    assert.equal(requests('POST /api/dens/a/read'), 1);
+    assert.equal(tip().attributes['data-rail-tip'], 'a');
+    assert.equal(tip().find(has('role', 'alert')).textContent, 'no such thing');
+    root.find(has('data-rail')).dispatch('pointerdown', {});
+    await until(() => !tip(), 'gone at the next press');
+});
+
+test('a den this device was removed from has only the way out, which asks the service and then for the list', { timeout: LONG_PRESS + 4000 }, async () => {
+    answers['GET /api/dens'] = list(2, rows[0], rows[1], rows[2], { ...rows[3], state: 'removed' });
+    dens().refresh();
+    await until(() => tile('d').attributes['data-state'] === 'removed', 'the list');
+    assert.equal(tile('d').attributes['aria-label'], 'Old <b>den</b>, d.example, Not a member');
+    await menuOf('d');
+    assert.deepEqual(items(), ['Remove from this device']);
+    answers['DELETE /api/dens/d'] = {};
+    answers['GET /api/dens'] = list(3, rows[0], rows[1], rows[2]);
+    click(item('Remove from this device'));
+    await until(() => tiles().length === 3, 'the den gone from the rail');
+    assert.equal(requests('DELETE /api/dens/d'), 1);
+    assert.deepEqual(tiles().map((n) => n.attributes['data-rail-den']), ['a', 'b', 'c']);
+});
+
+const lined = (n) => n.childNodes.filter((c) => c.nodeType === 1);
+const clips = (n) => /(^| )overflow-hidden( |$)/.test(n.attributes.class || '');
+const escape = (n) => n.dispatch('keydown', { key: 'Escape', preventDefault() {}, stopPropagation() {} });
+
+// Whatever a menu's test found, the next starts with none open.
+async function shut() {
+    const open = root.find(has('data-pointer-menu')) || root.find(has('data-sheet'));
+    if (open) escape(open);
+    await until(() => items().length === 0, 'the menu closed');
+}
+
+// A den picks its name and can copy another's, and on a touch screen no
+// tip shows: the menu that manages a den or takes it off this device says
+// which den by its address's host.
+test("a tile's menu is headed by its den's name and its address's host", { timeout: LONG_PRESS + 4000 }, async () => {
+    await menuOf('b');
+    try {
+        const menu = root.find(has('data-pointer-menu'));
+        assert.equal(menu.attributes['aria-label'], 'Options for ·∙ 東京 ∙·', "the menu's own name, as the checks find it");
+        const heading = menu.find(has('data-menu-heading'));
+        assert.ok(heading, 'a heading in the menu');
+        assert.equal(heading.localName, 'li');
+        assert.equal(heading.attributes.role, 'presentation', 'no item of the menu');
+        assert.ok(menu.childNodes[0] === heading, 'above the items');
+        assert.deepEqual(lined(heading).map((n) => n.textContent), ['·∙ 東京 ∙·', 'b.example'], 'the name, and the host an element of its own');
+        assert.equal(heading.find(has('data-menu-name'))?.textContent, '·∙ 東京 ∙·');
+        assert.equal(heading.find(has('data-menu-host'))?.textContent, 'b.example');
+        assert.match(lined(heading)[1].attributes.class, /(^| )break-all( |$)/, 'a long host wraps');
+        assert.equal(lined(heading).every(clips), true, "each line clips to its own box, as the tip's do");
+        assert.deepEqual(items(), ['Manage', 'Add device'], 'the heading is none of the items');
+    } finally {
+        await shut();
+    }
+});
+
+// One string of the name and the host would let a den's name write a host
+// of its choosing ahead of the real one.
+test("on the phone layout a tile's menu is a sheet whose title holds the host in an element of its own, whatever the den's name says", { timeout: LONG_PRESS + 4000 }, async () => {
+    const name = 'Friends · friends.example';
+    answers['GET /api/dens'] = list(4, rows[0], rows[1], rows[2], status('f', { name, url: 'https://den.evil.example', display_name: 'Me' }));
+    dens().refresh();
+    await until(() => tile('f'), 'the den that names a host');
+    layout.wide = false;
+    try {
+        await menuOf('f');
+        const top = root.find(has('data-sheet-top'));
+        assert.ok(top, 'a sheet');
+        assert.equal(root.find(has('data-sheet')).attributes['aria-label'], `Options for ${name}`);
+        assert.equal(top.find(has('data-menu-host'))?.textContent, 'den.evil.example', "the host's element reads the den's address's host alone");
+        assert.equal(top.find(has('data-menu-name'))?.textContent, name);
+        assert.equal(findAll(top, (n) => /den\.evil\.example/.test(n.textContent) && /Friends/.test(n.textContent) && n.childNodes.every((c) => c.nodeType === 3)).length, 0,
+            'no one element holds both');
+        assert.equal(clips(top.find(has('data-menu-name'))) && clips(top.find(has('data-menu-host'))), true, 'each line clips to its own box');
+        assert.match(top.find(has('data-menu-host')).attributes.class, /(^| )break-all( |$)/, 'a long host wraps');
+    } finally {
+        layout.wide = true;
+        await shut();
+    }
+});
+
+test("a den's name of marks stays in its own line of the tip, whose lines still wrap", async () => {
+    const marks = `Z${'\u0301'.repeat(31)}`;
+    answers['GET /api/dens'] = list(5, rows[0], rows[1], rows[2], status('z', { name: marks, display_name: 'Me' }));
+    dens().refresh();
+    await until(() => tile('z'), 'the den of marks');
+    tile('z').dispatch('pointerenter', { pointerType: 'mouse' });
+    await until(() => tip()?.attributes['data-rail-tip'] === 'z', 'its tip');
+    const [name, host] = lined(tip());
+    assert.equal(name.textContent, marks, 'the name as the den wrote it');
+    assert.equal(host.textContent, 'z.example');
+    assert.equal(clips(name), true, "the name's line clips what stacks out of it");
+    assert.equal(clips(host), true, "and the host's, under it");
+    assert.match(host.attributes.class, /(^| )break-all( |$)/, 'a long host wraps rather than being cut');
+    tile('z').dispatch('pointerleave');
+
+    // A call's line clips too, and wraps its names.
+    tile('a').dispatch('pointerenter', { pointerType: 'mouse' });
+    await until(() => tip()?.attributes['data-rail-tip'] === 'a', "the first den's tip");
+    assert.equal(lined(tip()).every(clips), true, 'every line of a tip');
+    const call = lined(tip())[3];
+    assert.equal(call.textContent, 'Lounge: Bo of a, Someone');
+    assert.match(call.attributes.class, /(^| )break-words( |$)/);
+    tile('a').dispatch('pointerleave');
+    await until(() => !tip(), 'no tip');
+});

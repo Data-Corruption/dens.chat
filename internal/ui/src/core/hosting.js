@@ -47,17 +47,17 @@ export function hostingOnWarning(h, locale) {
         'and members would then reach whichever one its address points at.';
 }
 
-// setupNeeded says whether home offers to set the den up, while hosting is
-// on: to create it, or to finish, while it has no owner. A den moved here
-// has one already, so a server holding an export offers nothing.
+// setupNeeded says whether the page offers to set the den up, while
+// hosting is on: to create it, or to finish, while it has no owner. A den
+// moved here has one already, so a server holding an export offers nothing.
 export function setupNeeded(hosting) {
     return !!hosting.enabled && !hosting.owned;
 }
 
-// ownRowNote is what home says of the den this computer holds, on its row,
-// while hosting is off, or null: that members can't reach it, leading to
-// the switch, or once it's exported, that this copy goes once another
-// computer hosts it, leading to Hosting.
+// ownRowNote is what the page says of the den this computer holds, in its
+// list's header, while hosting is off, or null: that members can't reach
+// it, leading to the switch, or once it's exported, that this copy goes
+// once another computer hosts it, leading to Hosting.
 export function ownRowNote(den, hosting, locale) {
     if (!den.own || hosting.enabled) return null;
     if (hosting.exported) {

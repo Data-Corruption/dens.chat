@@ -245,8 +245,10 @@ export function SheetItems({ items, picked }) {
 /** PointerMenu is a menu opened at the point at, for a row that has no ⋯
     to open it from: items, as MenuItems takes them. Arrow keys move
     through it, and Escape, Tab, a pick or a press elsewhere closes it;
-    Escape and a pick give the focus back to back, the row */
-export function PointerMenu({ at, label, items, back, onClose }) {
+    Escape and a pick give the focus back to back, the row. heading, where
+    given, says over the items what the menu is of, as MenuHead does, and
+    is none of them */
+export function PointerMenu({ at, label, items, back, onClose, heading }) {
     const list = useRef(null);
     usePlaced(at, list);
     const closing = useRef(onClose);
@@ -264,24 +266,46 @@ export function PointerMenu({ at, label, items, back, onClose }) {
     return (
         <ul ref={list} role="menu" aria-label={label} onKeyDown={(e) => menuKeys(e, list.current, close, onClose)} data-pointer-menu
             class={`${MENU} absolute left-0 top-0 z-20 w-52`}>
+            {heading && <li role="presentation" class="menu-title cursor-default select-none px-3 py-2 text-sm" data-menu-heading>{heading}</li>}
             <MenuItems items={items} picked={close} />
         </ul>
     );
 }
 
+// A line that is a name clips to its own box, so marks stacked on a
+// letter can't draw over what's under it, with a pixel of room for the
+// marks a script does stack. The sheet's own title box can't clip: the
+// emoji picker's skin tones open out of it.
+const NAME_LINE = 'block overflow-hidden py-px';
+const TITLE = `${NAME_LINE} font-semibold`;
+
+/** MenuHead is what a menu says it's of, for RowMenu's heading, where
+    that is a den or something of one: name, as its den or member wrote
+    it, and under it host, the den's address's, in an element of its own,
+    so that no name can write a host beside itself */
+export function MenuHead({ name, host }) {
+    return (
+        <>
+            <span class={`${NAME_LINE} break-words font-semibold text-base-content`} data-menu-name>{name}</span>
+            <span class={`${NAME_LINE} break-all text-xs font-normal text-base-content/70`} data-menu-host>{host}</span>
+        </>
+    );
+}
+
 /** RowMenu is a row's menu wherever it opened: on the phone layout,
     narrow, a sheet titled title; elsewhere at the point at, or under the
-    ⋯ that opened it, which back names */
-export function RowMenu({ at, label, title, items, back, onClose }) {
+    ⋯ that opened it, which back names. heading, where nothing beside the
+    menu says what it's of, heads it in either shape, in title's place */
+export function RowMenu({ at, label, title, heading, items, back, onClose }) {
     const narrow = useNarrow();
     if (narrow) {
         return (
-            <Sheet label={label} title={title && <span class="font-semibold">{title}</span>} onClose={onClose}>
+            <Sheet label={label} title={heading || (title && <span class={TITLE}>{title}</span>)} onClose={onClose}>
                 <SheetItems items={items} picked={onClose} />
             </Sheet>
         );
     }
-    return <PointerMenu at={at} label={label} items={items} back={back} onClose={onClose} />;
+    return <PointerMenu at={at} label={label} items={items} back={back} onClose={onClose} heading={heading} />;
 }
 
 /** underOf is where a menu its ⋯, el, opened goes: under it, from its
@@ -344,7 +368,7 @@ export function MenuButton({ label, items, button, align = 'right', title, box: 
                 </ul>
             )}
             {open && narrow && (
-                <Sheet label={label} title={title && <span class="font-semibold">{title}</span>} onClose={() => setOpen(false)}>
+                <Sheet label={label} title={title && <span class={TITLE}>{title}</span>} onClose={() => setOpen(false)}>
                     <SheetItems items={items} picked={() => {
                         setOpen(false);
                         return opener.current;

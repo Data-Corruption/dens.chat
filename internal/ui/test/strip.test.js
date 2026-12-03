@@ -1,0 +1,163 @@
+// The notices strip, above the frame's panes: a line each for an update,
+// a sign-in to approve whose dialog the member closed, a sign-in waiting
+// on this device, and hosting ready to set up, each showing while there's
+// something to do about it and leading to where that's done.
+
+import { answers, browser, button, click, dialog, findAll, has, hear, kept, list, sent, settle, status, submit, type, until, view } from './page.js';
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import { h, render as mount } from 'preact';
+
+browser.open('/den/a/11');
+const { App } = await import('../src/app.jsx');
+const { dens } = await import('../src/chat/denstore.js');
+const { openSettings } = await import('../src/ui/dialogs.js');
+
+const root = document.createElement('div');
+after(() => {
+    mount(null, root);
+    dens().stop();
+});
+const strip = () => root.find(has('data-strip'));
+const lines = () => strip().childNodes.length;
+const open = () => findAll(root, dialog);
+const hosting = { can_host: true, enabled: false };
+const said = (version, more = {}, a = {}) => hear({ t: 'dens', d: { ...list(version, status('a', a), status('b')), hosting, ...more } });
+
+let copied = '';
+Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'test', clipboard: { async writeText(t) { copied = t; } } }, configurable: true });
+
+Object.assign(answers, {
+    'GET /api/status': { passwordSet: true, locked: false, version: 'v1.17.0', updateVersion: 'v1.18.0', updateCommand: 'sudo dens update' },
+    'GET /api/dens': { ...list(1, status('a'), status('b')), hosting },
+    'GET /api/dens/a/state': view('a'),
+    'GET /api/dens/b/state': view('b'),
+    'GET /api/dens/c/state': view('c'),
+    'GET /api/dens/a/channels/11/messages': { messages: [] },
+    'GET /api/dens/c/channels/10/messages': { messages: [] },
+});
+
+test("an update is a line the member dismisses, and the settings' System shows it all the same", async () => {
+    mount(h(App, { instance: 'test', version: 'v0' }), root);
+    await until(() => strip()?.find(has('data-strip-update')), "the update's line");
+    const line = strip().find(has('data-strip-update'));
+    assert.match(line.textContent, /Dens v1\.18\.0 is available.*sudo dens update/);
+    assert.equal(lines(), 1, 'and nothing else');
+    const panes = root.find(has('data-pane', 'list')).parentNode;
+    const order = root.find(has('data-frame')).childNodes;
+    assert.ok(order.indexOf(strip()) < order.indexOf(panes), 'above the panes');
+
+    click(line.find(button('Dismiss')));
+    await until(() => lines() === 0, 'the line gone');
+    assert.match(kept.get('DENS_UPDATE_DISMISSED'), /v1\.18\.0/);
+
+    openSettings('system');
+    await until(() => open()[0]?.find(has('data-update-notice')), "the settings' notice");
+    const notice = open()[0].find(has('data-update-notice'));
+    assert.match(notice.textContent, /sudo dens update/);
+    assert.equal(!!notice.find(button('Dismiss')), false, 'with nothing to dismiss there');
+    click(open()[0].find(has('aria-label', 'Close')));
+    await until(() => open().length === 0, 'the settings closed');
+});
+
+test('a sign-in to approve whose dialog the member closed waits in a line for its den', async () => {
+    const r = { id: 'r1', label: 'Laptop (Linux)', requested_at: 1, expires_at: Date.now() + 600000 };
+    said(2, {}, { requests: [r] });
+    await until(() => open().length === 1, "the request's dialog");
+    assert.equal(lines(), 0, 'no line while its dialog is open');
+    click(open()[0].find(has('aria-label', 'Close')));
+    await until(() => strip().find(has('data-strip-request', 'a')), 'the line');
+    assert.equal(open().length, 0);
+    assert.match(strip().textContent, /A new device asks to sign in to Den a as you: Laptop \(Linux\)\./);
+
+    said(3, {}, { requests: [r, { ...r, id: 'r2', label: 'Phone', requested_at: 2 }] });
+    await until(() => open().length === 1, "the second request's dialog");
+    click(open()[0].find(has('aria-label', 'Close')));
+    await until(() => /2 new devices ask to sign in to Den a as you\./.test(strip().textContent), 'one line for the den');
+    assert.equal(findAll(strip(), has('data-strip-request')).length, 1);
+
+    click(strip().find(button('Show')));
+    await until(() => open().length === 1 && lines() === 0, 'the oldest request again');
+    assert.match(open()[0].textContent, /Laptop \(Linux\)/);
+    said(4);
+    await until(() => open().length === 0, 'the requests gone');
+    assert.equal(lines(), 0);
+});
+
+test('a sign-in waiting on this device is a line whose Show opens Add a den at it', async () => {
+    const p = { id: 's1', url: 'https://den.example.com', username: 'bob', stage: 'waiting', checked: false, expires_at: Date.now() + 600000 };
+    said(5, { sign_ins: [p] });
+    await until(() => strip().find(has('data-strip-signin', 's1')), 'the line');
+    assert.match(strip().textContent, /Signing in to den\.example\.com: waiting for your other device\./);
+    said(6, { sign_ins: [{ ...p, stage: 'check', half: '1234 5678' }] });
+    await until(() => /compare digits with your other device/.test(strip().textContent), 'its next step');
+
+    click(strip().find(button('Show')));
+    await until(() => open()[0]?.find(has('data-signin-steps')), 'Add a den, at the sign-in');
+    assert.equal(open()[0].attributes['aria-label'], 'den.example.com');
+    assert.match(open()[0].textContent, /1234 5678/);
+    click(open()[0].find(has('aria-label', 'Close')));
+    await until(() => open().length === 0, 'the dialog closed');
+    assert.ok(strip().find(has('data-strip-signin', 's1')), 'which leaves the sign-in waiting');
+
+    // Given up for a recovery code, it goes on from its own den.
+    said(7, { sign_ins: [p] });
+    answers['DELETE /api/dens/signin/s1'] = {};
+    click(strip().find(button('Show')));
+    await until(() => open()[0]?.find(button('No other device? Use a recovery code')), 'the waiting step');
+    click(open()[0].find(button('No other device? Use a recovery code')));
+    await until(() => /Recovery code/.test(open()[0]?.textContent || ''), 'the recovery code');
+    assert.equal(open()[0].find(has('data-den-address')).textContent, 'https://den.example.com');
+    assert.equal(open()[0].find((n) => n.localName === 'input').attributes.value, 'bob');
+    said(8);
+    click(open()[0].find(has('aria-label', 'Close')));
+    await until(() => open().length === 0 && lines() === 0, 'the line gone with the sign-in');
+});
+
+test('hosting ready to set up is a line that opens its setup, whose codes are a screen only Done closes, and the member lands in the den', async () => {
+    const on = { can_host: true, enabled: true, owned: false, created: false };
+    said(9, { hosting: on });
+    await until(() => strip().find(has('data-strip-hosting')), 'the line');
+    click(strip().find(button('Set up')));
+    await until(() => open()[0]?.find(has('data-host-den')), "hosting's setup");
+    assert.equal(open()[0].attributes['aria-label'], 'Create your den');
+    click(open()[0].find(button('Cancel')));
+    await until(() => open().length === 0, 'the setup closed');
+    assert.ok(strip().find(has('data-strip-hosting')), 'the line still there');
+
+    click(strip().find(button('Set up')));
+    await until(() => open()[0]?.find(has('data-host-den')), "hosting's setup again");
+    const made = status('c', { own: true, role: 'owner' });
+    answers['POST /api/den'] = { den: made, recovery_codes: ['AAAA-BBBB', 'CCCC-DDDD'], seal: 'KEY1', seal_new: true };
+    answers['GET /api/dens'] = { ...list(10, status('a'), status('b'), made), hosting: { ...on, owned: true, created: true } };
+    const form = open()[0].find(has('data-host-den'));
+    const [name, url, username, display, password, confirm] = findAll(form, (n) => n.localName === 'input');
+    type(name, 'Den c');
+    type(url, 'https://c.example');
+    type(username, 'me');
+    type(display, 'Me');
+    type(password, 'correct horse');
+    type(confirm, 'correct horse');
+    await settle(20);
+    submit(form);
+    await until(() => /Save your recovery codes/.test(root.textContent), 'the codes');
+    assert.deepEqual(sent['POST /api/den'], { name: 'Den c', url: 'https://c.example', username: 'me', display_name: 'Me', password: 'correct horse' });
+    assert.equal(open().length, 0, 'not a dialog, which a tap outside it or Escape would close');
+    assert.equal(!!root.find(has('aria-label', 'Close')), false, 'and with no ✕');
+    assert.equal(!!root.find(has('data-frame')), false, 'in place of the frame');
+    assert.match(root.textContent, /AAAA-BBBB.*CCCC-DDDD.*KEY1/);
+    assert.equal(root.find(button('Done')).attributes.disabled, 'true', 'Done waits for them to be kept');
+
+    browser.back();
+    await until(() => browser.path() === '/', 'Back');
+    assert.match(root.textContent, /AAAA-BBBB/, 'Back leaves them on screen');
+
+    click(root.find(button('Copy')));
+    await until(() => root.find(button('Done')).attributes.disabled === undefined, 'Done let through');
+    assert.match(copied, /AAAA-BBBB/);
+    click(root.find(button('Done')));
+    await until(() => root.find(has('data-frame')) && browser.path() === '/den/c', 'the den they made');
+    assert.doesNotMatch(root.textContent, /AAAA-BBBB/);
+    await until(() => kept.get('DENS_LAST_PLACE') === '/den/c', 'the den kept as where they went last');
+    assert.equal(!!strip().find(has('data-strip-hosting')), false, 'with nothing left to set up');
+});

@@ -2,19 +2,19 @@ import './dom.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { h, render as mount } from 'preact';
-import { HOME, createNav, denTrail, holdLayout, paneOf, pathOf, plan, readTrail, trailFor, useNarrow } from '../src/core/nav.js';
+import { HOME, createNav, denTrail, dmTrail, holdLayout, paneOf, pathOf, placed, plan, readTrail, rooted, trailFor, useNarrow } from '../src/core/nav.js';
 
 const list = (den) => ({ k: 'list', den });
 const chan = (den, ch) => ({ k: 'chan', den, ch });
 const side = (den, ch) => ({ k: 'side', den, ch });
 
-test('an address opens Home, or a channel with Home and its den beneath it on the phone layout', () => {
+test('an address opens the root, or a channel with the root and its den beneath it on the phone layout', () => {
     assert.deepEqual(trailFor('/', true), [HOME]);
     assert.deepEqual(trailFor('/settings', true), [HOME]);
     assert.deepEqual(trailFor('/den/abc', true), [HOME, list('abc')]);
     assert.deepEqual(trailFor('/den/abc/12', true), [HOME, list('abc'), chan('abc', '12')]);
-    assert.deepEqual(trailFor('/den/abc/dms', true), [HOME, list('abc'), chan('abc', 'dms')]);
-    assert.deepEqual(trailFor('/den/abc/collections', true), [HOME, list('abc'), chan('abc', 'collections')]);
+    assert.deepEqual(trailFor('/den/abc/dms', true), [HOME], "a den's Direct messages tab is the DMs place now");
+    assert.deepEqual(trailFor('/den/abc/collections', true), [HOME, chan('abc', 'collections')], "a den's personal collections are the DMs place's");
     assert.deepEqual(trailFor('/den/abc/channels/12/collections', true), [HOME, list('abc'), chan('abc', '12'), chan('abc', 'channels/12/collections')]);
     assert.deepEqual(trailFor('/den/abc', false), [HOME, chan('abc', '')], 'a wider window shows a den as one level');
     assert.deepEqual(trailFor('/den/abc/12', false), [HOME, chan('abc', '12')]);
@@ -44,7 +44,7 @@ test('a move goes back to where two trails part, then replaces and pushes', () =
     assert.deepEqual(plan(at, [HOME, list('a'), chan('a', '2')]), { back: 0, keep: 2, replace: true }, 'beside: replace');
     assert.deepEqual(plan([...at, side('a', '1')], [HOME, list('a'), chan('a', '2')]), { back: 1, keep: 2, replace: true });
     assert.deepEqual(plan(at, [HOME, list('b'), chan('b', '5')]), { back: 1, keep: 1, replace: true }, 'another den');
-    assert.deepEqual(plan(at, [HOME]), { back: 2, keep: 1, replace: false }, 'Home');
+    assert.deepEqual(plan(at, [HOME]), { back: 2, keep: 1, replace: false }, 'the root');
     assert.deepEqual(plan(at, at), { back: 0, keep: 3, replace: false }, 'there already');
     assert.deepEqual(plan([...at, { k: 'layer', id: 4 }], [HOME, list('a'), chan('a', '2')]), { back: 1, keep: 2, replace: true },
         'a move drops the layers over it');
@@ -55,7 +55,7 @@ test("an entry's state reads as a trail only as the page writes it", () => {
     assert.equal(readTrail(null), null);
     assert.equal(readTrail({}), null);
     assert.equal(readTrail({ trail: [] }), null);
-    assert.equal(readTrail({ trail: [list('a')] }), null, 'Home is the root');
+    assert.equal(readTrail({ trail: [list('a')] }), null, 'a trail starts at the root');
     assert.equal(readTrail({ trail: [HOME, { k: 'chan', den: 'a' }] }), null);
     assert.equal(readTrail({ trail: [HOME, { k: 'layer', id: 'x' }] }), null);
     assert.equal(readTrail({ trail: [HOME, { k: 'other' }] }), null);
@@ -117,7 +117,7 @@ function fakeWindow(path, { wide = false, state = null } = {}) {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
-test('a page opened at a channel on the phone layout puts Home and the list beneath it, and Back walks up them', async () => {
+test('a page opened at a channel on the phone layout puts the root and the list beneath it, and Back walks up them', async () => {
     const win = fakeWindow('/den/a/1');
     const nav = createNav(win);
     nav.start();
@@ -129,16 +129,16 @@ test('a page opened at a channel on the phone layout puts Home and the list bene
     assert.deepEqual(win.paths(), ['/', '/den/a', '/den/a/1', '/den/a/1']);
     assert.equal(paneOf(nav.trail), 'side');
     const seen = [];
-    nav.watch((t) => seen.push(`${paneOf(t) || 'home'} ${pathOf(t)}`));
+    nav.watch((t) => seen.push(`${paneOf(t) || 'root'} ${pathOf(t)}`));
     for (let i = 0; i < 3; i++) {
         win.back();
         await settle();
     }
-    assert.deepEqual(seen, ['chan /den/a/1', 'list /den/a', 'home /']);
-    assert.equal(win.at, 0, 'Home is the root');
+    assert.deepEqual(seen, ['chan /den/a/1', 'list /den/a', 'root /']);
+    assert.equal(win.at, 0, 'the root, which Back leaves the page from');
 });
 
-test('a channel opened from the list goes above it, another opened from a channel takes its place, and Home goes back to the root', async () => {
+test('a channel opened from the list goes above it, another opened from a channel takes its place, and the DMs place is back at the root', async () => {
     const win = fakeWindow('/');
     const nav = createNav(win);
     nav.start();
@@ -385,6 +385,347 @@ test('an entry from before the page kept trails shows its address', async () => 
     await settle();
     assert.deepEqual(nav.trail, [HOME, list('a'), chan('a', '1')]);
     assert.deepEqual(readTrail(win.entries[0].state), nav.trail, 'and keeps its trail from then on');
+});
+
+// The DMs place is the root, at /. A DM keeps its den's address, which
+// doesn't say it's a DM, so its trail is corrected once its den's state
+// says so.
+test("a DM's trail has no den's list beneath it, and one that has is corrected in place, with what's above it kept", () => {
+    assert.deepEqual(dmTrail('a', '40', 'chan', true), [HOME, chan('a', '40')]);
+    assert.deepEqual(dmTrail('a', '40', 'side', true), [HOME, chan('a', '40'), side('a', '40')]);
+    assert.deepEqual(dmTrail('a', '40', 'list', true), [HOME], 'the DMs list is the root');
+    assert.deepEqual(dmTrail('a', '40', 'side', false), [HOME, chan('a', '40')], 'a wider window shows it as one level, as a den');
+    assert.equal(pathOf(dmTrail('a', '40', 'chan', true)), '/den/a/40', "its address is its den's still");
+
+    const opened = trailFor('/den/a/40', true);
+    assert.deepEqual(placed(opened, 'a', '40'), [HOME, chan('a', '40')]);
+    assert.deepEqual(placed([...opened, side('a', '40'), { k: 'layer', id: 2 }], 'a', '40'), [HOME, chan('a', '40'), side('a', '40'), { k: 'layer', id: 2 }]);
+    assert.equal(placed([HOME, chan('a', '40')], 'a', '40'), null, 'there already');
+    assert.equal(placed(trailFor('/den/a/40', false), 'a', '40'), null, 'a wider window has no list to drop');
+    assert.equal(placed(opened, 'a', '41'), null, 'another channel is shown');
+    assert.equal(placed(opened, 'b', '40'), null, "another den's");
+    assert.equal(placed([HOME, list('a')], 'a', '40'), null);
+
+    // What v1.17 wrote for a den's Direct messages tab, and for its
+    // personal collections.
+    assert.deepEqual(rooted([HOME, list('a'), chan('a', 'dms')]), [HOME]);
+    assert.deepEqual(rooted([HOME, chan('a', 'dms'), { k: 'layer', id: 1 }]), [HOME, { k: 'layer', id: 1 }]);
+    assert.deepEqual(rooted([HOME, list('a'), chan('a', 'collections'), { k: 'layer', id: 1 }]), [HOME, chan('a', 'collections'), { k: 'layer', id: 1 }]);
+    const dm = [HOME, list('a'), chan('a', '40')];
+    assert.equal(rooted(dm), dm, "a DM's ID doesn't say it is one");
+    const shared = trailFor('/den/a/channels/12/collections', true);
+    assert.equal(rooted(shared), shared, "a channel's collections are its den's");
+    const other = [HOME, list('b'), chan('a', 'collections')];
+    assert.equal(rooted(other), other, "another den's list stays");
+    assert.equal(rooted([HOME]).length, 1);
+});
+
+// history is what a page that opened at trail holds: an entry a level.
+function historyOf(win, trail) {
+    win.entries = trail.map((_, i) => ({ state: { trail: trail.slice(0, i + 1) }, path: pathOf(trail.slice(0, i + 1)) }));
+    win.at = trail.length - 1;
+}
+
+test("a DM opened by its address on the phone layout is put in the DMs place once its den's state is in, and Back shows the DMs list", async () => {
+    const win = fakeWindow('/den/a/40');
+    const nav = createNav(win);
+    nav.start();
+    assert.deepEqual(win.paths(), ['/', '/den/a', '/den/a/40'], "until then it's a den's channel");
+    const shown = [];
+    nav.watch((t) => shown.push(t));
+    nav.place('a', '40');
+    await settle();
+    assert.deepEqual(nav.trail, [HOME, chan('a', '40')]);
+    assert.equal(win.location.pathname, '/den/a/40', 'at the same address');
+    assert.equal(paneOf(nav.trail), 'chan');
+    assert.equal(win.at, 1, "one step back, onto the entry that was its den's list");
+    assert.deepEqual(shown, [[HOME, chan('a', '40')]], "the page never showed the den's list on the way");
+    assert.equal(win.entries.length, 3, 'the entry it left stays ahead: only a push drops what is ahead');
+
+    nav.place('a', '40');
+    await settle();
+    assert.equal(win.at, 1, 'a second correction does nothing');
+    assert.equal(shown.length, 1);
+
+    // Forward into the entry left ahead shows its old trail, which the
+    // frame corrects again as it shows it.
+    win.history.go(1);
+    await settle();
+    assert.deepEqual(nav.trail, [HOME, list('a'), chan('a', '40')]);
+    nav.place('a', '40');
+    await settle();
+    assert.equal(win.at, 1);
+    assert.deepEqual(nav.trail, [HOME, chan('a', '40')]);
+
+    win.back();
+    await settle();
+    assert.deepEqual(nav.trail, [HOME]);
+    assert.equal(win.location.pathname, '/', 'the DMs list');
+    assert.equal(win.at, 0, 'and Back again leaves the page');
+});
+
+test('a trail v1.17 wrote still reads: a DM under its den is corrected, with the dialog over it left open', async () => {
+    const trail = [HOME, list('a'), chan('a', '40'), side('a', '40')];
+    assert.deepEqual(readTrail({ trail }), trail, 'rooted at home, as the DMs place is');
+    const win = fakeWindow('/den/a/40', { state: { trail } });
+    historyOf(win, trail);
+    const nav = createNav(win);
+    nav.start();
+    await settle();
+    assert.deepEqual(nav.trail, trail);
+    let closed = 0;
+    const id = nav.openLayer(() => closed++);
+    await settle();
+    nav.place('a', '40');
+    await settle();
+    assert.deepEqual(nav.trail, [HOME, chan('a', '40'), side('a', '40'), { k: 'layer', id }]);
+    assert.equal(closed, 0, 'the dialog stays open');
+    assert.deepEqual(win.paths(), ['/', '/den/a/40', '/den/a/40', '/den/a/40']);
+    assert.equal(win.at, 3);
+    win.back();
+    await settle();
+    assert.equal(closed, 1, 'Back closes it');
+    win.back();
+    win.back();
+    await settle();
+    await settle();
+    assert.deepEqual(nav.trail, [HOME], "then the profile, the DM, and the DMs list, never the den's");
+});
+
+test("a den's Direct messages tab, at its address or in a trail v1.17 wrote, goes to /", async () => {
+    const fresh = fakeWindow('/den/a/dms');
+    const opened = createNav(fresh);
+    opened.start();
+    assert.deepEqual(fresh.paths(), ['/']);
+    assert.deepEqual(opened.trail, [HOME]);
+
+    const trail = [HOME, list('a'), chan('a', 'dms')];
+    const win = fakeWindow('/den/a/dms', { state: { trail } });
+    historyOf(win, trail);
+    const nav = createNav(win);
+    nav.start();
+    await settle();
+    assert.deepEqual(nav.trail, [HOME]);
+    assert.equal(win.location.pathname, '/');
+    assert.equal(win.at, 0);
+
+    const wide = fakeWindow('/den/a/dms', { wide: true, state: { trail: [HOME, chan('a', 'dms')] } });
+    historyOf(wide, [HOME, chan('a', 'dms')]);
+    const across = createNav(wide);
+    across.start();
+    await settle();
+    assert.deepEqual(across.trail, [HOME]);
+    assert.equal(wide.at, 0);
+
+    // A move that names the tab still, as closing the DM open did, and
+    // Back into an entry v1.17 left behind the one the page opened at.
+    for (const narrow of [true, false]) {
+        const moved = fakeWindow('/den/a/40', { wide: !narrow });
+        const to = createNav(moved);
+        to.start();
+        to.den('a', 'dms', 'chan');
+        await settle();
+        assert.deepEqual(to.trail, [HOME]);
+        assert.equal(moved.location.pathname, '/');
+        assert.equal(moved.at, 0);
+    }
+    const kept = fakeWindow('/den/b/7', { state: { trail: [HOME, list('b'), chan('b', '7')] } });
+    historyOf(kept, [HOME, list('a'), chan('a', 'dms')]);
+    kept.entries.push({ state: { trail: [HOME, list('b'), chan('b', '7')] }, path: '/den/b/7' });
+    kept.at = 3;
+    kept.location.pathname = '/den/b/7';
+    const back = createNav(kept);
+    back.start();
+    kept.back();
+    await settle();
+    await settle();
+    assert.deepEqual(back.trail, [HOME]);
+    assert.equal(kept.location.pathname, '/');
+    assert.equal(kept.at, 0);
+    assert.equal(pathOf(back.went), '/', 'and the move went where the page ended, not to the tab');
+
+    // Forward, onto the entry a reload at the tab's address left ahead.
+    const ahead = fakeWindow('/', { wide: true, state: { trail: [HOME] } });
+    ahead.entries.push({ state: { trail: [HOME, chan('a', 'dms')] }, path: '/den/a/dms' });
+    const forward = createNav(ahead);
+    forward.start();
+    const shown = [];
+    forward.watch((t) => shown.push(`${pathOf(t)} went ${pathOf(forward.went)}`));
+    ahead.history.go(1);
+    await settle();
+    await settle();
+    assert.deepEqual(shown, ['/den/a/dms went /', '/ went /'], 'while the entry shows, before the page corrects it, too');
+    assert.equal(ahead.at, 0);
+});
+
+test("a den's personal collections show in the DMs place: at their address, in a trail v1.17 wrote, and by the den's own way to them", async () => {
+    const fresh = fakeWindow('/den/a/collections');
+    const opened = createNav(fresh);
+    opened.start();
+    assert.deepEqual(fresh.paths(), ['/', '/den/a/collections'], "no den's list beneath them");
+    fresh.back();
+    await settle();
+    assert.deepEqual(opened.trail, [HOME], 'Back shows the DMs list');
+
+    const trail = [HOME, list('a'), chan('a', 'collections')];
+    const win = fakeWindow('/den/a/collections', { state: { trail } });
+    historyOf(win, trail);
+    const nav = createNav(win);
+    nav.start();
+    await settle();
+    assert.deepEqual(nav.trail, [HOME, chan('a', 'collections')], 'corrected as the page starts: the address says what they are');
+    assert.equal(win.location.pathname, '/den/a/collections');
+    assert.equal(win.at, 1);
+
+    nav.den('a', 'collections', 'list');
+    await settle();
+    assert.deepEqual(nav.trail, [HOME], "their list is the DMs place's, not the den's");
+    nav.den('a', 'collections', 'chan');
+    await settle();
+    assert.deepEqual(win.paths().slice(0, win.at + 1), ['/', '/den/a/collections']);
+    nav.dm('a', 'collections', 'chan');
+    await settle();
+    assert.equal(win.at, 1);
+    nav.den('a', 'channels/12/collections', 'chan');
+    await settle();
+    assert.deepEqual(nav.trail, [HOME, list('a'), chan('a', '12'), chan('a', 'channels/12/collections')], "a channel's collections stay its den's");
+
+    const wide = fakeWindow('/den/a/collections', { wide: true });
+    const across = createNav(wide);
+    across.start();
+    assert.deepEqual(wide.paths(), ['/', '/den/a/collections']);
+});
+
+test("a notification's click opens a DM as its den's channel, wherever the page was, and the correction leaves the DMs list beneath it", async () => {
+    const win = fakeWindow('/den/b/7');
+    const nav = createNav(win);
+    nav.start();
+    nav.open('/den/a/40');
+    await settle();
+    assert.deepEqual(win.paths(), ['/', '/den/a', '/den/a/40']);
+    nav.place('a', '40');
+    await settle();
+    assert.deepEqual(nav.trail, [HOME, chan('a', '40')]);
+    assert.equal(win.location.pathname, '/den/a/40');
+    assert.equal(win.at, 1);
+    win.back();
+    await settle();
+    assert.deepEqual(nav.trail, [HOME]);
+    assert.equal(win.at, 0);
+
+    const wide = fakeWindow('/den/b/7', { wide: true });
+    const across = createNav(wide);
+    across.start();
+    across.open('/den/a/40');
+    await settle();
+    const before = across.trail;
+    across.place('a', '40');
+    await settle();
+    assert.equal(across.trail, before, 'a wider window has nothing to correct');
+    assert.deepEqual(wide.paths(), ['/', '/den/a/40']);
+});
+
+// What follows the member, as the last place the page keeps, reads which
+// trail their last move showed.
+test("the member's moves are told from the page's own", async () => {
+    const win = fakeWindow('/den/a/40');
+    const nav = createNav(win);
+    nav.start();
+    assert.equal(nav.went, null, 'opening the page is no move');
+    nav.place('a', '40');
+    await settle();
+    assert.deepEqual(nav.trail, [HOME, chan('a', '40')]);
+    assert.equal(nav.went, null, 'nor is a correction');
+    const id = nav.openLayer(() => {});
+    await settle();
+    nav.send('/den/b');
+    await settle();
+    nav.closeLayer(id);
+    await settle();
+    assert.deepEqual(nav.trail, [HOME, list('b')]);
+    assert.equal(nav.went, null, "nor the page's own way to an address, nor a dialog");
+
+    nav.open('/den/b/7');
+    await settle();
+    const opened = nav.trail;
+    assert.equal(nav.went, opened, 'a link');
+    nav.place('b', '7');
+    await settle();
+    assert.notEqual(nav.trail, opened);
+    assert.equal(nav.went, opened, "the correction after it leaves the member's move standing");
+    assert.equal(pathOf(nav.went), pathOf(nav.trail));
+    for (const go of [() => nav.den('b', '8', 'chan'), () => nav.dm('a', '40', 'chan'), () => nav.call('b', '9'), () => nav.home()]) {
+        go();
+        await settle();
+        assert.equal(nav.went, nav.trail);
+    }
+    win.history.go(1);
+    await settle();
+    assert.equal(nav.went, nav.trail, 'Forward, and Back');
+    assert.equal(pathOf(nav.trail), '/den/b');
+});
+
+test("the page's own way to an address keeps the dialogs open over it", async () => {
+    for (const wide of [false, true]) {
+        const win = fakeWindow('/', { wide });
+        const nav = createNav(win);
+        nav.start();
+        let closed = 0;
+        const id = nav.openLayer(() => closed++);
+        await settle();
+        nav.send('/den/a');
+        await settle();
+        assert.equal(closed, 0);
+        assert.deepEqual(nav.trail, [HOME, wide ? chan('a', '') : list('a'), { k: 'layer', id }]);
+        assert.deepEqual(win.paths(), ['/', '/den/a', '/den/a']);
+        win.back();
+        await settle();
+        assert.equal(closed, 1, 'Back closes it');
+        assert.equal(pathOf(nav.trail), '/den/a');
+
+        // From a den that left the list, to the root.
+        const over = nav.openLayer(() => closed++);
+        await settle();
+        nav.send('/');
+        await settle();
+        assert.deepEqual(nav.trail, [HOME, { k: 'layer', id: over }]);
+        assert.equal(win.location.pathname, '/');
+        assert.equal(closed, 1);
+        win.back();
+        await settle();
+        assert.equal(closed, 2);
+        assert.deepEqual(nav.trail, [HOME]);
+        assert.equal(win.at, 0);
+    }
+});
+
+test("in a wider window a DM's trail is right as it opens, and from the DMs list a DM goes above the root", async () => {
+    const wide = fakeWindow('/den/a/40', { wide: true });
+    const across = createNav(wide);
+    across.start();
+    across.place('a', '40');
+    await settle();
+    assert.deepEqual(wide.paths(), ['/', '/den/a/40']);
+    assert.equal(wide.at, 1);
+
+    const win = fakeWindow('/');
+    const nav = createNav(win);
+    nav.start();
+    nav.dm('a', '40', 'chan');
+    await settle();
+    assert.deepEqual(win.paths(), ['/', '/den/a/40'], "no den's list is written on the way");
+    nav.dm('a', '40', 'side');
+    await settle();
+    assert.equal(paneOf(nav.trail), 'side');
+    nav.dm('a', '40', 'list');
+    await settle();
+    assert.deepEqual(nav.trail, [HOME]);
+    assert.equal(win.at, 0);
+    // The den's own way to its list, from a DM, would show the den's.
+    nav.dm('a', '40', 'chan');
+    nav.den('a', '40', 'list');
+    await settle();
+    assert.deepEqual(nav.trail, [HOME, list('a')]);
 });
 
 // Something the page plays full screen takes the screen's size, as a phone

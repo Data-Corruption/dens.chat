@@ -17,7 +17,11 @@ class Node {
         this.nodeType = nodeType;
         this.localName = localName;
         this.childNodes = [];
-        this.parentNode = null;
+        // A failed assertion prints what it was given in depth, and a
+        // node that listed its parent would print the whole page, and
+        // Preact's state with it, once for each way there, which takes
+        // all the memory there is: a node's parent isn't listed.
+        Object.defineProperty(this, 'parentNode', { value: null, writable: true });
         this.attributes = {};
         this.listeners = {};
         // Preact sets a custom property, as --name-by, through setProperty,

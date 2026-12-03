@@ -1,8 +1,9 @@
-// Opening a den's Manage dialog from anywhere on the page: home's
-// rows, and the alerts on a den's page that point at what's in it; the
-// settings, which hold a den's sections of the member's own; and the quick
-// switcher and the list of keys. The app shows the dialogs; this keeps
-// their openers out of the modules the dialogs themselves use.
+// Opening what the app holds from anywhere on the page: a den's Manage
+// dialog, as from its menu and the alerts that point at what's in it; the
+// settings, which hold a den's sections of the member's own; the quick
+// switcher and the list of keys; and Add a den and Add device's code, as
+// from the rail. The app shows the dialogs; this keeps their openers out
+// of the modules the dialogs themselves use.
 
 const openers = new Set();
 const settingsOpeners = new Set();
@@ -53,4 +54,29 @@ export function openShortcuts() {
 export function onOpenShortcuts(fn) {
     shortcutOpeners.add(fn);
     return () => shortcutOpeners.delete(fn);
+}
+
+const addDenOpeners = new Set();
+const addDeviceOpeners = new Set();
+
+// openAddDen opens Add a den from anywhere on the page: with nothing, at
+// its start; with { den, username, name }, to sign in to a den again; with
+// { pending }, at a sign-in that waits on this device.
+export function openAddDen(start = {}) {
+    addDenOpeners.forEach((fn) => fn(start));
+}
+
+export function onOpenAddDen(fn) {
+    addDenOpeners.add(fn);
+    return () => addDenOpeners.delete(fn);
+}
+
+// openAddDevice opens Add device's code for a den, by its ID.
+export function openAddDevice(denID) {
+    addDeviceOpeners.forEach((fn) => fn(denID));
+}
+
+export function onOpenAddDevice(fn) {
+    addDeviceOpeners.add(fn);
+    return () => addDeviceOpeners.delete(fn);
 }

@@ -1,5 +1,6 @@
-// An update's notice in a den, which the member may dismiss until the next
-// update, and on Home, which shows it whatever they dismissed.
+// An update's notice in the strip, which the member may dismiss until the
+// next update, and in Settings' System and on the screen with no den, which
+// show it whatever they dismissed.
 
 import './dom.js';
 import assert from 'node:assert/strict';
@@ -46,23 +47,23 @@ const FORMS = {
     ],
 };
 
-test("a den's update notice stays dismissed until the next update, and Home's shows whatever was dismissed", async () => {
+test("the strip's update notice stays dismissed until the next update, and the one with no Dismiss shows whatever was dismissed", async () => {
     for (const [form, [update, next]] of Object.entries(FORMS)) {
         kept.clear();
         const root = document.createElement('div');
         mount(h(UpdateNotice, { status: update, dismissible: true }), root);
-        assert.ok(find(root, (n) => n.attributes?.['data-update-notice'] !== undefined), `${form}: the den shows it`);
+        assert.ok(find(root, (n) => n.attributes?.['data-update-notice'] !== undefined), `${form}: the strip shows it`);
         const dismiss = find(root, button('Dismiss'));
         dismiss.dispatch('click', { target: dismiss });
         await settle();
         assert.equal(root.textContent, '', `${form}: gone once dismissed`);
-        // Another page, or the den opened again, keeps it dismissed.
+        // Another tab, or the page opened again, keeps it dismissed.
         mount(null, root);
         mount(h(UpdateNotice, { status: update, dismissible: true }), root);
         assert.equal(root.textContent, '', `${form}: still dismissed`);
         mount(h(UpdateNotice, { status: update }), root);
-        assert.ok(root.textContent.length > 0, `${form}: Home shows it all the same`);
-        assert.equal(find(root, button('Dismiss')), null, `${form}: with nothing to dismiss there`);
+        assert.ok(root.textContent.length > 0, `${form}: Settings shows it all the same`);
+        assert.equal(!!find(root, button('Dismiss')), false, `${form}: with nothing to dismiss there`);
         mount(null, root);
         mount(h(UpdateNotice, { status: next, dismissible: true }), root);
         assert.ok(find(root, button('Dismiss')), `${form}: the next update shows again`);

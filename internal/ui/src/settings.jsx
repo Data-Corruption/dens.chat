@@ -33,6 +33,7 @@ import { cacheSizes, cacheUsage } from './core/storage.js';
 import { SectionsFrame, useSectionPage } from './pages.jsx';
 import { MenuButton } from './ui/menus.jsx';
 import { YOUR_SECTIONS, YourDen, useYourDen, yourSections } from './yourden.jsx';
+import { UpdateNotice } from './update.jsx';
 import { BUFFER_HIGH, BUFFER_LOW, bufferChoice, listen, setBufferChoice, stopListening } from './voice/relay.js';
 import { useRelay } from './voice/relay.jsx';
 import { useHoldsButton } from './core/touch.js';
@@ -63,8 +64,9 @@ export const SECTIONS = [
 // and Escape go from it to the section open before; on a wide window the
 // settings open at Chat, the first section that doesn't. With denID, as on
 // a den's page, it holds that den's sections of the member's own as a
-// group above the app's.
-export function SettingsDialog({ section, denID, onSection, onClose, instance, version, pair, navigate }) {
+// group above the app's. status is the local service's, which names an
+// update.
+export function SettingsDialog({ section, denID, onSection, onClose, instance, version, pair, navigate, status }) {
     const narrow = useNarrow();
     const { den, view } = useYourDen(denID);
     const yours = den ? yourSections(den) : [];
@@ -112,7 +114,9 @@ export function SettingsDialog({ section, denID, onSection, onClose, instance, v
     else if (at === 'notifications') panel = <><NotificationSettings /><SoundSettings /></>;
     else if (at === 'voice') panel = <VoiceSettings />;
     else if (at === 'relay') panel = <RelaySettings />;
-    else if (at === 'system') panel = <SystemSettings instance={instance} version={version} pair={pair} />;
+    // An update's notice shows here whatever the member dismissed in the
+    // notices strip, and before the section's own settings load.
+    else if (at === 'system') panel = <><UpdateNotice status={status} /><SystemSettings instance={instance} version={version} pair={pair} /></>;
     else if (full) panel = <AppearancePage guard={guard} />;
     const groups = den
         ? [[den.name, yours.filter(([, , danger]) => !danger)], ['App', SECTIONS], ['', yours.filter(([, , danger]) => danger)]]
