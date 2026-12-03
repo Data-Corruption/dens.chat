@@ -1,14 +1,15 @@
 // The hosting check: alice's instance hosts nothing until she turns hosting
-// on in the settings, with her local password, and then home offers to
-// create her den, and the setting says where Caddy and the router send it.
-// Turned off, once she confirms, her den's row says so and leads back to
-// the switch. A port another program holds fails turning it on, naming the
-// port and the flag that moves it.
+// on in the settings, with her local password, and then the screen with no
+// den offers to create hers, and the setting says where Caddy and the
+// router send it. Turned off, once she confirms, her den's list says so
+// under its name and leads back to the switch, its tile dimmed and its
+// label saying the den is offline. A port another program holds fails
+// turning it on, naming the port and the flag that moves it.
 //
 //   run.sh hosting chromium|firefox
 import net from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ALICE, HOME, SETTINGS, checks, launch, lib, openSettings, pair, waitFor } from './browsers.mjs';
+import { ALICE, HOME, SETTINGS, TILE, checks, launch, lib, openDen, openSettings, pair, tileTip, waitFor } from './browsers.mjs';
 
 const [, , which] = process.argv;
 const c = checks();
@@ -25,7 +26,22 @@ const toggle = `document.getElementById('hosting')`;
 const button = (scope, text) => `[...${scope}.querySelectorAll('button')].find((x) => x.textContent.trim() === ${JSON.stringify(text)})`;
 const text = (scope) => b.eval(`${scope}.innerText.replace(/\\s+/g, ' ')`);
 const closeSettings = () => b.eval(`${SETTINGS}.querySelector('button[aria-label=Close]').click(), true`);
-const row = `[...document.querySelectorAll('li')].find((l) => l.innerText.includes('Hosting Den'))`;
+const NO_DENS = `document.querySelector('[data-no-dens]')`;
+const ADD = `document.querySelector('[role=dialog][aria-label="Add a den"]')`;
+const NOTE = `document.querySelector('[data-hosting-note]')`;
+
+// A den's state as its tile gives it to a member: while the den isn't
+// connected the label ends in the state's words and the face is drawn at
+// half strength, and connected neither. tileIs waits for the tile to be
+// given as test wants it.
+const NOT_CONNECTED = /, (Offline|Connecting)$/;
+const away = (t) => NOT_CONNECTED.test(t.label) && t.face === '0.5';
+const whole = (t) => !NOT_CONNECTED.test(t.label) && t.face === '1';
+const tileIs = (den, test, what, ms) => waitFor(async () => {
+    const t = JSON.parse(await b.eval(`(() => { const t = ${TILE(den)}; return JSON.stringify({ label: t?.getAttribute('aria-label') || '', face: t ? getComputedStyle(t.firstElementChild).opacity : '' }); })()`));
+    if (!test(t)) throw new Error(`the tile is given as ${JSON.stringify(t)}`);
+    return t;
+}, what, ms);
 
 // submit types the password into the card's form and turns hosting on.
 async function submit(password) {
@@ -46,14 +62,15 @@ async function askToTurnOn() {
 try {
     step('pairing');
     await pair(b, ALICE);
-    await waitFor(() => b.eval(`!!${button('document', 'Add a den')}`), 'home');
-    if ((await text('document.body')).includes('Create your den')) throw new Error('home offers to create a den with hosting off');
-    await b.eval(`${button('document', 'Add a den')}.click(), true`);
-    await waitFor(() => b.eval(`!!${button('document', 'Host one on this computer')}`), "Add a den's link to hosting");
-    await b.eval(`${button('document', 'Host one on this computer')}.click(), true`);
-    await waitFor(() => b.eval(`!!${card}`), 'the hosting card');
+    await waitFor(() => b.eval(`!!${NO_DENS} && !!${button(NO_DENS, 'Add a den')}`), 'the screen with no den');
+    if (await b.eval(`!!document.querySelector('[data-host-den]')`)) throw new Error('the screen offers to create a den with hosting off');
+    if (!(await b.eval(`!!${button(NO_DENS, 'Host one on this computer')}`))) throw new Error('the screen with no den has no link to hosting');
+    await b.eval(`${button(NO_DENS, 'Add a den')}.click(), true`);
+    await waitFor(() => b.eval(`!!${ADD} && !!${button(ADD, 'Host one on this computer')}`), "Add a den's link to hosting");
+    await b.eval(`${button(ADD, 'Host one on this computer')}.click(), true`);
+    await waitFor(() => b.eval(`!!${card} && !${ADD}`), 'the hosting card, in Add a den\'s place');
     if (await b.eval(`${toggle}.checked`)) throw new Error('the switch shows on');
-    ok("with hosting off, home offers no den to create, and Add a den's link opens the switch, off");
+    ok("with hosting off, the screen with no den offers none to create, and its link to hosting and Add a den's open the switch, off");
     await shot('off');
 
     step('turning hosting on');
@@ -70,15 +87,22 @@ try {
     ok(`hosting turned on with the password, and the card says: ${(await text(card)).match(/Caddy forwards.*?calls\./)[0]}`);
     await shot('on');
     await closeSettings();
-    await waitFor(async () => (await text('document.body')).includes('Create your den'), 'home offering to create the den');
-    ok('home offers to create the den');
+    await waitFor(async () => (await b.eval(`!!document.querySelector('[data-host-den]')`)) && (await text('document.body')).includes('Create your den'), 'the screen offering to create the den');
+    ok('the screen with no den offers to create hers');
 
     step('creating the den');
     lib('api', 'alice', 'POST', '/api/den', JSON.stringify({
         name: 'Hosting Den', url: `http://127.0.0.1:${DEN_PORT}`, username: 'alice', display_name: 'Alice', password: 'den password',
     }));
-    await waitFor(() => b.eval(`!!${row} && !${row}.innerText.includes('Hosting is off') && !/Offline|Connecting/.test(${row}.innerText)`), 'the den connected on home');
-    ok('the den is on home, connected');
+    const den = await waitFor(() => JSON.parse(lib('api', 'alice', 'GET', '/api/dens')).dens.find((d) => d.name === 'Hosting Den')?.den_id, 'the den in her list');
+    await waitFor(() => b.eval(`${TILE(den)}?.dataset.state === 'connected'`), "the den's tile on the rail, connected");
+    const hosted = await tileTip(b, den);
+    if (!/^Hosting Den 127\.0\.0\.1:8485 Signed in as Alice · Owner · Hosted here$/.test(hosted)) throw new Error(`the tile's tip says: ${hosted}`);
+    const lit = await tileIs(den, whole, "the connected den's tile whole, its label saying nothing of its state");
+    await openDen(b, den);
+    await waitFor(() => b.eval(`${TILE(den)}?.getAttribute('aria-current') === 'page' && !!document.querySelector('[data-den-menu]')`), "the den's list");
+    if (await b.eval(`!!${NOTE}`)) throw new Error("the den's list has a note on hosting while it's on");
+    ok(`the den is on the rail, connected, its tile labelled "${lit.label}" and its face whole (${lit.face}), its tip saying: ${hosted}`);
 
     step('turning hosting off');
     await openSettings(b, 'System');
@@ -93,12 +117,15 @@ try {
     if (off.enabled || off.serving) throw new Error(`hosting after turning it off: ${JSON.stringify(off)}`);
     ok('hosting turned off once she confirmed');
     await closeSettings();
-    await waitFor(() => b.eval(`!!${row} && ${row}.innerText.includes('Hosting is off')`), "the den's row saying hosting is off");
-    ok(`the den's row says: ${(await b.eval(`${row}.innerText.replace(/\\s+/g, ' ')`)).match(/Hosting is off.*?back on\./)?.[0]}`);
-    await shot('home-off');
-    await b.eval(`${button(row, 'Turn hosting on')}.click(), true`);
-    await waitFor(() => b.eval(`!!${card}`), 'the hosting card, from the row');
-    ok("the row's link opens the switch");
+    await waitFor(() => b.eval(`!!${NOTE} && ${NOTE}.innerText.includes("Members can't reach it until hosting is back on.")`), "the den's list saying hosting is off");
+    const dimmed = await tileIs(den, away, "the den's tile dimmed, its label ending in Offline or Connecting");
+    const tip = await tileTip(b, den);
+    if (!tip.startsWith(`${hosted} `)) throw new Error(`with hosting off the tile's tip says: ${tip}`);
+    ok(`the den's list says under its name: ${await text(NOTE)}; and its tile is labelled "${dimmed.label}", its face dimmed (${dimmed.face}), its tip saying why under what it said: ${tip}`);
+    await shot('den-off');
+    await b.eval(`${button(NOTE, 'Turn hosting on')}.click(), true`);
+    await waitFor(() => b.eval(`!!${card}`), 'the hosting card, from the note');
+    ok("the note's link opens the switch");
 
     step('a port another program holds');
     // Her own client tries the den's port again while it's held, so the
@@ -119,8 +146,9 @@ try {
     await submit('local password');
     await waitFor(async () => hosting().serving, 'hosting on once the port is free');
     await closeSettings();
-    await waitFor(() => b.eval(`!!${row} && !/Hosting is off|Offline|Connecting/.test(${row}.innerText)`), 'the den connected again');
-    ok('once the port is free hosting turns on, and the den is connected again');
+    await waitFor(() => b.eval(`${TILE(den)}?.dataset.state === 'connected' && !${NOTE}`), 'the den connected again');
+    const again = await tileIs(den, whole, "the den's tile whole again, its label saying nothing of its state");
+    ok(`once the port is free hosting turns on, and the den is connected again, its tile labelled "${again.label}" and its face whole (${again.face})`);
 } catch (e) {
     c.fail(e);
     await shot('failed').catch(() => {});

@@ -1,22 +1,26 @@
 // A den's Manage dialog, for what staff manage: its address and Den
-// ID, which everyone sees, and the name and address its owner changes;
+// ID, which everyone sees, and the name, icon and address its owner changes;
 // members, invites, bans, the audit log, the soundboard and emoji, for
 // staff, the last two with their limits for the owner; and the owner's
 // events and limits. A member's own sections of a den are the settings'.
 // The owner's edits gather in one draft, saved from one bar.
 
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { api } from './core/api.js';
 import {
     Button, Card, CopyButton, ErrorText, Field, PLAIN, StatusText, SubmitButton, TILE, TextInput, Tip, Toggle, day, dayTime, useAction,
 } from './ui/components.jsx';
 import { MAX_RETENTION, callFields, callLimitsOf, changed, changesOf, draftOf, hasBoard, hasEmoji, hasEvents } from './dendraft.js';
 import { ManageEmoji } from './chat/emoji.jsx';
+import { upload } from './chat/files.jsx';
+import { CropDialog } from './ui/crop.jsx';
 import { onEvent } from './core/events.js';
 import { useLayer, useNarrow } from './core/nav.js';
 import { SectionsFrame, useSectionPage } from './pages.jsx';
 import { rank } from './people.jsx';
 import { deletesNow, keptFor } from './core/retention.js';
+import { tileIcon, tileLetters } from './core/tile.js';
+import { DenGlyph } from './rail.jsx';
 import { CALL_PRESETS, HEIGHTS, mbps, presetOf, uploadNeeded } from './voice/share.js';
 import { ManageSoundboard } from './voice/soundboard.jsx';
 import { AuditLog, Members } from './staff.jsx';
@@ -159,7 +163,8 @@ export function ManageDialog({ denID, section, onSection, onClose }) {
     } else if (at === 'limits') {
         panel = ready(<Limits denID={denID} view={view} draft={draft} base={base} onEdit={edit} />);
     } else {
-        panel = <General den={den} draft={owner ? draft : null} base={base} onEdit={edit} />;
+        // A den older than icons has no route to set one by.
+        panel = <General den={den} draft={owner ? draft : null} base={base} icons={owner && connected && !!view?.icons} onEdit={edit} />;
     }
     const bar = owner && (dirty || saved || leaving) && (
         <div role="status" class="flex flex-wrap items-center gap-2 border-t border-base-300 bg-base-200 px-4 py-2 max-md:pb-[max(0.5rem,env(safe-area-inset-bottom))]">
@@ -198,9 +203,80 @@ function Copyable({ text, mono }) {
     );
 }
 
+// DenIcon is the den's icon for its owner: as the rail shows it, or the
+// tile's letters with none; a picture to make it, cut square and drawn
+// anew, which the den takes or refuses; and the way to take it off. The
+// change saves at once, apart from the draft, and shows as the list
+// brings it.
+function DenIcon({ den }) {
+    const [cropping, setCropping] = useState(null);
+    const [failed, setFailed] = useState('');
+    const act = useAction();
+    const picker = useRef(null);
+    const address = tileIcon(den);
+    const icon = address !== failed ? address : '';
+    // A refusal is of the picture in the crop, and goes with it.
+    function close() {
+        act.setError('');
+        setCropping(null);
+    }
+    // Escape closes the crop alone: heard first, it never reaches
+    // Manage's own.
+    useEffect(() => {
+        if (!cropping) return undefined;
+        const escape = (e) => {
+            if (e.key !== 'Escape') return;
+            e.stopPropagation();
+            close();
+        };
+        document.addEventListener('keydown', escape, true);
+        return () => document.removeEventListener('keydown', escape, true);
+    }, [cropping]);
+
+    function pick(e) {
+        const file = e.currentTarget.files[0];
+        e.currentTarget.value = '';
+        if (file) {
+            act.setError('');
+            setCropping(file);
+        }
+    }
+
+    function set(blob) {
+        act.run(async () => {
+            const up = await upload(den.den_id, '', blob, 'icon.png').done;
+            await api.put(`/api/dens/${den.den_id}/icon`, { upload: up.id });
+            setCropping(null);
+        });
+    }
+
+    return (
+        <>
+            <fieldset class="fieldset" data-den-icon>
+                <legend class="fieldset-legend text-sm font-normal">Icon</legend>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-base-300">
+                        {icon ? (
+                            <img src={icon} alt="" class="h-full w-full object-cover" draggable={false} data-den-icon-image onError={() => setFailed(icon)} />
+                        ) : (
+                            <span dir="auto" class="whitespace-nowrap text-sm font-semibold leading-none" data-den-icon-letters>{tileLetters(den.name) || <DenGlyph />}</span>
+                        )}
+                    </span>
+                    <Button disabled={act.busy} onClick={() => picker.current?.click()}>{address ? 'Change' : 'Add an icon'}</Button>
+                    {address && <Button kind="quiet" disabled={act.busy} onClick={() => act.run(() => api.del(`/api/dens/${den.den_id}/icon`))}>Remove</Button>}
+                    <input ref={picker} type="file" accept="image/*" class="hidden" data-den-icon-file onChange={pick} />
+                </div>
+                {!cropping && <ErrorText message={act.error} />}
+            </fieldset>
+            {cropping && <CropDialog file={cropping} shape="icon" busy={act.busy} error={act.error} onCrop={set} onClose={close} />}
+        </>
+    );
+}
+
 // General shows where the den is and its ID, which members compare, and
-// lets its owner change its name and public address and test it.
-function General({ den, draft, base, onEdit }) {
+// lets its owner change its name, icon and public address and test the
+// address.
+function General({ den, draft, base, icons, onEdit }) {
     const [reached, setReached] = useState(false);
     const check = useAction();
     const moved = draft && draft.url.trim() !== base.url;
@@ -215,6 +291,7 @@ function General({ den, draft, base, onEdit }) {
         <>
             {den.state === 'offline' && !den.own && <NewAddress den={den} />}
             <Card>
+                {icons && <DenIcon den={den} />}
                 {draft ? (
                     <>
                         <Field label="Den name">

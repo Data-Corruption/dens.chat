@@ -1,5 +1,5 @@
 // Do not disturb's moon, beside the settings' cog in the member's panel
-// and in Home's header. It opens Do not disturb's ends, with Turn off
+// and at the DMs list's foot. It opens Do not disturb's ends, with Turn off
 // while it's on, when the moon is lit and its tip says until when.
 
 import { useEffect, useState } from 'preact/hooks';

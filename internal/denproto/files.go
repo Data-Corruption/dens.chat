@@ -63,6 +63,49 @@ const (
 	MaxAnimatedBannerSize = 4 << 20
 )
 
+// A den's icon: a square still image, which its owner's page draws as a
+// PNG. A tile shows it at 48 pixels at most, so 512 a side is room for a
+// dense screen and a larger preview, and 2 MiB fits any PNG of that size.
+const (
+	MinIconSide = 64
+	MaxIconSide = 512
+	MaxIconSize = 2 << 20
+)
+
+// CheckIcon checks a file as a den's icon, by its media type, its sides in
+// pixels, its size in bytes and whether it moves: a still PNG, JPEG or
+// WebP, square, within an icon's sides and size. The den checks the upload
+// its owner sets, and a client the file it fetched, before its page shows
+// it.
+func CheckIcon(mediaType string, width, height int, size int64, animated bool) error {
+	switch mediaType {
+	case "image/png", "image/jpeg", "image/webp":
+	default:
+		return errors.New("a den's icon is a still PNG, JPEG or WebP")
+	}
+	if animated {
+		return errors.New("a den's icon is a still PNG, JPEG or WebP")
+	}
+	if width != height || width < MinIconSide || width > MaxIconSide {
+		return fmt.Errorf("a den's icon is square, %d to %d pixels", MinIconSide, MaxIconSide)
+	}
+	if size < 1 || size > MaxIconSize {
+		return fmt.Errorf("a den's icon is at most %d MiB", MaxIconSize>>20)
+	}
+	return nil
+}
+
+// IconID is the ID of a den's icon's file as the den describes itself, or
+// "" where it has none, says it keeps none, or names one that isn't an ID
+// as a den writes them: a client puts it in an address.
+func IconID(d Den) string {
+	id, err := ParseID(d.Icon)
+	if !d.Icons || err != nil || FormatID(id) != d.Icon {
+		return ""
+	}
+	return d.Icon
+}
+
 // HeaderFilename carries an upload's name, percent-encoded, since headers
 // are ASCII.
 const HeaderFilename = "Dens-Filename"

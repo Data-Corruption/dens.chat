@@ -12,7 +12,8 @@ import {
 } from '../ui/components.jsx';
 import { useOver } from '../appearance/animations.js';
 import { MARKS_HOVER, MARKS_NEVER, useVerifiedMarks } from '../core/verified.js';
-import { openSettings } from '../ui/dialogs.js';
+import { openAddDen, openSettings } from '../ui/dialogs.js';
+import { StripLine } from '../ui/strip.jsx';
 import { Dialog } from '../manage.jsx';
 import { canSaveFile } from '../core/platform.js';
 import { recoveryFileName, recoveryText, sameDigits } from './private.js';
@@ -186,7 +187,7 @@ export function DMGate({ denID, gate, dm, notes = false, onCompare }) {
 }
 
 // Requests the member closed before approving them, by ID, which wait in
-// a line above Home and their den's channel to open again.
+// a line of the notices strip to open again.
 const hidden = new Set();
 const hiddenWatchers = new Set();
 
@@ -226,7 +227,7 @@ function useDensView() {
 /** Approvals opens each sign-in on a new device that waits for this
     member's approval, in any den, as a dialog over whatever is on screen,
     a sheet on a phone, one at a time, oldest first. One closed
-    before it's approved waits in a line above Home and its den's channel,
+    before it's approved waits in a line of the notices strip,
     HiddenRequests, to open again; one approved closes as its new device
     connects, or as the member closes it, which ends its digits. */
 export function Approvals() {
@@ -245,17 +246,20 @@ export function Approvals() {
     return <ApprovalDialog key={first.r.id} den={first.den} r={first.r} onRefused={() => setRefused(first.den)} />;
 }
 
-/** HiddenRequests is a line above Home and a den's channel for each
-    sign-in waiting on this member there whose dialog they closed, which
-    opens it again. */
+/** HiddenRequests is the notices strip's line for a den with sign-ins
+    waiting on this member whose dialogs they closed, which opens them
+    again. */
 export function HiddenRequests({ den }) {
     const shut = useHidden();
-    return (den.requests || []).filter((r) => shut.has(r.id)).map((r) => (
-        <Notice key={r.id} kind="info" data-request-hidden>
-            <span>A new device asks to sign in to {den.name} as you: <span class="font-medium">{r.label}</span>.</span>
-            <Actions><Button onClick={() => setHidden(r.id, false)}>Show</Button></Actions>
-        </Notice>
-    ));
+    const waiting = (den.requests || []).filter((r) => shut.has(r.id));
+    if (!waiting.length) return null;
+    return (
+        <StripLine data-strip-request={den.den_id} actions={<Button onClick={() => waiting.forEach((r) => setHidden(r.id, false))}>Show</Button>}>
+            {waiting.length === 1
+                ? <>A new device asks to sign in to {den.name} as you: <span class="font-medium">{waiting[0].label}</span>.</>
+                : `${waiting.length} new devices ask to sign in to ${den.name} as you.`}
+        </StripLine>
+    );
 }
 
 // ApprovalDialog is one new device's request to sign in as this member:
@@ -523,9 +527,29 @@ export function SignInSteps({ p, title, onRecover, onDone }) {
     );
 }
 
-// PendingSignIns shows the sign-ins on this device that the Add a den
-// dialog isn't showing, as after a reload, each at its step, under its
-// den's address.
+// signInLine is what the notices strip says of a sign-in on this device,
+// at its stage, name its den's or its address's host.
+function signInLine(p, name) {
+    if (p.stage === 'waiting') return `Signing in to ${name}: waiting for your other device.`;
+    if (p.stage === 'check' || p.stage === 'approved') return `Signing in to ${name}: compare digits with your other device.`;
+    if (p.stage === 'done') return `You're signed in to ${name}.`;
+    return `Signing in to ${name} ended.`;
+}
+
+/** WaitingSignIns are the notices strip's lines for the sign-ins on this
+    device, list, each with Show, which opens Add a den at its step. dens,
+    the dens list's, name a den this device was in before. */
+export function WaitingSignIns({ list, dens }) {
+    return (list || []).map((p) => (
+        <StripLine key={p.id} data-strip-signin={p.id} actions={<Button onClick={() => openAddDen({ pending: p })}>Show</Button>}>
+            {signInLine(p, dens.find((d) => d.den_id === p.den_id)?.name || p.url.replace(/^https?:\/\//, ''))}
+        </StripLine>
+    ));
+}
+
+// PendingSignIns shows the sign-ins on this device as cards, on the page
+// with no den, but the one the Add a den dialog shows: each at its step,
+// under its den's address.
 export function PendingSignIns({ list, onRecover }) {
     if (!list?.length) return null;
     return list.map((p) => (
@@ -622,7 +646,7 @@ export function RecoveryCodes({ den, codes, seal, sealNew, onDone }) {
 
 // KeyNeeded offers a device with no DM recovery key for a den, as after a
 // recovery code, to enter the key or reset it.
-export function KeyNeeded({ den, onSeal }) {
+function KeyNeeded({ den, onSeal }) {
     const [mode, setMode] = useState('');
     const [seal, setSeal] = useState('');
     const act = useAction();
@@ -691,8 +715,8 @@ export function ResetKey({ den, onDone, onBack }) {
 }
 
 // DMKey shows a den's DM recovery key after the local password, and resets
-// it, in the den's Manage dialog; on a device without the key, it offers
-// to enter it.
+// it, in the settings' Password and recovery for the den; on a device
+// without the key, it offers to enter it.
 export function DMKey({ den, onSeal }) {
     const [shown, setShown] = useState('');
     const [asking, setAsking] = useState('');

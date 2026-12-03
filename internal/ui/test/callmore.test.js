@@ -1,12 +1,16 @@
 // The rest of the call's controls: the arrow in the call's block,
 // the grid it opens, with the soundboard where the den has one, Away where
-// it keeps it, and the call's lock, and where a popup stands by its button.
+// it keeps it, and the call's lock, and where a popup stands by its button:
+// up from the block's, and down from a screen's box, which is at the top
+// of its column.
 
 import './dom.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { h, render as mount } from 'preact';
 import { CallMore } from '../src/voice/callmore.jsx';
+import { SoundboardButton } from '../src/voice/soundboard.jsx';
+import { CallControls } from '../src/voice/voice.jsx';
 import { popupAt } from '../src/ui/popup.js';
 
 // What a popup asks of the page: the window's size, its button's place,
@@ -100,5 +104,41 @@ test('the grid holds Away where the den keeps it, lit while the member is away',
         assert.equal(root.find(marked('data-away-button')), null, "none where the den doesn't keep it");
     } finally {
         mount(null, root);
+    }
+});
+
+// The call's box on a screen outside the frame, as the recovery codes'
+// after a join made mid-call, sits at the top of its column: a soundboard
+// that stood up from it would stand above the window.
+test("the soundboard's button is in a screen's box's row, and opens the soundboard down from it", async () => {
+    const root = document.createElement('div');
+    const placed = Node.prototype.getBoundingClientRect;
+    // A window wider than the phone layout, where the soundboard is a
+    // popup and not a sheet, with the box's button near its top.
+    window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+    Node.prototype.getBoundingClientRect = () => ({ left: 12, top: 100, bottom: 132 });
+    const key = () => root.find(marked('data-soundboard-button'));
+    try {
+        mount(h(SoundboardButton, { call, den: loud, board, sounding: null, where: 'box' }), root);
+        assert.equal(key().attributes['data-soundboard-button'], 'box');
+        assert.equal(!!root.find(marked('data-soundboard')), false, 'closed until pressed');
+        press(key());
+        await wait();
+        const popup = root.find(marked('data-soundboard'));
+        assert.equal(popup?.attributes['data-soundboard'], 'box', "a popup, where the phone layout's sheet has no such mark");
+        assert.deepEqual({ ...popup.style }, { left: '12px', top: '140px', width: '288px' }, 'placed by its top, under the button');
+        assert.equal(Object.keys(popup.style).includes('bottom'), false, 'and not by its bottom, as one that stands up is');
+        assert.match(popup.textContent, /Horn/, "with the den's sounds");
+        mount(null, root);
+
+        const during = { ...call, status: 'connected', muted: false, label: { den: 'Den', channel: 'Lounge' } };
+        mount(h(CallControls, { call: during, share: null, den: loud, board, sounding: null, labeled: true }), root);
+        assert.equal(key()?.attributes['data-soundboard-button'], 'box', "the labeled row, a box's, holds it");
+        mount(h(CallControls, { denID: 'd1', call: during, share: null, den: loud, board, sounding: null }), root);
+        assert.equal(!!key(), false, "the block's row keeps it behind the arrow");
+    } finally {
+        mount(null, root);
+        delete window.matchMedia;
+        Node.prototype.getBoundingClientRect = placed;
     }
 });

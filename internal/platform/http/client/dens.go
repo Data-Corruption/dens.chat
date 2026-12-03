@@ -53,6 +53,7 @@ func (rt *router) mountDens(r chi.Router) {
 	rt.mountDevices(r)
 	rt.mountSoundboard(r)
 	rt.mountEmoji(r)
+	rt.mountIcon(r)
 	rt.mountEvents(r)
 	// A development build's browser checks deny a page a member's keys for
 	// calls, to show it then hears nothing of them; no other form
@@ -100,7 +101,7 @@ type hosting struct {
 	Exported int64 `json:"exported,omitempty"`
 }
 
-// densView is what the home page shows. Epoch and Version order the
+// densView is what the page's frame draws from. Epoch and Version order the
 // copies it gets from the stream and from fetches, so it keeps the newest.
 // SignIns are sign-ins on this device waiting for approval, and Background
 // the picture behind the chat, where the member set one.

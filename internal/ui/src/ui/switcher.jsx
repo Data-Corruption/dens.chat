@@ -2,15 +2,15 @@
 // the page, or as a sheet on the phone layout. ↑ and ↓ move through it,
 // Enter opens what's marked, a voice channel's joining its call as a
 // click on its row does, and a click or a tap opens a row. Ctrl+K opens
-// it, and so does the magnifier atop a den's list and in Home's header,
-// since a touch screen has no Ctrl. Every name in it is a den's, shown as
-// text. Forward picks its place in the same box.
+// it, and so does the magnifier atop a den's list and the DMs list, since
+// a touch screen has no Ctrl. Every name in it is a den's, shown as text.
+// Forward picks its place in the same box.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../core/api.js';
 import { nav, useLayer, useNarrow } from '../core/nav.js';
 import { useCoarse } from '../core/touch.js';
-import { shownDen, switcherList } from '../core/switcher.js';
+import { inDMs, shownDen, switcherList } from '../core/switcher.js';
 import { openCall } from '../voice/voice.js';
 import { ErrorText, useBackdrop } from './components.jsx';
 import { openSwitcher } from './dialogs.js';
@@ -32,17 +32,19 @@ export function SwitcherButton({ class: extra = '' }) {
     );
 }
 
-// go opens what an entry names.
+// go opens what an entry names: a DM, the notes and a personal collection
+// in the DMs place, by their kind, and anything else in its den.
 function go(e) {
     if (e.kind === 'den') nav().open(`/den/${e.den}`);
     else if (e.kind === 'voice') openCall(e.den, e.id, { den: e.denName, channel: e.name });
     else if (e.kind === 'collection') {
         showCollection(e.den, e.id);
-        nav().den(e.den, COLLECTIONS, 'chan');
+        nav().dm(e.den, COLLECTIONS, 'chan');
     } else if (e.kind === 'channel_collection') {
         showCollection(e.den, e.id);
         nav().den(e.den, channelCollectionsPath(e.channelId), 'chan');
-    } else nav().den(e.den, e.id, 'chan');
+    } else if (inDMs(e)) nav().dm(e.den, e.id, 'chan');
+    else nav().den(e.den, e.id, 'chan');
 }
 
 function EntryIcon({ e }) {

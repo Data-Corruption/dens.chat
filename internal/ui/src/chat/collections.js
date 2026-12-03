@@ -1,7 +1,8 @@
-// Collections logic without DOM: routes, live state updates, permission checks
-// and Save picker filtering.
+// Collections logic without DOM: routes, live state updates, permission checks,
+// Save picker filtering, and every den's personal collections as one list.
 
 import { compareIds } from '../core/ids.js';
+import { isGone } from '../core/tile.js';
 
 export const COLLECTIONS = 'collections';
 export const MAX_COLLECTIONS = 20;
@@ -48,6 +49,30 @@ export function personalCollections(list) {
 
 export function channelCollections(list, channelID) {
     return (list || []).filter((c) => c.channel_id === channelID);
+}
+
+// personalByDen is each joined den's personal collections, { den, cols },
+// in the dens list's order: dens its rows, states what the store holds of
+// each by ID. A den whose state isn't in, or that keeps no collections,
+// gives nothing; nor does one that let this device go, by its row or by
+// its state, since the state still held of it is from before and its
+// collections no longer open here. One that is away gives what its state
+// holds.
+export function personalByDen(dens, states) {
+    const out = [];
+    for (const den of dens || []) {
+        const view = states.get(den.den_id)?.view;
+        if (isGone(den) || !view?.has_collections || isGone(view)) continue;
+        out.push({ den, cols: personalCollections(view.collections) });
+    }
+    return out;
+}
+
+// tabCount is the count a collection's tab shows: the messages the pane
+// holds of it, where it holds them, since the den counts again only as a
+// message is saved or taken out, not as one saved is deleted or expires.
+export function tabCount(col, items) {
+    return items ? items.length : col.count;
 }
 
 // writableChannelCollections returns shared collections in channelID the member

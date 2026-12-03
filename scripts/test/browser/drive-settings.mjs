@@ -21,8 +21,10 @@
 // share: its groups cards, one toggle size and regular labels, every
 // button one of the page's kinds by the layout audit; Manage holding what
 // staff manage, the owner's Events among it, bob found in its Members by
-// two letters and his row's menu opened; and her own sections of the
-// den, from the cog on its page, as its group above the app's, this
+// two letters and his row's menu opened; the den's icon, a picture
+// cropped in Manage's General, on her tile on the rail and on bob's, then
+// removed; and her own sections of the
+// den, from the cog under its list, as its group above the app's, this
 // device renamed from its row in Devices and read there. Then
 // the code a block in the generator's shape; a stranger's blocks read for
 // what the page reads alone; and a v1.13.0 code read as it was.
@@ -43,7 +45,7 @@
 import fs from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import zlib from 'node:zlib';
-import { ALICE, APPEARANCE, BOB, HOME, MANAGE, SETTINGS, checks, closeSettings, launch, lib, openAppearance, openManage, openSettings, pair, paneTab, waitFor } from './browsers.mjs';
+import { ALICE, APPEARANCE, BOB, HOME, MANAGE, SETTINGS, checks, closeSettings, launch, lib, openAppearance, openDMs, openManage, openSettings, pair, paneTab, waitFor } from './browsers.mjs';
 import { audits, helpers } from './screens.mjs';
 
 const [, , which, ...parts] = process.argv;
@@ -471,6 +473,9 @@ try {
 
     if (runs('sections')) {
         step('every section of the settings, from the list down the side');
+        // The DMs place's cog opens the app's sections alone.
+        await openDMs(b, den);
+        await waitFor(() => b.eval(`!!document.querySelector('[data-dms-list]')`), 'the DMs list');
         await openSettings(b);
         await waitFor(() => b.eval(`!!${SETTINGS}?.querySelector('nav [aria-current=page]')`), 'the settings');
         c.report((await sections('[role=dialog][aria-label="Settings"]')) === 'Appearance|Chat*|Notifications|Voice|Relay|System',
@@ -492,8 +497,8 @@ try {
             frame(name, await b.eval(FRAME));
         }
         // Do not disturb's switch, atop Notifications, holds every
-        // notification until it's turned off, and lights Home's moon
-        // behind the settings.
+        // notification until it's turned off, and lights the moon under
+        // the DMs list, behind the settings.
         await openSettings(b, 'Notifications');
         await waitFor(() => b.eval(`!!document.getElementById('notify-dnd')`), 'the Do not disturb switch');
         const atop = await b.eval(`${PANEL}.querySelector('input[type=checkbox]')?.id`);
@@ -502,12 +507,12 @@ try {
         const on = await waitFor(() => quiet().dnd && !quiet().dndUntil, 'Do not disturb on', 5000).catch(() => false);
         const said = await waitFor(() => b.eval(`(() => { const p = document.getElementById('notify-dnd').parentElement.querySelector('p')?.textContent || '';
             return p.includes('until you turn it off') && p; })()`), 'its hint', 5000).catch(() => '');
-        const lit = await b.eval(`document.querySelector('[data-quiet]')?.dataset.quiet === 'on'`);
+        const lit = await b.eval(`document.querySelector('[data-dms-list]') && document.querySelector('[data-pane=list] [data-quiet]')?.dataset.quiet === 'on'`);
         const dndWrapped = await b.eval(WRAPPED);
         await b.eval(`document.getElementById('notify-dnd').click(), true`);
         const off = await waitFor(() => !quiet().dnd, 'Do not disturb off', 5000).catch(() => false);
         c.report(atop === 'notify-dnd' && on && said && lit && dndWrapped.length === 0 && off,
-            `Do not disturb's switch is atop Notifications (${atop}), on until turned off (${on}), saying so in a line (${said}${dndWrapped.length ? `; wrapped: ${dndWrapped.join('; ')}` : ''}), Home's moon lit behind (${lit}), and off again (${off})`);
+            `Do not disturb's switch is atop Notifications (${atop}), on until turned off (${on}), saying so in a line (${said}${dndWrapped.length ? `; wrapped: ${dndWrapped.join('; ')}` : ''}), the DMs list's moon lit behind (${lit}), and off again (${off})`);
 
         // Push to talk shows its release delay in Voice, which the audit and
         // the hints' measure take too.
@@ -553,7 +558,7 @@ try {
         await openManage(b, den, 'General');
         await waitFor(() => b.eval(`!!${MANAGE}?.querySelector('input[type=url]')`), "Manage's General");
         const manage = await b.eval(`[...document.querySelectorAll('[role=dialog][aria-label^="Manage "] nav button')].map((x) => x.textContent.trim())`);
-        c.report(manage.join('|') === 'General|Members|Invites|Bans|Audit log|Soundboard|Emoji|Events|Limits',
+        c.report(manage.join('|') === 'General|Members|Roles|Invites|Bans|Audit log|Soundboard|Emoji|Events|Limits',
             `Manage lists what staff manage, the owner's Events and Limits last: ${manage.join(', ')}`);
         for (const name of manage) {
             await openManage(b, den, name);
@@ -580,14 +585,61 @@ try {
             const keys = await b.eval(`[...document.querySelectorAll('[data-menu-item]')].map((i) => i.dataset.menuItem)`);
             return keys.length > 0 && keys;
         }, "bob's row's menu").catch(() => []);
-        c.report(items.join() === 'promote,remove', `bob's row opens the menu his card has: ${items.join(', ')}`);
+        c.report(items.join() === 'roles,promote,remove', `bob's row opens the menu his card has: ${items.join(', ')}`);
         await h.snap('manage-members-menu');
         await b.key('Escape');
         await waitFor(async () => !(await b.eval(`!!document.querySelector('[data-menu-item]')`)), "the row's menu closing");
         await b.key('Escape');
         await waitFor(async () => !(await b.eval(`!!${MANAGE}`)), 'Manage closing');
 
-        step("her own sections of the den, from the cog on its page");
+        step("the den's icon, a picture cropped in Manage's General, on her tile and on bob's, then removed");
+        const bobs = await launch(which, which === 'chromium' ? 9575 : 9576, { size: [1400, 900] });
+        try {
+            await pair(bobs, BOB);
+            // A tile's face: its picture's size and the color it shrinks
+            // to, or its letters.
+            const face = (on) => on.eval(`(() => { const t = document.querySelector('[data-rail-den="${den}"]'); const i = t?.querySelector('[data-rail-icon]');
+                if (!t) return 'null';
+                if (!i) return JSON.stringify({ letters: t.querySelector('[data-rail-letters]')?.textContent.trim() || '' });
+                if (!i.complete || !i.naturalWidth) return 'null';
+                const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d'); x.drawImage(i, 0, 0, 1, 1);
+                return JSON.stringify({ side: [i.naturalWidth, i.naturalHeight], color: [...x.getImageData(0, 0, 1, 1).data].slice(0, 3) }); })()`).then(JSON.parse);
+            const faces = (test, what) => waitFor(async () => {
+                const both = [await face(b), await face(bobs)];
+                return both.every((f) => f && test(f)) && both;
+            }, what, 20000).catch(async () => [await face(b), await face(bobs)]);
+            const lettered = (f) => typeof f.letters === 'string';
+            const before = await faces(lettered, "the den's letters on both tiles");
+            await openManage(b, den, 'General');
+            const ICON = `${MANAGE}?.querySelector('[data-den-icon]')`;
+            const offers = () => b.eval(`[...${ICON}.querySelectorAll('button')].map((x) => x.textContent.trim()).join('|')`);
+            await waitFor(() => b.eval(`!!${ICON}?.querySelector('[data-den-icon-letters]')`), "the icon's control, with the den's letters");
+            const offered = await offers();
+            // Wider than tall, so only a crop makes it the square a den takes.
+            const color = [200, 30, 30];
+            await b.attach('input[data-den-icon-file]', [png(`${HOME}/den-icon.png`, 300, 200, color)]);
+            const CROP = `document.querySelector(${q(`[role=dialog][aria-label="The den's icon"]`)})`;
+            const SAVE = `[...${CROP}?.querySelectorAll('button') || []].find((x) => x.textContent.trim() === 'Save')`;
+            await waitFor(() => b.eval(`${SAVE}?.disabled === false`), 'the crop, its picture drawn');
+            await h.snap('manage-icon-crop');
+            await b.eval(`${SAVE}.click(), true`);
+            const set = await waitFor(() => b.eval(`!${CROP} && !!${ICON}.querySelector('[data-den-icon-image]')?.naturalWidth`), 'the icon in Manage', 20000).then(() => true, () => false);
+            const kept = await offers();
+            const pictured = (f) => f.side?.[0] === f.side?.[1] && f.side?.[0] >= 64 && f.side[0] <= 512 && f.color.every((v, i) => Math.abs(v - color[i]) <= 6);
+            const after = await faces(pictured, 'the icon on both tiles');
+            await h.snap('manage-icon');
+            c.report(before.every((f) => f && lettered(f)) && offered === 'Add an icon' && set && kept === 'Change|Remove' && after.every((f) => f && pictured(f)),
+                `the den's letters stood on her tile and bob's (${q(before)}) and Manage offered ${offered}; a picture 300 by 200, cropped and saved (${set}), is the icon in Manage, which then offers ${kept}, and on both tiles, square and its color: ${q(after)}`);
+            await b.eval(`[...${ICON}.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Remove').click(), true`);
+            const gone = await faces(lettered, 'the letters again on both tiles');
+            c.report(q(gone) === q(before) && (await offers()) === 'Add an icon', `Remove takes it off Manage and both tiles, their letters back: ${q(gone)}`);
+            await b.key('Escape');
+            await waitFor(async () => !(await b.eval(`!!${MANAGE}`)), 'Manage closing');
+        } finally {
+            await Promise.race([bobs.close(), sleep(5000)]);
+        }
+
+        step("her own sections of the den, from the cog under its list");
         await b.go(`http://localhost:${ALICE.port}/den/${den}/${general}`);
         await waitFor(() => b.eval(`!!document.querySelector('button[aria-label="Settings"]')`), "the den's cog");
         await b.eval(`document.querySelector('button[aria-label="Settings"]').click(), true`);

@@ -99,6 +99,11 @@ type denState struct {
 	// den supports collections at all.
 	collections    map[string]denproto.Collection
 	hasCollections bool
+	// icons says the den keeps an icon its owner sets, and icon is the ID
+	// of the icon's file as the den names it, its shape checked and nothing
+	// else: the connection checks the file before the page hears of it.
+	icons bool
+	icon  string
 }
 
 // View is a joined den as the page sees it.
@@ -182,6 +187,9 @@ type View struct {
 	// supports collections at all.
 	Collections    []denproto.Collection `json:"collections"`
 	HasCollections bool                  `json:"has_collections"`
+	// Icons says the den keeps an icon its owner sets, which Manage offers
+	// only then. The icon itself is Status's.
+	Icons bool `json:"icons"`
 }
 
 // PageCall is a call as the page sees it: the den's, its length given as
@@ -255,7 +263,7 @@ func (s *denState) view(status Status, me denproto.Member) View {
 		Disappearing: s.disappearing, Spoilers: s.spoilers, MoveMembers: s.moveMembers, Away: s.away, ReadAll: s.readAll, NameStyles: s.nameStyles, Events: sortedEvents(s.events),
 		EventLimits: s.eventLimits, AuditLog: s.auditLog, MembersSeen: s.membersSeen, Forward: s.forward, ForwardLinks: s.forwardLinks,
 		DeviceNames: s.deviceNames, Statuses: s.statuses, Roles: sortedRoles(s.roles), HasRoles: s.hasRoles,
-		Collections: sortedCollections(s.collections), HasCollections: s.hasCollections}
+		Collections: sortedCollections(s.collections), HasCollections: s.hasCollections, Icons: s.icons}
 	for id := range s.online {
 		v.Online = append(v.Online, id)
 	}
@@ -472,10 +480,25 @@ func cleanGroup(g denproto.Group) (denproto.Group, bool) {
 	return g, true
 }
 
+// cleanRead checks a read state. The time of its last message is the
+// den's word, which orders the member's DMs and nothing else: none goes
+// with no message, and a den older than v1.18.0 sends none.
 func cleanRead(r denproto.ReadState) (denproto.ReadState, bool) {
 	ok := validID(r.ChannelID) && (r.LastMessage == "" || validID(r.LastMessage)) &&
-		(r.ReadPosition == "" || validID(r.ReadPosition)) && r.MentionCount >= 0
+		(r.ReadPosition == "" || validID(r.ReadPosition)) && r.MentionCount >= 0 && r.LastMessageAt >= 0
+	if r.LastMessage == "" {
+		r.LastMessageAt = 0
+	}
 	return r, ok
+}
+
+// setLast moves a read state's last message, and its time with it: at is
+// when the message was sent, or 0 where the den didn't say.
+func setLast(r *denproto.ReadState, id string, at int64) {
+	r.LastMessage, r.LastMessageAt = id, max(at, 0)
+	if id == "" {
+		r.LastMessageAt = 0
+	}
 }
 
 // cleanLimits checks a den's upload limits, its limits for calls, its
@@ -645,6 +668,7 @@ func (s *denState) load(denID []byte, r denproto.Ready, prev map[string]denproto
 	next.relay, next.auditLog, next.membersSeen, next.forward, next.forwardLinks = r.Den.Relay, r.Den.AuditLog, r.Den.MembersSeen, r.Den.Forward, r.Den.ForwardLinks
 	next.deviceNames, next.statuses = r.Den.DeviceNames, r.Den.Status
 	next.hasRoles, next.hasCollections = r.Den.Roles, r.Den.Collections
+	next.icons, next.icon = r.Den.Icons, denproto.IconID(r.Den)
 	roles, ok := cleanRoles(r.Roles)
 	if !ok {
 		return errMalformed
@@ -815,7 +839,8 @@ type keptState struct {
 func (s *denState) kept() (keptState, []denproto.Member) {
 	k := keptState{Den: denproto.Den{Limits: s.limits, CallLimits: s.callLimits, Retention: s.retention, SoundLimits: s.soundLimits,
 		EmojiLimits: s.emojiLimits, EventLimits: s.eventLimits, SealedCalls: s.sealedCalls, Disappearing: s.disappearing, Spoilers: s.spoilers,
-		MoveMembers: s.moveMembers, Away: s.away, ReadAll: s.readAll, NameStyles: s.nameStyles, Roles: s.hasRoles, Collections: s.hasCollections},
+		MoveMembers: s.moveMembers, Away: s.away, ReadAll: s.readAll, NameStyles: s.nameStyles, Roles: s.hasRoles, Collections: s.hasCollections,
+		Icons: s.icons, Icon: s.icon},
 		Groups: slices.Collect(maps.Values(s.groups)), Channels: slices.Collect(maps.Values(s.channels)),
 		Reads: slices.Collect(maps.Values(s.reads)), Keys: slices.Collect(maps.Values(s.keys)), SealCheck: s.sealCheck,
 		Sounds: slices.Collect(maps.Values(s.sounds)), Emoji: slices.Collect(maps.Values(s.emoji)),
@@ -850,6 +875,7 @@ func restore(denID []byte, k keptState, members []denproto.Member) (*denState, e
 	s.soundLimits, s.sealedCalls, s.disappearing = k.Den.SoundLimits, k.Den.SealedCalls, k.Den.Disappearing
 	s.spoilers, s.moveMembers, s.away, s.nameStyles = k.Den.Spoilers, k.Den.MoveMembers, k.Den.Away, k.Den.NameStyles
 	s.readAll, s.hasRoles, s.hasCollections = k.Den.ReadAll, k.Den.Roles, k.Den.Collections
+	s.icons, s.icon = k.Den.Icons, denproto.IconID(k.Den)
 	roles, ok := cleanRoles(k.Roles)
 	if !ok {
 		return nil, errMalformed
@@ -1238,7 +1264,7 @@ func (s *denState) applyEvent(denID []byte, e denproto.Event, me denproto.Member
 				return e, false, errMalformed
 			}
 		}
-		if d.LastMessage != nil && *d.LastMessage != "" && !validID(*d.LastMessage) {
+		if d.LastMessage != nil && *d.LastMessage != "" && !validID(*d.LastMessage) || d.LastMessageAt < 0 {
 			return e, false, errMalformed
 		}
 		s.gone = append(s.gone, d.Files...)
@@ -1252,7 +1278,7 @@ func (s *denState) applyEvent(denID []byte, e denproto.Event, me denproto.Member
 			// Guard against an out-of-order delete regressing a newer message.
 			if ok && *d.LastMessage != r.LastMessage &&
 				(compareIDs(d.ID, r.LastMessage) >= 0 || compareIDs(*d.LastMessage, r.LastMessage) > 0) {
-				r.LastMessage = *d.LastMessage
+				setLast(&r, *d.LastMessage, d.LastMessageAt)
 				s.reads[d.ChannelID] = r
 				s.touched[d.ChannelID] = true
 			}
@@ -1317,7 +1343,8 @@ func (s *denState) applyEvent(denID []byte, e denproto.Event, me denproto.Member
 		// was among them holds none now, and nothing in it is unread.
 		for id, r := range s.reads {
 			if r.LastMessage != "" && compareIDs(r.LastMessage, x.Through) <= 0 {
-				r.LastMessage, r.MentionCount = "", 0
+				setLast(&r, "", 0)
+				r.MentionCount = 0
 				s.reads[id] = r
 				s.touched[id] = true
 			}
@@ -1541,8 +1568,10 @@ func (s *denState) applyEvent(denID []byte, e denproto.Event, me denproto.Member
 		if !ok {
 			return e, false, errMalformed
 		}
+		// The event says where the member read to; the last message, and
+		// its time, stay as they were.
 		if old, ok := s.reads[r.ChannelID]; ok {
-			r.LastMessage = old.LastMessage
+			r.LastMessage, r.LastMessageAt = old.LastMessage, old.LastMessageAt
 			s.reads[r.ChannelID] = r
 			s.touched[r.ChannelID] = true
 		}
@@ -1571,9 +1600,12 @@ func (s *denState) talliedIn(channel string, dm bool) (bool, error) {
 }
 
 // marks are a den's channels and DMs with messages unread, and the
-// mentions waiting in them.
+// mentions waiting in them; the DMs among each; and the members in the
+// den's calls.
 type marks struct {
-	unread, mentions int
+	unread, mentions     int
+	dmUnread, dmMentions int
+	inCalls              int
 }
 
 // marks counts what the member hasn't read, as the page's list marks it:
@@ -1585,12 +1617,35 @@ func (s *denState) marks() marks {
 		if c := s.channels[id]; !hasMessages(c) || r.Closed || c.Kind == denproto.KindNotes {
 			continue
 		}
+		dm := s.channels[id].Kind == denproto.KindDM
 		if compareIDs(r.LastMessage, r.ReadPosition) > 0 {
 			m.unread++
+			if dm {
+				m.dmUnread++
+			}
 		}
 		m.mentions += r.MentionCount
+		if dm {
+			m.dmMentions += r.MentionCount
+		}
+	}
+	for _, c := range s.calls {
+		m.inCalls += len(c.Members)
 	}
 	return m
+}
+
+// untimed lists, of the given read states, the DMs and notes whose last
+// message's time the den didn't say, as one older than v1.18.0 doesn't: the
+// connection fills those from the messages this device kept.
+func (s *denState) untimed(reads []denproto.ReadState) []string {
+	var out []string
+	for _, r := range reads {
+		if c := s.channels[r.ChannelID]; r.LastMessage != "" && r.LastMessageAt == 0 && (c.Kind == denproto.KindDM || c.Kind == denproto.KindNotes) {
+			out = append(out, r.ChannelID)
+		}
+	}
+	return out
 }
 
 // liveKey returns a DM's live key, if it has one.
@@ -1614,7 +1669,7 @@ func (s *denState) noteMessage(m denproto.Message, me denproto.Member) {
 		return
 	}
 	if compareIDs(m.ID, r.LastMessage) > 0 {
-		r.LastMessage = m.ID
+		setLast(&r, m.ID, m.CreatedAt)
 	}
 	dm := isSealed(s.channels[m.ChannelID])
 	if dm {

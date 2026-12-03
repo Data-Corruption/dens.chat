@@ -4,7 +4,8 @@
 // behind; the local service checks it on the way to the den all the same.
 // An animated GIF or WebP is framed by its first frame, and goes as it is,
 // with the part framed, for the local service to make each frame again,
-// which a canvas can't.
+// which a canvas can't. A den's icon is a still, so what's picked for one
+// is drawn as any still is, its first frame where it moves.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Actions, Button, ErrorText, Slider } from './components.jsx';
@@ -12,7 +13,7 @@ import { Dialog } from '../manage.jsx';
 
 // The frame each kind of picture is cut to, as it shows here and as it's
 // saved, whether it's square, and an animated one at most, with the most it
-// may take.
+// may take; one that's still goes as a still PNG whatever was picked.
 export const SHAPES = {
     avatar: { frame: [256, 256], out: [512, 512], round: true, square: true, title: 'Your picture', moving: '256 × 256 pixels and 2 MB' },
     banner: { frame: [384, 128], out: [1200, 400], round: false, title: 'Your banner', moving: '600 × 200 pixels and 4 MB' },
@@ -21,6 +22,8 @@ export const SHAPES = {
     // A badge's picture, square at an emoji's size, which an animated
     // one is made at too.
     badge: { frame: [256, 256], out: [128, 128], round: false, square: true, title: "The badge's picture", moving: '128 × 128 pixels and 512 KB' },
+    // A den's icon, within the 64 to 512 pixels a side a den takes.
+    icon: { frame: [256, 256], out: [256, 256], round: false, square: true, still: true, title: "The den's icon" },
 };
 const MAX_ZOOM = 5;
 
@@ -193,7 +196,7 @@ export function CropDialog({ file, shape, busy, error, onCrop, onClose }) {
     }
 
     function save() {
-        if (animated) {
+        if (animated && !spec.still) {
             onCrop(file, wholeRect(sourceRect(offset, fw, fh, scale), bitmap.width, bitmap.height, !!spec.square));
             return;
         }
@@ -206,8 +209,9 @@ export function CropDialog({ file, shape, busy, error, onCrop, onClose }) {
         const r = sourceRect(offset, fw, fh, scale);
         ctx.drawImage(bitmap, r.x, r.y, r.w, r.h, 0, 0, ow, oh);
         // WebP keeps transparency and stays small; a browser that can't
-        // write it gives PNG.
-        out.toBlob((blob) => blob && onCrop(blob), 'image/webp', 0.9);
+        // write it gives PNG. A still goes as PNG, which a den's icon is
+        // sent as.
+        out.toBlob((blob) => blob && onCrop(blob), spec.still ? 'image/png' : 'image/webp', 0.9);
     }
 
     return (
@@ -235,8 +239,11 @@ export function CropDialog({ file, shape, busy, error, onCrop, onClose }) {
                             disabled={!bitmap} onInput={(e) => zoomTo(Number(e.currentTarget.value))} />
                     </label>
                     <p class="cursor-default select-none text-xs text-base-content/60">Drag the picture to choose what shows.</p>
-                    {animated && (
+                    {animated && !spec.still && (
                         <p class="text-xs text-base-content/60">It moves, and stays moving, as a GIF of at most {spec.moving}.</p>
+                    )}
+                    {animated && spec.still && (
+                        <p class="text-xs text-base-content/60" data-crop-still>It moves, and the icon won't: its first frame is kept.</p>
                     )}
                 </div>
             )}

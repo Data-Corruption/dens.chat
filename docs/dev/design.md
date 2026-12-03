@@ -5,7 +5,7 @@ Sep 25, 2026 · @Matthew Pombo
 The design Dens builds toward, and how it works now. This part is the overview: goals, the privacy model, the processes and their listeners, pairing, networking, the deployment forms and the platform layer, and versions. Each other part is read on its own:
 
 - [Keys and sign-in](design/auth.md): the vault and its key, backups and moving a den, the den's sign-in, devices and their approval.
-- [The page](design/page.md): its parts, words and look, and custom themes; [the phone layout](design/phone.md) has its own part.
+- [The page](design/page.md): its frame, the rail of dens and the DMs place, its parts, words and look, and custom themes; [the phone layout](design/phone.md) has its own part.
 - [Members](design/members.md): roles, handing the den on, leaving and bans, structure, profiles, names and their styles, events and badges.
 - [Messages](design/messages.md): text and replies, emoji, reactions, polls, @everyone, compact links and links to messages.
 - [Sync](design/sync.md): retention, disappearing messages, presence, the message list, the client's cache and what changed while away.

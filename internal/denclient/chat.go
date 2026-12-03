@@ -21,7 +21,6 @@ func (m *Manager) View(denID string) (View, error) {
 	}
 	status := c.status()
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	state := c.den
 	if state == nil {
 		state = newState()
@@ -29,6 +28,9 @@ func (m *Manager) View(denID string) (View, error) {
 	v := state.view(status, c.profile.Member)
 	v.Identities = c.pageIdentitiesLocked()
 	v.HasNotes = c.den != nil && c.den.notes
+	untimed := state.untimed(v.ReadStates)
+	c.mu.Unlock()
+	c.timeReads(v.ReadStates, untimed)
 	return v, nil
 }
 

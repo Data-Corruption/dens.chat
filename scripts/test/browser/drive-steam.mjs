@@ -76,8 +76,9 @@ const TRAILER_MANIFEST = {
 const link = (id, slug = '') => `https://store.steampowered.com/app/${id}/${slug}`;
 const YT_ID = 'dQw4w9WgXcQ';
 
-// Wide enough for Largest (1280 px) inside the channel pane.
-const b = await launch(which, which === 'chromium' ? 9581 : 9582, { size: [1900, 1000], hover: true, preload: PRELOAD });
+// Wide enough for Largest (1280 px) inside the channel pane, between the
+// list pane with its rail, 312, and the members, 240.
+const b = await launch(which, which === 'chromium' ? 9581 : 9582, { size: [1960, 1000], hover: true, preload: PRELOAD });
 const shot = (name) => b.shot(`${HOME}/shot-steam-${which}-${name}.png`).catch((e) => console.log('shot', e.message));
 const MESSAGE = (label) => `[...document.querySelectorAll('[data-scroller] [data-id]')].filter((r) => r.textContent.includes(${q(label)})).at(-1)`;
 const CARD = (label, app) => `${MESSAGE(label)}?.querySelector('[data-steam="${app}"]')`;

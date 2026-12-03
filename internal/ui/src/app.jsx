@@ -1,34 +1,39 @@
 // The app: pairing, the first local password, unlocking the Flatpak,
-// link previews in a browser new to Dens, and the pages
-// (home and a den's), chosen from what /api/status says about this
-// browser, with the app's settings, a den's Manage dialog, the quick
-// switcher and the list of keys over them.
-// A den's page reaches home and the settings from its channel
-// list; home has a cog of its own for the settings. Which page shows, and
-// which of a den's panes, is the page's history's.
+// link previews in a browser new to Dens, and then Dens itself, chosen
+// from what /api/status says about this browser: the frame, with its rail
+// of dens, or with no den joined the screen that adds one. Over them it
+// holds what anything on the page opens: Add a den, Add device's code,
+// hosting's setup, the settings, a den's Manage dialog, the quick switcher
+// and the list of keys; and the codes a join gives, a screen of their own.
+// Which den shows, and which of its panes, is the page's history's.
 
-import { useCallback, useEffect, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { watchTab } from './core/tabmark.js';
 import { api } from './core/api.js';
 import { startBackground } from './appearance/background.js';
 import { onConnection, onUnpaired } from './core/events.js';
-import { Card, DocsTip, ErrorText, Field, Lead, Notice, PasswordFields, SubmitButton, TextInput, checkPasswords, useAction } from './ui/components.jsx';
-import { onOpenManage, onOpenShortcuts, onOpenSwitcher } from './ui/dialogs.js';
+import { Card, DocsTip, ErrorText, Field, Lead, Notice, PasswordFields, SubmitButton, TextInput, Waiting, checkPasswords, useAction } from './ui/components.jsx';
+import { onOpenAddDen, onOpenAddDevice, onOpenManage, onOpenShortcuts, onOpenSwitcher } from './ui/dialogs.js';
 import { listenForPageKeys, onPageKey } from './core/keys.js';
 import { ShortcutsDialog } from './ui/shortcuts.jsx';
 import { Switcher } from './ui/switcher.jsx';
-import { Home } from './home.jsx';
+import { AddDen, AddDevice, HostDen, NoDens } from './addden.jsx';
 import { asksLinkPreviews, setLinkPreviews } from './chat/links.js';
 import { ALL_PREVIEWS, LinkPreviews, previewsKept } from './chat/linkpreviews.jsx';
 import { ManageDialog } from './manageden.jsx';
-import { Approvals } from './private/private.jsx';
+import { Approvals, PendingSignIns, RecoveryCodes } from './private/private.jsx';
 import { RelayBar } from './voice/relay.jsx';
 import { SettingsDialog, onOpenSettings } from './settings.jsx';
-import { Chat } from './chat/chat.jsx';
+import { Frame } from './frame.jsx';
+import { UpdateNotice } from './update.jsx';
+import { dens, useDensList } from './chat/denstore.js';
+import { placeOf } from './chat/dmsplace.js';
 import { openAt } from './chat/messages.jsx';
 import { EVENTS } from './chat/denevents.js';
 import { showEvent } from './chat/denevents.jsx';
-import { chatRoute, nav, paneOf, pathOf, useNarrow, useTrail } from './core/nav.js';
+import { setupNeeded } from './core/hosting.js';
+import { keptPlace, startAt } from './core/lastplace.js';
+import { chatRoute, nav, pathOf, useNarrow, useTrail } from './core/nav.js';
 import { startNotifications } from './core/notify.js';
 import { DockedPlayer, SharePlayer } from './voice/player.jsx';
 import { CallBox, CallButton } from './voice/voice.jsx';
@@ -47,34 +52,181 @@ function readFragment(loc = window.location) {
     return { token: params.get('token') || '', message: id('message'), event: id('event'), open };
 }
 
+// readStart reads what the page opens with: its fragment, and the last
+// place the browser kept, which is for a page opened at / with nowhere
+// else to go.
+export function readStart(loc = window.location) {
+    const fragment = readFragment(loc);
+    return { ...fragment, place: loc.pathname === '/' && !fragment.open ? keptPlace() : '' };
+}
+
 // openThere opens a fragment's message: in the channel it names, or the
-// channel the address names, which it opens; or its event, in the den's
-// events.
-function openThere({ message, event, open }) {
+// channel the address names, which it opens, by go; or its event, in the
+// den's events.
+function openThere({ message, event, open }, go) {
     const to = open || window.location.pathname;
-    if (open) nav().open(open);
+    if (open) go(open);
     const at = chatRoute(to);
     if (event && at?.channelID === EVENTS) showEvent(at.denID, event);
     else if (message && at?.channelID && /^[0-9]+$/.test(at.channelID)) openAt(at.denID, at.channelID, message);
 }
 
-// takeSettingsPath opens the settings over the home page for /settings,
-// where they were a page of their own: a section of '' is the settings
-// open at their first, or on the phone layout their list, and null is
-// closed.
+// takeSettingsPath opens the settings over the root for /settings, where
+// they were a page of their own: a section of '' is the settings open at
+// their first, or on the phone layout their list, and null is closed.
 function takeSettingsPath() {
     if (window.location.pathname !== '/settings') return null;
     history.replaceState(null, '', '/');
     return { section: '', denID: '' };
 }
 
+// Screen is a page of one column in the middle of the window: the first
+// run's screens, unlocking, and Dens with no den. Once Dens is open it
+// holds Relay's bar and the call above them, in one block, as a list's
+// foot does in the frame, and on the phone layout the shares the member
+// watches, docked under it.
+function Screen({ open, children }) {
+    const narrow = useNarrow();
+    return (
+        <main class="min-h-0 flex-1 overflow-y-auto">
+            <div class="mx-auto flex min-h-full max-w-2xl flex-col gap-4 p-6">
+                {open && (
+                    <div class="flex flex-col divide-y divide-base-300 rounded-box bg-base-200 empty:hidden" data-home-call>
+                        <RelayBar look="box" />
+                        <CallBox />
+                    </div>
+                )}
+                {open && narrow && <div class="overflow-hidden rounded-box empty:hidden"><DockedPlayer /></div>}
+                {children}
+            </div>
+        </main>
+    );
+}
+
+// Opened is Dens once it's open: the frame, as soon as the dens list holds
+// a den, and with none the screen that adds one, whatever the address.
+// Over either it holds Add a den, Add device's code and hosting's setup,
+// and in their place the codes a join gives, a screen only Done closes,
+// since the den gives them once: a dialog would lose them to a tap
+// outside it, Escape or Back. The store behind the list starts here, since
+// its stream needs a paired browser. start holds the last place the
+// browser kept, for the first list to use, once.
+export function Opened({ status, trail, navigate, start }) {
+    const list = useDensList();
+    // adding is what Add a den starts from while it's open, and the
+    // sign-in it follows once one waits for approval; device the den whose
+    // Add device's code is open; setup says hosting's setup is.
+    const [adding, setAdding] = useState(null);
+    const [device, setDevice] = useState('');
+    const [setup, setSetup] = useState(false);
+    const [codes, setCodes] = useState(null);
+    // landing is the den a join or a sign-in ended in, which the page
+    // opens once the list holds it.
+    const [landing, setLanding] = useState('');
+    useEffect(() => onOpenAddDen((from) => setAdding(from)), []);
+    useEffect(() => onOpenAddDevice(setDevice), []);
+
+    // Before the first frame is painted, so the DMs place doesn't show on
+    // the way to a den; and only while the member has gone nowhere.
+    useLayoutEffect(() => {
+        if (!list || start.current === null) return;
+        const to = startAt(start.current, list.dens);
+        start.current = null;
+        if (to && !nav().went && pathOf(nav().trail) === '/') nav().send(to);
+    }, [!!list]);
+
+    const joined = list?.dens || [];
+    useEffect(() => {
+        if (!landing || !joined.some((d) => d.den_id === landing)) return;
+        setLanding('');
+        nav().open(`/den/${landing}`);
+    }, [landing, list]);
+    const adds = joined.find((d) => d.den_id === device);
+    useEffect(() => {
+        if (device && list && !adds) setDevice('');
+    }, [device, list]);
+
+    const onJoined = (result) => {
+        setAdding(null);
+        setSetup(false);
+        setCodes({ den: result.den, codes: result.recovery_codes, seal: result.seal, sealNew: result.seal_new });
+        dens().refresh();
+    };
+    const hosting = list?.hosting;
+    const offerHosting = !!hosting?.can_host && !hosting.enabled;
+    let page;
+    if (codes) {
+        page = (
+            <Screen open>
+                <Lead>
+                    <section class="card bg-base-200">
+                        <div class="card-body">
+                            <RecoveryCodes den={codes.den} codes={codes.codes} seal={codes.seal} sealNew={codes.sealNew} onDone={() => {
+                                // What was asked for behind the codes
+                                // doesn't open as they go.
+                                setAdding(null);
+                                setDevice('');
+                                setSetup(false);
+                                setCodes(null);
+                                setLanding(codes.den.den_id);
+                            }} />
+                        </div>
+                    </section>
+                </Lead>
+            </Screen>
+        );
+    } else if (!list) {
+        page = (
+            <Screen open>
+                <UpdateNotice status={status} />
+                <Waiting label="Waiting for Dens on this device…" />
+            </Screen>
+        );
+    } else if (!joined.length) {
+        // The sign-ins waiting here show as cards, but the one Add a den
+        // shows; one given up for a recovery code goes on in Add a den.
+        page = (
+            <Screen open>
+                <UpdateNotice status={status} />
+                <PendingSignIns list={(list.sign_ins || []).filter((p) => p.id !== adding?.pending?.id)}
+                    onRecover={(p) => setAdding({ den: p.url, username: p.username, recover: true })} />
+                {setupNeeded(hosting) && <HostDen hosting={hosting} onJoined={onJoined} />}
+                <NoDens offerHosting={offerHosting} onAdd={() => setAdding({})} />
+            </Screen>
+        );
+    } else {
+        page = (
+            <div class="min-h-0 flex-1">
+                <Frame list={list} trail={trail} navigate={navigate} status={status} onSetUp={() => setSetup(true)} />
+            </div>
+        );
+    }
+    const over = !!list && !codes;
+    return (
+        <>
+            {page}
+            {over && adding && (
+                <AddDen start={adding} signIns={list.sign_ins || []} dens={joined} offerHosting={offerHosting} onJoined={onJoined}
+                    onSignedIn={(denID) => {
+                        setAdding(null);
+                        setLanding(denID || '');
+                    }}
+                    onClose={() => setAdding(null)} onPending={(pending) => setAdding((a) => ({ ...a, pending }))} />
+            )}
+            {over && adds && <AddDevice key={adds.den_id} den={adds} onClose={() => setDevice('')} />}
+            {over && setup && joined.length > 0 && setupNeeded(hosting) && <HostDen hosting={hosting} onJoined={onJoined} onClose={() => setSetup(false)} />}
+        </>
+    );
+}
+
 export function App({ instance, version, pair, pairLink }) {
     const [state, setState] = useState({ phase: 'loading' });
+    // Read before the history starts, which useTrail does, and before
+    // /settings gives way to the root, which isn't opening there.
+    const [first] = useState(readStart);
+    const startPlace = useRef(first.place);
     const [settings, setSettings] = useState(takeSettingsPath);
-    // Read before the history starts, which useTrail does.
-    const [first] = useState(readFragment);
     const trail = useTrail();
-    const narrow = useNarrow();
     const [live, setLive] = useState(true);
     const [manage, setManage] = useState(null);
     const [switching, setSwitching] = useState(false);
@@ -89,6 +241,17 @@ export function App({ instance, version, pair, pairLink }) {
     const closeSettings = useCallback(() => setSettings(null), []);
     const closeSwitcher = useCallback(() => setSwitching(false), []);
     const closeShortcuts = useCallback(() => setShortcuts(false), []);
+    // stored says the dens' store is up, which navigate asks once it is.
+    const stored = useRef(false);
+
+    // navigate goes to the screen an address names, as a link to it does.
+    // A DM's address goes straight into the DMs place where its den's
+    // state is in to say it's one, so the history needs no correction.
+    const navigate = (to) => {
+        const at = chatRoute(to);
+        if (at && stored.current && placeOf(dens().den(at.denID).view, at.channelID) === 'dms') nav().dm(at.denID, at.channelID, 'chan');
+        else nav().open(to);
+    };
 
     async function load() {
         try {
@@ -102,7 +265,7 @@ export function App({ instance, version, pair, pairLink }) {
 
     useEffect(() => {
         const { token } = first;
-        openThere(first);
+        openThere(first, navigate);
         (async () => {
             if (token) {
                 try {
@@ -121,7 +284,7 @@ export function App({ instance, version, pair, pairLink }) {
         const onHash = async () => {
             const fragment = readFragment();
             const next = fragment.token;
-            if (fragment.open || fragment.message || fragment.event) openThere(fragment);
+            if (fragment.open || fragment.message || fragment.event) openThere(fragment, navigate);
             if (!next) return;
             // A token works once: the reload mustn't find it again.
             history.replaceState(history.state, '', window.location.pathname);
@@ -140,9 +303,6 @@ export function App({ instance, version, pair, pairLink }) {
         };
     }, []);
 
-    // navigate goes to the screen an address names, as a link to it does.
-    const navigate = (to) => nav().open(to);
-
     const ready = state.phase === 'ready';
     const locked = ready && state.status.locked;
     // open is Dens set up and unlocked, which everything but this page's
@@ -153,6 +313,7 @@ export function App({ instance, version, pair, pairLink }) {
     // a den's too, as a notification's link may open one.
     const asking = open && !asked && asksLinkPreviews();
     const chat = open && !asking ? chatRoute(pathOf(trail)) : null;
+    stored.current = open && !asking;
     // The event stream needs a paired browser, so it starts only then, and
     // with it the chat's background and the notifications this page shows,
     // whose click opens their message.
@@ -228,10 +389,8 @@ export function App({ instance, version, pair, pairLink }) {
         page = <Lead><SetPassword canRemember={'remember' in state.status} onDone={load} /></Lead>;
     } else if (locked) {
         page = <Lead><Unlock remembered={!!state.status.remember?.on} onDone={load} /></Lead>;
-    } else if (asking) {
-        page = <Lead><Paired browser={!!(pair || pairLink)} onDone={() => setAsked(true)} /></Lead>;
     } else {
-        page = <Home status={state.status} navigate={navigate} />;
+        page = <Lead><Paired browser={!!(pair || pairLink)} onDone={() => setAsked(true)} /></Lead>;
     }
 
     return (
@@ -239,37 +398,19 @@ export function App({ instance, version, pair, pairLink }) {
             {open && !live && (
                 <Notice kind="warning" class="shrink-0 rounded-none">Lost touch with the Dens service on this device; reconnecting…</Notice>
             )}
-            {chat ? (
-                <div class="min-h-0 flex-1">
-                    <Chat key={chat.denID} denID={chat.denID} channelID={chat.channelID} pane={paneOf(trail)} navigate={navigate} service={state.status} />
-                </div>
-            ) : (
-                <main class="min-h-0 flex-1 overflow-y-auto">
-                    <div class="mx-auto flex min-h-full max-w-2xl flex-col gap-4 p-6">
-                        {/* Relay's bar and the call are one block, as under a
-                            den's channel list. */}
-                        {open && (
-                            <div class="flex flex-col divide-y divide-base-300 rounded-box bg-base-200 empty:hidden" data-home-call>
-                                <RelayBar look="box" />
-                                <CallBox />
-                            </div>
-                        )}
-                        {/* The phone layout docks the shares the member
-                            watches under the call's box. */}
-                        {open && narrow && <div class="overflow-hidden rounded-box empty:hidden"><DockedPlayer /></div>}
-                        {page}
-                    </div>
-                </main>
-            )}
+            {open && !asking
+                ? <Opened status={state.status} trail={trail} navigate={navigate} start={startPlace} />
+                : <Screen open={open}>{page}</Screen>}
             {/* The shares this member watches play over every page, and
                 the call's button floats over them on a touch screen. */}
             {open && <SharePlayer />}
             {open && <CallButton />}
-            {/* A den's page opens them with its den's own sections. */}
+            {/* Opened for a den, or over a den's page, they hold that
+                den's sections of the member's own. */}
             {open && settings !== null && (
                 <SettingsDialog section={settings.section} denID={settings.denID || chat?.denID || ''} navigate={navigate}
                     onSection={(section) => setSettings((v) => ({ ...v, section }))} onClose={closeSettings} instance={instance} version={version}
-                    pair={pair} />
+                    pair={pair} status={state.status} />
             )}
             {open && switching && <Switcher onClose={closeSwitcher} />}
             {open && shortcuts && <ShortcutsDialog onClose={closeShortcuts} />}

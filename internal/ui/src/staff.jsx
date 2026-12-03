@@ -216,6 +216,7 @@ const FIELDS = {
     ends_at: ['Ends', (v, locale) => dayTime(Number(v), locale)],
     banner: ['Banner'],
     badge: ['Badge'],
+    icon: ['Icon'],
     url: ['Public address'],
     file_size: ['Max file size', (v) => formatSize(Number(v))],
     member_storage: ['Storage per member', (v) => formatSize(Number(v))],

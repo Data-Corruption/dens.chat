@@ -35,23 +35,28 @@
 #   desktop BROWSER             a desktop that binds the keys, toggle deafen among them
 #   answers BROWSER             answers reach the den without addresses
 #   hostile BROWSER             a channel of hostile messages
-#   hosting BROWSER             hosting turned on and off in the settings
-#   move BROWSER                moving the den to another computer from the settings,
-#                               and removing it from this one once its server is gone
-#   fixes BROWSER               the small fixes: dialogs, a key's capture, the two tabs,
+#   hosting BROWSER             hosting turned on and off in the settings, the den made from the screen
+#                               with no den, and its tile's tip and its list's note with hosting off
+#   move BROWSER                moving the den to another computer from the settings, its tile's tip
+#                               and its list's note saying so, and removing it from this one once its
+#                               server is gone
+#   fixes BROWSER               the small fixes: dialogs, a key's capture, the den's tile and the DMs
+#                               slot on the rail, a DM's row, its menu by a right click and its ✕,
 #                               the New divider, the message box, folding groups, a late-sound video,
 #                               and a thin video's full screen button; and the crown and the
 #                               shield at one height, a long name scrolling under the pointer, and
-#                               right clicks on a message, a link and a member; and the message
+#                               right clicks on a message, a link, a member and a den's tile, the tile's
+#                               menu by the menu key in Chromium, and its tip beside the rail; and the message
 #                               bar as its box, the box growing with wrapped lines to half its pane, a
-#                               reaction's chip square on a square theme, and file names on hover
+#                               reaction's chip square on a square theme, and file names on hover; and
+#                               the rail and its list at 360 and 320 pixels
 #   switcher BROWSER            Ctrl+K pressed as keys, the switcher listing the unread and opening a
 #                               channel in another den by a few letters and back; Alt+↓ and Alt+↑ past
 #                               a voice channel; Esc marking a channel scrolled up in read, at its newest;
 #                               Mark all as read; a member's channel menu copying its link; and a
 #                               channel's link completed from #, opened by alice, and #unknown to bob
 #                               for a staff-only channel; and a voice channel's Enter opening its call's
-#                               pane, from a channel, which Back returns to, and from Home
+#                               pane, from a channel, which Back returns to, and from the DMs place
 #   messages BROWSER            each message's ⋯ menu by keyboard, and by touch through a long
 #                               press, its delete dialog, and links to messages, in a den and
 #                               from another; a link underlined only on hover and focus; a covered
@@ -84,8 +89,8 @@
 #                               a file of the member's own, quieted and off, and a DM's sound, once
 #                               with the browser's popup, alone with DMs off, none muted or on screen
 #   soundboard BROWSER          sounds staff add from Manage, opened from the den's name's menu, each
-#                               prepared by the page, played in a call from the call's block, Home's box
-#                               and the phone's bar, received by the other page, one at a time, its
+#                               prepared by the page, played in a call from the call's block, in the den's
+#                               list and in the DMs list, and the phone's bar, received by the other page, one at a time, its
 #                               player's ring lit, the rest heard by who joins partway, 0 muting it
 #   pictures BROWSER            an animated GIF and an animated WebP cropped into each member's
 #                               picture and banner, shown still or playing, row by row, as each page's
@@ -136,9 +141,9 @@
 #                               comparing codes from a DM's lock; and a DM's time from its header;
 #                               and Compact picked by a tap, a channel's messages a line each, a long press
 #                               on one, and a spoiler covered until a tap shows it; and the notes
-#                               opened from the top of the Direct messages list, a note sent with nothing
+#                               opened from the top of the DMs list, a note sent with nothing
 #                               marked unread, and the own profile card's Notes; and the events
-#                               opened from the top of the Den tab, Interested marked and taken back by taps,
+#                               opened from the top of the den's list, Interested marked and taken back by taps,
 #                               and the owner's events, their form as a sheet and Cancel's dialog;
 #                               and an event's card under its link, Interested by taps, and a badge's tip
 #                               shown by a tap on a profile card, within the screen; and a profile
@@ -166,13 +171,13 @@
 #                               channel, whose call his page joins, sealed and still muted, and Move to in
 #                               his menu taking him back; and carol, a moderator, offered Move to on bob, a
 #                               moderator, without Mute for everyone or Disconnect, dragging him
-#   notes BROWSER               bob's notes opened from the top of his Direct messages tab, the den
+#   notes BROWSER               bob's notes opened from the top of the DMs list, the den
 #                               making them then; a note with a photo written on his phone, the composer
 #                               offering no one else's editing, poll or Spoiler; his laptop opening them from
 #                               his own profile card's Notes, reading both and writing back, nothing marked
 #                               unread; and the den's database holding neither in the clear, alice's Dens
 #                               nothing of them
-#   events BROWSER              the Events row atop each Den tab, + Event for alice alone; an event she
+#   events BROWSER              the Events row atop each den's list, + Event for alice alone; an event she
 #                               makes through the form reaching bob's page, his Interested counted on hers;
 #                               one in a staff-only channel never reaching him; members let make events in
 #                               Limits, bob making one somewhere else and canceling it; the event starting in seconds,
@@ -188,7 +193,8 @@
 #                               Interested colored until marked, then plain with a tick
 #   settings BROWSER [PART...]  every section of the settings and of Manage opened from the list down
 #                               the side, with the layout audit, every hint in them reading in a line, and
-#                               bob found in Manage's Members by two letters, his row's menu opened; and
+#                               bob found in Manage's Members by two letters, his row's menu opened; the
+#                               den's icon cropped in Manage, on its tile on both pages, and removed; and
 #                               Appearance's sizes, a photo and a YouTube player each shown at the size
 #                               chosen, a large photo drawn itself over its preview; and a theme of the member's
 #                               own made in the editor, saved, edited, its code copied and pasted into bob's
@@ -228,7 +234,7 @@
 #                               no address in the den's database or his installs' logs; and the
 #                               laptop's page, as a phone's, holding the call's button for his call, under the
 #                               name of the device holding it, which rings him on alice's page while it's held;
-#                               and his Home holding his bar and his call in one box
+#                               and his DMs list holding his bar and his call in one box
 #   signin BROWSER              bob's laptop signing in from its page, saying at once that it waits for
 #                               his other device; his first device, at a phone's width, showing the request on
 #                               each pane, by the name the laptop was given; the digits typed both ways, and the laptop signed in
@@ -247,7 +253,8 @@
 #   link BROWSER                alice and bob in two dens, hers and one carol's install hosts: each
 #                               install connected to both, each den holding them both, and bob, in
 #                               BROWSER, writing to alice in their DM at each, which her install reads,
-#                               and reading her answer there
+#                               and reading her answer there, his DMs list holding both DMs, each under
+#                               its den's name
 # BROWSER is chromium or firefox.
 
 set -euo pipefail

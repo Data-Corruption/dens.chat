@@ -5,7 +5,7 @@
 // sends, by voice activity or push to talk; staff mute and disconnect; a
 // call that rides out its member's service restarting and its UDP path
 // breaking; deafen; and the page around the call: the composer, the
-// member's panel, the themes, and the home page. The call is
+// member's panel, the themes, and the DMs place. The call is
 // sealed end to end: each page seals its microphone and opens every
 // member's track, so each hears the other only by opening their frames;
 // the call's lock opens the members' codes; a third member joining and
@@ -24,7 +24,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import fs from 'node:fs';
-import { HOME, backFromPane, checks, launch, lib, openAppearance, paired, tileMenu, token, waitFor } from './browsers.mjs';
+import { HOME, backFromPane, checks, launch, lib, openAppearance, openDMs, paired, tileMenu, token, waitFor } from './browsers.mjs';
 
 const PRELOAD = `() => {
     const Orig = window.RTCPeerConnection;
@@ -840,18 +840,23 @@ try {
     await B.b.eval(`(document.querySelector('button[aria-label="Edit your profile"]').parentElement.querySelector('[aria-label="Settings"]').click(), true)`);
     const cog = await waitFor(() => B.b.eval(`${SETTINGS}?.querySelector('nav button[aria-current=page]')?.textContent.trim() || false`), `${B.browser} settings from the panel`, 3000).catch(() => false);
     await closeSettings(B, 'close');
-    // The den's header: home at the left of its name, and no status while
-    // it's connected; no header above the page.
+    // The rail is the list pane's first child, the DMs slot at its top and
+    // this den's tile ringed; the den's header holds its menu and no status
+    // while it's connected; no header above the page.
     const head = JSON.parse(await B.b.eval(`(() => {
         const aside = document.querySelector('aside');
-        const home = aside.querySelector('a[aria-label=Home]');
-        return JSON.stringify({ home: !!home && home.getAttribute('href') === '/', homeFirst: home?.nextElementSibling?.textContent.trim(), dot: !!aside.querySelector('.badge-xs.badge-warning, .badge-xs.badge-success'), header: !!document.querySelector('header.navbar') });
+        const rail = aside.firstElementChild;
+        const tile = rail.querySelector(${JSON.stringify(`[data-rail-den="${den}"]`)});
+        const body = aside.querySelector('[data-pane-body]');
+        return JSON.stringify({ rail: rail.matches('nav[aria-label="Dens"][data-rail]'), dms: rail.querySelector('button')?.matches('[data-rail-dms]') || false,
+            here: tile?.getAttribute('aria-current'), state: tile?.dataset.state, menu: !!body?.querySelector('[data-den-menu]'),
+            dot: !!body?.querySelector('.badge-xs.badge-warning, .badge-xs.badge-success'), header: !!document.querySelector('header.navbar') });
     })()`));
     report(outOfCall.panel === outOfCall.bar && inCall.panel === inCall.bar && inCall.avatar === outOfCall.avatar && outOfCall.avatar >= 32
         && row.labels === "More|Share your screen|Mute|Deafen|Leave the call" && row.even && row.lines === 1 && row.height <= 48 && row.above === 0
         && row.status === lounge && row.said && !row.line && row.shade && row.standsOut >= 15
         && speaker.state === 'connected' && speaker.green && speaker.label === `${loungeName}, connected` && edit === true && cog === 'Chat'
-        && head.home && !head.dot && !head.header,
+        && head.rail && head.dms && head.here === 'page' && head.menu && !head.dot && !head.header,
         `${B.browser} panel and message box stand level: out of a call ${JSON.stringify(outOfCall)}, in one ${JSON.stringify(inCall)}; the call's row ${JSON.stringify(row)}, the channel's speaker ${JSON.stringify(speaker)}; the picture edits ${edit}, the cog opens ${cog}; the header ${JSON.stringify(head)}`);
 
     // Every theme, with its colors, in Appearance's list: System,
@@ -1107,24 +1112,35 @@ try {
     })()`));
     report(shared.videos >= 1 && shared.volumes.length === 1 && shared.volumes[0] === 0.5 && shared.kept === '0.5',
         `${B.browser} video volume shared: ${JSON.stringify(shared)}`);
+    // The page's own address opens the place its member last went to, the
+    // den here; the DMs place is a click on the rail from it.
     await B.b.go(`http://127.0.0.1:${B.port}/`);
-    await waitFor(() => B.b.eval(`!!document.querySelector('a[aria-label="Settings"]')`), `${B.browser} home`);
-    // Home's cog sits in Your dens' header, beside Add a den.
-    const home = JSON.parse(await B.b.eval(`(() => {
-        const cog = document.querySelector('a[aria-label="Settings"]');
-        const head = cog.parentElement;
-        return JSON.stringify({ fixed: getComputedStyle(cog).position, header: !!document.querySelector('header.navbar'), title: document.title, label: cog.textContent.trim(),
-            beside: [...head.children].map((e) => e.textContent.trim() || e.getAttribute('aria-label')).join('|') });
+    await waitFor(() => B.b.eval(`!!document.querySelector('[data-rail]')`), `${B.browser} the page at its own address`);
+    const landed = await waitFor(() => B.b.eval(`!!document.querySelector('[data-den-menu]') && location.pathname`), `${B.browser} the den it left`, 5000).catch(() => '');
+    await openDMs(B.b, den);
+    const DMS_COG = `document.querySelector('[data-pane=list] a[aria-label="Settings"]')`;
+    await waitFor(() => B.b.eval(`!!${DMS_COG}`), `${B.browser} the DMs place`);
+    // The DMs list's cog sits in its foot beside Do not disturb, the
+    // switcher's button in its header, and Add a den at the rail's end.
+    const dms = JSON.parse(await B.b.eval(`(() => {
+        const cog = ${DMS_COG};
+        const named = (e) => e.getAttribute('aria-label') || e.querySelector('[aria-label]')?.getAttribute('aria-label') || e.textContent.trim();
+        const list = document.querySelector('[data-pane=list] [data-pane-body]');
+        const rail = [...document.querySelectorAll('[data-rail] button')];
+        return JSON.stringify({ path: location.pathname, fixed: getComputedStyle(cog).position, header: !!document.querySelector('header.navbar'), title: document.title, label: cog.textContent.trim(),
+            head: [...list.querySelector('h2').parentElement.children].map(named).join('|'), foot: [...cog.parentElement.children].map(named).join('|'),
+            slot: rail[0]?.matches('[data-rail-dms][aria-current=page]') && rail[0].getAttribute('aria-label'), add: rail.at(-1)?.matches('[data-rail-add]') && rail.at(-1).getAttribute('aria-label') });
     })()`));
-    await B.b.eval(`(document.querySelector('a[aria-label="Settings"]').click(), true)`);
-    const homeSettings = await waitFor(() => B.b.eval(`!!${SETTINGS}`), `${B.browser} settings from home`, 3000).catch(() => false);
-    // The version and instance moved from home's foot to the settings' About.
+    await B.b.eval(`(${DMS_COG}.click(), true)`);
+    const dmsSettings = await waitFor(() => B.b.eval(`!!${SETTINGS}`), `${B.browser} settings from the DMs place`, 3000).catch(() => false);
+    // The version and instance are in the settings' About.
     await B.b.eval(`([...${SETTINGS}.querySelectorAll('nav button')].find((t) => t.textContent.trim() === 'System').click(), true)`);
     const about = await waitFor(() => B.b.eval(`[...${SETTINGS}.querySelectorAll('section')].find((x) => x.querySelector('h2')?.textContent === 'About')?.innerText || ''`), `${B.browser} About`, 5000).catch(() => '');
     await closeSettings(B, 'close');
-    report(home.fixed !== 'fixed' && home.beside === 'Your dens|Add a den|Find a channel, DM, collection or den||Settings' && !home.header && home.title === 'Dens (m2b)' && home.label === ''
-        && about.includes('instance m2b') && homeSettings === true,
-        `${B.browser} home: ${JSON.stringify(home)}, settings ${homeSettings}, about ${JSON.stringify(about)}`);
+    report(landed === `/den/${den}` && dms.path === '/' && dms.fixed !== 'fixed' && dms.head === 'Direct messages|Find a channel, DM, collection or den' && dms.foot === 'Do not disturb|Settings'
+        && /^Direct messages(, \d+ unread)?$/.test(dms.slot || '') && dms.add === 'Add a den' && !dms.header && dms.title === 'Dens (m2b)' && dms.label === ''
+        && about.includes('instance m2b') && dmsSettings === true,
+        `${B.browser} at its own address opens ${landed}; the DMs place: ${JSON.stringify(dms)}, settings ${dmsSettings}, about ${JSON.stringify(about)}`);
 } catch (e) {
     c.fail(e);
     for (const s of sides) if (s.b) console.log(`  ${s.browser}:`, await s.b.eval(STATS).catch((x) => x.message));

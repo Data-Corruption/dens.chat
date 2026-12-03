@@ -25,6 +25,10 @@ test("an event's times show as dates and times, and a member gone from the view 
     assert.equal(auditText(line, () => 'someone').text, "someone lifted someone's ban");
 });
 
+test("the den's icon, a change the den keeps no values of, reads as changed", () => {
+    assert.equal(changeText({ field: 'icon' }, 'den.updated', 'en-US'), 'Icon changed');
+});
+
 test("a line that lacks what its sentence names reads as its kind, and a call's without a channel in words", () => {
     const nameOf = (id) => `@${cases.members[id]}`;
     const text = (line) => auditText({ id: '1', at: 1, by: '3', member_id: '2', ...line }, nameOf);

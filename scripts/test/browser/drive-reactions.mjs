@@ -164,20 +164,29 @@ try {
             await sleep(150);
         }
     };
+    // arrowTo arrows down the open menu to an item, whatever the menu
+    // holds above it, and says whether the focus got there.
+    const arrowTo = async (item) => {
+        const n = await A.b.eval(`${row(msg)}.querySelectorAll('[role=menuitem]').length`);
+        for (let i = 0; i < n && (await focusedOn()) !== item; i++) await keys('ArrowDown');
+        return (await focusedOn()) === item;
+    };
     await A.b.eval(`${dots}.focus(), true`);
-    await keys('Enter', 'ArrowDown');
-    const second = await focusedOn();
+    await keys('Enter');
+    const reached = await arrowTo('Add reaction');
     await keys('Enter');
     const searching = await waitFor(() => A.b.eval(`document.activeElement === ${PICKER}?.querySelector('input[type=search]')`), 'the search').catch(() => false);
     await keys('Escape');
     const back = await waitFor(async () => !(await A.b.eval(`!!${PICKER}`)) && (await focusedOn()) === 'Message actions', 'the focus back on the ⋯').catch(() => false);
-    await keys('Enter', 'ArrowDown', 'Enter');
+    await keys('Enter');
+    await arrowTo('Add reaction');
+    await keys('Enter');
     await waitFor(() => A.b.eval(`document.activeElement === ${PICKER}?.querySelector('input[type=search]')`), 'the search again');
     await A.b.type('red heart');
     await keys('Enter');
     v = await shows(A, msg, `u:👍=1* ${P}=1* u:🎉=1 u:❤️=1*`, '❤️ by keyboard');
-    report(second === 'Add reaction' && searching && back && said(v) === `u:👍=1* ${P}=1* u:🎉=1 u:❤️=1*`,
-        `the menu's second item is ${second}, which opens the picker in its search (${searching}); Escape gives the focus back to the ⋯ (${back}); and Enter picks the first found: ${said(v)}`);
+    report(reached && searching && back && said(v) === `u:👍=1* ${P}=1* u:🎉=1 u:❤️=1*`,
+        `the menu's arrows reach Add reaction (${reached}), which opens the picker in its search (${searching}); Escape gives the focus back to the ⋯ (${back}); and Enter picks the first found: ${said(v)}`);
     await clickOn(A, `${row(msg)}.querySelector('[data-reaction="u:❤️"]')`);
     await shows(A, msg, `u:👍=1* ${P}=1* u:🎉=1`, '❤️ taken back');
 

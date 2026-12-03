@@ -29,16 +29,16 @@
 # its page's session; a link opens outside the page, and Back leaves it.
 #
 # At 390 CSS pixels, by Android's own taps and swipes, the member
-# gets around the phone layout's panes, from Home to a channel, the list and
-# the members, and Back walks up them to Home, closing the settings on the
-# way, and out of the app. By touch, a long press opens a message's
-# actions in a sheet, which a swipe down closes, and Back too; the keyboard
-# comes up, shown beside the emulator's own, leaving the composer and the
-# newest message in sight, and three lines go by the send button; and a tip
-# opens on a tap and closes on the next. With the owner's name in a font and
-# a color, the settings and Manage open as lists of pages, which Back walks
-# out of, and the phone's settings hold no keyboard shortcuts or screen
-# share; the viewer, on a message's two photos, moves to the second by a
+# gets around the phone layout's panes, from the rail to a channel, the list
+# and the members, and Back walks up them to the DMs list, closing the
+# settings on the way, and out of the app. By touch, a long press opens a
+# message's actions in a sheet, which a swipe down closes, and Back too; the
+# keyboard comes up, shown beside the emulator's own, leaving the composer
+# and the newest message in sight, and three lines go by the send button;
+# and a tip opens on a tap and closes on the next. With the owner's name in
+# a font and a color, the settings and Manage open as lists of pages, which
+# Back walks out of, and the phone's settings hold no keyboard shortcuts or
+# screen share; the viewer, on a message's two photos, moves to the second by a
 # swipe, zooms by a double tap, and Back closes it; and a dialog, a sheet,
 # closes by a swipe down. The owner reacts to the member's message,
 # which the phone's page shows as a chip, and the member reacts to the
@@ -75,12 +75,12 @@
 # refuses a newer release whose checksums another workflow signed, before
 # downloading its APK, then, at the member's Check now in the page's
 # settings, checks the release signed as it should be; the app joins
-# a den, which shows the update's notice too, until the member dismisses it
-# there, while Home keeps it; and the tap on its notification hands
-# the APK to Android's installer, which updates the app to it. Android 12's
-# emulator, whose WebView is older than the page needs, runs Dens and says
-# to update the WebView, and the release's app updates itself there too,
-# checking again as Dens starts again.
+# a den, over which the notices strip shows the update until the member
+# dismisses it there, while the settings keep it; and the tap on its
+# notification hands the APK to Android's installer, which updates the app
+# to it. Android 12's emulator, whose WebView is older than the page needs,
+# runs Dens and says to update the WebView, and the release's app updates
+# itself there too, checking again as Dens starts again.
 #
 # It runs in two persistent containers: dens-browsers, which
 # scripts/test/browser/setup.sh makes and the den runs in, and
@@ -575,21 +575,31 @@ waitfor 30 "the page after a force-stop" check paired
 [[ $(shell_log | grep -c 'page: pairing the page') == 1 ]] || fail "the page paired again after a force-stop"
 ok "Dens killed started again, and the app force-stopped kept its page's session"
 
+page_origin=$(phone drive eval 'location.origin')
 phone drive eval 'location.href = "https://example.com/", true' >/dev/null
 waitfor 10 "the link to go out" sh -c "scripts/test/android/phone.sh $serial log -s Dens:* | grep -q 'a https link went out'"
-[[ $(phone drive eval 'location.pathname') == '"/"' ]] || fail "the page left for the link"
+[[ $(phone drive eval 'location.origin') == "$page_origin" ]] || fail "the page left for the link"
 # The browser takes a while to come up the first time, and would come up
 # over the page again: each move waits for the last.
 behind() { ! front; }
 waitfor 20 "the link's app in front" behind
 adb shell am start -n "$APP/chat.dens.shell.PageActivity" >/dev/null 2>&1
 waitfor 10 "the page in front again" front
+# A page opened afresh starts in the place its member last went to: a
+# den's list, a level above its first address, or the DMs list, which is
+# that address. Back goes down to it, and from it leaves.
+at_first() { [[ $(phone drive eval 'location.pathname') == '"/"' ]]; }
+if ! at_first; then
+  adb shell input keyevent KEYCODE_BACK
+  waitfor 5 "Back to reach the page's first address" at_first
+  front || fail "Back left the page above its first address"
+fi
 adb shell input keyevent KEYCODE_BACK
 waitfor 5 "Back to leave the page at its first address" behind
 ok "a link opened outside the page, and Back left it"
 
 # The phone layout, in a page opened afresh, whose history begins at
-# Home. Desk sends a message of two photos, for the viewer's swipe.
+# the DMs list. Desk sends a message of two photos, for the viewer's swipe.
 echo ">> Getting around, at 390 pixels"
 random=$(den channel random)
 den api PATCH "/api/dens/$den_id/channels/$general" '{"description":"Anything goes here: say hi, and **be kind**.\nA second line, which shows once the description is opened."}' >/dev/null
@@ -601,7 +611,7 @@ waitfor 30 "the page" check paired
 printf '{"den":"%s","general":"%s","random":"%s","dm":"%s"}\n' "$den_id" "$general" "$random" "$dm" |
   incus exec "$CONTAINER" -- sh -c 'cat > /root/walk-ctx.json'
 walk around || fail "getting around the phone layout"
-ok "from Home, by Android's own taps and swipes, the member got to a channel, the list and the members and back, and Back closed the settings, went up to Home, and left the app"
+ok "from the rail, by Android's own taps and swipes, the member got to a channel, the list and the members and back, and Back closed the settings, went up to the DMs list, and left the app"
 # The emulator has a keyboard of its own, which keeps Android's from
 # showing unless told to.
 adb shell settings put secure show_ime_with_hard_keyboard 1
@@ -806,7 +816,7 @@ update_from_fixtures() {
       sleep 1
     done
     adb shell input keyevent KEYCODE_ENTER
-    tap 30 'Settings' || fail "Home shows no Settings"
+    tap 30 'Settings' || fail "the page with no den shows no Settings"
     tap 10 'System' || fail "the settings list no System"
     for _ in 1 2 3 4 5 6; do
       shows_text 'Check now' && break
@@ -825,19 +835,17 @@ update_from_fixtures() {
     fi
     ok "Check now, in the page's settings, downloaded and checked v99.0.2-e2e at once, and the page says it's ready to install"
 
-    # A member with one den may never open Home, so the den shows the
-    # notice too, until they dismiss it there; Home shows it still.
     # Back goes from System to the settings' list, then closes them, whose
-    # title is the only text "Settings" (Home's cog has it as its name).
+    # title is the only text "Settings" (the cog has it as its name).
     for _ in 1 2 3 4; do
       adb exec-out uiautomator dump /dev/tty 2>/dev/null | grep -q 'text="Settings"' || break
       adb shell input keyevent KEYCODE_BACK
       sleep 1
     done
-    shows_text 'Add a den' || fail "the settings didn't close to Home"
+    shows_text 'Add a den' || fail "the settings didn't close to the page with no den"
     loop_den up
     adb reverse "tcp:$LOOP_DEN_PORT" "tcp:$LOOP_DEN_PORT" >/dev/null
-    tap 20 'Add a den' || fail "Home offers no Add a den"
+    tap 20 'Add a den' || fail "the page with no den offers no Add a den"
     # The den's address comes first, then the invite.
     type_field 2 "$(loop_den invite)" || fail "Add a den has no field for the invite"
     adb shell input keyevent KEYCODE_ENTER
@@ -866,27 +874,18 @@ update_from_fixtures() {
     adb shell input tap 540 400
     sleep 1
     tap 10 'Done' || fail "the recovery codes have no Done"
-    tap 30 'Open' || fail "Home lists no den to open"
+    # Done opens the den joined, at its list, with the update in the
+    # notices strip above it, where alone it has Dismiss; dismissed, it
+    # stays in the settings' System, under the cog at the list's foot.
     in_den() { shows_text 'Dens v99\.0\.2-e2e is ready to install\.' && shows_text 'Dismiss'; }
-    # Home's own notice can land between finding Open and the tap, which
-    # moves Open from under it: while Home still shows, it's tapped again.
-    for _ in 1 2 3; do
-      sleep 3
-      in_den && break
-      if shows_text 'Your dens'; then tap 5 'Open' || :; fi
-    done
-    waitfor 30 "the update's notice in the den" in_den
-    tap 10 'Dismiss' || fail "the den's notice has no Dismiss"
+    waitfor 30 "the update's notice in the strip, over the den" in_den
+    tap 10 'Dismiss' || fail "the strip's notice has no Dismiss"
     sleep 2
-    ! shows_text 'Dens v99\.0\.2-e2e is ready to install\.' || fail "the den's notice stayed once dismissed"
-    for _ in 1 2 3 4; do
-      shows_text 'Add a den' && break
-      adb shell input keyevent KEYCODE_BACK
-      sleep 1
-    done
-    shows_text 'Add a den' || fail "Back never reached Home"
-    shows_text 'Dens v99\.0\.2-e2e is ready to install\.' || fail "Home doesn't show the update's notice once it was dismissed in the den"
-    ok "the app joined a den, which showed the update's notice until it was dismissed there, and Home shows it still"
+    ! shows_text 'Dens v99\.0\.2-e2e is ready to install\.' || fail "the strip's notice stayed once dismissed"
+    tap 10 'Settings' || fail "the den's list shows no Settings"
+    tap 10 'System' || fail "the den's settings list no System"
+    waitfor 10 "the update's notice in the settings' System, once dismissed in the strip" shows_text 'Dens v99\.0\.2-e2e is ready to install\.'
+    ok "the app joined a den, over which the strip showed the update's notice until it was dismissed there, and the settings' System shows it still"
     loop_den down
     adb reverse --remove "tcp:$LOOP_DEN_PORT" >/dev/null 2>&1 || :
   else

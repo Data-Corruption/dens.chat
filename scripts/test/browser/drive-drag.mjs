@@ -90,8 +90,8 @@ async function toItem(b, key) {
 const DIALOG = (title) => `document.querySelector('[role=dialog][aria-label=${JSON.stringify(title)}]')`;
 
 // makeFromMenus has alice make channels and groups from each menu with the
-// mouse: a right click on the list's empty space, the den's name, the Den
-// tab's +, and a group's ⋯, whose channel lands in it; one from the den's
+// mouse: a right click on the list's empty space, the den's name, the
+// list's +, and a group's ⋯, whose channel lands in it; one from the den's
 // name by the keyboard alone; then move one down and back up from its
 // menu, and take them all away.
 async function makeFromMenus(b) {
@@ -145,7 +145,7 @@ async function makeFromMenus(b) {
     const v = state();
     const ch = (n) => v.channels.find((x) => x.name === n);
     c.report(['space', 'name', 'plus', 'keys'].every((w) => ch(`${w}-${tag}`) && !ch(`${w}-${tag}`).group_id),
-        `${b.name}: a channel from the list's right click, the den's name, the Den tab's + and the den's name by the keyboard`);
+        `${b.name}: a channel from the list's right click, the den's name, the list's + and the den's name by the keyboard`);
     c.report(['Space', 'Name', 'Plus'].every((w) => v.groups.some((g) => g.name === `${w} ${tag}`)), `${b.name}: a group from each of the first three`);
     c.report(ch(`talk-${tag}`)?.group_id === talk, `${b.name}: a channel from Talk's menu, by its right click, lands in Talk`);
     await b.shot(`${HOME}/shot-drag-${b.name}-made.png`);

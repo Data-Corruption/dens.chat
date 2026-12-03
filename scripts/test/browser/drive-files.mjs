@@ -1,4 +1,4 @@
-// The files check: Bob, in Chromium, manages his files from home: the list,
+// The files check: Bob, in Chromium, manages his files in the settings: the list,
 // a swap, a delete and Open, and drops an upload from the composer. Alice,
 // in Firefox, moves through a message's images in the viewer. Then
 // spoilers: bob sends a photo as one in #general, which alice's page shows

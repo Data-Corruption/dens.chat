@@ -362,6 +362,65 @@ func TestNewestCoversMessagesAndFiles(t *testing.T) {
 	}
 }
 
+// NewestTimes gives when the newest message kept in each channel asked
+// about was sent: by its ID, not by when it was kept, without one past its
+// time to disappear or one the den deleted, and with nothing for a channel
+// that holds none or a den the cache doesn't know.
+func TestNewestTimes(t *testing.T) {
+	f := newFixture(t)
+	now := time.UnixMilli(1_790_000_000_000)
+	f.s.now = func() time.Time { return now }
+	at := func(m denproto.Message, ms int64) denproto.Message {
+		m.CreatedAt = ms
+		return m
+	}
+	times := func(channels ...int64) map[int64]int64 {
+		t.Helper()
+		got, err := f.s.NewestTimes(denA, channels)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := times(3, 4); len(got) != 0 {
+		t.Fatalf("an empty cache's times: %v", got)
+	}
+	// The newer page is kept first, and a message that goes in an hour is
+	// the DM's newest.
+	f.addRun(3, 20, 21, false, 1, []denproto.Message{at(msg(20, 3, "newer"), 2000), at(msg(21, 3, "newest"), 2100)})
+	f.addRun(3, 10, 11, true, 0, []denproto.Message{at(msg(10, 3, "old"), 1000), at(msg(11, 3, "older"), 1100)})
+	soon := now.Add(time.Hour).UnixMilli()
+	f.addRun(4, 30, 31, true, 1, []denproto.Message{at(sealedMsg(30, 4, 0), 3000), at(sealedMsg(31, 4, soon), 3100)})
+	// A message whose den gave it no time, or one before time began.
+	f.addRun(5, 40, 40, true, 1, []denproto.Message{msg(40, 5, "untimed")})
+	f.addRun(6, 50, 50, true, 1, []denproto.Message{at(msg(50, 6, "early"), -5)})
+	if got := times(3, 4, 5, 6, 7); len(got) != 2 || got[3] != 2100 || got[4] != 3100 {
+		t.Fatalf("the newest kept: %v", got)
+	}
+	if got := times(4); len(got) != 1 || got[4] != 3100 {
+		t.Fatalf("one channel's: %v", got)
+	}
+	if got := times(); len(got) != 0 {
+		t.Fatalf("no channel's: %v", got)
+	}
+	if err := f.s.DeleteMessage(denA, 21); err != nil {
+		t.Fatal(err)
+	}
+	now = time.UnixMilli(soon)
+	if got := times(3, 4); got[3] != 2000 || got[4] != 3000 {
+		t.Fatalf("once the newest went: %v", got)
+	}
+	if got, err := f.s.NewestTimes(bytes.Repeat([]byte{0xb}, 32), []int64{3}); err != nil || len(got) != 0 {
+		t.Fatalf("a den the cache holds nothing of: %v, %v", got, err)
+	}
+	// Reading them is no use of the channel: the cache lets go of what's
+	// least recently used.
+	var used int
+	if err := f.s.db.QueryRow(`SELECT count(*) FROM channels WHERE used_at >= ?`, soon).Scan(&used); err != nil || used != 0 {
+		t.Fatalf("%d channels count as used by it, %v", used, err)
+	}
+}
+
 func TestStateAndMembersOutlastRestarts(t *testing.T) {
 	f := newFixture(t)
 	if st, err := f.s.State(denA); st != nil || err != nil {

@@ -5,8 +5,9 @@
 // her page, and a sound too long is refused; she raises the longest, and
 // makes bob a moderator, whose page prepares a video's sound and one of two
 // minutes. In the call, bob plays sounds from the call's block, behind its
-// arrow, up and to the right of it, from Home's box, down from it, and at 390 pixels from
-// the phone's bar, as a sheet, beside its mute; each time alice's page
+// arrow, up and to the right of it, in the den's list and in the DMs
+// list, and at 390 pixels from the phone's bar, as a sheet, beside its
+// mute; each time alice's page
 // receives the soundboard's track playing, by its stats and its level, and
 // lights his ring, while his tiles wait as it plays and for his wait after.
 // The popup is framed, and staff's cog beside its search opens the sounds
@@ -19,7 +20,7 @@
 //   run.sh soundboard chromium|firefox
 import fs from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ALICE, BOB, DEN_NAME, HOME, MANAGE, backFromPane, checks, launch, lib, manageFromName, pair, waitFor } from './browsers.mjs';
+import { ALICE, BOB, DEN_NAME, HOME, MANAGE, backFromPane, checks, launch, lib, manageFromName, openDMs, pair, waitFor } from './browsers.mjs';
 
 const [, , which] = process.argv;
 const { DEN: den, BOB_ID: bobID } = process.env;
@@ -328,17 +329,19 @@ try {
     await closeBoard(A);
     await sleep(6000);
 
-    step("from Home's box, bob plays one, down from the box");
-    await click(B, `document.querySelector('a[aria-label^=Home]')`);
-    await waitFor(() => B.b.eval(`!!document.querySelector('[data-soundboard-button=box]')`), "Home's box");
-    await click(B, `document.querySelector('[data-soundboard-button=box]')`);
-    await waitFor(() => B.b.eval(`!!document.querySelector('[data-soundboard=box] [data-sound-tile]')`), "the box's soundboard");
-    const boxAt = await rect(B, '[data-soundboard-button=box]');
-    const boxPopup = await rect(B, '[data-soundboard=box]');
-    report(boxPopup.top >= boxAt.bottom, `it opens down from the box: ${JSON.stringify({ boxAt, boxPopup })}`);
+    step("in the DMs place, bob plays one from the DMs list's block, up and to the right of its arrow");
+    await openDMs(B.b, den);
+    await waitFor(() => B.b.eval(`!!document.querySelector('[data-dms-call] [data-call-more-button]')`), "the DMs list's block");
+    await openBoard(B);
+    await waitFor(() => B.b.eval(`!!document.querySelector('[data-soundboard=block] [data-sound-tile]')`), "the DMs list's soundboard");
+    const dmsAt = await rect(B, '[data-dms-call] [data-call-more-button]');
+    const dmsPopup = await rect(B, '[data-dms-call] [data-soundboard=block]');
+    const dmsPath = await B.b.eval(`location.pathname`);
+    report(dmsPath === '/' && !!dmsAt && !!dmsPopup && dmsPopup.bottom <= dmsAt.top && Math.abs(dmsPopup.left - dmsAt.left) <= 8,
+        `at ${dmsPath} it opens up and to the right of the block's arrow: ${JSON.stringify({ dmsAt, dmsPopup })}`);
     before = await board(A);
     await tile(B, chordSound.id);
-    report(await received(A, before), "alice receives the sound bob plays from Home's box");
+    report(await received(A, before), "alice receives the sound bob plays from the DMs list's block");
     await B.b.close();
 
     step("at 390 pixels, bob plays one from the phone's bar, as a sheet, beside its mute");

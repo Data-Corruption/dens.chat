@@ -1,0 +1,235 @@
+// The frame: the rail of dens, the notices strip and the row of panes,
+// drawn from the dens list alone, so they're up before any den's state is
+// and stay as the den shown changes. What a pane holds is a den's, and
+// waits on that den with a spinner of its own: the list is the den's, or
+// in the DMs place every den's DMs; the channel and what's beside it are
+// the den's whose channel the address names. The rail is the list pane's
+// left edge, so a wide window always shows it and the phone layout shows
+// it with the list. Below 768 pixels the panes are three in a row, one on
+// screen at a time, which the browser's own scrolling swipes between,
+// snapping to each, and the page's history walks.
+
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { Button, ErrorText } from './ui/components.jsx';
+import { StripLine } from './ui/strip.jsx';
+import { chatRoute, nav, paneOf, pathOf, useNarrow } from './core/nav.js';
+import { DMS_PLACE, denPlace, keepPlace } from './core/lastplace.js';
+import { setupNeeded } from './core/hosting.js';
+import { HiddenRequests, WaitingSignIns } from './private/private.jsx';
+import { UpdateNotice } from './update.jsx';
+import { useDenPanes } from './chat/chat.jsx';
+import { placeOf } from './chat/dmsplace.js';
+import { DMsList } from './chat/dmsplace.jsx';
+import { Rail } from './rail.jsx';
+import { useDen } from './chat/denstore.js';
+import { DockedPlayer } from './voice/player.jsx';
+import { RelayBar } from './voice/relay.jsx';
+import { CallBlock, useCallButton } from './voice/voice.jsx';
+
+// PaneWaiting is a pane's own spinner, or why its den's state didn't come.
+function PaneWaiting({ error }) {
+    if (error) return <div class="p-4"><ErrorText message={error} /></div>;
+    return <div class="flex flex-1 items-center justify-center p-6" data-pane-waiting><span class="loading loading-spinner"></span></div>;
+}
+
+// useKeptPlace keeps place, the place the page shows in the form the
+// browser keeps it, or '' while it isn't known, as the last place, once
+// for each move the member makes: when the page shows where that move
+// went and knows which place it is. So a tab that only hears events or
+// draws again keeps nothing, and a tab opened later starts where the
+// member last went, not where an idle tab sits.
+function useKeptPlace(trail, place) {
+    const kept = useRef(nav().went);
+    useEffect(() => {
+        const to = nav().went;
+        if (!place || !to || to === kept.current || pathOf(to) !== pathOf(trail)) return;
+        kept.current = to;
+        keepPlace(place);
+    });
+}
+
+// Frame takes the dens list, with at least one den, the trail the page's
+// history shows, the local service's status, which names an update, and
+// onSetUp, which opens hosting's setup.
+export function Frame({ list, trail, navigate, status, onSetUp }) {
+    const { dens } = list;
+    const narrow = useNarrow();
+    const button = useCallButton() && narrow;
+    const route = chatRoute(pathOf(trail));
+    const denID = route?.denID || '';
+    const channelID = route?.channelID || '';
+    const den = useDenPanes({ denID, channelID, pane: paneOf(trail), navigate });
+    // A den that left the list, as one removed in another tab, has nothing
+    // to show: the page goes to the DMs place, with the dialogs over it
+    // left open.
+    const joined = !denID || dens.some((d) => d.den_id === denID);
+    useEffect(() => {
+        if (!joined) nav().send('/');
+    }, [joined]);
+    // The DMs place is the root, and wherever a DM, the notes or a den's
+    // personal collections show; a channel's ID says which only once its
+    // den's state is in, and is '' until then. The frame follows the den
+    // shown alone, and leaves every den's state to the rail and the DMs
+    // list, so another den's events draw nothing of this one's panes again.
+    const shownDen = useDen(denID);
+    const place = !denID ? 'dms' : joined ? placeOf(shownDen.view, channelID) : '';
+    const at = narrow ? den.at : '';
+    // A swipe that settles on another pane goes there in the history too.
+    const row = usePaneRow(at, (near) => near !== at && den.toPane(near));
+    // A DM's address opens as a channel of its den's, with the den's list
+    // beneath it on the phone layout, and goes to the DMs place here.
+    useEffect(() => {
+        if (denID && place === 'dms') nav().place(denID, channelID);
+    }, [denID, channelID, place, trail]);
+    useKeptPlace(trail, place === 'dms' ? DMS_PLACE : place === 'den' ? denPlace(denID) : '');
+
+    const waiting = <PaneWaiting error={den.error} />;
+    let listed = waiting;
+    // A den's list holds Relay's bar and the page's call at its foot; in
+    // the DMs place no den's list shows, so the DMs list takes them for
+    // its own.
+    const call = (
+        <div class="shrink-0" data-dms-call>
+            <RelayBar />
+            <CallBlock denID="" roomy={button} />
+        </div>
+    );
+    if (place === 'dms') listed = <DMsList dens={dens} open={denID ? { den: denID, id: channelID } : null} call={call} />;
+    else if (den.ready) listed = den.list;
+    let chan = waiting;
+    if (!denID) chan = <p class="m-auto p-6 text-center text-base-content/60" data-no-dm>Pick a conversation from the list.</p>;
+    else if (den.ready) chan = den.chan;
+    const side = denID && den.side !== false && (den.ready ? den.side : !den.error && waiting);
+    const hosting = list.hosting && setupNeeded(list.hosting) ? list.hosting : null;
+    return den.wrap(
+        <div class="flex h-full min-h-0 flex-col" data-frame>
+            {/* What waits on this device, a line each, from the dens list
+                and the service's status. */}
+            <div class="flex shrink-0 flex-col empty:hidden" data-strip>
+                <UpdateNotice status={status} dismissible />
+                {dens.filter((d) => d.state === 'connected').map((d) => <HiddenRequests key={d.den_id} den={d} />)}
+                <WaitingSignIns list={list.sign_ins} dens={dens} />
+                {hosting && (
+                    <StripLine data-strip-hosting actions={<Button onClick={onSetUp}>Set up</Button>}>
+                        {hosting.created ? `Hosting is on, and ${hosting.name} has no owner account yet.` : 'Hosting is on, and your den is ready to set up.'}
+                    </StripLine>
+                )}
+            </div>
+            {/* On the phone layout a den's channel docks the shares the
+                member watches across its top; where no den's channel shows,
+                they dock here, so they go on playing. */}
+            {narrow && !den.ready && <DockedPlayer />}
+            {/* On the phone layout a row that scrolls sideways, snapping to
+                each pane; the side panes take 85% of it, so the channel shows
+                at their edge, dimmed, and a tap there goes back to it. Panes
+                off screen are inert. With nothing open in the DMs place the
+                list is all there is, and the row doesn't scroll: a swipe onto
+                the empty channel would have nowhere to go in the history. */}
+            <div ref={row}
+                class={`relative flex min-h-0 flex-1 snap-x snap-mandatory overscroll-x-contain [scrollbar-width:none] md:snap-none md:overflow-x-visible [&::-webkit-scrollbar]:hidden ${denID ? 'overflow-x-auto' : 'overflow-x-hidden'}`}
+                onClick={(e) => at && at !== 'chan' && e.target === e.currentTarget && den.toPane('chan')}>
+                <aside data-pane="list" inert={!!at && at !== 'list'} class="flex min-h-0 w-[85%] shrink-0 snap-start bg-base-200 md:w-[19.5rem]">
+                    <Rail dens={dens} shown={place === 'den' ? denID : ''} dms={place === 'dms'} />
+                    <div class="flex min-h-0 min-w-0 flex-1 flex-col" data-pane-body>
+                        {listed}
+                    </div>
+                </aside>
+                <section data-pane="chan" inert={!!at && at !== 'chan'}
+                    class="relative flex w-full min-w-0 shrink-0 snap-start snap-always flex-col md:w-auto md:flex-1 md:shrink">
+                    {chan}
+                    {at && at !== 'chan' && <div class="pointer-events-none absolute inset-0 z-30 bg-black/40"></div>}
+                </section>
+                {side && (
+                    <aside data-pane="side" inert={!!at && at !== 'side'} class="flex w-[85%] shrink-0 snap-end flex-col overflow-y-auto bg-base-200 md:w-60">
+                        {side}
+                    </aside>
+                )}
+            </div>
+            {den.ready && den.over}
+        </div>,
+    );
+}
+
+// snapLeft is where the phone layout's row scrolls to show a pane: a side
+// pane at its edge, the channel whole. It's the pane's place to the
+// fraction of a pixel, as a side pane's 85% often falls: a slide that ends
+// off its snap point leaves Firefox the next swipe to spend on snapping.
+function snapLeft(row, pane) {
+    const el = row.querySelector(`:scope > [data-pane="${pane}"]`);
+    if (!el) return 0;
+    const box = el.getBoundingClientRect();
+    const left = box.left - row.getBoundingClientRect().left - row.clientLeft + row.scrollLeft;
+    return pane === 'side' ? left + box.width - row.clientWidth : left;
+}
+
+// usePaneRow keeps the phone layout's row of panes at the pane at, which
+// the history shows, sliding there once it's placed; and hears where a
+// swipe settles, as the browser snaps it to a pane, through onSwipe.
+function usePaneRow(at, onSwipe) {
+    const row = useRef(null);
+    const placed = useRef(false);
+    // heading is the pane the page is scrolling the row to: until it gets
+    // there, or the member takes over, the row settling elsewhere is the
+    // page's own doing, as a snap after it settles late, not a swipe.
+    const heading = useRef('');
+    const swiped = useRef(onSwipe);
+    swiped.current = onSwipe;
+    useLayoutEffect(() => {
+        const r = row.current;
+        if (!r || !at) {
+            placed.current = false;
+            return;
+        }
+        const left = snapLeft(r, at);
+        if (Math.abs(r.scrollLeft - left) >= 2) {
+            heading.current = at;
+            r.scrollTo({ left, behavior: placed.current ? 'smooth' : 'instant' });
+        }
+        placed.current = true;
+    }, [at]);
+    useEffect(() => {
+        const r = row.current;
+        if (!r || !at) return undefined;
+        // Midway, as when a swipe lets go between panes, isn't settled.
+        let snapping = false;
+        const settle = () => {
+            const near = ['list', 'chan', 'side'].find((p) => r.querySelector(`:scope > [data-pane="${p}"]`) && Math.abs(r.scrollLeft - snapLeft(r, p)) < 2);
+            if (heading.current) {
+                if (near !== heading.current) return;
+                // Firefox ends a slide on a whole pixel, short of a snap
+                // point between two, and then spends the member's next
+                // swipe on snapping; an instant scroll snaps it at once.
+                const left = snapLeft(r, near);
+                if (!snapping && Math.abs(r.scrollLeft - left) > 0.1) {
+                    snapping = true;
+                    r.scrollTo({ left, behavior: 'instant' });
+                    return;
+                }
+                snapping = false;
+                heading.current = '';
+            } else if (near) {
+                swiped.current(near);
+            }
+        };
+        // WebViews before 114 have no scrollend: a pause in scrolling stands
+        // in for it.
+        let timer = 0;
+        const later = () => {
+            clearTimeout(timer);
+            timer = setTimeout(settle, 150);
+        };
+        const event = 'onscrollend' in r ? 'scrollend' : 'scroll';
+        const heard = event === 'scrollend' ? settle : later;
+        const takeOver = () => {
+            heading.current = '';
+        };
+        r.addEventListener(event, heard);
+        for (const input of ['pointerdown', 'touchstart', 'wheel']) r.addEventListener(input, takeOver, { passive: true });
+        return () => {
+            clearTimeout(timer);
+            r.removeEventListener(event, heard);
+            for (const input of ['pointerdown', 'touchstart', 'wheel']) r.removeEventListener(input, takeOver);
+        };
+    }, [!!at]);
+    return row;
+}

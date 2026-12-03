@@ -3,10 +3,11 @@
 
 import './dom.js';
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { h, render as mount } from 'preact';
 import { useState } from 'preact/hooks';
-import { Home } from '../src/home.jsx';
+import { Opened } from '../src/app.jsx';
+import { dens } from '../src/chat/denstore.js';
 import { Approvals, HiddenRequests } from '../src/private/private.jsx';
 import made from '../../denclient/testdata/qrcodes.json';
 
@@ -40,6 +41,9 @@ class Socket {
     }
 }
 globalThis.WebSocket = Socket;
+// The dens' store behind the page is one for the file, so the list it
+// holds outlives a test's page, and its versions only rise.
+after(() => dens().stop());
 
 // service answers the page's requests as the local service would, by
 // method and path.
@@ -96,11 +100,11 @@ test("a sign-in waiting for another device says so from the request's answer", a
         'POST /api/dens/signin': { den: {}, recovery_codes_left: 0, signed_out: 0, pending },
     });
     const root = document.createElement('div');
-    mount(h(Home, { status: {}, navigate() {} }), root);
+    mount(h(Opened, { status: {}, trail: [{ k: 'home' }], navigate() {}, start: { current: null } }), root);
     await until(() => sockets.length, 'the event stream');
     const stream = sockets.at(-1);
     stream.fire('open');
-    await until(() => find(root, button('Add a den')), 'the list of dens');
+    await until(() => find(root, button('Add a den')), 'the page with no den');
     click(find(root, button('Add a den')));
     await settle();
     type(find(root, byTag('input')), 'https://den.example.com');
@@ -129,13 +133,13 @@ test("a sign-in waiting for another device says so from the request's answer", a
     mount(null, root);
 });
 
-// openAddDen mounts Home and opens Add a den, whose ways in it returns by
-// what they're for.
+// openAddDen mounts the page with no den and opens Add a den, whose ways
+// in it returns by what they're for.
 async function openAddDen(answers) {
     service({ 'GET /api/dens': VIEW, ...answers });
     const root = document.createElement('div');
-    mount(h(Home, { status: {}, navigate() {} }), root);
-    await until(() => find(root, button('Add a den')), 'the list of dens');
+    mount(h(Opened, { status: {}, trail: [{ k: 'home' }], navigate() {}, start: { current: null } }), root);
+    await until(() => find(root, button('Add a den')), 'the page with no den');
     click(find(root, button('Add a den')));
     await settle();
     const way = (at) => find(root, (n) => n.localName === 'form' && n.attributes?.['data-way'] === at);

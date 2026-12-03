@@ -1,17 +1,18 @@
-// A den's chat: the sidebar of channels and DMs, the open channel, or the
-// pane of the page's call, and the member list. Below 768 pixels they're
-// three panes in a row, one on screen at a time: the list, the channel,
-// and the members or a DM's profile, which the browser's own scrolling
-// swipes between, snapping to each, and the page's history walks.
+// A den's part of the page, for the frame's panes: its list of channels,
+// the channel open, or the pane of the page's call, and the member list.
+// A DM, the notes and the member's own collections are a den's too, and
+// show in the DMs place, whose list is the frame's: the channel's pane and
+// the profile beside it come from here, and the den's list holds none of
+// them.
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../core/api.js';
 import { HoverRow } from '../appearance/animations.js';
 import { Avatar, DenContext } from '../ui/avatar.jsx';
 import { EmojiContext, useDenEmoji } from './denemoji.jsx';
-import { onConnection, onEvent, sendTyping, showChannel } from '../core/events.js';
-import { openManage, openSettings } from '../ui/dialogs.js';
-import { Actions, Button, ErrorText, Notice, StatusText, Tip, useNotifications } from '../ui/components.jsx';
+import { onConnection, sendTyping, showChannel } from '../core/events.js';
+import { openAddDen, openAddDevice, openManage, openSettings } from '../ui/dialogs.js';
+import { Actions, Button, Notice, StatusText, Tip, useNotifications } from '../ui/components.jsx';
 import { BellIcon, BookmarkIcon, ChevronIcon as OpenIcon, CogIcon, HashIcon, ICON, LockIcon, MenuIcon, PlusIcon, ShieldIcon, SpeakerIcon, TagIcon } from '../ui/icons.jsx';
 import { MenuButton, RowMenu, ownsMenu, rightClick, underOf } from '../ui/menus.jsx';
 import { compareIds, unread } from '../core/ids.js';
@@ -28,18 +29,17 @@ import { MemberRolesDialog } from '../roles.jsx';
 import { roleTipText } from '../core/roles.js';
 import { NO_CALLS, canCall } from '../core/platform.js';
 import { dmGate, isNotes, isPrivate, notesGate, ownNotes, partnerOf } from '../private/private.js';
-import { CodesDialog, HiddenRequests, VerifiedMark } from '../private/private.jsx';
+import { CodesDialog, VerifiedMark } from '../private/private.jsx';
 import { ExpiryBadge } from './disappearing.jsx';
-import { NotesIcon, NotesRow } from './notes.jsx';
-import { EVENTS, withEvent } from './denevents.js';
+import { NotesIcon } from './notes.jsx';
+import { EVENTS } from './denevents.js';
 import { EventsPane, EventsRow, showEvent } from './denevents.jsx';
-import { COLLECTIONS, channelCollectionsOf, channelCollectionsPath, withCollection } from './collections.js';
-import { CollectionsPane, CollectionsRow } from './collections.jsx';
+import { COLLECTIONS, channelCollectionsOf, channelCollectionsPath } from './collections.js';
+import { CollectionsPane } from './collections.jsx';
 import { RelayBar } from '../voice/relay.jsx';
 import { createPress, useCoarse } from '../core/touch.js';
 import { DockedPlayer } from '../voice/player.jsx';
-import { UpdateNotice } from '../update.jsx';
-import { applyCalls, openCall } from '../voice/voice.js';
+import { openCall } from '../voice/voice.js';
 import { DRAG_CHANNEL, DRAG_GROUP, DRAG_MEMBER, channelDrop, channelMoves, groupDrop, groupMoves, moveTargets } from '../core/drag.js';
 import { CallBar, CallBlock, CallMembers, CallNotice, callState, useCall, useCallButton } from '../voice/voice.jsx';
 import { CallPane } from '../voice/callpane.jsx';
@@ -52,37 +52,21 @@ import { onPageKey } from '../core/keys.js';
 import { showDen } from '../core/switcher.js';
 import { SwitcherButton } from '../ui/switcher.jsx';
 import { QuietButton } from '../ui/quiet.jsx';
+import { ownRowNote } from '../core/hosting.js';
+import { isGone, slotCount } from '../core/tile.js';
+import { stepInDMs } from './dmsplace.js';
+import { dens as denStore, useDen, useDensList } from './denstore.js';
 
-const LAST_CHANNEL = 'DENS_LAST_CHANNEL:';
+export { applyReads } from './denstore.js';
+
 const MEMBERS_OPEN = 'DENS_MEMBERS_OPEN';
-const LIST_TAB = 'DENS_LIST_TAB:';
-// The text channel last open in each den, which its Den tab opens, and the
-// DM, which its Direct messages tab opens.
+// The text channel last open in each den, which the den opens.
 const LAST_TEXT = 'DENS_LAST_TEXT:';
-const LAST_DM = 'DENS_LAST_DM:';
 // The groups folded in each den's channel list.
 const FOLDED = 'DENS_FOLDED:';
-// The address's place for a channel holds this for the Direct messages tab
-// with no DM open, as when there are none.
-export const NO_DM = 'dms';
-// What the den's state dot says, as Home's rows name each state, where the
-// state has no error to say why.
+// What the den's state dot says of each state that has no error to say
+// why.
 const STATE_WORDS = { connecting: 'Connecting', offline: 'Offline', revoked: 'Signed out', removed: 'Not a member' };
-// A typing notice shows this long unless another arrives; senders repeat
-// theirs while they type.
-const TYPING_SHOWN = 6000;
-// The notice of a device just signed in to this member's account shows a
-// minute.
-const NEW_DEVICE_SHOWN = 60000;
-// Changes to these reload the den's state rather than being applied here,
-// the den's emoji among them.
-const STRUCTURAL = new Set([
-    'den.updated', 'member.joined', 'member.updated', 'member.left', 'member.roles',
-    'channel.created', 'channel.updated', 'channel.deleted',
-    'channels.reordered', 'group.created', 'group.updated', 'group.deleted', 'groups.reordered',
-    'emoji.created', 'emoji.updated', 'emoji.deleted',
-    'role.created', 'role.updated', 'role.deleted',
-]);
 
 function stored(key) {
     try {
@@ -103,49 +87,31 @@ function store(key, value) {
 
 const hasMessages = (c) => c && (c.kind === 'text' || isPrivate(c));
 
-// closedDMs is the set of DMs this member closed.
-function closedDMs(view) {
-    return new Set(view.read_states.filter((r) => r.closed).map((r) => r.channel_id));
-}
-
-// denChannel is the text channel the Den tab opens: the one last
-// open in the den, unless it's gone or out of sight, else the list's first.
+// denChannel is the text channel a den opens: the one last open in it,
+// unless it's gone or out of sight, else the list's first.
 export function denChannel(view, lastID) {
     const text = inOrder(view).filter((c) => c.kind === 'text');
     return text.find((c) => c.id === lastID) || text[0] || null;
 }
 
-// recentDMs is a den's DMs as their list shows them, the most recently active first: one closed since keeps out until
-// it has a new message, unless it's the one open. The member's notes keep
-// a place of their own, above them.
+// recentDMs is a den's DMs, the most recently active first: one closed
+// since keeps out until it has a new message, unless it's the one open.
+// The member's notes keep a place of their own, above them.
 export function recentDMs(view, reads, open) {
     return view.channels
         .filter((c) => isPrivate(c) && !isNotes(c) && (!reads.get(c.id)?.closed || c.id === open))
         .sort((a, b) => compareIds(reads.get(b.id)?.last_message_id, reads.get(a.id)?.last_message_id) || compareIds(b.id, a.id));
 }
 
-// lastDM is the DM the Direct messages tab opens: the one last open
-// in the den, unless it's gone or was closed since. Otherwise none, rather
-// than one the member didn't pick, whom they might write to unawares.
-export function lastDM(view, reads, lastID) {
-    const c = view.channels.find((x) => isPrivate(x) && x.id === lastID);
-    return c && !reads.get(c.id)?.closed ? c : null;
-}
-
-// pick chooses the channel to show: the one in the address, else the last
-// one shown in this den unless it's a DM since closed, else the first text
-// channel. The Direct messages tab with no DM open shows none, as does a
-// den last left there, whose list the phone layout shows at its own
-// address.
+// pick chooses the channel to show: the one the address names, a DM or
+// the notes among them, else the text channel last open in this den, else
+// its first. An address that names something else of the den's, as its
+// events, shows none.
 function pick(view, denID, channelID) {
-    if (!view || channelID === NO_DM || channelID === EVENTS || channelID === COLLECTIONS || channelCollectionsOf(channelID)) return null;
+    if (!view || (channelID && !/^[0-9]+$/.test(channelID))) return null;
     const shown = view.channels.find((c) => c.id === channelID);
     if (hasMessages(shown)) return shown;
-    const lastID = stored(LAST_CHANNEL + denID);
-    if (!channelID && lastID === NO_DM) return null;
-    const last = view.channels.find((c) => c.id === lastID);
-    if (hasMessages(last) && !closedDMs(view).has(last.id)) return last;
-    return denChannel(view, '');
+    return denChannel(view, stored(LAST_TEXT + denID));
 }
 
 // readFolded reads the groups folded in a den's channel list, as the
@@ -179,48 +145,32 @@ export function hiddenMarks(hidden, reads) {
     return { unread: any, mentions };
 }
 
-// withStatus takes in the den's status on this computer.
-function withStatus(view, status) {
-    return { ...view, state: status.state, error: status.error, name: status.name, role: status.role, url: status.url };
+// useKeyed is state that starts again as key changes, as a component's
+// does under a new key.
+function useKeyed(key, init) {
+    const [held, setHeld] = useState(() => ({ key, value: init() }));
+    const cur = held.key === key ? held : { key, value: init() };
+    if (cur !== held) setHeld(cur);
+    return [cur.value, (v) => setHeld((h) => ({ key: h.key, value: typeof v === 'function' ? v(h.value) : v }))];
 }
 
-function applyPresence(online, p) {
-    const next = new Set(p.full ? [] : online);
-    (p.online || []).forEach((id) => next.add(id));
-    (p.offline || []).forEach((id) => next.delete(id));
-    return next;
-}
-
-// withTyper records that a member is typing in a channel until a time, or,
-// with until 0, that they stopped.
-function withTyper(typing, channel, member, until) {
-    const next = new Map(typing);
-    const typers = new Map(next.get(channel) || []);
-    if (until) typers.set(member, until);
-    else typers.delete(member);
-    if (typers.size) next.set(channel, typers);
-    else next.delete(channel);
-    return next;
-}
-
-function expireTypers(typing, now) {
-    let changed = false;
-    const next = new Map();
-    for (const [channel, typers] of typing) {
-        const kept = new Map([...typers].filter(([, until]) => until > now));
-        changed ||= kept.size !== typers.size;
-        if (kept.size) next.set(channel, kept);
-    }
-    return changed ? next : typing;
-}
-
-// pane is the pane the page's history shows on the phone layout: list,
-// chan or side; service is the local service's status, which names an
-// update.
-export function Chat({ denID, channelID, pane, navigate, service }) {
-    const [view, setView] = useState(null);
-    const [error, setError] = useState('');
-    const [dialog, setDialog] = useState(null);
+// useDenPanes is a den's part of the frame's panes: what its list, its
+// channel and the members' place hold, and the dialogs over them, for the
+// frame to put in the panes it draws; not ready while the store holds no
+// state of the den, or with no den, when each pane shows its own spinner.
+// It keeps no den's state itself, so the frame calls it for whichever den
+// shows, and what it does keep starts again with the den. pane is the pane
+// the page's history shows on the phone layout: list, chan or side. list
+// is the den's own list; chan and side are what the address names, which
+// for a DM, the notes and the member's collections the frame shows beside
+// the DMs list.
+export function useDenPanes({ denID, channelID, pane, navigate }) {
+    // The den's state is the store's, which every den feeds: newDevice is
+    // a device that just signed in to this member's account, whose notice
+    // the store ends.
+    const shared = denStore();
+    const { view, error, online, typing, newDevice } = useDen(denID);
+    const [dialog, setDialog] = useKeyed(denID, () => null);
     // openProfile opens a member's card beside from, what was clicked, or
     // closes it on a second click there.
     const openProfile = (m, from) => setDialog((d) => (d?.kind === 'profile' && from && d.from === from && d.member.id === m.id
@@ -233,8 +183,6 @@ export function Chat({ denID, channelID, pane, navigate, service }) {
         const kept = stored(MEMBERS_OPEN);
         return kept ? kept === '1' : window.matchMedia?.('(min-width: 768px)').matches ?? false;
     });
-    const [online, setOnline] = useState(() => new Set());
-    const [typing, setTyping] = useState(() => new Map());
     const [visible, setVisible] = useState(document.visibilityState === 'visible');
     const [live, setLive] = useState(true);
     const { call: myCall } = useCall();
@@ -246,127 +194,24 @@ export function Chat({ denID, channelID, pane, navigate, service }) {
     const notifications = useNotifications();
     const muted = mutedIn(notifications, denID);
     const bells = notifying(notifications);
-    // newDevice is a device that just signed in to this member's account,
-    // whose notice goes after a minute; Devices marks it longer.
-    const [newDevice, setNewDevice] = useState(null);
-    useEffect(() => {
-        if (!newDevice) return undefined;
-        const timer = setTimeout(() => setNewDevice(null), NEW_DEVICE_SHOWN);
-        return () => clearTimeout(timer);
-    }, [newDevice]);
-    // status is the den's status on this computer: its sign-ins waiting
-    // for approval, and whether this device holds the DM seal. dens are
-    // every den's, which links to messages find theirs among.
-    const [status, setStatus] = useState(null);
-    const [dens, setDens] = useState([]);
-    // tab is the list the sidebar shows: the den's channels, or DMs.
-    const [tab, setTab] = useState(() => stored(LIST_TAB + denID) || 'den');
-    // showing changes as the phone layout's list shows another channel
-    // behind it, which pick reads from the browser.
-    const [, setShowing] = useState('');
-    const reloadTimer = useRef(null);
-    // loads counts the view's reloads, so one that lands after a newer one
-    // is dropped. caught holds, for each reload out, the events that came
-    // while it was: the service may have taken the reload's snapshot before
-    // them, so they go again on top of it.
-    const loads = useRef(0);
-    const caught = useRef(new Set());
+    // dens are every den's statuses, which links to messages find theirs
+    // among, and this den's says whether this computer holds it.
+    const all = useDensList();
+    const dens = all?.dens || [];
     useEffect(() => onConnection(setLive), []);
-
-    async function load() {
-        const n = ++loads.current;
-        const since = [];
-        caught.current.add(since);
-        try {
-            const next = await api.get(`/api/dens/${denID}/state`);
-            if (n === loads.current) {
-                let view = next;
-                let present = new Set(next.online);
-                for (const e of since) {
-                    if (e.t === 'voice.state') view = { ...view, calls: applyCalls(view.calls, e.d) };
-                    else if (e.t === 'presence') present = applyPresence(present, e.d);
-                    else if (e.t === 'dm.key') view = withKey(view, e.d);
-                    else if (e.t === 'identities') view = { ...view, identities: e.d };
-                    else if (e.t === 'dens') view = withStatus(view, e.d);
-                    else if (e.t.startsWith('event.')) view = { ...view, events: withEvent(view.events, e.t, e.d) };
-                    else if (e.t.startsWith('collection.')) view = { ...view, collections: withCollection(view.collections, e.t, e.d) };
-                }
-                setView(view);
-                setOnline(present);
-                setError('');
-            }
-        } catch (e) {
-            if (n === loads.current) setError(e.message);
-        } finally {
-            caught.current.delete(since);
-        }
-        api.get('/api/dens').then((v) => {
-            setDens(v.dens);
-            setStatus(v.dens.find((d) => d.den_id === denID) || null);
-        }, () => {});
-    }
-
-    // catchUp keeps an event for the reloads that are out.
-    function catchUp(e) {
-        caught.current.forEach((since) => since.push(e));
-    }
-
-    function reloadSoon() {
-        clearTimeout(reloadTimer.current);
-        reloadTimer.current = setTimeout(load, 150);
-    }
+    const load = () => shared.reload(denID);
 
     useEffect(() => {
-        load();
-        const stop = onEvent((msg) => {
-            if (msg.t === 'reconnected') return reloadSoon();
-            if (msg.t === 'dens') {
-                setDens(msg.d.dens);
-                const status = msg.d.dens.find((d) => d.den_id === denID);
-                if (status) {
-                    catchUp({ t: 'dens', d: status });
-                    setView((v) => (v ? withStatus(v, status) : v));
-                    setStatus(status);
-                }
-                return;
-            }
-            if (msg.t !== 'den' || msg.d.den !== denID) return;
-            if (msg.d.reset) return reloadSoon();
-            for (const e of msg.d.events || []) {
-                if (e.t === 'voice.state' || e.t === 'presence' || e.t === 'dm.key' || e.t === 'identities' || e.t.startsWith('event.') || e.t.startsWith('collection.')) catchUp(e);
-                if (STRUCTURAL.has(e.t)) reloadSoon();
-                else if (e.t === 'presence') setOnline((cur) => applyPresence(cur, e.d));
-                else if (e.t === 'voice.state') setView((v) => (v ? { ...v, calls: applyCalls(v.calls, e.d) } : v));
-                else if (e.t === 'typing') setTyping((cur) => withTyper(cur, e.d.channel_id, e.d.member_id, Date.now() + TYPING_SHOWN));
-                else if (e.t === 'message.created') setTyping((cur) => withTyper(cur, e.d.channel_id, e.d.author_id, 0));
-                else if (e.t === 'device.added') setNewDevice(e.d);
-                else if (e.t === 'dm.key') setView((v) => (v ? withKey(v, e.d) : v));
-                // What this member's Dens kept of identities here.
-                else if (e.t === 'identities') setView((v) => (v ? { ...v, identities: e.d } : v));
-                // The den's events.
-                else if (e.t.startsWith('event.')) setView((v) => (v ? { ...v, events: withEvent(v.events, e.t, e.d) } : v));
-                // The den's collections.
-                else if (e.t.startsWith('collection.')) setView((v) => (v ? { ...v, collections: withCollection(v.collections, e.t, e.d) } : v));
-            }
-            // The local service counts unread messages and mentions.
-            if (msg.d.reads) setView((v) => (v ? applyReads(v, msg.d.reads) : v));
-        });
+        // The store asks for a den's state once, as the den joins the
+        // list; one whose load failed is asked again as it's shown.
+        shared.retry(denID);
         const onVisible = () => setVisible(document.visibilityState === 'visible');
         document.addEventListener('visibilitychange', onVisible);
         return () => {
-            stop();
             document.removeEventListener('visibilitychange', onVisible);
-            clearTimeout(reloadTimer.current);
             showChannel(denID, '');
         };
     }, [denID]);
-
-    const anyTyping = typing.size > 0;
-    useEffect(() => {
-        if (!anyTyping) return;
-        const tick = setInterval(() => setTyping((cur) => expireTypers(cur, Date.now())), 1000);
-        return () => clearInterval(tick);
-    }, [anyTyping]);
 
     // The page's call shows its pane at its voice channel's address while
     // it's there; otherwise the address shows the channel last shown.
@@ -376,11 +221,9 @@ export function Chat({ denID, channelID, pane, navigate, service }) {
     // The players show nothing while the pane's stage holds the shares.
     useEffect(() => setPaneShown(!!callChannel), [!!callChannel]);
     useEffect(() => () => setPaneShown(false), []);
-    // noDM is the Direct messages tab open with no DM, as the address says,
-    // or the phone layout's list, at its own address, left it.
-    const noDM = channelID === NO_DM || (!channelID && !!view && stored(LAST_CHANNEL + denID) === NO_DM);
-    // The den's events show in the channel's place, from the Den
-    // tab's list, while the den has them.
+    // The den's events show in the channel's place, from its list, while
+    // the den has them, and the member's own collections from the DMs
+    // list.
     const eventsOpen = channelID === EVENTS && !!view?.event_limits;
     const collectionsOpen = channelID === COLLECTIONS && !!view?.has_collections;
     const channelColID = view?.has_collections ? channelCollectionsOf(channelID) : '';
@@ -395,37 +238,43 @@ export function Chat({ denID, channelID, pane, navigate, service }) {
         showChannel(denID, shown);
         if (shown) withdraw([`${denID}/${shown}`]);
     }, [denID, shown]);
-    // Opening a channel or a DM shows the list it's in.
-    const openKind = channel?.kind;
-    useEffect(() => {
-        if (openKind) setTab(isPrivate({ kind: openKind }) ? 'dms' : 'den');
-        else if (noDM) setTab('dms');
-        else if (eventsOpen || anyCollections || callChannel) setTab('den');
-    }, [channel?.id, channelID, noDM, eventsOpen, anyCollections, !!callChannel]);
-    // shownID is the channel shown, for the page's history: its ID, the
-    // call's voice channel's, NO_DM, EVENTS, collections, or '' for none.
-    const shownID = channel ? channel.id : callChannel ? callChannel.id : noDM ? NO_DM : eventsOpen ? EVENTS
-        : collectionsOpen ? COLLECTIONS : channelCol ? channelCollectionsPath(channelCol.id) : '';
+    // shownID is what the channel's place shows, for the page's history:
+    // a channel's ID, the call's voice channel's, EVENTS, collections, or
+    // '' for none; and until the den's state is in, what the address
+    // names, so a swipe then keeps it.
+    let shownID = channelID;
+    if (view) {
+        shownID = channel ? channel.id : callChannel ? callChannel.id : eventsOpen ? EVENTS
+            : collectionsOpen ? COLLECTIONS : channelCol ? channelCollectionsPath(channelCol.id) : '';
+    }
     // The member's notes, which have nobody else to show beside
     // them.
     const notes = isNotes(channel);
     // The members' place: the member list, or beside a DM the other
-    // member's profile; with no DM open, the notes, the events, collections
-    // or the call's pane, there's none.
-    const hasSide = !noDM && !notes && !eventsOpen && !anyCollections && !callChannel;
+    // member's profile; with the notes, the events, collections or the
+    // call's pane, there's none.
+    const hasSide = !notes && !eventsOpen && !anyCollections && !callChannel;
     // at is the pane on screen on the phone layout, '' in a wider window.
     const at = !narrow ? '' : pane === 'side' && hasSide ? 'side' : pane === 'list' || (!pane && !channelID) ? 'list' : 'chan';
-    const toPane = (next) => nav().den(denID, shownID, next, !!callChannel);
-    // A swipe that settles on another pane goes there in the history too.
-    const row = usePaneRow(at, !!view, (near) => near !== at && toPane(near));
+    // A DM, the notes and the member's collections show in the DMs place,
+    // whose list is the history's root; a den's own list is beneath
+    // anything else of the den's. v is the den's state, this one's unless
+    // given.
+    const inDMs = (id, v = view) => id === COLLECTIONS || isPrivate(v?.channels.find((c) => c.id === id));
+    const go = (id, next, call) => (inDMs(id) ? nav().dm(denID, id, next) : nav().den(denID, id, next, call));
+    const toPane = (next) => denID && go(shownID, next, !!callChannel);
     // The den's emoji, for every text the den's page shows.
     const emoji = useDenEmoji(denID, view?.emoji, view?.emoji_limits);
     // The switcher lists this den's channels from its view.
     useEffect(() => showDen(denID, view), [denID, view]);
     useEffect(() => () => showDen('', null), []);
     // Alt+↑, Alt+↓ and Esc act on what the page shows, which keyed holds
-    // once the view is in.
+    // while the den's state is in: with no den, or one still on its way,
+    // they do nothing, rather than act on the den shown before. The DMs
+    // list has no row to step from then either: it lists a den's DMs
+    // once its state is in.
     const keyed = useRef(null);
+    keyed.current = null;
     useEffect(() => {
         const stops = [
             onPageKey('previous', () => keyed.current?.step(-1)),
@@ -435,18 +284,42 @@ export function Chat({ denID, channelID, pane, navigate, service }) {
         return () => stops.forEach((stop) => stop());
     }, []);
 
-    if (error && !view) return <div class="p-6"><ErrorText message={error} /></div>;
-    if (!view) return <div class="p-6"><span class="loading loading-spinner"></span></div>;
+    // A link to a message opens it here, or in the den it points into,
+    // and a link to an event opens it in its den's events. A link into a
+    // DM goes to the DMs place where its den's state says it's one, and
+    // otherwise to its address, which the frame places once it knows.
+    const links = {
+        denID, view, dens,
+        open: (den, channelID, messageID) => {
+            openAt(den, channelID, messageID);
+            if (inDMs(channelID, shared.den(den).view)) nav().dm(den, channelID, 'chan');
+            else navigate(`/den/${den}/${channelID}`);
+        },
+        openEvent: (den, eventID) => {
+            showEvent(den, eventID);
+            navigate(`/den/${den}/${EVENTS}`);
+        },
+    };
+    // The same three around the panes whether the den is in or not, so
+    // the frame's panes stay as its state lands.
+    const wrap = (children) => (
+        <DenContext.Provider value={denID}>
+            <EmojiContext.Provider value={emoji}>
+                <LinkContext.Provider value={links}>{children}</LinkContext.Provider>
+            </EmojiContext.Provider>
+        </DenContext.Provider>
+    );
+    // Until its state is in, a den is taken to have something beside its
+    // channel.
+    if (!view) return { ready: false, error, at, toPane, wrap, side: !!at || membersOpen };
 
-    if (channel) store(LAST_CHANNEL + denID, channel.id);
     if (channel?.kind === 'text') store(LAST_TEXT + denID, channel.id);
-    if (isPrivate(channel)) store(LAST_DM + denID, channel.id);
     const members = new Map(view.members.map((m) => [m.id, m]));
     const reads = new Map(view.read_states.map((r) => [r.channel_id, r]));
     const staff = isStaff(view.role);
     const partner = (c) => members.get(c.members.find((id) => id !== view.me.id));
     const dm = channel?.kind === 'dm' ? partner(channel) : null;
-    const gone = view.state === 'removed' || view.state === 'revoked';
+    const gone = isGone(view);
     let closed = '';
     if (gone) closed = view.error || 'This den no longer accepts this device.';
     else if (dm?.left_at) closed = `${dm.display_name} is no longer in this den.`;
@@ -455,25 +328,51 @@ export function Chat({ denID, channelID, pane, navigate, service }) {
         : [];
     // Whether anything in the den waits, for Mark all as read.
     const waiting = view.channels.some((c) => hasMessages(c) && unread(reads.get(c.id)));
-    // What waits elsewhere, for the channels button on the phone layout.
+    // What the channel's pane leads back to on the phone layout, and what
+    // waits there: the den's other channels, or, from what shows in the
+    // DMs place, every den's DMs but the one open, as the rail's DMs slot
+    // counts them: a den that let this device go lists none, and counts
+    // for none.
+    const fromDMs = inDMs(shownID);
     const elsewhere = { mentions: 0, unread: false };
-    for (const c of view.channels) {
-        const r = reads.get(c.id);
-        if (!hasMessages(c) || c.id === channel?.id || !r) continue;
-        elsewhere.mentions += r.mention_count;
-        elsewhere.unread ||= unread(r);
+    if (fromDMs) {
+        elsewhere.mentions = slotCount(dens);
+        let unreadDMs = dens.reduce((n, d) => n + (isGone(d) ? 0 : d.dm_unread || 0), 0);
+        // The DM open is among its den's, unless the member closed it.
+        const here = channel?.kind === 'dm' && !gone ? reads.get(channel.id) : null;
+        if (here && !here.closed) {
+            elsewhere.mentions = Math.max(0, elsewhere.mentions - (here.mention_count || 0));
+            if (unread(here)) unreadDMs--;
+        }
+        elsewhere.unread = unreadDMs > 0;
+    } else {
+        for (const c of view.channels) {
+            const r = reads.get(c.id);
+            if (c.kind !== 'text' || c.id === channel?.id || !r) continue;
+            elsewhere.mentions += r.mention_count;
+            elsewhere.unread ||= unread(r);
+        }
     }
+    const listName = fromDMs ? 'Direct messages' : 'Channels';
 
     function openChannel(id) {
-        nav().den(denID, id, 'chan');
+        go(id, 'chan');
     }
 
-    // step opens the channel or DM before or after the one shown, in the
-    // list shown, passing voice channels; the den's events and a call's
-    // pane step from the top or the end.
+    // step opens the channel before or after the one shown, in the den's
+    // list, passing voice channels; the den's events and a call's pane
+    // step from the top or the end. A DM and the notes step through the
+    // DMs place's list, every den's: the store is read as the key goes
+    // down, since another den's change draws nothing here again.
     function step(by) {
-        const notesRow = view.has_notes ? ownNotes(view) : null;
-        const rows = tab === 'dms' ? [...(notesRow ? [notesRow] : []), ...recentDMs(view, reads, channel?.id)] : inOrder(view);
+        if (fromDMs) {
+            const every = shared.list()?.dens || [];
+            const states = new Map(every.map((d) => [d.den_id, shared.den(d.den_id)]));
+            const to = stepInDMs(every, states, { den: denID, id: shownID }, by);
+            if (to) nav().dm(to.den, to.id, 'chan');
+            return;
+        }
+        const rows = inOrder(view);
         let at = rows.findIndex((c) => c.id === (channel?.id || callChannel?.id));
         if (at < 0) at = by > 0 ? -1 : rows.length;
         for (let i = at + by; i >= 0 && i < rows.length; i += by) {
@@ -489,43 +388,20 @@ export function Chat({ denID, channelID, pane, navigate, service }) {
     }
     keyed.current = { step, readHere };
 
-    // showInList shows a channel behind the phone layout's list, which
-    // keeps its own address, as the list would have it in a wider window.
-    function showInList(id) {
-        store(LAST_CHANNEL + denID, id);
-        setShowing(id);
-    }
-
-    // pickTab shows a tab's list, and opens what's in it, so a den channel
-    // never sits open beside the DM list, nor a DM beside the channels:
-    // nobody writes in a channel thinking it's a DM. Each opens what
-    // was last open in it, so going to the den to copy something and back
-    // returns to the same DM; Direct messages opens none when there's no
-    // DM to return to. The den's events, open in the Den tab, stay open as
-    // it's picked again. The phone layout's list stays on screen,
-    // with what the tab opens behind it.
-    function pickTab(next) {
-        store(LIST_TAB + denID, next);
-        setTab(next);
-        let to = null;
-        if (next === 'den' && (isPrivate(channel) || (!channel && !eventsOpen && !anyCollections))) to = denChannel(view, stored(LAST_TEXT + denID))?.id || '';
-        else if (next === 'dms' && !isPrivate(channel)) to = lastDM(view, reads, stored(LAST_DM + denID))?.id || NO_DM;
-        if (to === null) return;
-        if (at === 'list') showInList(to);
-        else nav().den(denID, to, 'chan');
-    }
-
     function toggleMembers() {
         if (narrow) return toPane(at === 'side' ? 'chan' : 'side');
         store(MEMBERS_OPEN, membersOpen ? '0' : '1');
         setMembersOpen(!membersOpen);
     }
 
+    // message opens the DM with a member, which the den makes the first
+    // time. The state this render holds is from before it, so the DM goes
+    // to the DMs place by what it is, not by looking it up.
     async function message(member) {
         const opened = await api.post(`/api/dens/${denID}/dms`, { member_id: member.id });
         await load();
         setDialog(null);
-        openChannel(opened.id);
+        nav().dm(denID, opened.id, 'chan');
     }
 
     // openNotes opens the member's notes, which the den makes the first
@@ -537,20 +413,14 @@ export function Chat({ denID, channelID, pane, navigate, service }) {
             await load();
         }
         setDialog(null);
-        openChannel(mine.id);
+        nav().dm(denID, mine.id, 'chan');
     }
 
-    // closeDM closes a DM; closing the one open opens no other in its place,
-    // as the tab wouldn't.
-    async function closeDM(c) {
-        await api.post(`/api/dens/${denID}/dms/${c.id}/close`);
-        if (c.id !== channel?.id) return;
-        if (at === 'list') showInList(NO_DM);
-        else nav().den(denID, NO_DM, 'chan');
-    }
-
+    // forget takes the den off this device; the list comes over plain
+    // HTTP too, since a browser can hold the stream back.
     async function forget() {
         await api.del(`/api/dens/${denID}`);
+        shared.refresh();
         navigate('/');
     }
 
@@ -560,19 +430,6 @@ export function Chat({ denID, channelID, pane, navigate, service }) {
         api.post(`/api/dens/${denID}/notifications`, { channel, muted: on }).catch(() => {});
     }
 
-    // A link to a message opens it here, or in the den it points into,
-    // and a link to an event opens it in its den's events.
-    const links = {
-        denID, view, dens,
-        open: (den, channelID, messageID) => {
-            openAt(den, channelID, messageID);
-            navigate(`/den/${den}/${channelID}`);
-        },
-        openEvent: (den, eventID) => {
-            showEvent(den, eventID);
-            navigate(`/den/${den}/${EVENTS}`);
-        },
-    };
     // On the phone layout the call shows across the top of the channel's
     // pane, under its header, with the shares the member watches docked
     // under it; a wider window has them beside the channel. The call's
@@ -586,53 +443,26 @@ export function Chat({ denID, channelID, pane, navigate, service }) {
             {!callChannel && <DockedPlayer />}
         </>
     );
-    // What waits on this device shows above the channel, and on the phone
-    // layout above whichever pane is open: an update's notice, and
-    // sign-ins waiting for this member's approval whose dialog they closed.
-    const notices = (
-        <div class="flex flex-col gap-2 p-2 empty:hidden" data-den-notices>
-            <UpdateNotice status={service} dismissible />
-            {status && !gone && <HiddenRequests den={status} />}
-        </div>
-    );
-    // What waits in the other dens, for the list's Home button.
-    const away = { mentions: 0, unread: false };
-    for (const d of dens) {
-        if (d.den_id === denID) continue;
-        away.mentions += d.mentions || 0;
-        away.unread ||= d.unread > 0;
-    }
+    // The den this computer holds says so in its list while hosting is
+    // off, where its owner would look for why nobody reaches it.
+    const own = dens.find((d) => d.den_id === denID);
+    const note = own && all?.hosting ? ownRowNote(own, all.hosting) : null;
 
-    return (
-        <DenContext.Provider value={denID}>
-            <EmojiContext.Provider value={emoji}>
-            <LinkContext.Provider value={links}>
-                <div class="flex h-full min-h-0 flex-col">
-                {narrow && notices}
-                {/* On the phone layout a row that scrolls sideways, snapping to
-                    each pane; the side panes take 85% of it, so the channel shows
-                    at their edge, dimmed, and a tap there goes back to it. Panes
-                    off screen are inert. */}
-                <div ref={row} class="relative flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] md:snap-none md:overflow-x-visible [&::-webkit-scrollbar]:hidden"
-                    onClick={(e) => at && at !== 'chan' && e.target === e.currentTarget && toPane('chan')}>
-                    <aside data-pane="list" inert={!!at && at !== 'list'} class="flex min-h-0 w-[85%] shrink-0 snap-start flex-col bg-base-200 md:w-64">
+    const list = (
+        <>
                         <div class="shrink-0 border-b border-base-300 p-3">
                             <div class="flex items-center gap-2">
-                                <a href="/" class="btn btn-ghost btn-sm btn-square relative -my-1 -ml-1" title="Home"
-                                    aria-label={away.mentions ? `Home, ${away.mentions} unread mentions in other dens` : away.unread ? 'Home, unread in other dens' : 'Home'}
-                                    onClick={(e) => { e.preventDefault(); navigate('/'); }}>
-                                    <HomeIcon />
-                                    <Marks mentions={away.mentions} unread={away.unread} />
-                                </a>
                                 {/* The den's name opens its menu, as a server's name
-                                    does elsewhere: Mark all as read, Manage, and for
-                                    staff a new channel or group, which touch screens
-                                    and keyboards reach here, having no right click. */}
-                                <MenuButton label={`${view.name}'s menu`} title={view.name} align="left" box="min-w-0 flex-1" items={denMenu({
-                                    staff: staff && !gone, readAll: !!view.read_all && !gone, unread: waiting,
+                                    does elsewhere: Mark all as read, Manage, Add
+                                    device, and for staff a new channel or group, which
+                                    touch screens and keyboards reach here, having no
+                                    right click. */}
+                                <MenuButton key={`menu:${denID}`} label={`${view.name}'s menu`} title={view.name} align="left" box="min-w-0 flex-1" items={denMenu({
+                                    staff: staff && !gone, readAll: !!view.read_all && !gone, unread: waiting, device: !gone,
                                 }).map((i) => ({ ...i, run: {
                                     read: () => api.post(`/api/dens/${denID}/read`).catch(() => {}),
                                     manage: () => openManage(denID),
+                                    device: () => openAddDevice(denID),
                                     channel: () => setDialog({ kind: 'channel' }),
                                     group: () => setDialog({ kind: 'group' }),
                                 }[i.key] }))} button={{
@@ -640,6 +470,11 @@ export function Chat({ denID, channelID, pane, navigate, service }) {
                                     title: 'Den menu', 'data-den-menu': true,
                                     children: <><span class="truncate">{view.name}</span><OpenIcon down size="h-4 w-4" /></>,
                                 }} />
+                                {staff && !gone && (
+                                    <MenuButton key={`add:${denID}`} label="New channel or group" title="New channel or group"
+                                        items={NEW_IN_DEN.map((i) => ({ ...i, run: () => setDialog({ kind: i.key }) }))}
+                                        button={{ class: 'btn btn-ghost btn-sm btn-square relative -my-1 touch-room', title: 'New channel or group', 'data-tab-add': 'den', children: <PlusIcon /> }} />
+                                )}
                                 <SwitcherButton class="-my-1" />
                                 {bells && (
                                     <button type="button" class="btn btn-ghost btn-xs btn-square relative -my-1 touch-room" aria-pressed={muted.den}
@@ -651,49 +486,47 @@ export function Chat({ denID, channelID, pane, navigate, service }) {
                                 )}
                                 {!(live && view.state === 'connected') && (
                                     <Tip id={`state-${denID}`} label="The den's connection" trigger={<span class="badge badge-xs badge-warning"></span>}>
-                                        {live ? view.error || STATE_WORDS[view.state] || view.state : 'Not in touch with Dens on this device.'}
+                                        {live ? note?.label || view.error || STATE_WORDS[view.state] || view.state : 'Not in touch with Dens on this device.'}
                                     </Tip>
                                 )}
                             </div>
-                            {live && view.state !== 'connected' && <StatusText kind="warning" class="mt-1">{view.error || 'Reconnecting…'}</StatusText>}
-                        </div>
-                        <div class="shrink-0">
-                            <ListTabs tab={tab} onTab={pickTab} view={view} reads={reads} open={channel?.id}
-                                add={tab === 'den' && staff && !gone && { label: 'New channel or group', items: NEW_IN_DEN.map((i) => ({ ...i, run: () => setDialog({ kind: i.key }) })) }} />
+                            {note ? (
+                                <p class="mt-1 text-sm text-base-content/70" data-hosting-note>
+                                    {note.text}{' '}
+                                    <button type="button" class="link link-primary" onClick={() => openSettings('system')}>{note.action}</button>
+                                </p>
+                            ) : live && view.state !== 'connected' && <StatusText kind="warning" class="mt-1">{view.error || 'Reconnecting…'}</StatusText>}
                         </div>
                         <div class="flex min-h-0 flex-1 flex-col overflow-y-auto" data-list-scroll>
-                            {tab === 'dms' ? (
-                                <DMList denID={denID} denURL={view.url} gone={gone} dms={recentDMs(view, reads, channel?.id)} reads={reads} open={channel?.id} partner={partner} online={online}
-                                    identities={view.identities || {}} muted={bells ? muted.channels : null} onOpen={openChannel} onClose={closeDM}
-                                    notes={view.has_notes && (ownNotes(view) || !gone) ? { open: notes } : null} onNotes={openNotes} />
-                            ) : (
-                                <ChannelList denID={denID} view={view} reads={reads} members={members} open={channel?.id} staff={staff} gone={gone}
-                                    muted={muted} bells={bells} onOpen={openChannel} onDialog={setDialog}
-                                    events={view.event_limits ? { open: eventsOpen, onOpen: () => openChannel(EVENTS) } : null}
-                                    collections={view.has_collections ? { open: collectionsOpen, onOpen: () => openChannel(COLLECTIONS) } : null} />
-                            )}
+                            <ChannelList key={denID} denID={denID} view={view} reads={reads} members={members} open={channel?.id} staff={staff} gone={gone}
+                                muted={muted} bells={bells} onOpen={openChannel} onDialog={setDialog}
+                                events={view.event_limits ? { open: eventsOpen, onOpen: () => openChannel(EVENTS) } : null} />
                             {/* Room for the call's button over the list's end, so
                                 the last row clears it. */}
                             {button && <div class="h-11 shrink-0" aria-hidden="true"></div>}
                         </div>
                         <div class="shrink-0">
                             <RelayBar />
-                            <CallBlock denID={denID} staffMuted={staffMuted(view, myCall)} roomy={button} />
+                            <CallBlock denID={denID} roomy={button} />
                             <UserPanel me={view.me} online={live && view.state === 'connected'} onEdit={() => setDialog({ kind: 'edit' })} />
                         </div>
-                    </aside>
-                    <section data-pane="chan" inert={!!at && at !== 'chan'}
-                        class="relative flex w-full min-w-0 shrink-0 snap-start snap-always flex-col md:w-auto md:flex-1 md:shrink">
+        </>
+    );
+    const chan = (
+        <>
                         {gone && (
                             <Notice kind="warning" class="m-2">
                                 <span>{closed}</span>
                                 <Actions>
-                                    {view.state === 'revoked' && <Button kind="primary" onClick={() => navigate('/')}>Sign in again</Button>}
+                                    {view.state === 'revoked' && (
+                                        <Button kind="primary" onClick={() => openAddDen({ den: view.url, username: own?.username || view.me.username, name: view.name })}>
+                                            Sign in again
+                                        </Button>
+                                    )}
                                     <Button kind="danger" onClick={forget}>Remove from this device</Button>
                                 </Actions>
                             </Notice>
                         )}
-                        {!narrow && notices}
                         {newDevice && !gone && (
                             <Notice kind="info" class="m-2">
                                 <span>
@@ -702,20 +535,20 @@ export function Chat({ denID, channelID, pane, navigate, service }) {
                                 </span>
                                 <Actions>
                                     <Button onClick={() => openSettings('password', denID)}>Change password</Button>
-                                    <Button kind="quiet" onClick={() => setNewDevice(null)}>Dismiss</Button>
+                                    <Button kind="quiet" onClick={() => shared.dismissDevice(denID)}>Dismiss</Button>
                                 </Actions>
                             </Notice>
                         )}
                         {callChannel ? (
                             <>
                                 {narrow && <RelayBar look="bar" />}
-                                <CallPane denID={denID} view={view} members={members} channel={callChannel} staffMuted={staffMuted(view, myCall)}
-                                    lead={<ChannelsButton elsewhere={elsewhere} onChannels={() => toPane('list')} />} onProfile={openProfile}
+                                <CallPane key={denID} denID={denID} view={view} members={members} channel={callChannel} staffMuted={staffMuted(view, myCall)}
+                                    lead={<ChannelsButton label={listName} elsewhere={elsewhere} onChannels={() => toPane('list')} />} onProfile={openProfile}
                                     moving={staff && !gone && view.move_members ? { targets: (member) => moveTargets(view, member, callChannel.id) } : null} />
                             </>
                         ) : channel ? (
                             <>
-                                <ChannelHeader key={channel.id} channel={channel} dm={dm} me={view.me} roles={view.roles} elsewhere={elsewhere}
+                                <ChannelHeader key={`${denID}:${channel.id}`} channel={channel} dm={dm} me={view.me} roles={view.roles} listName={listName} elsewhere={elsewhere}
                                     verified={!!(dm && view.identities?.[dm.id]?.verified)} onCompare={() => dm && setDialog({ kind: 'codes', member: dm })}
                                     online={dm && online.has(dm.id)} membersOpen={!at && membersOpen}
                                     muted={bells ? muted.channels.has(channel.id) : null} onMute={(on) => mute(channel.id, on)}
@@ -753,23 +586,16 @@ export function Chat({ denID, channelID, pane, navigate, service }) {
                                     onTyping={notes ? () => {} : () => sendTyping(denID, channel.id)}
                                 />
                             </>
-                        ) : noDM ? (
-                            <>
-                                {callTop}
-                                <div class="flex flex-col items-start p-6">
-                                    <button type="button" class="btn btn-ghost btn-sm md:hidden" onClick={() => toPane('list')}>Direct messages</button>
-                                </div>
-                            </>
                         ) : eventsOpen ? (
                             <>
                                 {callTop}
-                                <EventsPane denID={denID} view={view} members={members} onList={() => toPane('list')}
+                                <EventsPane key={denID} denID={denID} view={view} members={members} onList={() => toPane('list')}
                                     onProfile={openProfile} />
                             </>
                         ) : anyCollections ? (
                             <>
                                 {callTop}
-                                <CollectionsPane denID={denID} view={view} channel={channelCol} members={members}
+                                <CollectionsPane key={denID} denID={denID} view={view} channel={channelCol} members={members}
                                     onList={() => toPane('list')}
                                     onBack={channelCol ? () => openChannel(channelCol.id) : null}
                                     onProfile={openProfile}
@@ -781,30 +607,32 @@ export function Chat({ denID, channelID, pane, navigate, service }) {
                         ) : (
                             <>
                                 {callTop}
+                                {/* A den with no text channel says so; an address that
+                                    names nothing the den has shows the way back alone. */}
                                 <div class="flex flex-col items-start gap-2 p-6 text-base-content/70">
                                     <button type="button" class="btn btn-ghost btn-sm md:hidden" onClick={() => toPane('list')}>Channels</button>
-                                    <p>{staff ? 'This den has no text channels yet. Create one to start talking.' : 'This den has no text channels yet.'}</p>
+                                    {!denChannel(view, '') && <p>{staff ? 'This den has no text channels yet. Create one to start talking.' : 'This den has no text channels yet.'}</p>}
                                 </div>
                             </>
                         )}
-                        {at && at !== 'chan' && <div class="pointer-events-none absolute inset-0 z-30 bg-black/40"></div>}
-                    </section>
-                    {/* Beside a DM, the member list's place shows the other member's
-                        profile; with no DM open, it shows nothing. */}
-                    {hasSide && (at || membersOpen) && (
-                        <aside data-pane="side" inert={!!at && at !== 'side'} class="flex w-[85%] shrink-0 snap-end flex-col overflow-y-auto bg-base-200 md:w-60">
+        </>
+    );
+    // Beside a DM, the member list's place shows the other member's
+    // profile.
+    const side = hasSide && (at || membersOpen) && (
+        <>
                             <div class="flex items-center justify-between border-b border-base-300 p-3">
                                 <span class="font-semibold">{channel?.kind === 'dm' ? 'Profile' : 'Members'}</span>
                                 <button type="button" class="btn btn-ghost btn-sm md:hidden" onClick={() => toPane('chan')}
                                     aria-label={channel?.kind === 'dm' ? 'Close the profile' : 'Close the member list'}>✕</button>
                             </div>
                             {channel?.kind === 'dm' ? (
-                                dm && <ProfilePanel key={dm.id} denID={denID} member={dm} me={view.me} online={online.has(dm.id)}
+                                dm && <ProfilePanel key={`${denID}:${dm.id}`} denID={denID} member={dm} me={view.me} online={online.has(dm.id)}
                                     kept={view.keeps_identities ? view.identities?.[dm.id] || {} : null} roles={view.roles}
                                     onCompare={() => setDialog({ kind: 'codes', member: dm })}
                                     expiry={view.disappearing && !dm.left_at && !gone ? channel : null} />
                             ) : (
-                                <MemberList denID={denID} members={view.members} online={online} onProfile={openProfile}
+                                <MemberList key={denID} denID={denID} members={view.members} online={online} onProfile={openProfile}
                                     card={{
                                         me: view.me,
                                         role: gone ? 'member' : view.role,
@@ -818,10 +646,10 @@ export function Chat({ denID, channelID, pane, navigate, service }) {
                                         onRemove: (m) => setDialog({ kind: 'remove', member: m }),
                                     }} />
                             )}
-                        </aside>
-                    )}
-                </div>
-                </div>
+        </>
+    );
+    const over = (
+        <>
                 {dialog?.kind === 'channel' && <ChannelDialog denID={denID} view={view} channel={dialog.channel} group={dialog.group} onClose={() => setDialog(null)} />}
                 {dialog?.kind === 'group' && <GroupDialog denID={denID} view={view} group={dialog.group} onClose={() => setDialog(null)} />}
                 {dialog?.kind === 'profile' && (
@@ -852,65 +680,27 @@ export function Chat({ denID, channelID, pane, navigate, service }) {
                 {dialog?.kind === 'edit' && <EditProfile denID={denID} me={members.get(view.me.id) || view.me} limits={view.limits} nameStyles={!!view.name_styles} statuses={!!view.statuses}
                     onClose={() => setDialog(null)} />}
                 {dialog?.kind === 'remove' && <RemoveMember denID={denID} member={dialog.member} onClose={() => setDialog(null)} />}
-            </LinkContext.Provider>
-            </EmojiContext.Provider>
-        </DenContext.Provider>
+        </>
     );
-}
-
-// withKey puts a DM key's change into the view.
-function withKey(view, key) {
-    const keys = (view.dm_keys || []).filter((k) => k.id !== key.id);
-    return { ...view, dm_keys: [...keys, key] };
-}
-
-// ListTabs switches the sidebar between the den's channels and DMs, and
-// shows whether the other has anything waiting: a channel or DM unread,
-// which nothing in the member's own notes is.
-function ListTabs({ tab, onTab, view, reads, open, add }) {
-    const waits = (c) => unread(reads.get(c.id));
-    const waiting = (dms) => view.channels.some((c) => isPrivate(c) === dms && !isNotes(c) && c.id !== open && hasMessages(c) && waits(c) && !reads.get(c.id)?.closed);
-    const tabs = [['den', 'Den', waiting(false)], ['dms', 'Direct messages', waiting(true)]];
-    const plus = 'btn btn-ghost btn-sm btn-square relative touch-room';
-    return (
-        <div class="flex items-center px-2 pt-1">
-            <div role="tablist" class="tabs tabs-border min-w-0 flex-1">
-                {tabs.map(([id, label, dot]) => (
-                    <button key={id} type="button" role="tab" aria-selected={tab === id} class={`tab gap-1 ${tab === id ? 'tab-active' : ''}`} onClick={() => onTab(id)}>
-                        {label}
-                        {/* A DM waiting is red, as a mention's count is; a channel's
-                            unread messages aren't. */}
-                        {dot && tab !== id && <span class={`h-2 w-2 rounded-full ${id === 'dms' ? 'bg-error' : 'bg-base-content'}`} aria-label="unread" data-tab-dot={id}></span>}
-                    </button>
-                ))}
-            </div>
-            {/* The tab's +: staff's new channel or group on Den. */}
-            {add && (add.items ? (
-                <MenuButton label={add.label} items={add.items} title={add.label}
-                    button={{ class: plus, title: add.label, 'data-tab-add': tab, children: <PlusIcon /> }} />
-            ) : (
-                <button type="button" class={plus} aria-label={add.label} title={add.label} data-tab-add={tab} onClick={add.run}>
-                    <PlusIcon />
-                </button>
-            ))}
-        </div>
-    );
+    return { ready: true, error: '', at, toPane, wrap, list, chan, side: side || false, over };
 }
 
 /** denMenu lists what the den's name opens: Mark all as read, where the
-    den does it, disabled with nothing unread; Manage; and for staff a new
-    channel or group */
-export function denMenu({ staff = false, readAll = false, unread: waiting = false } = {}) {
+    den does it, disabled with nothing unread; Manage; Add device, where
+    device says the den still takes this one; and for staff a new channel
+    or group */
+export function denMenu({ staff = false, readAll = false, unread: waiting = false, device = false } = {}) {
     return [
         ...(readAll ? [{ key: 'read', label: 'Mark all as read', icon: 'read', disabled: !waiting }] : []),
         { key: 'manage', label: 'Manage', icon: 'settings' },
+        ...(device ? [{ key: 'device', label: 'Add device', icon: 'device' }] : []),
         ...(staff ? NEW_IN_DEN : []),
     ];
 }
 
-// NEW_IN_DEN is what makes a channel or a group: the Den tab's + and the
-// den's name, a right click on the list's empty space, and in a group's
-// menu a new channel in it.
+// NEW_IN_DEN is what makes a channel or a group: the + in the list's
+// header and the den's name, a right click on the list's empty space, and
+// in a group's menu a new channel in it.
 export const NEW_IN_DEN = [
     { key: 'channel', label: 'New channel', icon: 'channel' },
     { key: 'group', label: 'New group', icon: 'group' },
@@ -964,7 +754,7 @@ export function markRead(denID, c, r) {
 // screen has no ⋯ there: a long press on the row opens its menu, as one on
 // a message opens its actions. menu is the menu open: its row's key,
 // where it opened, and what takes the focus back.
-function useRowMenu() {
+export function useRowMenu() {
     const touch = useCoarse();
     const [menu, setMenu] = useState(null);
     const pressed = useRef(null);
@@ -1016,7 +806,7 @@ function useRowMenu() {
     return { menu, setMenu, presses, dots, touch };
 }
 
-const DOTS = 'btn btn-ghost btn-xs btn-square group-hover:visible group-focus-within:visible pointer-coarse:hidden touch-room';
+export const DOTS = 'btn btn-ghost btn-xs btn-square group-hover:visible group-focus-within:visible pointer-coarse:hidden touch-room';
 
 /** groupMenu lists what staff's menu of a group holds: a new channel in
     it, its settings, and Move up and Move down */
@@ -1054,94 +844,9 @@ function UserPanel({ me, online, onEdit }) {
     );
 }
 
-// snapLeft is where the phone layout's row scrolls to show a pane: a side
-// pane at its edge, the channel whole. It's the pane's place to the
-// fraction of a pixel, as a side pane's 85% often falls: a slide that ends
-// off its snap point leaves Firefox the next swipe to spend on snapping.
-function snapLeft(row, pane) {
-    const el = row.querySelector(`:scope > [data-pane="${pane}"]`);
-    if (!el) return 0;
-    const box = el.getBoundingClientRect();
-    const left = box.left - row.getBoundingClientRect().left - row.clientLeft + row.scrollLeft;
-    return pane === 'side' ? left + box.width - row.clientWidth : left;
-}
-
-// usePaneRow keeps the phone layout's row of panes at the pane at, which
-// the history shows, sliding there once it's placed; and hears where a
-// swipe settles, as the browser snaps it to a pane, through onSwipe. ready
-// says the row is up.
-function usePaneRow(at, ready, onSwipe) {
-    const row = useRef(null);
-    const placed = useRef(false);
-    // heading is the pane the page is scrolling the row to: until it gets
-    // there, or the member takes over, the row settling elsewhere is the
-    // page's own doing, as a snap after it settles late, not a swipe.
-    const heading = useRef('');
-    const swiped = useRef(onSwipe);
-    swiped.current = onSwipe;
-    useLayoutEffect(() => {
-        const r = row.current;
-        if (!r || !at) {
-            placed.current = false;
-            return;
-        }
-        const left = snapLeft(r, at);
-        if (Math.abs(r.scrollLeft - left) >= 2) {
-            heading.current = at;
-            r.scrollTo({ left, behavior: placed.current ? 'smooth' : 'instant' });
-        }
-        placed.current = true;
-    }, [at, ready]);
-    useEffect(() => {
-        const r = row.current;
-        if (!r || !at) return undefined;
-        // Midway, as when a swipe lets go between panes, isn't settled.
-        let snapping = false;
-        const settle = () => {
-            const near = ['list', 'chan', 'side'].find((p) => r.querySelector(`:scope > [data-pane="${p}"]`) && Math.abs(r.scrollLeft - snapLeft(r, p)) < 2);
-            if (heading.current) {
-                if (near !== heading.current) return;
-                // Firefox ends a slide on a whole pixel, short of a snap
-                // point between two, and then spends the member's next
-                // swipe on snapping; an instant scroll snaps it at once.
-                const left = snapLeft(r, near);
-                if (!snapping && Math.abs(r.scrollLeft - left) > 0.1) {
-                    snapping = true;
-                    r.scrollTo({ left, behavior: 'instant' });
-                    return;
-                }
-                snapping = false;
-                heading.current = '';
-            } else if (near) {
-                swiped.current(near);
-            }
-        };
-        // WebViews before 114 have no scrollend: a pause in scrolling stands
-        // in for it.
-        let timer = 0;
-        const later = () => {
-            clearTimeout(timer);
-            timer = setTimeout(settle, 150);
-        };
-        const event = 'onscrollend' in r ? 'scrollend' : 'scroll';
-        const heard = event === 'scrollend' ? settle : later;
-        const takeOver = () => {
-            heading.current = '';
-        };
-        r.addEventListener(event, heard);
-        for (const input of ['pointerdown', 'touchstart', 'wheel']) r.addEventListener(input, takeOver, { passive: true });
-        return () => {
-            clearTimeout(timer);
-            r.removeEventListener(event, heard);
-            for (const input of ['pointerdown', 'touchstart', 'wheel']) r.removeEventListener(input, takeOver);
-        };
-    }, [!!at, ready]);
-    return row;
-}
-
 // rowLabel names a list's row by its name and what its marks say, when
 // they say anything.
-function rowLabel(name, ...marks) {
+export function rowLabel(name, ...marks) {
     const said = marks.filter(Boolean);
     return said.length ? [name, ...said].join(', ') : undefined;
 }
@@ -1151,7 +856,7 @@ const LEVEL_WORDS = { all: 'All messages', mentions: 'Mentions', nothing: 'Nothi
 
 // What a channel's or a DM's marks mean, which their tips say.
 const STAFF_ONLY = 'Staff only: only moderators and the owner can see it.';
-const MUTED = "Muted: its messages don't notify you.";
+export const MUTED = "Muted: its messages don't notify you.";
 const ALL_MESSAGES = 'All messages: each of its messages notifies you.';
 
 // readStyle is how a row's name shows whether it waits to be read: bold at
@@ -1176,7 +881,7 @@ export function UnreadPill() {
 
 // Marks says on a button what waits behind it: how many mentions, or a dot
 // for unread messages.
-function Marks({ mentions, unread }) {
+export function Marks({ mentions, unread }) {
     if (mentions > 0) return <span class="badge badge-error badge-xs absolute -right-1 -top-1">{mentions}</span>;
     if (unread) return <span class="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-base-content"></span>;
     return null;
@@ -1192,16 +897,6 @@ function ChevronIcon({ folded }) {
     );
 }
 
-function HomeIcon() {
-    return (
-        <svg viewBox="0 0 16 16" class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
-            aria-hidden="true">
-            <path d="M2 7.5 8 2.5l6 5" />
-            <path d="M3.5 6.5v7h3.25v-4h2.5v4h3.25v-7" />
-        </svg>
-    );
-}
-
 // staffMuted says whether staff muted this member in their call in this
 // den, which a staff mute outlasts.
 export function staffMuted(view, call) {
@@ -1210,16 +905,11 @@ export function staffMuted(view, call) {
     return !!c?.members.find((m) => m.id === view.me.id)?.staff_muted;
 }
 
-export function applyReads(view, reads) {
-    const changed = new Map(reads.map((r) => [r.channel_id, r]));
-    return { ...view, read_states: view.read_states.map((r) => changed.get(r.channel_id) || r) };
-}
-
 // muted holds the channels at Nothing and at All messages, which the
 // rows mark while bells says anything notifies.
 // events, while the den has them, puts its events' row at the list's top,
 // open while their pane shows, which events.onOpen opens.
-function ChannelList({ denID, view, reads, members, open, staff, gone, muted, bells, onOpen, onDialog, events, collections }) {
+function ChannelList({ denID, view, reads, members, open, staff, gone, muted, bells, onOpen, onDialog, events }) {
     const { ungrouped, groups } = listed(view);
     const calls = new Map((view.calls || []).map((c) => [c.channel_id, c]));
     const [folded, setFolded] = useState(() => readFolded(stored(FOLDED + denID)));
@@ -1277,7 +967,7 @@ function ChannelList({ denID, view, reads, members, open, staff, gone, muted, be
     // channel or group there.
     const listMenu = !touch && managed ? {
         onContextMenu: (e) => {
-            if (e.defaultPrevented || e.target.closest('[data-channel-row], [data-group-row], [data-call-member], [data-events-row], [data-collections-row], a, button, input')) return;
+            if (e.defaultPrevented || e.target.closest('[data-channel-row], [data-group-row], [data-call-member], [data-events-row], a, button, input')) return;
             e.preventDefault();
             setMenu({ key: 'list', at: { x: e.clientX, y: e.clientY }, back: null });
         },
@@ -1447,10 +1137,9 @@ function ChannelList({ denID, view, reads, members, open, staff, gone, muted, be
     };
     return (
         <nav aria-label="Channels" class="relative flex flex-1 flex-col gap-2 p-2" {...listMenu}>
-            {(events || collections) && (
+            {events && (
                 <ul class="flex flex-col">
-                    {events && <EventsRow events={view.events} open={events.open} onOpen={events.onOpen} />}
-                    {collections && <CollectionsRow open={collections.open} onOpen={collections.onOpen} />}
+                    <EventsRow events={view.events} open={events.open} onOpen={events.onOpen} />
                 </ul>
             )}
             <ul class={`flex flex-col rounded ${dragging === 'channel' ? 'min-h-4' : ''} ${dropMark('ungrouped')}`} data-ungrouped {...looseDrag}>{ungrouped.map(item)}</ul>
@@ -1483,91 +1172,6 @@ function ChannelList({ denID, view, reads, members, open, staff, gone, muted, be
     );
 }
 
-// DMList shows this member's DMs, the most recently active first. A closed
-// one stays out of it until it has a new message, unless it's open. A DM
-// waiting for this member to compare codes says so.
-// dms are as recentDMs lists them.
-// muted holds the DMs the member muted, or is null while no kind of
-// notification is on.
-// notes, while the den has notes for this Dens, puts the member's at the
-// list's top, open while they show, which onNotes opens.
-// Each DM's row has a menu, as a text channel's does.
-function DMList({ denID, denURL, gone, dms, notes, reads, open, partner, online, identities, muted, onOpen, onClose, onNotes }) {
-    const rowMenu = useRowMenu();
-    const { menu, setMenu, presses, dots } = rowMenu;
-    const [error, setError] = useState('');
-    const notesRow = notes && <NotesRow open={notes.open} onOpen={onNotes} />;
-    const menuOf = menu && dms.find((c) => c.id === menu.key);
-    const shown = menuOf && {
-        label: `Options for ${partner(menuOf)?.display_name || 'this DM'}`,
-        items: dmMenu({ read: !gone, unread: unread(reads.get(menuOf.id)) }).map((i) => ({ ...i, run: {
-            read: () => markRead(denID, menuOf, reads.get(menuOf.id)).catch((err) => setError(err.message)),
-            link: () => copyText(channelLinkTo(denURL, denID, menuOf.id)).catch((err) => setError(err.message)),
-        }[i.key] })),
-    };
-    if (dms.length === 0) {
-        return (
-            <>
-                {notesRow && (
-                    <nav aria-label="Direct messages" class="flex flex-col p-2 pb-0">
-                        <ul class="flex flex-col">{notesRow}</ul>
-                    </nav>
-                )}
-                <p class="cursor-default select-none p-4 text-sm text-base-content/60">
-                    No direct messages yet. Open someone's profile to message them; it's end-to-end encrypted.
-                </p>
-            </>
-        );
-    }
-    return (
-        <nav aria-label="Direct messages" class="flex flex-col p-2">
-            <ul class="flex flex-col">
-                {notesRow}
-                {dms.map((c) => {
-                    const other = partner(c);
-                    const r = reads.get(c.id);
-                    const isUnread = unread(r) && c.id !== open;
-                    const isMuted = !!muted?.has(c.id);
-                    const verified = !!(other && identities[other.id]?.verified);
-                    const mentions = c.id !== open ? r?.mention_count || 0 : 0;
-                    const who = other ? other.display_name : 'Unknown member';
-                    return (
-                        <HoverRow as="li" key={c.id} class={`group relative flex min-h-8 items-center gap-0.5 rounded pr-14 pointer-coarse:min-h-11 pointer-coarse:pr-8 ${c.id === open ? 'bg-base-300' : 'hover:bg-base-300/60'}`}
-                            data-dm-row={c.id} {...presses(c.id)}>
-                            <button
-                                type="button"
-                                class={`flex min-w-0 flex-1 items-center gap-2 self-stretch rounded px-2 text-left after:absolute after:inset-0 after:rounded ${other?.left_at ? 'opacity-60' : ''}`}
-                                onClick={() => onOpen(c.id)}
-                                aria-label={rowLabel(who, verified && 'verified', isMuted && 'muted', mentions && `${mentions} mentions`)}
-                            >
-                                <Avatar member={other} size="sm" online={other && !other.left_at ? online.has(other.id) : undefined} />
-                                <Name member={other} class={`truncate ${readStyle(isUnread, c.id === open)}`} />
-                            </button>
-                            {isUnread && <UnreadPill />}
-                            {isMuted && <Tip id={`muted-${c.id}`} label="Muted" trigger={<BellIcon off size="h-3.5 w-3.5" />}>{MUTED}</Tip>}
-                            {verified && <VerifiedMark id={`verified-${c.id}`} name={who} />}
-                            {mentions > 0 && <span class="badge badge-error badge-xs ml-1">{mentions}</span>}
-                            {dots(c.id, `Options for ${who}`, 'DM options', 'absolute right-7 top-1/2 -translate-y-1/2')}
-                            {/* Touch screens have no hover, so there the X always shows. */}
-                            <button
-                                type="button"
-                                class="btn btn-ghost btn-xs btn-square absolute right-1 top-1/2 -translate-y-1/2 touch-room md:pointer-fine:invisible md:pointer-fine:group-hover:visible md:pointer-fine:focus:visible"
-                                aria-label={`Close the DM with ${other ? other.display_name : 'this member'}`}
-                                title="Close"
-                                onClick={() => onClose(c)}
-                            >
-                                ✕
-                            </button>
-                        </HoverRow>
-                    );
-                })}
-            </ul>
-            {error && <StatusText kind="error" role="alert" class="px-2">{error}</StatusText>}
-            {shown && <RowMenu at={menu.at} label={shown.label} items={shown.items} back={menu.back} onClose={() => setMenu(null)} />}
-        </nav>
-    );
-}
-
 function PeopleIcon() {
     return (
         <svg viewBox="0 0 16 16" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
@@ -1579,14 +1183,15 @@ function PeopleIcon() {
 }
 
 // ChannelsButton is the phone layout's way from the channel's pane to the
-// list, marked with what waits elsewhere in the den.
-function ChannelsButton({ elsewhere, onChannels }) {
+// list it came from, which label names, marked with what waits elsewhere
+// in it.
+function ChannelsButton({ label = 'Channels', elsewhere, onChannels }) {
     return (
         <button
             type="button"
             class="btn btn-ghost btn-sm btn-square relative md:hidden"
             onClick={onChannels}
-            aria-label={elsewhere.mentions ? `Channels, ${elsewhere.mentions} unread mentions` : 'Channels'}
+            aria-label={elsewhere.mentions ? `${label}, ${elsewhere.mentions} unread mentions` : label}
         >
             <svg viewBox="0 0 16 16" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                 <path d="M2 4h12M2 8h12M2 12h12" />
@@ -1600,8 +1205,9 @@ function ChannelsButton({ elsewhere, onChannels }) {
 // description shows its first line, which opens the rest when there is
 // more than fits. While anything notifies, a text channel's bell opens its
 // levels, level the one it's at, and a DM's mutes it: level and muted are
-// null otherwise.
-export function ChannelHeader({ channel, dm, me, roles, elsewhere, verified, onCompare, online, membersOpen, muted, onMute, level, onLevel,
+// null otherwise. listName names the list the phone layout's button leads
+// back to.
+export function ChannelHeader({ channel, dm, me, roles, listName, elsewhere, verified, onCompare, online, membersOpen, muted, onMute, level, onLevel,
     onCollections, onChannels, onMembers, onProfile }) {
     const [expanded, setExpanded] = useState(false);
     const line = useRef(null);
@@ -1611,7 +1217,7 @@ export function ChannelHeader({ channel, dm, me, roles, elsewhere, verified, onC
     return (
         <header class="border-b border-base-300 px-4 py-2">
             <div class="flex min-w-0 items-center gap-2">
-                <ChannelsButton elsewhere={elsewhere} onChannels={onChannels} />
+                <ChannelsButton label={listName} elsewhere={elsewhere} onChannels={onChannels} />
                 {dm !== null && channel.kind === 'dm' ? (
                     <>
                         {/* The member and their verified mark are one row, which

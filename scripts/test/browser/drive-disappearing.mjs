@@ -1,5 +1,6 @@
 // The disappearing check: alice, who hosts the den, in
-// Chromium, and bob in the browser named. Alice's DM tab offers no +.
+// Chromium, and bob in the browser named. Alice's DMs list is headed by
+// its title and the switcher's button alone, with no +.
 // Bob sets the DM's time from the profile beside it, which both pages show
 // as a line and in the header. Under a time of seconds, which a
 // development instance's den takes, a message alice writes shows its mark,
@@ -94,10 +95,18 @@ try {
         await waitFor(() => s.b.eval(`!!${COMPOSER}`), `${s.name}'s DM`);
     }
 
-    // The DM tab has no +, and the den tab's channels and groups aren't
-    // offered there, to its owner either.
-    const plus = await A.b.eval(`JSON.stringify([...document.querySelectorAll('[data-pane=list] [data-tab-add]')].map((b) => b.dataset.tabAdd + ':' + b.getAttribute('aria-label')))`);
-    report(plus === '[]', `alice's DM tab offers no +: ${plus}`);
+    // A DM shows the DMs list beside it, whose header holds its title and
+    // the switcher's button alone: a den's channels and groups aren't
+    // offered there, to its owner either. The header is named whole, so
+    // anything added to it fails here.
+    const head = JSON.parse(await A.b.eval(`(() => {
+        const header = document.querySelector('[data-pane=list] [data-dms-list]')?.closest('[data-list-scroll]')?.previousElementSibling;
+        if (!header) return 'null';
+        return JSON.stringify({ title: header.querySelector('h2')?.textContent.trim() || '',
+            buttons: [...header.querySelectorAll('button, a, [role=button], [aria-haspopup]')].map((b) => b.getAttribute('aria-label') || b.textContent.trim()) });
+    })()`));
+    report(head?.title === 'Direct messages' && head.buttons.join('|') === 'Find a channel, DM, collection or den',
+        `alice's DMs list, beside her DM, is headed by its title and the switcher's button alone, no +: ${JSON.stringify(head)}`);
 
     step("bob sets the DM's time from the profile beside it");
     await beside(B, 'Profile');

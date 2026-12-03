@@ -1,24 +1,27 @@
-// Collections: channel-scoped shared collections and den-wide personal
-// collections. CollectionsRow opens the member's personal collections from the
-// channel list; CollectionsPane shows either a text channel's shared
-// collections or the member's personal collections as tabs; SavePicker lets
-// the member bookmark any message into writable shared or personal collections
-// (creating "Saved" lazily on first bookmark or creating a named collection
-// inline).
+// Collections: channel-scoped shared collections and personal collections,
+// which each den keeps for its member. CollectionsRow is the DMs list's way
+// to the personal ones; CollectionsPane shows either a text channel's
+// shared collections or the member's personal collections of every joined
+// den, as tabs; SavePicker lets the member bookmark any message into
+// writable shared or personal collections (creating "Saved" lazily on first
+// bookmark or creating a named collection inline).
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../core/api.js';
 import { HoverRow } from '../appearance/animations.js';
 import { onEvent } from '../core/events.js';
 import { compareIds } from '../core/ids.js';
+import { nav } from '../core/nav.js';
+import { isGone } from '../core/tile.js';
 import { Avatar } from '../ui/avatar.jsx';
-import { Actions, Button, Choices, ErrorText, Field, SubmitButton, TextInput, buttonClass, dayTime, useAction } from '../ui/components.jsx';
+import { Actions, Button, Choices, ErrorText, Field, Notice, SubmitButton, TextInput, buttonClass, dayTime, useAction } from '../ui/components.jsx';
 import { BackIcon, BookmarkIcon, HashIcon, LockIcon, MenuIcon } from '../ui/icons.jsx';
 import { Name } from '../appearance/names.jsx';
 import { Dialog } from '../manage.jsx';
 import { isStaff } from '../people.jsx';
 import { LOCKED, partnerOf } from '../private/private.js';
 import { Sheet } from '../ui/sheet.jsx';
+import { useDenStates, useDensList } from './denstore.js';
 import { Attachments, Viewer, attachmentKind, placeOf } from './files.jsx';
 import { Markdown } from './markdown.jsx';
 import { ForwardedLabel } from './msglinks.jsx';
@@ -26,12 +29,13 @@ import { Videos } from './youtube.jsx';
 import { Games } from './steam.jsx';
 import { EventCards } from './denevents.jsx';
 import {
-    MAX_COLLECTIONS, MAX_COLLECTION_NAME, canRemoveCollectionItem, channelCollections,
-    personalCollections, pickerSections,
+    COLLECTIONS, MAX_COLLECTIONS, MAX_COLLECTION_NAME, canRemoveCollectionItem, channelCollections,
+    personalByDen, personalCollections, pickerSections, tabCount,
 } from './collections.js';
 
-// wanted tracks a collection requested by the quick switcher so the pane opens
-// straight to that tab.
+// wanted is the collection asked for from outside its pane, by the quick
+// switcher or by a pick in another den's pane, so the pane opens straight
+// to that tab.
 let wanted = null;
 let asked = 0;
 const watchers = new Set();
@@ -40,6 +44,9 @@ export function showCollection(denID, collectionID) {
     wanted = { denID, collectionID, n: ++asked };
     watchers.forEach((fn) => fn());
 }
+
+// wantedIn is the collection asked for in a den, until a pane takes it.
+const wantedIn = (denID) => (wanted?.denID === denID ? wanted.collectionID : '');
 
 function useWanted(denID) {
     const [focus, setFocus] = useState(null);
@@ -56,8 +63,8 @@ function useWanted(denID) {
     return focus;
 }
 
-// CollectionsRow sits under Events in the channel list and opens the member's
-// personal collections for this den.
+// CollectionsRow is the DMs list's row for the member's personal
+// collections, every den's in one pane; open marks it while they show.
 export function CollectionsRow({ open, onOpen }) {
     return (
         <HoverRow as="li" class={`relative flex min-h-8 select-none items-center gap-1 rounded pr-1 pointer-coarse:min-h-11 ${open ? 'bg-base-300' : 'hover:bg-base-300/60'}`}
@@ -71,25 +78,84 @@ export function CollectionsRow({ open, onOpen }) {
     );
 }
 
+// CollectionTab is a collection's tab: its name and how many messages it
+// holds.
+function CollectionTab({ col, selected, count, onPick }) {
+    return (
+        <button type="button" role="tab" aria-selected={selected} data-collection-tab={col.id}
+            class={`tab shrink-0 gap-1.5 whitespace-nowrap ${selected ? 'tab-active' : ''}`} onClick={onPick}>
+            <span>{col.name}</span>
+            <span class="badge badge-ghost badge-xs tabular-nums" data-collection-count={col.id}>{count}</span>
+        </button>
+    );
+}
+
+// DenTabs are the personal collections' tabs: every joined den's, each
+// den's under its name, so one den's never sit among another's. den is the
+// den whose collections show, cols its own, and the rest come from the
+// store, which this alone follows: the pane under it is drawn again for
+// its own den's changes only.
+function DenTabs({ den, cols, active, count, onPick }) {
+    const all = useDensList();
+    const states = useDenStates();
+    const groups = personalByDen(all?.dens || [], states).map((g) => (g.den.den_id === den.den_id ? { den: g.den, cols } : g));
+    if (!groups.some((g) => g.den.den_id === den.den_id)) groups.unshift({ den, cols });
+    const held = groups.filter((g) => g.cols.length > 0);
+    if (!held.length) return null;
+    return (
+        <div class="flex min-w-0 shrink-0 items-center gap-4 overflow-x-auto border-b border-base-300 px-3" data-collections-tabs>
+            {held.map((g) => {
+                const here = g.den.den_id === den.den_id;
+                return (
+                    <div key={g.den.den_id} class="flex shrink-0 items-center gap-1" data-collections-den={g.den.den_id}>
+                        <span class="max-w-40 cursor-default select-none truncate text-xs text-base-content/60" data-collections-den-name>{g.den.name}</span>
+                        <div role="tablist" aria-label={`Collections in ${g.den.name}`} class="tabs tabs-border flex-nowrap">
+                            {g.cols.map((c) => {
+                                const selected = here && active?.id === c.id;
+                                return <CollectionTab key={c.id} col={c} selected={selected} count={selected ? count : c.count} onPick={() => onPick(g.den.den_id, c.id)} />;
+                            })}
+                        </div>
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
+
+// What the pane holds of no collection.
+const NOTHING = { key: '', items: null, error: '' };
+
 // CollectionsPane renders either a text channel's shared collections (when
-// channel is set) or the member's personal collections across the den.
+// channel is set) or the member's personal collections: every joined den's
+// listed, and the messages of one of this den's, the den the address
+// names, where a new one is made too. Another den's opens at that den's
+// address, in a pane of its own.
 export function CollectionsPane({ denID, view, channel = null, members, onList, onBack, onProfile, onJump }) {
     const shared = !!channel;
     const staff = isStaff(view.role);
-    const gone = view.state === 'removed' || view.state === 'revoked';
+    const gone = isGone(view);
     const canManage = !gone && (shared ? staff : true);
-    const cols = shared ? channelCollections(view.collections, channel.id) : personalCollections(view.collections);
+    // A den that let this device go has no personal collections to list:
+    // none of them opens here any more.
+    const cols = shared ? channelCollections(view.collections, channel.id) : gone ? [] : personalCollections(view.collections);
     const focus = useWanted(denID);
-    const [selectedID, setSelectedID] = useState(() => cols[0]?.id || '');
+    // A pick made in another den's pane is here as this one starts, so it
+    // opens at that collection, and fetches no other first.
+    const [selectedID, setSelectedID] = useState(() => (cols.some((c) => c.id === wantedIn(denID)) ? wantedIn(denID) : cols[0]?.id || ''));
     const [dialog, setDialog] = useState(null);
-    const [items, setItems] = useState(null);
-    const [loadError, setLoadError] = useState('');
+    const [load, setLoad] = useState(NOTHING);
     const [reloadTick, setReloadTick] = useState(0);
     const [viewing, setViewing] = useState(null);
     const removeAct = useAction();
 
+    // A pick from outside opens its collection once, as soon as the den's
+    // state holds it: the collections changing later, as one is made,
+    // must not take the pane back to it.
+    const applied = useRef(0);
     useEffect(() => {
-        if (focus?.collectionID && cols.some((c) => c.id === focus.collectionID)) {
+        if (!focus?.collectionID || applied.current === focus.n) return;
+        if (cols.some((c) => c.id === focus.collectionID)) {
+            applied.current = focus.n;
             setSelectedID(focus.collectionID);
         }
     }, [focus, cols.map((c) => c.id).join(',')]);
@@ -97,46 +163,56 @@ export function CollectionsPane({ denID, view, channel = null, members, onList, 
     const active = cols.find((c) => c.id === selectedID) || cols[0] || null;
     const activeID = active?.id || '';
     const activeCount = active?.count ?? -1;
+    // What the pane holds is one collection's, so another's messages never
+    // show under the tab just picked, nor its failure.
+    const key = activeID ? `${denID}:${activeID}` : '';
+    const { items, error: loadError } = load.key === key ? load : NOTHING;
 
     useEffect(() => {
-        if (!activeID) {
-            setItems([]);
-            setLoadError('');
-            return undefined;
-        }
+        if (!activeID) return undefined;
         let live = true;
-        setLoadError('');
+        // Asked again after a failure, the pane waits as it did at first.
+        setLoad((cur) => (cur.key === key && !cur.error ? cur : { key, items: null, error: '' }));
         api.get(`/api/dens/${denID}/collections/${activeID}/items`).then(
-            (res) => {
-                if (live) setItems(res.items || []);
-            },
-            (e) => {
-                if (live) {
-                    setItems([]);
-                    setLoadError(e.message);
-                }
-            },
+            (res) => live && setLoad({ key, items: res.items || [], error: '' }),
+            // Nothing held says nothing of what the collection holds, so
+            // the failure shows alone.
+            (e) => live && setLoad({ key, items: null, error: e.message }),
         );
         return () => {
             live = false;
         };
     }, [denID, activeID, activeCount, reloadTick]);
 
+    // change applies fn to the messages held of the collection shown, and
+    // leaves another's alone, as when the tab changed while a request was
+    // out.
+    const change = (fn) => setLoad((cur) => {
+        if (cur.key !== key || !cur.items) return cur;
+        const next = fn(cur.items);
+        return next === cur.items ? cur : { ...cur, items: next };
+    });
+    const keep = (ok) => change((list) => (list.every(ok) ? list : list.filter(ok)));
+
     // Keep open collection items in sync with live message/collection events.
     useEffect(() => {
         if (!activeID) return undefined;
         return onEvent((msg) => {
             if (msg.t !== 'den' || msg.d.den !== denID) return;
-            if (msg.d.reset) return setReloadTick((n) => n + 1);
+            if (msg.d.reset) {
+                setReloadTick((n) => n + 1);
+                return;
+            }
             for (const e of msg.d.events || []) {
                 if ((e.t === 'collection.item_added' || e.t === 'collection.item_removed') && e.d?.collection_id === activeID) {
                     setReloadTick((n) => n + 1);
                 } else if (e.t === 'message.deleted' && e.d?.id) {
-                    setItems((cur) => (cur ? cur.filter((it) => it.message.id !== e.d.id) : cur));
+                    keep((it) => it.message.id !== e.d.id);
                 } else if (e.t === 'message.updated' && e.d?.id) {
-                    setItems((cur) => (cur ? cur.map((it) => (it.message.id === e.d.id && !(it.message.revision > e.d.revision) ? { ...it, message: e.d } : it)) : cur));
+                    const newer = (it) => it.message.id === e.d.id && !(it.message.revision > e.d.revision);
+                    change((list) => (list.some(newer) ? list.map((it) => (newer(it) ? { ...it, message: e.d } : it)) : list));
                 } else if (e.t === 'messages.expired' && e.d?.through) {
-                    setItems((cur) => (cur ? cur.filter((it) => compareIds(it.message.id, e.d.through) > 0) : cur));
+                    keep((it) => compareIds(it.message.id, e.d.through) > 0);
                 }
             }
         });
@@ -148,7 +224,7 @@ export function CollectionsPane({ denID, view, channel = null, members, onList, 
         if (!active) return;
         removeAct.run(async () => {
             await api.del(`/api/dens/${denID}/collections/${active.id}/items/${messageID}`);
-            setItems((cur) => (cur ? cur.filter((it) => it.message.id !== messageID) : cur));
+            keep((it) => it.message.id !== messageID);
         });
     }
 
@@ -158,6 +234,18 @@ export function CollectionsPane({ denID, view, channel = null, members, onList, 
         if (index >= 0) setViewing({ at: placeOf(m), files, index });
     }
 
+    // pick opens a collection: this den's here, and another den's at that
+    // den's address, where its pane takes the pick as it starts.
+    function pick(den, id) {
+        if (den === denID) {
+            setSelectedID(id);
+            return;
+        }
+        showCollection(den, id);
+        nav().dm(den, COLLECTIONS, 'chan');
+    }
+
+    const count = active ? tabCount(active, items) : 0;
     return (
         <>
             <header class="flex min-h-12 items-center gap-2 border-b border-base-300 px-3 py-2">
@@ -167,7 +255,7 @@ export function CollectionsPane({ denID, view, channel = null, members, onList, 
                         <span class="truncate">#{channel.name}</span>
                     </button>
                 ) : (
-                    <button type="button" class="btn btn-ghost btn-sm btn-square md:hidden" aria-label="Channels" onClick={onList}>
+                    <button type="button" class="btn btn-ghost btn-sm btn-square md:hidden" aria-label="Direct messages" onClick={onList}>
                         <svg viewBox="0 0 16 16" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
                             <path d="M2.5 4h11M2.5 8h11M2.5 12h11" />
                         </svg>
@@ -182,20 +270,15 @@ export function CollectionsPane({ denID, view, channel = null, members, onList, 
                 )}
             </header>
 
-            {cols.length > 0 && (
+            {!shared ? (
+                <DenTabs den={{ den_id: denID, name: view.name }} cols={cols} active={active} count={count} onPick={pick} />
+            ) : cols.length > 0 && (
                 <div class="flex items-center gap-2 border-b border-base-300 px-3">
                     <div role="tablist" aria-label="Collections" class="tabs tabs-border min-w-0 flex-1 flex-nowrap overflow-x-auto" data-collections-tabs>
-                        {cols.map((c) => {
-                            const isSelected = active?.id === c.id;
-                            return (
-                                <button key={c.id} type="button" role="tab" aria-selected={isSelected} data-collection-tab={c.id}
-                                    class={`tab shrink-0 gap-1.5 whitespace-nowrap ${isSelected ? 'tab-active' : ''}`}
-                                    onClick={() => setSelectedID(c.id)}>
-                                    <span>{c.name}</span>
-                                    <span class="badge badge-ghost badge-xs tabular-nums" data-collection-count={c.id}>{c.count}</span>
-                                </button>
-                            );
-                        })}
+                        {cols.map((c) => (
+                            <CollectionTab key={c.id} col={c} selected={active?.id === c.id} count={active?.id === c.id ? count : c.count}
+                                onPick={() => setSelectedID(c.id)} />
+                        ))}
                     </div>
                 </div>
             )}
@@ -222,13 +305,24 @@ export function CollectionsPane({ denID, view, channel = null, members, onList, 
 
             <div class="min-h-0 flex-1 overflow-y-auto" data-collections-body>
                 <div class="flex max-w-[1400px] flex-col gap-3 p-4">
-                    <ErrorText message={loadError || removeAct.error} />
-                    {cols.length === 0 ? (
-                        <p class="p-3 text-sm text-base-content/70" data-collections-empty>
-                            {shared
-                                ? (staff ? `No collections in #${channel.name} yet. Create one to gather important messages here.` : `No collections in #${channel.name} yet.`)
-                                : 'No personal collections yet. Bookmark any message to save it here, or create a collection.'}
-                        </p>
+                    <ErrorText message={removeAct.error} />
+                    {!active ? (
+                        // A den that let this device go says so above the
+                        // pane, and has nothing to save into.
+                        !(gone && !shared) && (
+                            <p class="p-3 text-sm text-base-content/70" data-collections-empty>
+                                {shared
+                                    ? (staff ? `No collections in #${channel.name} yet. Create one to gather important messages here.` : `No collections in #${channel.name} yet.`)
+                                    : `No personal collections in ${view.name} yet. Bookmark any message there to save it, or create a collection.`}
+                            </p>
+                        )
+                    ) : loadError ? (
+                        <Notice kind="error" data-collection-failed>
+                            <span>{loadError}</span>
+                            <Actions>
+                                <Button onClick={() => setReloadTick((n) => n + 1)}>Retry</Button>
+                            </Actions>
+                        </Notice>
                     ) : items === null ? (
                         <div class="p-4"><span class="loading loading-spinner loading-sm"></span></div>
                     ) : items.length === 0 ? (
@@ -249,7 +343,7 @@ export function CollectionsPane({ denID, view, channel = null, members, onList, 
                     onIndex={(index) => setViewing((v) => v && { ...v, index })} />
             )}
             {dialog?.kind === 'create' && (
-                <CollectionDialog denID={denID} channel={channel} onClose={(created) => {
+                <CollectionDialog denID={denID} denName={view.name} channel={channel} onClose={(created) => {
                     setDialog(null);
                     if (created?.id) setSelectedID(created.id);
                 }} />
@@ -353,8 +447,10 @@ function SavedItem({ denID, item, col, view, members, channelsById, canRemove, r
     );
 }
 
-// CollectionDialog creates or edits a shared or personal collection.
-function CollectionDialog({ denID, channel, col = null, onClose }) {
+// CollectionDialog creates or edits a shared or personal collection. A new
+// personal one is kept at the den whose collections show, denName, which
+// the form names: the member may be in several.
+function CollectionDialog({ denID, denName = '', channel, col = null, onClose }) {
     const shared = !!channel || !!col?.channel_id;
     const [name, setName] = useState(col?.name || '');
     const [whoAdds, setWhoAdds] = useState(col?.who_adds || 'staff');
@@ -384,7 +480,7 @@ function CollectionDialog({ denID, channel, col = null, onClose }) {
     return (
         <Dialog title={title} onClose={() => onClose(null)}>
             <form class="flex flex-col gap-3" onSubmit={submit}>
-                <Field label="Name" id="collection-name">
+                <Field label="Name" id="collection-name" hint={!shared && !col && denName ? `Kept in ${denName}.` : undefined}>
                     <TextInput id="collection-name" value={name} onInput={setName} maxLength={MAX_COLLECTION_NAME}
                         placeholder={shared ? 'Guides' : 'Saved'} required autoFocus data-collection-name />
                 </Field>

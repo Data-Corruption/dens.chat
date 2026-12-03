@@ -253,9 +253,9 @@ type pendingSync struct {
 	sync     denproto.Sync
 	channels []int64
 	pictures map[int64]bool
-	// emoji are the files of the den's emoji, all of which a
-	// snapshot names.
-	emoji map[int64]bool
+	// named are the files of the den's emoji and of its icon, all of which
+	// a snapshot names.
+	named map[int64]bool
 	fresh bool
 }
 
@@ -269,7 +269,7 @@ func (c *conn) cacheReady(r denproto.Ready) {
 		return
 	}
 	cs, den := c.m.Cache, c.j.denID
-	p := &pendingSync{sync: r.Sync, pictures: map[int64]bool{}, emoji: map[int64]bool{}}
+	p := &pendingSync{sync: r.Sync, pictures: map[int64]bool{}, named: map[int64]bool{}}
 	synced, ok, err := cs.Synced(den)
 	if err != nil {
 		c.cacheErr(err)
@@ -319,8 +319,11 @@ func (c *conn) cacheReady(r denproto.Ready) {
 	}
 	for _, e := range r.Emoji {
 		if id, err := denproto.ParseID(e.Image.ID); err == nil {
-			p.emoji[id] = true
+			p.named[id] = true
 		}
+	}
+	if id, err := denproto.ParseID(denproto.IconID(r.Den)); err == nil {
+		p.named[id] = true
 	}
 	c.mu.Lock()
 	c.readySync = p
@@ -442,9 +445,18 @@ func (c *conn) syncCache(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		// An icon set since the snapshot is the den's as much as the
+		// snapshot's was.
+		c.mu.Lock()
+		if c.den != nil {
+			if id, err := denproto.ParseID(c.den.icon); err == nil {
+				p.named[id] = true
+			}
+		}
+		c.mu.Unlock()
 		var deleted []int64
 		for id := range named {
-			if !p.emoji[id] {
+			if !p.named[id] {
 				deleted = append(deleted, id)
 			}
 		}
@@ -826,6 +838,61 @@ func (c *conn) keepPage(channel int64, q HistoryQuery, h denproto.History, gen i
 		reach = gen
 	}
 	c.cacheErr(c.m.Cache.AddRun(c.j.denID, channel, lo, hi, first, reach, ms))
+	c.retime(channel, ms)
+}
+
+// timeReads fills in, in the read states given, when the last message of
+// each channel named was sent, from the newest message of the channel this
+// device kept: a den older than v1.18.0 says no time, and the page orders
+// the member's DMs by it. A channel the cache holds nothing of stays
+// without one.
+func (c *conn) timeReads(reads []denproto.ReadState, channels []string) {
+	if len(channels) == 0 || !c.cached() {
+		return
+	}
+	ids := make([]int64, 0, len(channels))
+	for _, ch := range channels {
+		if id, err := denproto.ParseID(ch); err == nil {
+			ids = append(ids, id)
+		}
+	}
+	times, err := c.m.Cache.NewestTimes(c.j.denID, ids)
+	if err != nil {
+		c.cacheErr(err)
+		return
+	}
+	for i, r := range reads {
+		if id, err := denproto.ParseID(r.ChannelID); err == nil && r.LastMessage != "" && r.LastMessageAt == 0 {
+			reads[i].LastMessageAt = times[id]
+		}
+	}
+}
+
+// retime gives the pages a DM's or the notes' read state again as more of
+// its messages are kept, where the den said no time for its last message:
+// the page that brought them holds the message itself, whose time the
+// state then keeps, or the newest kept is another now.
+func (c *conn) retime(channel int64, ms []denproto.Message) {
+	id := denproto.FormatID(channel)
+	c.mu.Lock()
+	untimed := false
+	if c.den != nil {
+		r, ok := c.den.reads[id]
+		if untimed = ok && len(c.den.untimed([]denproto.ReadState{r})) > 0; untimed {
+			for _, m := range ms {
+				if m.ID == r.LastMessage && m.CreatedAt > 0 {
+					setLast(&r, m.ID, m.CreatedAt)
+					c.den.reads[id] = r
+					c.stateDirty = true
+				}
+			}
+			c.den.touched[id] = true
+		}
+	}
+	c.mu.Unlock()
+	if untimed {
+		c.tellReads(nil)
+	}
 }
 
 // dropCache forgets what the cache holds of the den, as when the member

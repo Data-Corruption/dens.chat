@@ -69,6 +69,8 @@ func routes(r chi.Router, a *app.App) {
 			r.Get("/invites", h.invites)
 			r.Delete("/invites/{id}", h.revokeInvite)
 			r.Patch("/den", h.updateDen)
+			r.Put("/den/icon", h.setIcon)
+			r.Delete("/den/icon", h.clearIcon)
 			r.Get("/den/retention", h.retentionPreview)
 			r.Get("/channels/{id}/messages", h.history)
 			r.Get("/changes", h.changes)
@@ -444,6 +446,33 @@ func (h *handler) updateDen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	denproto.WriteJSON(w, http.StatusOK, info)
+}
+
+func (h *handler) setIcon(w http.ResponseWriter, r *http.Request) {
+	if !h.limitWrite(w, r) {
+		return
+	}
+	var req denproto.IconRequest
+	if !h.decode(w, r, &req) {
+		return
+	}
+	info, err := h.d.SetIcon(r.Context(), session(r), req)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	denproto.WriteJSON(w, http.StatusOK, info)
+}
+
+func (h *handler) clearIcon(w http.ResponseWriter, r *http.Request) {
+	if !h.limitWrite(w, r) {
+		return
+	}
+	if err := h.d.ClearIcon(r.Context(), session(r)); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // retentionPreview says what a retention period of ?days= would delete now.

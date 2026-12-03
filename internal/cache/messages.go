@@ -941,6 +941,41 @@ func (s *Store) Newest(denID []byte) (int64, error) {
 	return n.Int64, err
 }
 
+// NewestTimes returns when the newest message the cache holds in each of a
+// den's given channels was sent, by channel, with nothing for a channel it
+// holds none of. One past its time to disappear is left out, as a page of
+// history leaves it.
+func (s *Store) NewestTimes(denID []byte, channels []int64) (map[int64]int64, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := map[int64]int64{}
+	den, ok, err := s.denNumberLocked(denID)
+	if err != nil || !ok {
+		return out, err
+	}
+	now := s.now().UnixMilli()
+	for _, channel := range channels {
+		var id int64
+		var body []byte
+		err := s.db.QueryRow(`SELECT id, body FROM messages WHERE den = ? AND channel = ? AND (expires IS NULL OR expires > ?)
+			ORDER BY id DESC LIMIT 1`, den, channel, now).Scan(&id, &body)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		m, err := s.openMessage(denID, id, body)
+		if err != nil {
+			return nil, err
+		}
+		if m.CreatedAt > 0 {
+			out[channel] = m.CreatedAt
+		}
+	}
+	return out, nil
+}
+
 // dropMessagesLocked forgets a den's messages and runs, in the channels a
 // condition selects, or all of them with none. The caller holds s.mu.
 func (s *Store) dropMessagesLocked(den int64, where string, args ...any) error {

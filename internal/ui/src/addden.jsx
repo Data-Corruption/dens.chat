@@ -1,128 +1,31 @@
-// The home page, a launcher: the dens this install has joined, each
-// a row that opens it, its Manage dialog or Add device's code,
-// under a header with Add a den, Do not disturb's moon and the settings'
-// cog; sign-ins waiting on
-// this device above them; adding a den, by scanning another device's
-// code, from its address or from an invite; and setting up the den this
-// install hosts, once hosting is on, while it has no owner.
-// With no den, it's the mark and Add a den alone.
+// Adding a den to this device, and the screen with none yet: Add a den,
+// by scanning another device's code, from the den's address or from an
+// invite; Add device's code, which a new device scans; setting up the den
+// this install hosts, once hosting is on, while it has no owner; and with
+// no den the mark, a line and Add a den. The app holds them, and anything
+// on the page opens the first two (ui/dialogs.js).
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api } from './core/api.js';
-import { onEvent } from './core/events.js';
 import {
-    ADDRESS, Actions, Button, DocsTip, ErrorText, Field, Lead, PLAIN, PasswordFields, StatusText, SubmitButton, TextInput, Tip, Waiting, buttonClass, checkPasswords,
+    ADDRESS, Actions, Button, DocsTip, ErrorText, Field, Lead, PLAIN, PasswordFields, StatusText, SubmitButton, TextInput, buttonClass, checkPasswords,
     useAction,
 } from './ui/components.jsx';
-import { openManage, openSettings } from './ui/dialogs.js';
-import { ownRowNote, setupNeeded } from './core/hosting.js';
+import { openSettings } from './ui/dialogs.js';
 import { CogIcon } from './ui/icons.jsx';
 import { readPasted } from './core/join.js';
 import { Dialog } from './manage.jsx';
-import { HiddenRequests, KeyNeeded, PendingSignIns, RecoveryCodes, SignInSteps } from './private/private.jsx';
+import { SignInSteps } from './private/private.jsx';
 import { QRCode, Scanner, useCamera } from './ui/scan.jsx';
 import { readSignInCode } from './core/signincode.js';
 import { coarse } from './core/touch.js';
-import { UpdateNotice } from './update.jsx';
-import { SwitcherButton } from './ui/switcher.jsx';
-import { QuietButton } from './ui/quiet.jsx';
 
 const PASSWORD_HINT = "You'll need it to sign in on a new device. The den never sees it, so reusing one across dens is safe.";
 
-export function Home({ status, navigate }) {
-    const [view, setView] = useState(null);
-    const [codes, setCodes] = useState(null);
-    // adding is what the Add a den dialog starts from while it's open: a
-    // den to sign in to again, or a sign-in to finish with a recovery code,
-    // and the sign-in it follows once one waits for approval.
-    const [adding, setAdding] = useState(null);
-
-    // show keeps the newest list, whether it came from the stream or a fetch.
-    const show = (v) => setView((cur) => (!cur || v.epoch !== cur.epoch || v.version >= cur.version ? v : cur));
-    // refresh fetches the list after an action here changed it, rather than
-    // wait for the stream, which a browser can hold back.
-    const refresh = () => api.get('/api/dens').then(show, () => {});
-
-    useEffect(() => {
-        // The list comes over plain HTTP first: the event stream's socket
-        // can open late, since Firefox holds back sockets to an address
-        // that recently refused them.
-        let fresh = true;
-        api.get('/api/dens').then((v) => fresh && show(v), () => {});
-        const stop = onEvent((message) => {
-            if (message.t === 'dens') show(message.d);
-        });
-        return () => {
-            fresh = false;
-            stop();
-        };
-    }, []);
-
-    if (codes) {
-        return (
-            <Lead>
-                <section class="card bg-base-200">
-                    <div class="card-body">
-                        <RecoveryCodes den={codes.den} codes={codes.codes} seal={codes.seal} sealNew={codes.sealNew} onDone={() => setCodes(null)} />
-                    </div>
-                </section>
-            </Lead>
-        );
-    }
-    const joined = (result) => {
-        setAdding(null);
-        setCodes({ den: result.den, codes: result.recovery_codes, seal: result.seal, sealNew: result.seal_new });
-        refresh();
-    };
-    // A new key, from a reset, shows once like a join's.
-    const showKey = (den, seal) => setCodes({ den, codes: [], seal, sealNew: true });
-    const recover = (p) => setAdding({ den: p.url, username: p.username, recover: true });
-    const connected = view ? view.dens.filter((d) => d.state === 'connected') : [];
-    const offerHosting = !!view?.hosting.can_host && !view.hosting.enabled;
-
-    return (
-        <>
-            <UpdateNotice status={status} />
-            {!view ? (
-                <Waiting label="Waiting for Dens on this device…" />
-            ) : (
-                <>
-                    <PendingSignIns list={(view.sign_ins || []).filter((p) => p.id !== adding?.pending?.id)} onRecover={recover} />
-                    {connected.map((d) => <HiddenRequests key={d.den_id} den={d} />)}
-                    {connected.filter((d) => !d.seal).map((d) => <KeyNeeded key={d.den_id} den={d} onSeal={(seal) => showKey(d, seal)} />)}
-                    {setupNeeded(view.hosting) && <HostDen hosting={view.hosting} onJoined={joined} />}
-                    {view.dens.length === 0 && !setupNeeded(view.hosting) ? (
-                        <NoDens offerHosting={offerHosting} onAdd={() => setAdding({})} />
-                    ) : (
-                        <DenList dens={view.dens} hosting={view.hosting} navigate={navigate} onChanged={refresh} onAdd={() => setAdding({})}
-                            onSignIn={(den) => setAdding({ den: den.url, username: den.username, name: den.name })} />
-                    )}
-                </>
-            )}
-            {adding && view && (
-                <AddDen start={adding} signIns={view.sign_ins || []} dens={view.dens} offerHosting={offerHosting} onJoined={joined}
-                    onClose={() => setAdding(null)}
-                    onPending={(pending) => setAdding((a) => ({ ...a, pending }))} />
-            )}
-        </>
-    );
-}
-
-// STATES are the dot and the words for a den's state on this computer.
-const STATES = {
-    connected: ['bg-success', 'Connected'],
-    connecting: ['bg-info', 'Connecting'],
-    offline: ['bg-warning', 'Offline'],
-    revoked: ['bg-error', 'Signed out'],
-    removed: ['bg-error', 'Not a member'],
-};
-
-const ROLES = { owner: 'Owner', moderator: 'Moderator', member: 'Member' };
-
-// SettingsCog opens the settings from Home, where a den's page has the cog
-// beside the member's name: a link to where they were a page of their own,
-// which the page opens over Home. The browser checks and the Android walk
-// take it, by its href and its label, for the page paired and on Home.
+// SettingsCog opens the settings where no den's list holds their cog: a
+// link to where they were a page of their own, which the page opens as a
+// dialog. The browser checks and the Android walk take it, by its href and
+// its label, for the page paired with no den joined.
 function SettingsCog() {
     return (
         <a href="/settings" class={`${buttonClass('quiet')} btn-square`} aria-label="Settings" title="Settings"
@@ -135,9 +38,9 @@ function SettingsCog() {
     );
 }
 
-// NoDens is Home with no den: the mark, a line and Add a den, with hosting
-// one under it where this install can, and the settings' cog.
-function NoDens({ offerHosting, onAdd }) {
+// NoDens is the page with no den joined: the mark, a line and Add a den,
+// with hosting one under it where this install can, and the settings' cog.
+export function NoDens({ offerHosting, onAdd }) {
     return (
         <Lead>
             <section class="card relative bg-base-200" data-no-dens>
@@ -154,105 +57,22 @@ function NoDens({ offerHosting, onAdd }) {
     );
 }
 
-function DenList({ dens, hosting, navigate, onChanged, onSignIn, onAdd }) {
-    return (
-        <section class="card bg-base-200">
-            <div class="card-body gap-3">
-                {/* A phone's width can't hold the title, Add a den and the
-                    three buttons in a row, so there Add a den takes a row
-                    of its own under them. */}
-                <div class="flex flex-wrap items-center gap-2">
-                    <h2 class="card-title flex-1 whitespace-nowrap">Your dens</h2>
-                    <Button kind="primary" class="max-sm:order-last max-sm:w-full" onClick={onAdd}>Add a den</Button>
-                    <SwitcherButton />
-                    <QuietButton class={`${buttonClass('quiet')} btn-square`} />
-                    <SettingsCog />
-                </div>
-                {dens.length === 0 ? (
-                    <p>You haven't joined any dens yet. Add one with an invite.</p>
-                ) : (
-                    <ul class="flex flex-col gap-2">
-                        {dens.map((den) => (
-                            <DenRow key={den.den_id} den={den} note={ownRowNote(den, hosting)} navigate={navigate} onChanged={onChanged}
-                                onSignIn={onSignIn} />
-                        ))}
-                    </ul>
-                )}
-            </div>
-        </section>
-    );
-}
-
-// DenRow is one den in the launcher: a dot for its state, named in words
-// when it isn't connected, what waits there, who the member is
-// there, and Open, Manage and Add device, or, for a den that let
-// this device or its member go, signing in again or forgetting it; on the
-// phone layout they sit under the den's name, which keeps the row's width.
-// The den this computer hosts, with hosting off, says so, with
-// note, and leads to the switch, or to Hosting once it's exported.
-function DenRow({ den, note, navigate, onChanged, onSignIn }) {
-    const [dot, label] = note ? ['bg-base-content/40', note.label] : STATES[den.state] || ['bg-base-content/40', den.state];
-    const gone = den.state === 'revoked' || den.state === 'removed';
-    const forget = useAction();
-    // adding is the sign-ins waiting as Add device's code opened, by ID: a
-    // new one closes it, the request taking its place.
-    const [adding, setAdding] = useState(null);
-    useEffect(() => {
-        if (adding && (den.requests || []).some((r) => !adding.has(r.id))) setAdding(null);
-    }, [adding, den.requests]);
-    const who = gone ? `@${den.username}` : `Signed in as ${den.display_name} · ${ROLES[den.role] || den.role}`;
-    return (
-        <li class="flex flex-col gap-3 rounded-box bg-base-100 p-3 md:flex-row md:items-center">
-            <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-2">
-                    <Tip id={`den-state-${den.den_id}`} label={label} trigger={<span class={`h-2.5 w-2.5 shrink-0 rounded-full ${dot}`}></span>}>{label}</Tip>
-                    <span class="truncate text-lg font-semibold">{den.name}</span>
-                    <DenMarks den={den} />
-                    {den.state !== 'connected' && <span class="shrink-0 text-sm text-base-content/60">{label}</span>}
-                </div>
-                <p class="truncate text-sm text-base-content/70">
-                    {who}
-                    {den.own && ' · Hosted here'}
-                </p>
-                {note ? (
-                    <p class="text-sm text-base-content/70">
-                        {note.text}{' '}
-                        <button type="button" class="link link-primary" onClick={() => openSettings('system')}>{note.action}</button>
-                    </p>
-                ) : den.error && <StatusText kind="warning">{den.error}</StatusText>}
-                <ErrorText message={forget.error} />
-            </div>
-            {gone ? (
-                <div class="flex flex-wrap justify-end gap-2">
-                    {den.state === 'revoked' && <Button onClick={() => onSignIn(den)}>Sign in again</Button>}
-                    <Button kind="danger" busy={forget.busy} onClick={() => forget.run(async () => {
-                        await api.del(`/api/dens/${den.den_id}`);
-                        await onChanged();
-                    })}>
-                        Remove from this device
-                    </Button>
-                </div>
-            ) : (
-                <div class="flex items-center justify-end gap-2">
-                    <Button kind="quiet" onClick={() => setAdding(new Set((den.requests || []).map((r) => r.id)))}>Add device</Button>
-                    <Button kind="quiet" onClick={() => openManage(den.den_id)}>Manage</Button>
-                    <Button size="md" onClick={() => navigate(`/den/${den.den_id}`)}>Open</Button>
-                </div>
-            )}
-            {adding && <AddDevice den={den} onClose={() => setAdding(null)} />}
-        </li>
-    );
-}
-
 // AddDevice shows Add device's code for a den: its address and the
 // member's username there, which a new device scans in Add a den, and
-// both as text under it, for one with no camera.
-function AddDevice({ den, onClose }) {
+// both as text under it, for one with no camera. den is its status in the
+// dens list.
+export function AddDevice({ den, onClose }) {
     const [view, setView] = useState(null);
     const [error, setError] = useState('');
     useEffect(() => {
         api.get(`/api/dens/${den.den_id}/device-code`).then(setView, (e) => setError(e.message));
     }, [den.den_id]);
+    // The sign-ins waiting as the code opened: a new one closes it, the
+    // request's dialog taking its place.
+    const [before] = useState(() => new Set((den.requests || []).map((r) => r.id)));
+    useEffect(() => {
+        if ((den.requests || []).some((r) => !before.has(r.id))) onClose();
+    }, [den.requests]);
     return (
         <Dialog title="Add device" onClose={onClose}>
             <p class="-mt-2 truncate text-sm text-base-content/70">{den.name}</p>
@@ -275,17 +95,6 @@ function AddDevice({ den, onClose }) {
             <Actions><Button kind="primary" onClick={onClose}>Done</Button></Actions>
         </Dialog>
     );
-}
-
-// DenMarks marks a den's row with its mentions, counted, or a dot for its
-// unread messages, as its channel list marks a channel.
-function DenMarks({ den }) {
-    if (den.mentions > 0) {
-        const words = den.mentions === 1 ? '1 mention' : `${den.mentions} mentions`;
-        return <span class="badge badge-error badge-sm shrink-0" aria-label={words} title={words}>{den.mentions}</span>;
-    }
-    if (den.unread > 0) return <span role="img" class="h-2 w-2 shrink-0 rounded-full bg-base-content" aria-label="Unread" title="Unread"></span>;
-    return null;
 }
 
 function useForm(initial) {
@@ -339,16 +148,23 @@ function Or() {
 // the den's name where it's known, from an invite or a den signed in to
 // before, or else its address's host, the address small under it. Where
 // this install could host a den and doesn't, offerHosting, it leads there
-// too.
-function AddDen({ start, signIns, dens, offerHosting, onJoined, onClose, onPending }) {
+// too. start is where it opens: {} at its ways in, { den, username, name }
+// to sign in to a den again, with recover by a recovery code, or
+// { pending } at a sign-in the service holds. onSignedIn takes the ID of
+// a den the member signed in to, as they close its last step.
+export function AddDen({ start, signIns, dens, offerHosting, onJoined, onSignedIn, onClose, onPending }) {
     const again = !!start.den;
     const [step, setStep] = useState(again ? 'signin' : 'paste');
     const [address, setAddress] = useState('');
     const [invite, setInvite] = useState('');
-    const [den, setDen] = useState(start.den || '');
+    // A sign-in opened at its waiting step goes on from its own den, as by
+    // a recovery code.
+    const [den, setDen] = useState(start.den || start.pending?.url || '');
     const [preview, setPreview] = useState(null);
     const [recovering, setRecovering] = useState(!!start.recover);
-    const [form, set, setForm] = useForm({ username: start.username || '', displayName: '', password: '', confirm: '', code: '' });
+    const [form, set, setForm] = useForm({
+        username: start.username || start.pending?.username || '', displayName: '', password: '', confirm: '', code: '',
+    });
     const [done, setDone] = useState(null);
     // problem is what's wrong with the way in at, address or invite.
     const [problem, setProblem] = useState({ at: '', text: '' });
@@ -418,7 +234,10 @@ function AddDen({ start, signIns, dens, offerHosting, onJoined, onClose, onPendi
             });
             setForm((f) => ({ ...f, password: '', confirm: '', code: '' }));
             if (result.pending) return onPending(result.pending);
-            setDone({ name: result.den.name, url: result.den.url, left: result.recovery_codes_left, signedOut: result.signed_out, key: result.den.seal });
+            setDone({
+                id: result.den.den_id, name: result.den.name, url: result.den.url, left: result.recovery_codes_left, signedOut: result.signed_out,
+                key: result.den.seal,
+            });
             setStep('done');
         });
     }
@@ -455,7 +274,7 @@ function AddDen({ start, signIns, dens, offerHosting, onJoined, onClose, onPendi
         body = pending ? (
             <>
                 <Where url={p.url} />
-                <SignInSteps p={pending} onDone={onClose} onRecover={() => {
+                <SignInSteps p={pending} onDone={() => (pending.stage === 'done' ? onSignedIn(pending.den_id) : onClose())} onRecover={() => {
                     onPending(null);
                     setRecovering(true);
                     setStep('signin');
@@ -474,7 +293,7 @@ function AddDen({ start, signIns, dens, offerHosting, onJoined, onClose, onPendi
                     <>
                         <div class="flex flex-col items-start gap-1">
                             <Button size="md" onClick={() => back('scan')} data-scan>Scan a code</Button>
-                            <p class="text-sm text-base-content/70">From Add device beside the den, on a device that's in it.</p>
+                            <p class="text-sm text-base-content/70">From Add device in the den's menu, on a device that's in it.</p>
                         </div>
                         <Or />
                     </>
@@ -575,15 +394,27 @@ function AddDen({ start, signIns, dens, offerHosting, onJoined, onClose, onPendi
             <div class="flex flex-col gap-3">
                 <Where url={done.url} />
                 <StatusText kind="success">Signed in, with {left}.{others}</StatusText>
-                {!done.key && <p class="text-sm text-base-content/70">To read your direct messages here, enter your DM recovery key: the home page asks for it.</p>}
-                <Actions><Button kind="primary" onClick={onClose}>Done</Button></Actions>
+                {!done.key && <p class="text-sm text-base-content/70">To read your direct messages here, this device needs your DM recovery key.</p>}
+                <Actions>
+                    <Button kind="primary" onClick={() => onSignedIn(done.id)}>Done</Button>
+                    {!done.key && (
+                        <Button onClick={() => {
+                            onSignedIn(done.id);
+                            openSettings('password', done.id);
+                        }}>Enter my key</Button>
+                    )}
+                </Actions>
             </div>
         );
     }
     return <Dialog title={title} onClose={onClose}>{body}</Dialog>;
 }
 
-function HostDen({ hosting, onJoined }) {
+// HostDen sets up the den this install hosts, once hosting is on: it
+// names the den and gives its address, unless the den exists already, and
+// makes its owner's account. With onClose it's a dialog over the page, and
+// without, a card on the page with no den.
+export function HostDen({ hosting, onJoined, onClose }) {
     const [form, set] = useForm({ username: '', displayName: '', password: '', confirm: '', name: '', url: 'https://' });
     const { busy, error, setError, run } = useAction();
 
@@ -599,34 +430,43 @@ function HostDen({ hosting, onJoined }) {
         });
     }
 
+    const title = hosting.created ? `Finish setting up ${hosting.name}` : 'Create your den';
+    const docs = <DocsTip id="docs-host" page="hosting/">The whole setup, step by step: a domain, Caddy and your router.</DocsTip>;
+    const body = (
+        <>
+            <p class="text-sm text-base-content/70">
+                {hosting.created
+                    ? "Your den exists, but its owner account doesn't yet. Create it to manage the den."
+                    : 'Hosting is on. Name your den, give the address Caddy serves it at, and create your owner account.'}
+                {onClose && <> {docs}</>}
+            </p>
+            {!hosting.serving && hosting.problem && <StatusText kind="warning" role="status">{hosting.problem}</StatusText>}
+            <form class="flex flex-col gap-2" onSubmit={submit} data-host-den>
+                {!hosting.created && (
+                    <>
+                        <Field label="Den name">
+                            <TextInput value={form.name} onInput={(v) => set('name', v)} required maxlength="32" />
+                        </Field>
+                        <Field label="Public address" hint="The address members use to connect, such as https://den.example.com.">
+                            <TextInput type="url" value={form.url} onInput={(v) => set('url', v)} required {...PLAIN} />
+                        </Field>
+                    </>
+                )}
+                <AccountFields form={form} set={set} />
+                <ErrorText message={error} />
+                <Actions>
+                    <SubmitButton busy={busy} size={onClose ? 'sm' : 'md'}>{hosting.created ? 'Create owner account' : 'Create den'}</SubmitButton>
+                    {onClose && <Button kind="quiet" disabled={busy} onClick={onClose}>Cancel</Button>}
+                </Actions>
+            </form>
+        </>
+    );
+    if (onClose) return <Dialog title={title} onClose={onClose}>{body}</Dialog>;
     return (
         <section class="card bg-base-200">
             <div class="card-body gap-3">
-                <h2 class="card-title">
-                    {hosting.created ? `Finish setting up ${hosting.name}` : 'Create your den'}
-                    <DocsTip id="docs-host" page="hosting/">The whole setup, step by step: a domain, Caddy and your router.</DocsTip>
-                </h2>
-                <p class="text-sm text-base-content/70">
-                    {hosting.created
-                        ? "Your den exists, but its owner account doesn't yet. Create it to manage the den."
-                        : 'Hosting is on. Name your den, give the address Caddy serves it at, and create your owner account.'}
-                </p>
-                {!hosting.serving && hosting.problem && <StatusText kind="warning" role="status">{hosting.problem}</StatusText>}
-                <form class="flex flex-col gap-2" onSubmit={submit}>
-                    {!hosting.created && (
-                        <>
-                            <Field label="Den name">
-                                <TextInput value={form.name} onInput={(v) => set('name', v)} required maxlength="32" />
-                            </Field>
-                            <Field label="Public address" hint="The address members use to connect, such as https://den.example.com.">
-                                <TextInput type="url" value={form.url} onInput={(v) => set('url', v)} required {...PLAIN} />
-                            </Field>
-                        </>
-                    )}
-                    <AccountFields form={form} set={set} />
-                    <ErrorText message={error} />
-                    <Actions><SubmitButton busy={busy} size="md">{hosting.created ? 'Create owner account' : 'Create den'}</SubmitButton></Actions>
-                </form>
+                <h2 class="card-title">{title}{docs}</h2>
+                {body}
             </div>
         </section>
     );

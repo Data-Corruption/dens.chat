@@ -69,7 +69,7 @@ try {
     await openManage(bob, den, 'General');
     await waitFor(() => bob.eval(`${MANAGE}.innerText.includes('Messages here are deleted after 1 day.')`), "bob's Manage dialog");
     ok("bob's Manage dialog says how long the den keeps messages");
-    await bob.shot(`${HOME}/shot-retention-bob-home.png`);
+    await bob.shot(`${HOME}/shot-retention-bob-manage.png`);
 } catch (e) {
     c.fail(e);
 } finally {

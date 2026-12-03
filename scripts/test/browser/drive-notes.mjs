@@ -1,6 +1,6 @@
 // The notes check, of notes to self: bob's phone, his first device, in the
 // browser named, and his laptop in Chromium; alice through her page's API.
-// Bob opens his notes from the top of his Direct messages tab, which the
+// Bob opens his notes from the top of the DMs place's list, which the
 // den makes as he first does, their header saying they're encrypted, with
 // no members or bell beside it; he writes one with a photo, attached in
 // the composer, whose + offers no one else's editing, nor a poll, and whose
@@ -39,7 +39,7 @@ const count = (path, query, ...args) => Number(execFileSync('python3', ['-c',
     `${HOME}/.local/share/dens-dev/${path}`, query, ...args]).toString().trim());
 const denDB = 'm2a/data/db/app.db';
 
-// dms shows a page's Direct messages tab.
+// dms shows a page's DMs place, by the rail's slot.
 async function dms(s) {
     await openDMs(s.b, den);
     await waitFor(() => s.b.eval(`!!${ROW}`), `the notes' row on ${s.name}'s page`);
@@ -65,11 +65,11 @@ try {
         await waitFor(() => s.b.eval(`!!document.querySelector('textarea[placeholder="Message #general"]')`), `#general on ${s.name}'s page`);
     }
 
-    step('bob opens his notes from the top of his Direct messages tab');
+    step("bob opens his notes from the top of the DMs place's list");
     report(state('bob').channels.every((x) => x.kind !== 'notes'), 'the den has made no notes before bob opens them');
     await dms(PHONE);
     report(await PHONE.b.eval(`!!document.querySelector('nav[aria-label="Direct messages"] li')?.hasAttribute('data-notes-row')`),
-        "the notes are the first row of bob's Direct messages tab");
+        "the notes are the first row of bob's DMs list");
     await openNotes(PHONE.b, den);
     await waitFor(() => PHONE.b.eval(`!!${COMPOSER} && !!${HEADER}`), "bob's notes open");
     const notes = state('bob').channels.find((x) => x.kind === 'notes');
@@ -116,8 +116,9 @@ try {
     await sleep(500);
     const marks = JSON.parse(await PHONE.b.eval(`JSON.stringify({ pill: !!document.querySelector('[data-notes-row] [data-unread]'),
         bold: document.querySelector('[data-notes-row] span.truncate')?.className.includes('font-bold'),
-        dot: [...document.querySelectorAll('[role=tab]')].some((t) => !!t.querySelector('[aria-label=unread]')) })`));
-    report(!marks.pill && !marks.bold && !marks.dot, `nothing on bob's phone marks the laptop's note unread: ${q(marks)}`);
+        slot: !!document.querySelector('[data-rail-dms] [data-rail-count]'),
+        tile: !!document.querySelector('[data-rail-den="${den}"] :is([data-rail-unread], [data-rail-mentions])') })`));
+    report(!marks.pill && !marks.bold && !marks.slot && !marks.tile, `nothing on bob's phone marks the laptop's note unread, its row, the rail's DMs slot or the den's tile: ${q(marks)}`);
     const status = JSON.parse(api('bob', 'GET', '/api/dens')).dens.find((d) => d.den_id === den);
     report(!status.unread && !status.mentions, `bob's Dens counts nothing unread: ${status.unread || 0} unread, ${status.mentions || 0} mentions`);
     await LAPTOP.b.shot(`${HOME}/shot-notes-laptop.png`);

@@ -351,6 +351,18 @@ type Den struct {
 	// Collections says the den supports shared and personal collections; an
 	// older den has no collection routes and sends none.
 	Collections bool `json:"collections,omitempty"`
+	// Icons says the den keeps an icon, which its owner sets at PUT
+	// /api/den/icon and clears at DELETE /api/den/icon; a den older than
+	// it has neither route. Icon is the ID of the icon's file, a still
+	// image among the den's named files, or "" while the den has none.
+	Icons bool   `json:"icons,omitempty"`
+	Icon  string `json:"icon,omitempty"`
+}
+
+// IconRequest sets the den's icon: an upload of the owner's, waiting to be
+// used, which becomes it.
+type IconRequest struct {
+	FileID string `json:"file_id"`
 }
 
 // Roles.

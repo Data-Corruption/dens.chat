@@ -208,23 +208,29 @@ func Excerpt(text string) string {
 
 // ReadState is one channel's unread state for a member. Closed marks a DM
 // they closed, which stays out of their list until it has a new message.
+// LastMessageAt is when LastMessage was sent, in unix milliseconds as a
+// message's created_at is, which orders a member's DMs across dens; a den
+// older than v1.18.0 sends none.
 type ReadState struct {
-	ChannelID    string `json:"channel_id"`
-	LastMessage  string `json:"last_message_id,omitempty"`
-	ReadPosition string `json:"message_id,omitempty"`
-	MentionCount int    `json:"mention_count"`
-	Closed       bool   `json:"closed,omitempty"`
+	ChannelID     string `json:"channel_id"`
+	LastMessage   string `json:"last_message_id,omitempty"`
+	LastMessageAt int64  `json:"last_message_at,omitempty"`
+	ReadPosition  string `json:"message_id,omitempty"`
+	MentionCount  int    `json:"mention_count"`
+	Closed        bool   `json:"closed,omitempty"`
 }
 
 // MessageDeleted names a deleted message, the files that went with it,
 // so clients drop them from their caches, and LastMessage, the newest
 // message left in its channel, or "" once none is left; an older den
-// omits LastMessage.
+// omits LastMessage. LastMessageAt is when LastMessage was sent, as a read
+// state's is, which a den older than v1.18.0 omits.
 type MessageDeleted struct {
-	ID          string   `json:"id"`
-	ChannelID   string   `json:"channel_id"`
-	Files       []string `json:"files,omitempty"`
-	LastMessage *string  `json:"last_message_id,omitempty"`
+	ID            string   `json:"id"`
+	ChannelID     string   `json:"channel_id"`
+	Files         []string `json:"files,omitempty"`
+	LastMessage   *string  `json:"last_message_id,omitempty"`
+	LastMessageAt int64    `json:"last_message_at,omitempty"`
 }
 
 type ChannelDeleted struct {

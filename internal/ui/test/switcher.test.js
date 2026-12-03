@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { switcherList } from '../src/core/switcher.js';
+import { inDMs, switcherList } from '../src/core/switcher.js';
 
 const HOME = 'home';
 const OTHER = 'other';
@@ -98,4 +98,25 @@ test('switcher includes personal and visible channel collections by name and cha
         ['channel_collection', '2', '10', '#general'],
     ]);
     assert.deepEqual(switcherList(dens, withCols, HOME, 'hidden'), [], 'collections of channels not in view stay hidden');
+});
+
+test('a den that let this device go is listed by its name alone, whatever state the service still holds of it', () => {
+    const withCols = { ...other, collections: [{ id: '5', name: 'Gems', count: 1, created_at: 10 }, { id: '6', channel_id: '20', name: 'Guides', who_adds: 'everyone', count: 1, created_at: 20 }] };
+    for (const state of ['revoked', 'removed']) {
+        const gone = [dens[0], { ...dens[1], state }];
+        const held = new Map([[HOME, home], [OTHER, withCols]]);
+        assert.deepEqual(names(switcherList(gone, held, HOME, 'g')), ['home:text:game night', 'other:den:Game Club', 'home:text:general'], state);
+        assert.deepEqual(names(switcherList(gone, held, HOME, '')), ['home:text:game night'], 'nor among the unread');
+    }
+    const here = new Map([[HOME, home], [OTHER, withCols]]);
+    const offline = names(switcherList([dens[0], { ...dens[1], state: 'offline' }], here, HOME, 'g')).filter((n) => n.startsWith('other:'));
+    assert.deepEqual(offline.sort(), [
+        'other:channel_collection:Guides', 'other:collection:Gems', 'other:den:Game Club', 'other:dm:Gabe', 'other:text:Galleries', 'other:text:general',
+    ], 'a den that is only offline lists what this device kept of it');
+});
+
+test('a DM, the notes and a personal collection open in the DMs place, and the rest in their den', () => {
+    const kinds = (list) => Object.fromEntries(list.map((kind) => [kind, inDMs({ kind })]));
+    assert.deepEqual(kinds(['dm', 'notes', 'collection', 'channel_collection', 'text', 'voice', 'den']),
+        { dm: true, notes: true, collection: true, channel_collection: false, text: false, voice: false, den: false });
 });

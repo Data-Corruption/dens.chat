@@ -48,14 +48,14 @@ test('turning hosting on after an export says another computer may host the den 
     assert.match(warning, /whichever one its address points at/);
 });
 
-test('home offers to set the den up while hosting is on and it has no owner, which a den moved here has', () => {
+test('the page offers to set the den up while hosting is on and it has no owner, which a den moved here has', () => {
     assert.equal(setupNeeded({ enabled: true, created: false, owned: false }), true);
     assert.equal(setupNeeded({ enabled: true, created: true, owned: false }), true);
     assert.equal(setupNeeded({ enabled: true, created: true, owned: true }), false);
     assert.equal(setupNeeded({ enabled: false, created: true, owned: false }), false);
 });
 
-test("the den's row says hosting is off, leading to the switch, and once exported, leads to Hosting", () => {
+test("the den's list says hosting is off, leading to the switch, and once exported, leads to Hosting", () => {
     const own = { own: true, state: 'offline' };
     assert.equal(ownRowNote({ own: false, state: 'connected' }, { enabled: false }), null);
     assert.equal(ownRowNote(own, { enabled: true }), null);

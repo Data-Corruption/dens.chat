@@ -106,6 +106,16 @@ Before the first release an audit checked every item here against the code (2026
 - [x] `POST /api/read` moves the member's position only where they see the channel, by the snapshot's own rule, never backward, in one write that counts toward their writes, and tells their sessions alone.
 - [x] A voice key bound over a page key takes its press, so the page acts on no key the member gave a voice action.
 
+### The rail and the DMs place
+
+- [x] A den chooses its name and its icon, and one can copy another's, so a tile's label, its tip and its menu's head, and with more than one den joined a DM's row's label, the title of its den's name and its menu's head, and the notes' row's label and title, give the den's address's host beside the name, in a menu's head as an element of its own, so a name can't write one; the tile's letters, the tip and the menus draw what a den names as text, each line clipped to its own box.
+- [x] The den takes as its icon only a still PNG, JPEG or WebP, square, 64 to 512 pixels a side and at most 2 MiB, its owner's own upload, unsealed and waiting to be used, and only from its owner.
+- [x] A client takes a den's icon only by an ID as a den writes them, from a den that says it keeps one, and names it to the page only once it holds a copy it checked as the den checked the upload; it serves only bytes that check, read and checked again, and never the icon's preview.
+- [x] The page puts an icon's ID into an address only where it's digits alone, draws the icon with an `<img>` alone, and shows the tile's letters where it doesn't load.
+- [x] The icon's file opens to members alone, a join's preview naming none; its line in the audit log has no value, and nothing about it is logged but IDs.
+- [x] The last place the browser keeps is `/` or a den's address and is read as nothing else: anything else kept means the DMs place, and a den that left the list, signed this device out or removed its member isn't opened.
+- [x] The DMs list draws each row from its own den's state on this install, in that den's context; the time a den gives for a channel's last message orders the member's DMs and does nothing else.
+
 ## Members
 
 ### Custom roles

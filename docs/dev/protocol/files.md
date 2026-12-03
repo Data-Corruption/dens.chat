@@ -1,6 +1,6 @@
 # Den protocol: files
 
-Uploads, their metadata, attachments, pictures on a profile and the limits on files. The conventions, versions, errors, keys, objects and rate limits every part follows are in [protocol.md](../protocol.md).
+Uploads, their metadata, attachments, pictures on a profile, the den's icon and the limits on files. The conventions, versions, errors, keys, objects and rate limits every part follows are in [protocol.md](../protocol.md).
 
 ## Files
 
@@ -84,8 +84,8 @@ GET    /api/me/files?after=<cursor>  200 {"files": [file, …], "messages"?: [me
 - A file is served as `application/octet-stream` with `Content-Disposition: attachment`. The den never states a type a browser would act on; clients check the bytes before showing anything as an image, video or audio.
 - A file answers byte ranges (`Range: bytes=N-`, `206 Partial Content`), and the den decrypts only the chunks a range covers, so a player seeks without fetching the whole file. Its `ETag` is its ID, quoted, since its bytes never change.
 - A DM's files are sealed uploads, which its message lists only inside its sealed text (see [DM files](e2ee.md#dm-files)).
-- A member may fetch a file when they can see the message it's on, any member may fetch a picture on a profile, and only its uploader may fetch an upload waiting to be used. Anyone else gets `404 not_found`.
-- A file's bytes never change under its ID, so clients may keep a copy until an event says it's gone: `message.deleted` lists a message's files, a profile's replaced picture drops out of `member.updated`, `member.left` takes a member's pictures with it, `channel.deleted` takes the channel's, and `messages.expired` those of the messages it ends. After a `ready`, the changes since the client's version say which messages lost files or went (see [What changed while away](sync.md#what-changed-while-away)).
+- A member may fetch a file when they can see the message it's on, any member may fetch a picture on a profile or the den's icon, and only its uploader may fetch an upload waiting to be used. Anyone else gets `404 not_found`.
+- A file's bytes never change under its ID, so clients may keep a copy until an event says it's gone: `message.deleted` lists a message's files, a profile's replaced picture drops out of `member.updated`, an icon replaced or cleared out of `den.updated`, `member.left` takes a member's pictures with it, `channel.deleted` takes the channel's, and `messages.expired` those of the messages it ends. After a `ready`, the changes since the client's version say which messages lost files or went (see [What changed while away](sync.md#what-changed-while-away)).
 - `GET /api/me/storage` says how much space the member's files take and how much everyone's do, in bytes, previews included.
 
 ### Pictures on a profile
@@ -98,6 +98,19 @@ PATCH /api/me   {"avatar"?: "<upload id>" | "", "banner"?: "<upload id>" | ""}  
 - Either may be an animated GIF instead: an avatar then at most 256 pixels a side and 2 MiB, and a banner at most 600 pixels wide and 4 MiB. An animated picture of any other kind, such as an animated WebP or PNG, is refused; a member's own service makes its GIF.
 - `""` takes a picture off. The picture a change replaces is deleted.
 - A member who leaves or is removed loses their pictures and the uploads they hadn't used.
+
+### The den's icon
+
+```
+PUT    /api/den/icon   {"file_id": "<upload id>"}   200 den   (owner only)
+DELETE /api/den/icon                                204       (owner only)
+```
+
+- A den that says `icons` in its info keeps one icon, which its owner sets and every member's client shows for the den; an older den has neither route. `icon` in the den's info is the ID of the icon's file, absent while the den has none.
+- An icon is a still PNG, JPEG or WebP, square, 64 to 512 pixels a side and at most 2 MiB, and the owner's own upload, unsealed and waiting to be used. Anything else gets `400 invalid_field`, and anyone but the owner `403 forbidden`. Each route counts as a write against the member's limit (see [Rate limits](../protocol.md#rate-limits)).
+- `PUT` puts the upload in the place of the icon the den had, whose file is deleted, and `DELETE` deletes the icon and its file. Each reaches every member as `den.updated {den}`, and writes the audit log a `den.updated` line whose change is `icon`, with no values (see [Staff's tools](members.md#staffs-tools)). `DELETE` at a den with no icon answers `204` and tells no one.
+- Any member may fetch the icon's file, and no one holding only an invite: a join preview carries no `icon`. Its file is the den's, not its uploader's, and counts toward the den's space alone.
+- A den names what it likes as its icon, so a client takes as no icon an `icon` without `icons`, or one that isn't an ID as a den writes them, and checks the file it fetched as the den checked the upload before it shows it.
 
 ### Limits
 

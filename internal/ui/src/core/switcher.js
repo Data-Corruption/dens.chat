@@ -4,10 +4,13 @@
 // unread comes first, the open den's before the others', and before
 // anything is typed the list is the unread alone. The open den's come from
 // its page's view, which showDen keeps here, and another den's from its
-// state on this computer, so only what the member sees is listed. Forward
-// lists the places a message can go from the same states.
+// state on this computer, so only what the member sees is listed; a den
+// that let this device go is listed alone, since the state the service
+// still holds of it is from before. Forward lists the places a message
+// can go from the same states.
 
 import { unread } from './ids.js';
+import { isGone } from './tile.js';
 import { nameRank } from '../chat/emoji.js';
 import { inOrder } from '../chat/lists.js';
 import { ownNotes } from '../private/private.js';
@@ -29,11 +32,13 @@ export function shownDen() {
 }
 
 // entriesOf lists what a den offers: itself, then its text and voice
-// channels in the list's order, and its DMs. Each holds where it opens, its name and the words that match it, and what waits in it.
+// channels in the list's order, its DMs and its collections. Each holds
+// where it opens, its name and the words that match it, and what waits in
+// it.
 function entriesOf(den, view) {
     const base = { den: den.den_id, denName: den.name };
     const out = [{ ...base, kind: 'den', id: '', name: den.name, words: [den.name], unread: den.unread > 0, mentions: den.mentions || 0 }];
-    if (!view) return out;
+    if (!view || isGone(den)) return out;
     const reads = new Map(view.read_states.map((r) => [r.channel_id, r]));
     const members = new Map(view.members.map((m) => [m.id, m]));
     const waits = (c) => ({ unread: unread(reads.get(c.id)), mentions: reads.get(c.id)?.mention_count || 0 });
@@ -65,6 +70,10 @@ function entriesOf(den, view) {
     }
     return out;
 }
+
+// inDMs says an entry opens in the DMs place, which holds a den's DMs, its
+// notes and the member's own collections.
+export const inDMs = (e) => e.kind === 'dm' || e.kind === 'notes' || e.kind === 'collection';
 
 // placesOf lists where a message can be forwarded in a den connected now:
 // its text channels, where the den keeps a forward's mark, and where this

@@ -1,25 +1,29 @@
 // The page's history: Back, a phone's or a browser's, closes what's
 // on top, and otherwise goes up a level. Each entry the page makes holds its
-// trail, the screens from Home to the one it shows: Home, the history's
-// root; a den's list; one of its channels; the members beside it; and the
-// dialogs and the viewer over them, its layers. A move goes from the trail
-// shown to the one it asks for: back through the history to where the two
-// part, then forward a step at a time, so the history holds the trail
-// shown, and Back walks up it.
+// trail, the screens from the root to the one it shows: the root, which is
+// the DMs place, at /; a den's list; one of its channels; the members
+// beside it; and the dialogs and the viewer over them, its layers. A move
+// goes from the trail shown to the one it asks for: back through the
+// history to where the two part, then forward a step at a time, so the
+// history holds the trail shown, and Back walks up it.
 //
 // The phone layout's panes, below 768 pixels, are each a level: a den's
-// list, its channel, and the members beside it, or a DM's profile. A wider
-// window shows them together, so a den is one level there, its channel's.
-// A call's pane is a channel's level, which opens above the channel shown,
-// so Back returns to it.
+// list, its channel, and the members beside it. A wider window shows them
+// together, so a den is one level there, its channel's. A call's pane is a
+// channel's level, which opens above the channel shown, so Back returns to
+// it. What the DMs place holds of a den, a DM, the notes and its personal
+// collections, sits above the root with no den's list between, so Back
+// from one shows the DMs list.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 
 // A screen is one of { k: 'home' }, { k: 'list', den }, { k: 'chan', den,
 // ch }, { k: 'side', den, ch }, { k: 'layer', id }, or { k: 'raw', path },
 // an entry the page didn't make, as a fragment's load makes one. A
-// channel's ch is its ID, '' for the one the den picks, or NO_DM; a call's
-// pane is a chan with call set.
+// channel's ch is its ID, '' for the one the den picks, events,
+// collections or a channel's collections; a call's pane is a chan with
+// call set. The root's kind is home, since the entries a browser holds
+// are rooted at that name.
 export const HOME = { k: 'home' };
 
 // Tailwind's md, where the page lays a den's panes side by side.
@@ -90,12 +94,50 @@ export function callTrail(cur, den, ch, narrow) {
     return [...cur.slice(0, top.call ? end - 1 : end), { k: 'chan', den, ch, call: true }];
 }
 
+// dmTrail is the trail to what the DMs place holds of a den, ch: a DM's
+// pane, the notes' or the personal collections'. The DMs list is the root,
+// so on the phone layout ch sits above it with no den's list between.
+export function dmTrail(den, ch, pane, narrow) {
+    if (narrow && pane === 'list') return [HOME];
+    const trail = [HOME, { k: 'chan', den, ch }];
+    if (narrow && pane === 'side') trail.push({ k: 'side', den, ch });
+    return trail;
+}
+
+// The address a den's Direct messages tab had, which the DMs place took,
+// and the address of its personal collections, which show there.
+const TAB = 'dms';
+const PERSONAL = 'collections';
+
+// rooted is the trail t as the DMs place has it: without a den's Direct
+// messages tab, which goes to the root, and without the den's list beneath
+// its personal collections. An entry from before the DMs place may hold
+// either, and so may a move that takes them for the den's. It's t itself
+// where t holds neither.
+export function rooted(t) {
+    const out = t.filter((s, i) => {
+        if ((s.k === 'chan' || s.k === 'side') && s.ch === TAB) return false;
+        const over = t[i + 1];
+        return !(s.k === 'list' && over?.k === 'chan' && over.den === s.den && (over.ch === TAB || over.ch === PERSONAL));
+    });
+    return out.length === t.length ? t : out;
+}
+
 // trailFor is the trail to the screen an address names, as a page opened
-// there shows it: Home, and a channel with Home and its den's list beneath.
+// there shows it: the root, and a channel with the root and its den's list
+// beneath. An ID doesn't say whether it's a DM's, so a DM's address opens
+// as a den's channel until its den's state says, and placed corrects it.
 export function trailFor(path, narrow) {
     const at = chatRoute(path);
-    if (!at) return [HOME];
-    return denTrail(at.denID, at.channelID, at.channelID ? 'chan' : 'list', narrow);
+    return at ? rooted(denTrail(at.denID, at.channelID, at.channelID ? 'chan' : 'list', narrow)) : [HOME];
+}
+
+// placed is the trail cur with the DM ch of den in the DMs place: without
+// its den's list beneath it, what's above it kept; or null where it's
+// there already, as in a wider window, or isn't shown.
+export function placed(cur, den, ch) {
+    const at = cur.findIndex((s, i) => s.k === 'list' && s.den === den && cur[i + 1]?.k === 'chan' && cur[i + 1].den === den && cur[i + 1].ch === ch);
+    return at < 0 ? null : [...cur.slice(0, at), ...cur.slice(at + 1)];
 }
 
 function same(a, b) {
@@ -154,6 +196,10 @@ export function createNav(win) {
     // The layers open, each with what closes it when the history drops it.
     const layers = new Map();
     let layerIDs = 0;
+    // went is the trail the member's last move showed, a click's, a link's
+    // or Back's, and null until they make one: the page's own moves, as a
+    // correction, leave it, so what follows the member reads it.
+    let went = null;
 
     const narrow = () => !win.matchMedia?.(WIDE).matches;
 
@@ -199,8 +245,10 @@ export function createNav(win) {
         moving = true;
         try {
             while (moves.length) {
-                const target = moves.shift()(cur);
-                if (!target) continue;
+                const { fn, mine } = moves.shift();
+                const made = fn(cur);
+                if (!made) continue;
+                const target = rooted(made);
                 let p = plan(cur, target);
                 if (p.back) {
                     await traverse(-p.back);
@@ -211,6 +259,7 @@ export function createNav(win) {
                 if (p.replace) write(false, target.slice(0, p.keep + 1));
                 for (let i = p.keep + (p.replace ? 2 : 1); i <= target.length; i++) write(true, target.slice(0, i));
                 cur = target;
+                if (mine) went = cur;
                 show();
             }
         } finally {
@@ -219,11 +268,15 @@ export function createNav(win) {
     }
 
     // move goes to the trail fn makes of the trail then current, in turn
-    // after the moves before it; fn returns null to stay.
-    function move(fn) {
-        moves.push(fn);
+    // after the moves before it; fn returns null to stay. mine says the
+    // member made it.
+    function move(fn, mine = false) {
+        moves.push({ fn, mine });
         drain();
     }
+
+    // go is a move the member made.
+    const go = (fn) => move(fn, true);
 
     // stale drops the layers on top whose dialogs are gone, as a reload or
     // Forward finds them.
@@ -231,6 +284,13 @@ export function createNav(win) {
         let end = c.length;
         while (end > 1 && c[end - 1].k === 'layer' && !layers.has(c[end - 1].id)) end--;
         return end === c.length ? null : c.slice(0, end);
+    };
+
+    // unrooted is an entry's trail from before the DMs place, which goes
+    // to where the DMs place has it.
+    const unrooted = (c) => {
+        const to = rooted(c);
+        return to === c ? null : to;
     };
 
     win.addEventListener('popstate', (e) => {
@@ -253,8 +313,13 @@ export function createNav(win) {
             cur = trailFor(win.location.pathname, narrow());
             write(false, cur);
         }
+        // Back and Forward are the member's, and go where the page ends:
+        // an entry it corrects, as a den's Direct messages tab, shows on
+        // the way there.
+        went = rooted(cur);
         show();
         move(stale);
+        move(unrooted);
     });
 
     return {
@@ -262,8 +327,11 @@ export function createNav(win) {
         get trail() {
             return shown;
         },
+        get went() {
+            return went;
+        },
         // start takes the trail of the entry the page opened at, from a
-        // reload, or else makes Home and what's beneath its screen.
+        // reload, or else makes the root and what's beneath its screen.
         start() {
             const t = readTrail(h.state);
             if (t && pathOf(t) === win.location.pathname) {
@@ -275,19 +343,31 @@ export function createNav(win) {
             }
             shown = cur;
             move(stale);
+            move(unrooted);
         },
         watch(fn) {
             watchers.add(fn);
             return () => watchers.delete(fn);
         },
         // open goes to the screen an address names, as a link to it does.
-        open: (path) => move(() => trailFor(path, narrow())),
+        open: (path) => go(() => trailFor(path, narrow())),
+        // send goes there for the page's own reasons, as when the den
+        // shown leaves the list, and keeps the dialogs open over it.
+        send: (path) => move((c) => [...trailFor(path, narrow()), ...c.filter((s) => s.k === 'layer')]),
         // den goes to a den's pane, list, chan or side, showing ch, or the
-        // call's pane where call says.
-        den: (den, ch, pane, call) => move(() => denTrail(den, ch, pane, narrow(), call)),
+        // call's pane where call says. The personal collections' list is
+        // the DMs place's, whoever asks.
+        den: (den, ch, pane, call) => go(() => (ch === PERSONAL ? dmTrail(den, ch, pane, narrow()) : denTrail(den, ch, pane, narrow(), call))),
+        // dm goes to a pane of what the DMs place holds of a den: a DM,
+        // the notes or the personal collections.
+        dm: (den, ch, pane) => go(() => dmTrail(den, ch, pane, narrow())),
+        // place puts the DM shown in the DMs place, once its den's state
+        // says it is one.
+        place: (den, ch) => move((c) => placed(c, den, ch)),
         // call opens the pane of the call in den's voice channel ch.
-        call: (den, ch) => move((c) => callTrail(c, den, ch, narrow())),
-        home: () => move(() => [HOME]),
+        call: (den, ch) => go((c) => callTrail(c, den, ch, narrow())),
+        // home goes to the root, the DMs place.
+        home: () => go(() => [HOME]),
         // openLayer puts a dialog over what's shown, and returns its ID;
         // back closes it once the history drops it, and returns false to
         // stay open.

@@ -13,15 +13,15 @@ import { markURL } from '../core/platform.js';
 import { hexColor } from '../appearance/themes.js';
 import { tipShift } from '../core/touch.js';
 
-// Mark is Dens's mark, where a screen says it's Dens: the first run's, and
-// Home with no den.
+// Mark is Dens's mark, where a screen says it's Dens: the first run's,
+// Dens with no den, and the rail's DMs slot.
 export function Mark({ size = 'h-14 w-14' }) {
     const src = markURL();
     return src ? <img src={src} alt="Dens" class={`${size} shrink-0 rounded-box`} draggable={false} data-mark /> : null;
 }
 
-// Lead is a screen with one thing to do, as the first run's and an empty
-// Home: the mark over it, in the middle of the window.
+// Lead is a screen with one thing to do, as the first run's and Dens with
+// no den: the mark over it, in the middle of the window.
 export function Lead({ children }) {
     return (
         <div class="my-auto flex w-full flex-col items-center gap-6 py-6" data-lead>

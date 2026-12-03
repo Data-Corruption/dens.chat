@@ -16,7 +16,7 @@
 //   run.sh sounds chromium|firefox
 import fs from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ALICE, BOB, HOME, SETTINGS, checks, launch, lib, openSettings, pair, waitFor } from './browsers.mjs';
+import { ALICE, BOB, HOME, SETTINGS, checks, launch, lib, openDMs, openSettings, pair, waitFor } from './browsers.mjs';
 
 const [, , which] = process.argv;
 const { DEN: den, GENERAL: general, DM: dm } = process.env;
@@ -303,22 +303,24 @@ try {
     b = await mark(B);
     lib('send', 'alice', dm, 'while muted');
     await expect(B, b, [], 'the DM muted, it plays nothing');
-    // The muted bell's tip stays within the DM list, which scrolls, and
-    // would cut off what ran past its edge.
-    await B.b.go(`http://localhost:18486/den/${den}/dms`);
-    const bell = `document.querySelector('[data-pane=list] button[aria-label=Muted]')`;
+    // The muted bell's tip stays within the DMs list, which scrolls, and
+    // would cut off what ran past its edge: the rail beside it is no room
+    // of the list's.
+    await openDMs(B.b, den);
+    const DMS = `document.querySelector('[data-pane=list] [data-list-scroll]')`;
+    const bell = `${DMS}?.querySelector(${JSON.stringify(`[data-dms-item="${den}:${dm}"] button[aria-label=Muted]`)})`;
     await waitFor(() => B.b.eval(`!!${bell}`), "the DM's muted bell", 10000);
     const at = JSON.parse(await B.b.eval(`JSON.stringify(${bell}.getBoundingClientRect())`));
     await B.b.move(at.x + at.width / 2, at.y + at.height / 2);
     const tip = await waitFor(() => B.b.eval(`(() => {
-        const t = [...document.querySelectorAll('[data-pane=list] [role=tooltip]')].find((x) => !x.hidden);
+        const t = [...${DMS}.querySelectorAll('[role=tooltip]')].find((x) => !x.hidden);
         if (!t) return false;
-        const l = document.querySelector('[data-pane=list]').getBoundingClientRect();
+        const l = ${DMS}.getBoundingClientRect();
         const r = t.getBoundingClientRect();
         return JSON.stringify({ list: [Math.round(l.left), Math.round(l.right)], tip: [Math.round(r.left), Math.round(r.right)] });
     })()`), "the muted bell's tip", 5000).catch(() => '');
     const inside = tip && JSON.parse(tip);
-    report(inside && inside.tip[0] >= inside.list[0] && inside.tip[1] <= inside.list[1], `the muted bell's tip stays within the DM list: ${tip}`);
+    report(inside && inside.tip[0] >= inside.list[0] && inside.tip[1] <= inside.list[1], `the muted bell's tip stays within the DMs list: ${tip}`);
     await B.b.move(700, 450);
     lib('api', 'bob', 'POST', `/api/dens/${den}/notifications`, JSON.stringify({ channel: dm, muted: false }));
 

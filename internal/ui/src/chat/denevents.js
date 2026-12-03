@@ -10,8 +10,8 @@
 // knows, and sends the den Unix milliseconds. Each helper that reads or
 // writes a time of day takes the zone, so the tests can name one.
 
-// EVENTS is the events pane's place in a den's address, beside a channel's
-// ID and the Direct messages tab's dms.
+// EVENTS is the events pane's place in a den's address, where a channel's
+// ID goes.
 export const EVENTS = 'events';
 
 const MINUTE = 60_000;

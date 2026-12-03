@@ -1,6 +1,6 @@
 // The den's soundboard: its button among the call's controls,
 // which opens it, up from the list's block, where it's among the rest of
-// the controls, and down from Home's box, and on the phone layout
+// the controls, and down from a screen's box, and on the phone layout
 // as a sheet from the screen's foot; and its section in Manage, where
 // staff add sounds, and hear, rename or delete each.
 
@@ -30,7 +30,7 @@ export function shows(call, den) {
 const WIDTH = 288;
 
 // SoundboardButton opens the soundboard of the den of the page's call from
-// Home's box, down, and from the phone's bar. where says which, for the
+// a screen's box, down, and from the phone's bar. where says which, for the
 // checks.
 export function SoundboardButton({ call, den, board, sounding, where }) {
     const [open, setOpen] = useState(false);
@@ -68,7 +68,7 @@ export function SoundboardKey({ den, open, where, many, onClick }) {
 }
 
 // Soundboard is the soundboard, open: by anchor, which holds its button
-// and it, up and to the right, or down from Home's box, and on the phone
+// and it, up and to the right, or down from a screen's box, and on the phone
 // layout as a sheet from the screen's foot. What it had to say goes as it
 // closes.
 export function Soundboard({ anchor, call, den, board, sounding, where, onClose }) {
