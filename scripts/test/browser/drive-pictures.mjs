@@ -16,7 +16,7 @@
 //   run.sh pictures chromium|firefox
 import fs from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ALICE, BOB, CLOSE_CARD, HOME, backFromPane, checks, closeSettings, launch, openAppearance, pair, waitFor } from './browsers.mjs';
+import { ALICE, BOB, CLOSE_CARD, HOME, backFromPane, checks, closeSettings, launch, openAppearance, openDMs, openDen, pair, waitFor } from './browsers.mjs';
 
 const [, , which] = process.argv;
 const { DEN: den, GENERAL: general, ALICE_MSG: aliceMsg, BOB_MSG: bobMsg } = process.env;
@@ -223,10 +223,9 @@ async function center(s, row) {
     })()`));
 }
 
-const tab = (s, label) => s.b.eval(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.trim() === ${q(label)}).click(), true`);
 // back leaves the DMs' tab for the den's, which opens #general again.
 async function back(s) {
-    await tab(s, 'Den');
+    await openDen(s.b, den);
     await waitFor(() => s.b.eval(`!!document.querySelector('[data-id="${bobMsg}"]')`), `${s.name}'s #general again`);
 }
 
@@ -234,7 +233,7 @@ async function back(s) {
 // rows while the pointer is over that row alone.
 async function playsOnHover(s, name, msg) {
     for (const [kind, row] of Object.entries(rows(name, msg))) {
-        if (kind === 'dm') await tab(s, 'Direct messages');
+        if (kind === 'dm') await openDMs(s.b, den);
         await waitFor(() => s.b.eval(`!!${row}`), `${name}'s ${kind} row on ${s.name}'s page`);
         await s.b.move(5, 5);
         const before = await waitFor(async () => {
@@ -342,7 +341,7 @@ try {
     await playsOnHover(B, 'Alice', aliceMsg);
     await setAnimations(B, 'always');
     for (const [kind, r] of Object.entries(rows('Alice', aliceMsg))) {
-        if (kind === 'dm') await tab(B, 'Direct messages');
+        if (kind === 'dm') await openDMs(B.b, den);
         await B.b.move(5, 5);
         const v = await waitFor(async () => {
             const got = await shows(B, r);

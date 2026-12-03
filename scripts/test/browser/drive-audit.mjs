@@ -35,7 +35,7 @@ const rows = (on) => on.eval(`[...${MANAGE}.querySelectorAll('[data-members] [da
 try {
     await pair(alice, ALICE);
     step("alice finds carol in Manage's Members and promotes her from the row's menu");
-    await openManage(alice, 'Members');
+    await openManage(alice, den, 'Members');
     await waitFor(() => alice.eval(`!!${ROW('carol')}`), "carol's row");
     await find(alice, 'CAR');
     const found = await waitFor(async () => {
@@ -74,7 +74,7 @@ try {
     const left = await waitFor(async () => !(await alice.eval(`!!${removal}`)) && alice.eval(`!!${MANAGE}`), 'Escape closing the removal alone', 5000)
         .catch(() => false);
     c.report(left, `Escape closes the removal and leaves Manage open (Manage open: ${await alice.eval(`!!${MANAGE}`)})`);
-    if (!(await alice.eval(`!!${MANAGE}`))) await openManage(alice, 'Members');
+    if (!(await alice.eval(`!!${MANAGE}`))) await openManage(alice, den, 'Members');
     if (!(await alice.eval(`!!${ROW('dave')}`))) await find(alice, 'dav');
     await openRemoval();
     await alice.eval(`${remove}.click(), true`);
@@ -90,7 +90,7 @@ try {
     step("carol reads each line in Manage's Audit log");
     carol = await launch(which, which === 'chromium' ? 9542 : 9543);
     await pair(carol, CAROL);
-    await openManage(carol, 'Audit log');
+    await openManage(carol, den, 'Audit log');
     const want = ['@alice deleted #doomed', "@alice deleted a message of @bob's in #general", '@alice removed @dave', '@alice made @carol a moderator'];
     const lines = await waitFor(async () => {
         const l = await LINES(carol);
@@ -107,7 +107,7 @@ try {
     carol = null;
     bob = await launch(which, which === 'chromium' ? 9544 : 9545);
     await pair(bob, BOB);
-    await bob.eval(`[...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Manage').click(), true`);
+    await openManage(bob, den);
     const sections = await waitFor(async () => {
         const s = await bob.eval(`[...document.querySelectorAll('[role=dialog] nav button')].map((b) => b.textContent.trim())`);
         return s.length > 0 && s;

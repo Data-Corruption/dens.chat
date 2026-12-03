@@ -31,7 +31,7 @@ try {
 
     // Alice turns auto-delete on in the den's limits, and sees what it deletes.
     await alice.go('http://localhost:18484/');
-    await openManage(alice, 'Limits');
+    await openManage(alice, den, 'Limits');
     const form = MANAGE;
     await waitFor(() => alice.eval(`!!document.getElementById('auto-delete')`), 'the auto-delete toggle');
     await alice.eval(`document.getElementById('auto-delete').click(), true`);
@@ -66,7 +66,7 @@ try {
 
     // Bob's Manage dialog names the period.
     await bob.go('http://localhost:18486/');
-    await openManage(bob, 'General');
+    await openManage(bob, den, 'General');
     await waitFor(() => bob.eval(`${MANAGE}.innerText.includes('Messages here are deleted after 1 day.')`), "bob's Manage dialog");
     ok("bob's Manage dialog says how long the den keeps messages");
     await bob.shot(`${HOME}/shot-retention-bob-home.png`);

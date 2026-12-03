@@ -1,0 +1,2049 @@
+diff --git a/internal/ui/src/chat/conversation.js b/internal/ui/src/chat/conversation.js
+new file mode 100644
+index 0000000..7b97fad
+--- /dev/null
++++ b/internal/ui/src/chat/conversation.js
+@@ -0,0 +1,184 @@
++// The loads of one conversation over several dens' threads (spike
++// m26-pane): what MessagePane's loadNewest, loadOlder, loadNewer, jumpTo
++// and handleEvent do for one channel, done for a merged run (see
++// core/merged.js). It holds the run and asks each den for its own pages,
++// through get, so the page's tests drive it against dens of their own and
++// count what it asks.
++
++import { compareIds } from '../core/ids.js';
++import { PAGE, WINDOW } from '../core/paging.js';
++import { emptyRun, failed, fromPages, newerStep, olderStep, view, withCreated, withEvent, withNewer, withOlder } from '../core/merged.js';
++
++// WALK is how many pages back from an offline den's newest a jump looks
++// for its time, in what this device kept.
++const WALK = 10;
++
++// locate finds the page of a den's thread around a time, by that den's
++// clock: the den pages by its IDs alone, so the time is found by halving
++// the IDs between the thread's start and its newest message, a page each
++// probe. probe is how many messages a probe asks for; a probe that
++// straddles the time ends the search, and is the page when it's a whole
++// one. A den that's offline answers only from what this device kept, so
++// there the search walks back from the newest.
++export async function locate(get, thread, at, limit = PAGE, probe = limit) {
++    const newest = await get(thread, { limit });
++    const ms = newest.messages;
++    if (!ms.length || ms[0].created_at <= at || !newest.has_older) return newest;
++    const around = (rows) => get(thread, { around: (rows.find((m) => m.created_at > at) || rows[rows.length - 1]).id, limit });
++    let lo = 0n;
++    let hi = BigInt(ms[0].id);
++    try {
++        for (let mid = (lo + hi) / 2n; mid > lo; mid = (lo + hi) / 2n) {
++            const page = await get(thread, { around: mid.toString(), limit: probe });
++            const rows = page.messages;
++            if (!rows.length) return page;
++            if (rows[rows.length - 1].created_at < at && page.has_newer) lo = BigInt(rows[rows.length - 1].id);
++            else if (rows[0].created_at > at && page.has_older) hi = BigInt(rows[0].id);
++            else return probe >= limit ? page : around(rows);
++        }
++        return await get(thread, { around: hi.toString(), limit });
++    } catch (e) {
++        if (e.status !== 503) throw e;
++    }
++    // What this device kept of an offline den is asked a page at a time
++    // back from the newest: around an ID it answers only with both halves
++    // whole, which the start of what was kept can't give.
++    let page = newest;
++    for (let i = 0; i < WALK && page.has_older && page.messages[0].created_at > at; i++) {
++        const older = await get(thread, { before: page.messages[0].id, limit });
++        if (!older.messages.length) throw Object.assign(new Error('nothing kept around that time'), { status: 503 });
++        page = { messages: [...older.messages, ...page.messages.slice(0, limit)], has_older: older.has_older, has_newer: page.has_newer || page.messages.length > limit };
++    }
++    if (page.has_older && page.messages[0].created_at > at) throw Object.assign(new Error('nothing kept around that time'), { status: 503 });
++    return page;
++}
++
++// conversation holds the merged run of threads, each { den, channel }, in
++// the order rows of the same millisecond show in. get(thread, query)
++// answers a page of one den's thread as the service does.
++export function conversation(threads, get) {
++    const dens = threads.map((t) => t.den);
++    const limit = Math.min(PAGE, Math.floor(WINDOW / threads.length));
++    let run = emptyRun(dens);
++    // loads counts the loads that replace the run, so a page that lands
++    // after the run it was for was replaced is dropped, and caught holds,
++    // for each load out, the events that came while it was, as in
++    // MessagePane.
++    let loads = 0;
++    const caught = new Set();
++    const busy = { older: false, newer: false };
++
++    function apply(den, e, opts) {
++        if (e.t !== 'message.created') {
++            run = withEvent(run, den, e);
++            return { run };
++        }
++        const r = withCreated(run, den, e.d, opts);
++        run = r.run;
++        return r;
++    }
++
++    // out runs a load with the events that come while it's out kept, and
++    // applies them again on what it made.
++    async function out(load) {
++        const since = [];
++        caught.add(since);
++        try {
++            const made = await load();
++            if (made) since.forEach(({ den, e }) => apply(den, e));
++            return made ? run : null;
++        } finally {
++            caught.delete(since);
++        }
++    }
++
++    // step loads one way until the run's end that way moves, or nothing is
++    // left: a den that gives no page is marked and the others go on.
++    async function step(side, next, add, n, far) {
++        if (busy[side]) return null;
++        busy[side] = true;
++        const gen = loads;
++        const end = () => {
++            const ms = view(run).messages;
++            return (side === 'older' ? ms[0] : ms[ms.length - 1])?.uid;
++        };
++        const was = end();
++        try {
++            for (let i = 0; i < 2 * threads.length + 2 && end() === was; i++) {
++                const want = next(run);
++                if (!want) break;
++                if (want.reveal) {
++                    run = add(run, null, n, far);
++                    continue;
++                }
++                const thread = threads[dens.indexOf(want.den)];
++                const query = side === 'older' ? { before: want.before, limit: n } : { after: want.after, limit: n };
++                const made = await out(async () => {
++                    try {
++                        const page = await get(thread, query);
++                        if (gen !== loads) return false;
++                        run = add(run, { den: want.den, page }, n, far);
++                    } catch (e) {
++                        if (gen !== loads) return false;
++                        run = failed(run, want.den, side, e.message);
++                    }
++                    return true;
++                });
++                if (!made) return null;
++            }
++            return run;
++        } finally {
++            busy[side] = false;
++        }
++    }
++
++    return {
++        limit,
++        run: () => run,
++        view: () => view(run),
++
++        // loadNewest replaces the run with each den's newest page. A den
++        // that gives none, as one offline with nothing kept, is left out,
++        // marked.
++        loadNewest() {
++            const gen = ++loads;
++            return out(async () => {
++                const got = await Promise.all(threads.map((t) => get(t, { limit }).then((page) => ({ page }), (e) => ({ error: e.message }))));
++                if (gen !== loads) return false;
++                run = fromPages(dens, got);
++                return true;
++            });
++        },
++
++        loadOlder: ({ n = limit, below = null } = {}) => step('older', olderStep, withOlder, n, below),
++        loadNewer: ({ n = limit, above = null } = {}) => step('newer', newerStep, withNewer, n, above),
++
++        // jumpTo replaces the run with the page around a message of one
++        // den, and each other den's page around that message's time. It
++        // throws where the message's own den gives no page.
++        jumpTo(den, id) {
++            const gen = ++loads;
++            return out(async () => {
++                const k = dens.indexOf(den);
++                const target = await get(threads[k], { around: id, limit });
++                if (gen !== loads) return false;
++                const ms = target.messages;
++                const hit = ms.find((m) => compareIds(m.id, id) >= 0) || ms[ms.length - 1];
++                // With nothing of the message's own thread to go by, the
++                // others show their newest.
++                const got = await Promise.all(threads.map((t, i) => (i === k ? { page: target }
++                    : (hit ? locate(get, t, hit.created_at, limit) : get(t, { limit })).then((page) => ({ page }), (e) => ({ error: e.message })))));
++                if (gen !== loads) return false;
++                run = fromPages(dens, got);
++                return true;
++            });
++        },
++
++        // event applies a den's event to the run, and returns where a new
++        // message went (see withCreated).
++        event(den, e, opts) {
++            caught.forEach((since) => since.push({ den, e }));
++            return apply(den, e, opts);
++        },
++    };
++}
+diff --git a/internal/ui/src/chat/messages.jsx b/internal/ui/src/chat/messages.jsx
+index 2865d97..e3e999a 100644
+--- a/internal/ui/src/chat/messages.jsx
++++ b/internal/ui/src/chat/messages.jsx
+@@ -35,6 +35,8 @@ import { OFFLINE_NOTE } from '../core/offline.js';
+ import {
+     PAGE, REACTIONS, SCREENS, WINDOW, atTail, farIds, fromPage, mergeIn, pageSize, replayed, withDelete, withExpired, withNewer, withOlder, withUpdate,
+ } from '../core/paging.js';
++import { newLine, readTargets, uidOf, view as shownOf } from '../core/merged.js';
++import { conversation } from './conversation.js';
+ import { reactionOf, room, withReaction } from './reactions.js';
+ import { QuickReactions, ReactionPicker, Reactions, RemoveReactions, useChips } from './reactions.jsx';
+ import { keptFor } from '../core/retention.js';
+@@ -155,8 +157,17 @@ export function readTarget(list, readUpTo, lastMessage) {
+ // retention the days it keeps a message, 0 for ever. lastMessage is
+ // the channel's newest, as its read state has it, and denURL the den's
+ // address, which links to its messages start with.
++//
++// Spike m26-pane: also, when set, are the same person's threads in the
++// member's other dens, each { den, channel, me, members, name, url,
++// readPosition, lastMessage }, and the pane shows them and this den's,
++// named denName, as one conversation (see core/merged.js). Only what
++// reads the conversation is wired: its loads, its events, its rows, its
++// New line and its read positions. What acts on a message, and the box,
++// still take this den's alone.
+ export function MessagePane({ denID, denURL, channel, me, members, readPosition, lastMessage, role, dm, keys, gate = '', changes,
+-    typing, closed, limits, retention, offline, spoilers, hasCollections = false, collections = [], channels = null, onProfile, onCompare, onTyping }) {
++    typing, closed, limits, retention, offline, spoilers, hasCollections = false, collections = [], channels = null, onProfile, onCompare, onTyping,
++    also = null, denName = '' }) {
+     const [list, setList] = useState({ messages: [], hasOlder: false, hasNewer: false, loaded: false });
+     const [pending, setPending] = useState([]);
+     const [highlight, setHighlight] = useState(null);
+@@ -246,6 +257,26 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
+     const loads = useRef(0);
+     const caught = useRef(new Set());
+     const base = `/api/dens/${denID}/channels/${channel.id}/messages`;
++    // threads are the dens of one conversation, this den's first, and conv
++    // its merged run and loads; a pane of one den has neither. rid names a
++    // row among them, and threadOf finds whose den's it is.
++    const threads = also?.length ? [{ den: denID, channel, me, members, name: denName, url: denURL, readPosition, lastMessage }, ...also] : null;
++    const threadsRef = useRef(threads);
++    threadsRef.current = threads;
++    const conv = useRef(null);
++    if (threads && !conv.current) {
++        conv.current = conversation(threads.map((t) => ({ den: t.den, channel: t.channel })),
++            (t, q) => api.get(`/api/dens/${t.den}/channels/${t.channel.id}/messages?${new URLSearchParams(q)}`));
++    }
++    const rid = (m) => m.uid || m.id;
++    const threadOf = (m) => threads?.find((t) => t.den === m.den) || { den: denID, channel, me, members, name: denName, url: denURL };
++    // Each den keeps its own read position, and its own New line.
++    const [dividers] = useState(() => (threads ? Object.fromEntries(threads.map((t) => [t.den, dividerAt(t.readPosition, t.lastMessage)])) : null));
++    const readUpToBy = useRef({});
++    const unsentBy = useRef({});
++    for (const t of threads || []) {
++        if (compareIds(t.readPosition, readUpToBy.current[t.den] || '') > 0) readUpToBy.current[t.den] = t.readPosition;
++    }
+     // candidates could edit a message here with its author: the members
+     // who can see the channel, besides this one.
+     const candidates = notes ? [] : [...members.values()]
+@@ -325,7 +356,31 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
+         return pageSize(height, box.clientHeight);
+     }
+ 
++    // mergedLoad shows what a load of the conversation made, holding the
++    // view where it is unless to says where it goes. A load one way
++    // (side) is over before the list draws what it made: the list looks
++    // at its ends as it draws, and would find that way still loading.
++    async function mergedLoad(load, to, side) {
++        let run = null;
++        try {
++            run = await load();
++        } finally {
++            if (side) loading.current[side] = false;
++        }
++        if (!run) return false;
++        if (to) anchor.current = to;
++        else captureAnchor();
++        setList(shownOf(run));
++        return true;
++    }
++
+     async function loadNewest() {
++        if (conv.current) {
++            if (!await mergedLoad(() => conv.current.loadNewest(), { bottom: true })) return;
++            setNewCount(0);
++            setError('');
++            return;
++        }
+         try {
+             const got = await fetchPage(`${base}?limit=${PAGE}`, true);
+             if (!got) return;
+@@ -343,6 +398,12 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
+     // where it is, so what's below stays put.
+     async function loadOlder() {
+         const cur = listRef.current;
++        if (conv.current) {
++            if (loading.current.older || !cur.hasOlder) return;
++            loading.current.older = true;
++            await mergedLoad(() => conv.current.loadOlder({ n: nextPage('older'), below: far().below }), null, 'older');
++            return;
++        }
+         if (loading.current.older || !cur.hasOlder || !cur.messages.length) return;
+         loading.current.older = true;
+         try {
+@@ -360,6 +421,13 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
+ 
+     async function loadNewer() {
+         const cur = listRef.current;
++        if (conv.current) {
++            if (loading.current.newer || !cur.hasNewer) return;
++            loading.current.newer = true;
++            await mergedLoad(() => conv.current.loadNewer({ n: nextPage('newer'), above: far().above }), null, 'newer');
++            if (!conv.current.view().hasNewer) setNewCount(0);
++            return;
++        }
+         if (loading.current.newer || !cur.hasNewer || !cur.messages.length) return;
+         loading.current.newer = true;
+         try {
+@@ -379,13 +447,24 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
+     // jumpTo shows a message, loading the page around it. A pane that
+     // opens on one it can't load, as from a den that's offline, opens at
+     // the newest instead, saying why.
+-    async function jumpTo(id, opening) {
++    async function jumpTo(id, opening, den = denID) {
+         let next = null;
+-        if (!listRef.current.messages.some((m) => m.id === id)) {
++        // In one conversation the message is its den's, and the others'
++        // rows around its time come with it.
++        const merged = conv.current;
++        const own = id;
++        if (merged) id = uidOf(den, own);
++        if (!listRef.current.messages.some((m) => rid(m) === id)) {
+             try {
+-                const got = await fetchPage(`${base}?around=${id}&limit=${PAGE}`, true);
+-                if (!got) return;
+-                next = replayed(fromPage(got.page), got.since);
++                if (merged) {
++                    const run = await merged.jumpTo(den, own);
++                    if (!run) return;
++                    next = shownOf(run);
++                } else {
++                    const got = await fetchPage(`${base}?around=${id}&limit=${PAGE}`, true);
++                    if (!got) return;
++                    next = replayed(fromPage(got.page), got.since);
++                }
+             } catch (e) {
+                 if (opening) await loadNewest();
+                 setError(e.message);
+@@ -405,6 +484,15 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
+     // costs the den one small write every few seconds, not one per message.
+     function markRead() {
+         if (!atBottom.current || document.visibilityState !== 'visible') return;
++        if (conv.current) {
++            // Each den with something past its own position gets its own newest.
++            const newest = Object.fromEntries(threadsRef.current.map((t) => [t.den, t.lastMessage || '']));
++            const targets = readTargets(conv.current.run(), readUpToBy.current, newest);
++            if (!Object.keys(targets).length) return;
++            Object.assign(unsentBy.current, targets);
++            if (!readTimer.current) readTimer.current = setTimeout(sendRead, READ_EVERY);
++            return;
++        }
+         const last = readTarget(listRef.current, readUpTo.current, lastMessageRef.current);
+         if (!last) return;
+         unsentRead.current = last;
+@@ -413,6 +501,15 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
+ 
+     function sendRead() {
+         readTimer.current = null;
++        if (conv.current) {
++            for (const t of threadsRef.current) {
++                const to = unsentBy.current[t.den];
++                if (!to || compareIds(to, readUpToBy.current[t.den] || '') <= 0) continue;
++                readUpToBy.current[t.den] = to;
++                api.put(`/api/dens/${t.den}/channels/${t.channel.id}/read`, { message_id: to }).catch(() => {});
++            }
++            return;
++        }
+         const id = unsentRead.current;
+         if (compareIds(id, readUpTo.current) <= 0) return;
+         readUpTo.current = id;
+@@ -479,19 +576,27 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
+     }, []);
+ 
+     useEffect(() => {
+-        const jump = pendingJump?.denID === denID && pendingJump.channelID === channel.id ? pendingJump.messageID : '';
++        // A jump names a den's channel and its message: any of the
++        // conversation's threads is this pane's.
++        const mine = (d, c) => (d === denID && c === channel.id) || !!threadsRef.current?.some((t) => t.den === d && t.channel.id === c);
++        const jump = pendingJump && mine(pendingJump.denID, pendingJump.channelID) ? pendingJump : null;
+         pendingJump = null;
+-        if (jump) jumpTo(jump, true);
++        if (jump?.messageID) jumpTo(jump.messageID, true, jump.denID);
+         else loadNewest();
+-        const here = (d, c, id) => d === denID && c === channel.id && (id ? jumpTo(id) : listRef.current.hasNewer ? loadNewest() : jumpToBottom(), true);
++        const here = (d, c, id) => mine(d, c) && (id ? jumpTo(id, false, d) : listRef.current.hasNewer ? loadNewest() : jumpToBottom(), true);
+         jumpers.add(here);
+         const onVisible = () => markRead();
+         document.addEventListener('visibilitychange', onVisible);
+         const stop = onEvent((msg) => {
+-            if (msg.t === 'reconnected' || (msg.t === 'den' && msg.d.den === denID && msg.d.reset)) {
++            const thread = msg.t === 'den' ? threadsRef.current?.find((t) => t.den === msg.d.den) : null;
++            if (msg.t === 'reconnected' || (msg.t === 'den' && (msg.d.den === denID || thread) && msg.d.reset)) {
+                 loadNewest();
+                 return;
+             }
++            if (thread) {
++                for (const e of msg.d.events || []) mergedEvent(thread, e);
++                return;
++            }
+             if (msg.t !== 'den' || msg.d.den !== denID || !msg.d.events) return;
+             for (const e of msg.d.events) handleEvent(e);
+         });
+@@ -507,6 +612,38 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
+         };
+     }, []);
+ 
++    // mergedEvent applies an event of one of the conversation's dens: its
++    // IDs, and a retention pass's, are that den's alone. A new message
++    // shows where its den's clock puts it, which is the end only while no
++    // other den's clock runs ahead of it.
++    function mergedEvent(t, e) {
++        const d = e.d;
++        if (!d || (e.t !== 'messages.expired' && d.channel_id !== t.channel.id)) return;
++        if (e.t === 'dm.key') {
++            if (listRef.current.messages.some((m) => m.locked)) loadNewest();
++            return;
++        }
++        if (e.t !== 'message.created') {
++            holdView();
++            setList(shownOf(conv.current.event(t.den, e).run));
++            return;
++        }
++        if (d.nonce) setPending((p) => p.filter((x) => x.nonce !== d.nonce));
++        const own = d.author_id === t.me.id;
++        if (own && compareIds(d.id, readUpToBy.current[t.den] || '') > 0) readUpToBy.current[t.den] = d.id;
++        const follow = atBottom.current || own;
++        const { above, below } = far();
++        const r = conv.current.event(t.den, e, { follow, full: !!below || listRef.current.messages.length >= WINDOW, above });
++        if (r.placed === 'missed' && own) {
++            loadNewest();
++            return;
++        }
++        if (r.placed !== 'shown' || !follow) setNewCount((n) => n + 1);
++        anchor.current = follow && r.placed === 'shown' ? { bottom: true } : null;
++        setList(shownOf(r.run));
++        if (follow) setTimeout(markRead, 0);
++    }
++
+     function handleEvent(e) {
+         const d = e.d;
+         // A retention pass reaches every channel at once.
+@@ -748,7 +885,9 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
+             });
+             setPending((p) => p.filter((x) => x.nonce !== entry.nonce));
+             if (compareIds(m.id, readUpTo.current) > 0) readUpTo.current = m.id;
+-            if (!listRef.current.hasNewer) {
++            if (conv.current) {
++                mergedEvent(threadsRef.current[0], { t: 'message.created', d: { ...m, channel_id: channel.id } });
++            } else if (!listRef.current.hasNewer) {
+                 anchor.current = { bottom: true };
+                 const { above } = far();
+                 setList((cur) => atTail(cur, m, above));
+@@ -768,69 +907,76 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
+     // A DM takes messages unless something stands in its composer's
+     // place.
+     const canSend = !sealed || gate === '';
+-    const byId = new Map(list.messages.map((m) => [m.id, m]));
++    const byId = new Map(list.messages.map((m) => [rid(m), m]));
++    // The New line of one conversation goes above the earliest row unread
++    // in its own den.
++    const fresh = threads ? newLine(list.messages, dividers, Object.fromEntries(threads.map((t) => [t.den, t.me.id]))).uid : '';
+     const rows = [];
+     let prev = null;
+     // In a DM, dividers mark where its keys changed before v1.9.0, and
+     // lines where the other member's keys changed since.
+-    const dividers = sealed && keys ? keyChanges(list.messages, keys, (id) => (id === me.id ? 'You' : name(members.get(id))), me.id) : new Map();
++    const keyDividers = !threads && sealed && keys ? keyChanges(list.messages, keys, (id) => (id === me.id ? 'You' : name(members.get(id))), me.id) : new Map();
+     // Where the other member's keys changed.
+     const keyLines = (dm ? changes || [] : []).map((at) => ({ at, member: dm?.id }));
+-    const changed = sealed ? placeAt(list.messages, keyLines, (x) => x.at, list) : { before: new Map(), after: [] };
++    const changed = !threads && sealed ? placeAt(list.messages, keyLines, (x) => x.at, list) : { before: new Map(), after: [] };
+     const changeLine = ({ at, member }) => {
+         const who = members.get(member);
+         return <KeysChanged key={`changed-${member}-${at}`} name={who ? who.display_name : 'The other member'} at={at} onCompare={() => who && onCompare?.(who)} />;
+     };
+     // In a DM, the line that says who last set its time, and when.
+-    const expiry = sealed && channel.expires_set ? placeAt(list.messages, [channel.expires_set], (x) => x.at, list) : { before: new Map(), after: [] };
++    const expiry = !threads && sealed && channel.expires_set ? placeAt(list.messages, [channel.expires_set], (x) => x.at, list) : { before: new Map(), after: [] };
+     const expiryLine = (x) => <ExpiryLine key={`expiry-${x.at}`} channel={channel} me={me.id} nameOf={(id) => name(members.get(id))} />;
+     for (const m of list.messages) {
+         const day = new Date(m.created_at).toDateString();
+         if (!prev || new Date(prev.created_at).toDateString() !== day) {
+             rows.push(<DayDivider key={`day-${m.id}`} time={m.created_at} />);
+         }
++        // A line names the den where it changes, and the first row's.
++        const t = threadOf(m);
++        const hop = !!threads && (!prev || prev.den !== m.den);
++        if (hop) rows.push(<div key={`den-${rid(m)}`} data-den-line class="divider my-0 cursor-default select-none text-xs text-base-content/50">{t.name}</div>);
+         const rowsBefore = rows.length;
+-        if (dividers.has(m.id)) rows.push(<KeyDivider key={`keys-${m.id}`} text={dividers.get(m.id)} />);
++        if (keyDividers.has(m.id)) rows.push(<KeyDivider key={`keys-${m.id}`} text={keyDividers.get(m.id)} />);
+         for (const x of changed.before.get(m.id) || []) rows.push(changeLine(x));
+         for (const x of expiry.before.get(m.id) || []) rows.push(expiryLine(x));
+-        const between = rows.length > rowsBefore;
+-        if (divider && compareIds(m.id, divider) > 0 && (!prev || compareIds(prev.id, divider) <= 0) && m.author_id !== me.id) {
++        const between = rows.length > rowsBefore || hop;
++        if (threads ? rid(m) === fresh : divider && compareIds(m.id, divider) > 0 && (!prev || compareIds(prev.id, divider) <= 0) && m.author_id !== me.id) {
+             rows.push(<div key="unread" class="divider divider-error my-0 cursor-default select-none text-xs text-error">New</div>);
+         }
+         const compact = continues(prev, m, line, between);
+         // The loaded copy is newer than the den's preview, if there is one.
+-        const replied = m.reply_to ? byId.get(m.reply_to) || m.reply : null;
++        const replied = m.reply_to ? byId.get(m.den ? uidOf(m.den, m.reply_to) : m.reply_to) || m.reply : null;
+         rows.push(
+             <MessageRow
+-                key={m.id}
++                key={rid(m)}
+                 m={m}
+                 compact={compact}
+                 line={line}
+                 marks={marks}
+-                author={members.get(m.author_id)}
++                author={t.members.get(m.author_id)}
+                 replied={replied}
+-                repliedAuthor={replied ? members.get(replied.author_id) : null}
+-                me={me}
+-                highlighted={highlight === m.id}
++                repliedAuthor={replied ? t.members.get(replied.author_id) : null}
++                me={t.me}
++                highlighted={highlight === rid(m)}
+                 editing={editing === m.id}
+                 canReply={!closed && canSend}
+-                canEdit={editable(m, me)}
+-                canShare={!notes && !m.locked && !m.poll && !m.forwarded && m.author_id === me.id}
++                canEdit={editable(m, t.me)}
++                canShare={!notes && !m.locked && !m.poll && !m.forwarded && m.author_id === t.me.id}
+                 canForward={!m.locked && !m.poll && (!!m.text.trim() || m.attachments?.length > 0)}
+                 canSave={hasCollections && !m.locked && !closed}
+                 note={forwarded?.id === m.id ? forwarded.text : ''}
+-                canDelete={m.author_id === me.id || (!sealed && rank(role) > rank(members.get(m.author_id)?.role))}
+-                link={denURL ? linkTo(denURL, denID, channel.id, m.id) : ''}
++                canDelete={m.author_id === t.me.id || (!sealed && rank(role) > rank(members.get(m.author_id)?.role))}
++                link={t.url ? linkTo(t.url, t.den, t.channel.id, m.id) : ''}
+                 menuOpen={menu?.id === m.id}
+                 menuAt={menu?.id === m.id ? menu.at : null}
+                 narrow={narrow}
+                 touch={touch}
+-                editorNames={(m.editors || []).map((id) => name(members.get(id)))}
++                editorNames={(m.editors || []).map((id) => name(t.members.get(id)))}
+                 candidates={candidates}
+                 canReact={reactions && !m.locked && !closed && canSend}
+                 canRemoveReactions={!sealed && isStaff(role) &&
+                     (m.reactions || []).some((r) => r.members.some((id) => rank(members.get(id)?.role) < rank(role)))}
+-                nameOf={(id) => name(members.get(id))}
++                nameOf={(id) => name(t.members.get(id))}
+                 onReact={(item, on) => react(m, item, on)}
+                 onReactPick={(anchor) => setReacting({ id: m.id, anchor })}
+                 onRemoveReactions={() => setRemoving(m.id)}
+@@ -848,11 +994,11 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
+                 onSave={(anchor) => setSaving({ id: m.id, anchor })}
+                 onEditDone={() => setEditing(null)}
+                 onDelete={() => setDeleting(m)}
+-                onJump={jumpTo}
++                onJump={(id) => jumpTo(id, false, t.den)}
+                 onView={(f, covered) => setViewing(viewed(m, f, covered))}
+                 onToggle={toggled}
+-                denID={denID}
+-                channelID={channel.id}
++                denID={t.den}
++                channelID={t.channel.id}
+             />,
+         );
+         prev = m;
+@@ -1181,7 +1327,7 @@ export function MessageRow({ m, compact, line, marks = false, author, replied, r
+     // pointer.
+     return (
+         <HoverRow
+-            data-id={m.id}
++            data-id={m.uid || m.id}
+             data-line={line ? '' : undefined}
+             class={`group relative rounded px-2 ${line ? 'py-0.5' : compact ? 'py-0' : 'mt-2 py-0.5'} ${highlighted ? 'bg-warning/20' : menuOpen ? 'bg-row' : 'hover:bg-row'} ${pressing ? 'select-none' : ''}`}
+             {...presses}
+diff --git a/internal/ui/src/core/merged.js b/internal/ui/src/core/merged.js
+new file mode 100644
+index 0000000..6a4e92f
+--- /dev/null
++++ b/internal/ui/src/core/merged.js
+@@ -0,0 +1,387 @@
++// One conversation over several dens' threads (spike m26-pane): each den
++// keeps a part, a contiguous stretch of its own thread, paged by its own
++// IDs, and the run shown is those parts merged by time. A den's IDs say
++// nothing at another den and repeat there, so a row is named by its den
++// and its ID together, and placed by its den's clock. It's kept apart from
++// the list, as paging.js is, so the page's tests check it without a
++// browser.
++//
++// A part is paging.js's run for one den, with how far it's known whole:
++// low and high, the place of its oldest and newest rows as they landed,
++// which a delete leaves where they were. Nothing shows past a part's low
++// or high while its den has more that way: another den's rows out there
++// may have this den's between them. Those rows are held, hidden, until the
++// den that lags is paged up to them. from and to cut the run shown inside
++// that, as a cut at WINDOW leaves it.
++
++import { compareIds } from './ids.js';
++import { REACTIONS, WINDOW, mergeIn, withDelete, withExpired, withUpdate } from './paging.js';
++import { POLLS, withPoll } from '../chat/polls.js';
++import { withReaction } from '../chat/reactions.js';
++
++const UNSTUCK = { older: '', newer: '' };
++
++// uidOf names a row among every den's.
++export const uidOf = (den, id) => `${den}/${id}`;
++
++// tag marks a message with its den, as every row of a merged run is.
++export function tag(den, m) {
++    return m.den === den && m.uid ? m : { ...m, den, uid: uidOf(den, m.id) };
++}
++
++// emptyRun is the run before any den's page landed. The order of dens is
++// the order rows sent in the same millisecond show in.
++export function emptyRun(dens) {
++    return {
++        parts: dens.map((den) => ({ den, messages: [], hasOlder: false, hasNewer: false, loaded: false, low: null, high: null, stuck: UNSTUCK })),
++        from: null,
++        to: null,
++    };
++}
++
++// A row's place: its den's time, never earlier than the row before it in
++// its den, so a den whose clock was set back keeps its own order; then its
++// den, then its ID.
++function cmp(a, b) {
++    return a.at - b.at || a.k - b.k || compareIds(a.id, b.id);
++}
++
++const placeOf = (r) => ({ at: r.at, k: r.k, id: r.id });
++
++// placed lists a part's rows with their places, and held every part's, in
++// order.
++function placed(p, k) {
++    let at = -Infinity;
++    return p.messages.map((m) => {
++        at = Math.max(at, m.created_at);
++        return { at, k, id: m.id, m };
++    });
++}
++
++function held(run) {
++    return run.parts.flatMap(placed).sort(cmp);
++}
++
++const pagesOlder = (p) => p.hasOlder && !p.stuck.older && !!p.low;
++const pagesNewer = (p) => p.hasNewer && !p.stuck.newer && !!p.high;
++
++// edges finds how far the parts let the run reach: floor, the latest low
++// among the parts with more before it, and ceil, the earliest high among
++// those with more after.
++function edges(run) {
++    let floor = null;
++    let ceil = null;
++    run.parts.forEach((p, k) => {
++        if (pagesOlder(p) && (!floor || cmp({ ...p.low, k }, floor) > 0)) floor = { ...p.low, k };
++        if (pagesNewer(p) && (!ceil || cmp({ ...p.high, k }, ceil) < 0)) ceil = { ...p.high, k };
++    });
++    return { floor, ceil };
++}
++
++// derive splits what's held into the rows shown and those hidden at each
++// end.
++function derive(run) {
++    const { floor, ceil } = edges(run);
++    const lo = floor && run.from ? (cmp(floor, run.from) > 0 ? floor : run.from) : floor || run.from;
++    const hi = ceil && run.to ? (cmp(ceil, run.to) < 0 ? ceil : run.to) : ceil || run.to;
++    const shown = [];
++    const older = [];
++    const newer = [];
++    for (const r of held(run)) {
++        if (lo && cmp(r, lo) < 0) older.push(r);
++        else if (hi && cmp(r, hi) > 0) newer.push(r);
++        else shown.push(r);
++    }
++    return { shown, older, newer, floor, ceil };
++}
++
++// view is the run as the list shows it, in paging.js's shape: hasOlder and
++// hasNewer say a load that way would bring more, from a den or from what's
++// hidden. stuck lists the dens that can't be paged a way they have more,
++// as an offline den past what this device kept.
++export function view(run) {
++    const d = derive(run);
++    return {
++        messages: d.shown.map((r) => r.m),
++        loaded: run.parts.every((p) => p.loaded),
++        hasOlder: d.older.length > 0 || run.parts.some(pagesOlder),
++        hasNewer: d.newer.length > 0 || run.parts.some(pagesNewer),
++        hidden: { older: d.older.length, newer: d.newer.length },
++        held: d.shown.length + d.older.length + d.newer.length,
++        stuck: {
++            older: run.parts.filter((p) => p.stuck.older).map((p) => p.den),
++            newer: run.parts.filter((p) => p.stuck.newer).map((p) => p.den),
++        },
++    };
++}
++
++function partFrom(den, k, got) {
++    if (!got.page) {
++        const why = got.error || 'unavailable';
++        return { den, messages: [], hasOlder: false, hasNewer: false, loaded: true, low: null, high: null, stuck: { older: why, newer: why } };
++    }
++    const messages = got.page.messages.map((m) => tag(den, m));
++    const p = { den, messages, hasOlder: !!got.page.has_older, hasNewer: !!got.page.has_newer, loaded: true, low: null, high: null, stuck: UNSTUCK };
++    const rows = placed(p, k);
++    if (rows.length) {
++        p.low = { at: rows[0].at, id: rows[0].id };
++        p.high = { at: rows[rows.length - 1].at, id: rows[rows.length - 1].id };
++    } else if (p.hasOlder || p.hasNewer) {
++        // A page that holds nothing, of a thread that has more, leaves
++        // nothing to ask before or after.
++        p.stuck = { older: p.hasOlder ? 'empty' : '', newer: p.hasNewer ? 'empty' : '' };
++    }
++    return p;
++}
++
++// fromPages is the run a page from each den makes: their newest, or, for a
++// jump, the page of each around one time. got[i] is { page } for the den
++// at i, or { error } where it gave none.
++export function fromPages(dens, got) {
++    return { parts: dens.map((den, k) => partFrom(den, k, got[k])), from: null, to: null };
++}
++
++function withPart(run, k, change) {
++    return { ...run, parts: run.parts.map((p, i) => (i === k ? change(p) : p)) };
++}
++
++// landed puts a page into its den's part, at its older or newer end.
++function landed(run, k, page, side) {
++    return withPart(run, k, (p) => {
++        const rows = page.messages.map((m) => tag(p.den, m));
++        const stuck = { ...p.stuck };
++        const next = { ...p, stuck };
++        if (side === 'older') {
++            next.messages = mergeIn(rows, p.messages);
++            next.hasOlder = !!page.has_older;
++            stuck.older = !rows.length && page.has_older ? 'empty' : '';
++            if (rows.length) next.low = { at: rows[0].created_at, id: rows[0].id };
++            if (!p.high && rows.length) next.high = highOf(next, k);
++        } else {
++            next.messages = mergeIn(p.messages, rows);
++            next.hasNewer = !!page.has_newer;
++            stuck.newer = !rows.length && page.has_newer ? 'empty' : '';
++            if (rows.length) next.high = highOf(next, k);
++            if (!p.low && rows.length) next.low = { at: rows[0].created_at, id: rows[0].id };
++        }
++        return next;
++    });
++}
++
++function highOf(p, k) {
++    const rows = placed(p, k);
++    const last = rows[rows.length - 1];
++    return last ? { at: last.at, id: last.id } : p.high;
++}
++
++// pinned keeps the run shown as it is, at the end named, while what bounds
++// it changes: what then lies past it waits, hidden, for the next load to
++// show and cut, so the run never grows but by a load.
++function pinned(run, side) {
++    const { shown } = derive(run);
++    if (!shown.length) return run;
++    return side === 'older' ? { ...run, from: placeOf(shown[0]) } : { ...run, to: placeOf(shown[shown.length - 1]) };
++}
++
++// failed marks a den that gave no page one way, as an offline den past
++// what this device kept: the run goes on without it that way.
++export function failed(run, den, side, why) {
++    const k = run.parts.findIndex((p) => p.den === den);
++    return withPart(pinned(run, side), k, (p) => ({ ...p, loaded: true, stuck: { ...p.stuck, [side]: why || 'unavailable' } }));
++}
++
++// olderStep says what bringing older rows into view takes next: nothing
++// but showing rows held hidden ({ reveal }), a page from one den before
++// one of its IDs ({ den, before }), or null when nothing older is left.
++// The den asked is the one that holds the run back, so a dense thread
++// beside a sparse one is paged as often as it would be alone.
++export function olderStep(run) {
++    const d = derive(run);
++    if (d.older.some((r) => !d.floor || cmp(r, d.floor) >= 0)) return { reveal: true };
++    if (!d.floor) return null;
++    return { den: run.parts[d.floor.k].den, before: d.floor.id };
++}
++
++export function newerStep(run) {
++    const d = derive(run);
++    if (d.newer.some((r) => !d.ceil || cmp(r, d.ceil) <= 0)) return { reveal: true };
++    if (!d.ceil) return null;
++    return { den: run.parts[d.ceil.k].den, after: d.ceil.id };
++}
++
++// withOlder adds a den's page from before its part, if one came, shows up
++// to n more rows above the run, and cuts the run from below as paging.js's
++// withOlder does: at below, a row's uid, and down to WINDOW. A den keeps
++// its first row past the cut, hidden: it's what the den is next asked
++// after, and the proof that nothing of its lies between.
++export function withOlder(run, got, n, below) {
++    const pin = derive(run).shown[0];
++    if (got) run = landed(run, run.parts.findIndex((p) => p.den === got.den), got.page, 'older');
++    const open = derive({ ...run, from: null });
++    const safe = pin ? open.shown.filter((r) => cmp(r, pin) < 0) : open.shown;
++    const count = Math.min(n, safe.length);
++    run = { ...run, from: count < safe.length ? placeOf(safe[safe.length - count]) : null };
++    return cutNewest(run, below);
++}
++
++// withNewer is withOlder the other way: a page from after a den's part,
++// up to n more rows below the run, and a cut from above, at above and down
++// to WINDOW. A run with nothing left after it is attached to the live
++// tail.
++export function withNewer(run, got, n, above) {
++    const d = derive(run);
++    const pin = d.shown[d.shown.length - 1];
++    if (got) run = landed(run, run.parts.findIndex((p) => p.den === got.den), got.page, 'newer');
++    const open = derive({ ...run, to: null });
++    const safe = pin ? open.shown.filter((r) => cmp(r, pin) > 0) : open.shown;
++    const count = Math.min(n, safe.length);
++    run = { ...run, to: count < safe.length ? placeOf(safe[count - 1]) : null };
++    return cutOldest(run, above);
++}
++
++function cutNewest(run, below) {
++    const { shown } = derive(run);
++    let keep = shown.length;
++    if (below) {
++        const i = shown.findIndex((r) => r.m.uid === below);
++        if (i > 0) keep = i;
++    }
++    keep = Math.min(keep, WINDOW);
++    if (keep >= shown.length) return run;
++    const c = placeOf(shown[keep - 1]);
++    const parts = run.parts.map((p, k) => {
++        const rows = placed(p, k);
++        const past = rows.findIndex((r) => cmp(r, c) > 0);
++        if (past < 0 || past === rows.length - 1) return p;
++        return {
++            ...p, messages: p.messages.slice(0, past + 1), hasNewer: true, high: { at: rows[past].at, id: rows[past].id },
++            stuck: { ...p.stuck, newer: '' },
++        };
++    });
++    return { ...run, parts, to: c };
++}
++
++function cutOldest(run, above) {
++    const { shown } = derive(run);
++    let start = 0;
++    if (above) {
++        const i = shown.findIndex((r) => r.m.uid === above);
++        if (i >= 0 && i < shown.length - 1) start = i + 1;
++    }
++    start = Math.max(start, shown.length - WINDOW);
++    if (start <= 0) return run;
++    const c = placeOf(shown[start]);
++    const parts = run.parts.map((p, k) => {
++        const rows = placed(p, k);
++        let before = -1;
++        for (let i = 0; i < rows.length && cmp(rows[i], c) < 0; i++) before = i;
++        if (before <= 0) return p;
++        const messages = p.messages.slice(before);
++        return { ...p, messages, hasOlder: true, low: { at: messages[0].created_at, id: messages[0].id }, stuck: { ...p.stuck, older: '' } };
++    });
++    return { ...run, parts, from: c };
++}
++
++// withCreated takes a new message from a den. A run attached to the live
++// tail shows it where its den's clock puts it, which is the end only if no
++// other den's clock runs ahead; follow says the list follows the newest,
++// and the run then gives up its far end as paging.js's atTail does. A run
++// let go of the tail, or a full one the member reads further up (full),
++// stays as it is shown: the den keeps the message hidden if it holds
++// nothing past the run yet, and otherwise only notes it has more.
++// It returns the run and where the message went: 'shown', with below, the
++// rows under it; 'hidden'; or 'missed'.
++export function withCreated(run, den, d, { follow = false, full = false, above = null } = {}) {
++    const k = run.parts.findIndex((p) => p.den === den);
++    const part = run.parts[k];
++    if (!part?.loaded) return { run, placed: 'missed' };
++    if (part.messages.some((m) => m.id === d.id)) return { run, placed: 'held' };
++    if (part.hasNewer) return { run, placed: 'missed' };
++    const before = derive(run);
++    const attached = !before.newer.length && !run.parts.some(pagesNewer);
++    const append = (r) => withPart(r, k, (p) => {
++        const next = { ...p, messages: mergeIn(p.messages, [tag(den, d)]) };
++        next.high = highOf(next, k);
++        if (!next.low) next.low = next.high;
++        return next;
++    });
++    const where = (r) => {
++        const { shown } = derive(r);
++        const at = shown.findIndex((x) => x.m.uid === uidOf(den, d.id));
++        return at < 0 ? { run: r, placed: 'hidden' } : { run: r, placed: 'shown', below: shown.length - 1 - at };
++    };
++    if (attached && (follow || !full)) {
++        // Nothing lies past an attached run, so no cut holds it.
++        run = append({ ...run, to: null });
++        return where(follow ? cutOldest(run, above) : run);
++    }
++    // The run stays as shown: what's shown now ends where it ends.
++    const last = before.shown[before.shown.length - 1];
++    if (attached && last) run = { ...run, to: placeOf(last) };
++    if (derive(run).newer.some((r) => r.k === k)) {
++        return { run: withPart(run, k, (p) => ({ ...p, hasNewer: true })), placed: 'missed' };
++    }
++    return where(append(run));
++}
++
++// withEvent applies a den's event to its part, and to no other: an ID in
++// it, and a retention pass's through, are that den's alone.
++export function withEvent(run, den, e) {
++    const k = run.parts.findIndex((p) => p.den === den);
++    if (k < 0 || !e.d) return run;
++    const d = e.d;
++    // A pass that took a den's oldest rows leaves it nothing older, which
++    // frees what the other dens hold from before them.
++    if (e.t === 'messages.expired') return withPart(pinned(run, 'older'), k, (p) => withExpired(p, d.through));
++    return withPart(run, k, (p) => {
++        if (e.t === 'message.updated') return withUpdate(p, tag(den, d));
++        if (e.t === 'message.deleted') return withDelete(p, d);
++        if (REACTIONS.has(e.t)) return withReaction(p, e.t, d);
++        if (POLLS.has(e.t)) return withPoll(p, e.t, d);
++        return p;
++    });
++}
++
++// newLine finds where the New divider goes: above the first row shown
++// that lies past its own den's read position, as dividers has it for each
++// den ('' where nothing waits), a den whose first such row is the
++// member's own having none. Under it, another den's rows may be ones
++// already read: read counts them.
++export function newLine(messages, dividers, mine) {
++    const first = new Map();
++    for (const m of messages) {
++        const at = dividers[m.den];
++        if (!at || first.has(m.den) || compareIds(m.id, at) <= 0) continue;
++        first.set(m.den, m);
++    }
++    const i = messages.findIndex((m) => first.get(m.den) === m && m.author_id !== mine[m.den]);
++    if (i < 0) return { uid: '', read: 0 };
++    const read = messages.slice(i).filter((m) => !dividers[m.den] || compareIds(m.id, dividers[m.den]) <= 0).length;
++    return { uid: messages[i].uid, read };
++}
++
++// readTargets is what marking read sends once the newest end is on screen:
++// for each den with something past its own read position, its own newest
++// ID, as messages.jsx's readTarget finds it for one den. No den is sent
++// another's.
++export function readTargets(run, readUpTo, lastMessage) {
++    const out = {};
++    const v = view(run);
++    if (!v.loaded || v.hasNewer) return out;
++    for (const p of run.parts) {
++        if (p.hasNewer || p.stuck.newer) continue;
++        const tail = p.messages.length ? p.messages[p.messages.length - 1].id : '';
++        const known = lastMessage[p.den] || '';
++        const last = compareIds(known, tail) > 0 ? known : tail;
++        if (compareIds(last, readUpTo[p.den] || '') > 0) out[p.den] = last;
++    }
++    return out;
++}
++
++// denLines counts the places in a run where the den changes, each of which
++// shows a line.
++export function denLines(messages) {
++    let n = 0;
++    for (let i = 1; i < messages.length; i++) if (messages[i].den !== messages[i - 1].den) n++;
++    return n;
++}
+diff --git a/internal/ui/test/fakeden.js b/internal/ui/test/fakeden.js
+new file mode 100644
+index 0000000..b80f77a
+--- /dev/null
++++ b/internal/ui/test/fakeden.js
+@@ -0,0 +1,181 @@
++// A den's thread as the local service pages it, for the merged run's
++// tests (spike m26-pane): the den's History (internal/den/chat.go) while
++// it's reachable, and the cache's Page (internal/cache/messages.go) while
++// it isn't, each written out again here, with a count of what was asked.
++
++const INF = 1n << 62n;
++const OFFLINE = "This den is offline, and this computer hasn't kept these messages.";
++
++// rowsAt makes a thread's messages at the times given, their IDs rising
++// from first by step, as a den's counter does across all its channels.
++export function rowsAt(times, { first = 1000, step = 1, author = '2', channel = '5' } = {}) {
++    return times.map((at, i) => ({
++        id: String(BigInt(first) + BigInt(step) * BigInt(i)), channel_id: channel, author_id: author, created_at: at, revision: 1, text: `m${i}`,
++    }));
++}
++
++export class FakeDen {
++    constructor(den, rows = []) {
++        this.den = den;
++        this.rows = rows;
++        this.ids = rows.map((r) => BigInt(r.id));
++        // asked lists every query, and failed those it refused.
++        this.asked = [];
++        this.failed = 0;
++        // runs, when set, are the stretches of IDs this device kept, each
++        // { lo, hi, first }: the den is offline, and only they answer.
++        this.runs = null;
++        // fit, when set, is how many messages a page's bytes hold.
++        this.fit = 0;
++    }
++
++    add(row) {
++        this.rows.push(row);
++        this.ids.push(BigInt(row.id));
++        return row;
++    }
++
++    remove(id) {
++        const i = this.rows.findIndex((r) => r.id === id);
++        if (i < 0) return;
++        this.rows.splice(i, 1);
++        this.ids.splice(i, 1);
++    }
++
++    // at is the index of the first row whose ID is x or more.
++    at(x) {
++        let lo = 0;
++        let hi = this.ids.length;
++        while (lo < hi) {
++            const mid = (lo + hi) >> 1;
++            if (this.ids[mid] < x) lo = mid + 1;
++            else hi = mid;
++        }
++        return lo;
++    }
++
++    // get answers a query as a promise, as the service's route does.
++    async get(q) {
++        this.asked.push(q);
++        try {
++            return structuredClone(this.runs ? this.kept(q) : this.history(q));
++        } catch (e) {
++            this.failed++;
++            throw e;
++        }
++    }
++
++    // older and newer are a side of a page among the rows from lo to hi:
++    // the limit nearest the anchor, cut to what fits, and whether more lie
++    // beyond.
++    older(lo, below, limit) {
++        const from = this.at(lo);
++        const to = this.at(below);
++        let ms = this.rows.slice(Math.max(from, to - limit), to);
++        let more = to - from > limit;
++        if (this.fit && ms.length > this.fit) {
++            ms = ms.slice(ms.length - this.fit);
++            more = true;
++        }
++        return [ms, more];
++    }
++
++    newer(from, hi, limit) {
++        const start = this.at(from);
++        const end = this.at(hi + 1n);
++        let ms = this.rows.slice(start, Math.min(end, start + limit));
++        let more = end - start > limit;
++        if (this.fit && ms.length > this.fit) {
++            ms = ms.slice(0, this.fit);
++            more = true;
++        }
++        return [ms, more];
++    }
++
++    history(q) {
++        const n = q.limit || 50;
++        if (n < 1 || n > 100) throw Object.assign(new Error('limit must be 1 to 100'), { status: 400 });
++        const half = Math.floor(n / 2);
++        if (q.around) {
++            const x = BigInt(q.around);
++            const [before, hasOlder] = this.older(0n, x, half);
++            const [after, hasNewer] = this.newer(x, INF, n - half);
++            return { messages: [...before, ...after], has_older: hasOlder, has_newer: hasNewer };
++        }
++        if (q.before) {
++            const x = BigInt(q.before);
++            const [messages, hasOlder] = this.older(0n, x, n);
++            return { messages, has_older: hasOlder, has_newer: this.at(x) < this.rows.length };
++        }
++        if (q.after) {
++            const x = BigInt(q.after);
++            const [messages, hasNewer] = this.newer(x + 1n, INF, n);
++            return { messages, has_newer: hasNewer, has_older: this.at(x + 1n) > 0 };
++        }
++        const [messages, hasOlder] = this.older(0n, INF, n);
++        return { messages, has_older: hasOlder, has_newer: false };
++    }
++
++    kept(q) {
++        const miss = () => {
++            throw Object.assign(new Error(OFFLINE), { status: 503 });
++        };
++        const runs = this.runs.map((r) => ({ lo: BigInt(r.lo), hi: BigInt(r.hi), first: !!r.first }));
++        const tail = runs[runs.length - 1] || null;
++        const covering = (x) => runs.find((r) => r.lo <= x && (x <= r.hi || r === tail)) || null;
++        const older = (r, below, limit) => {
++            const [ms, more] = this.older(r.lo, below, limit);
++            return [ms, more || !r.first];
++        };
++        const newer = (r, from, limit) => {
++            const [ms, more] = this.newer(from, r === tail ? INF : r.hi, limit);
++            return [ms, more || r !== tail];
++        };
++        const n = q.limit || 50;
++        const half = Math.floor(n / 2);
++        if (q.around) {
++            const x = BigInt(q.around);
++            const r = covering(x) || miss();
++            const [before, hasOlder] = older(r, x, half);
++            const [after, hasNewer] = newer(r, x, n - half);
++            if ((before.length < half && !r.first) || (after.length < n - half && hasNewer)) miss();
++            return { messages: [...before, ...after], has_older: hasOlder, has_newer: hasNewer };
++        }
++        if (q.before) {
++            const x = BigInt(q.before);
++            const r = covering(x - 1n) || miss();
++            const [messages, hasOlder] = older(r, x, n);
++            if (!messages.length && !r.first) miss();
++            return { messages, has_older: hasOlder, has_newer: r === tail ? this.at(x) < this.rows.length : true };
++        }
++        if (q.after) {
++            const x = BigInt(q.after);
++            const r = covering(x + 1n) || covering(x) || miss();
++            const [messages, hasNewer] = newer(r, x + 1n, n);
++            if (!messages.length && hasNewer) miss();
++            return { messages, has_newer: hasNewer, has_older: r.first ? this.at(x + 1n) > this.at(r.lo) : true };
++        }
++        if (!tail) miss();
++        const [messages, hasOlder] = older(tail, INF, n);
++        if (!messages.length && !tail.first) miss();
++        return { messages, has_older: hasOlder, has_newer: false };
++    }
++}
++
++// dens makes get, as conversation takes it, over fake dens by ID.
++export function getFrom(dens) {
++    return (thread, q) => dens[thread.den].get(q);
++}
++
++// rng is a small seeded generator, so a random walk fails the same way
++// twice.
++export function rng(seed) {
++    let s = seed >>> 0;
++    return () => {
++        s = (s + 0x6d2b79f5) >>> 0;
++        let t = s;
++        t = Math.imul(t ^ (t >>> 15), t | 1);
++        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
++        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
++    };
++}
+diff --git a/internal/ui/test/merged.test.js b/internal/ui/test/merged.test.js
+new file mode 100644
+index 0000000..7afbc82
+--- /dev/null
++++ b/internal/ui/test/merged.test.js
+@@ -0,0 +1,661 @@
++// One conversation over two dens' threads (spike m26-pane): the merged
++// run's order, its pages under the cap of WINDOW rows, its live tail, its
++// pages from what this device kept, its jumps and its read positions,
++// against dens that page as the service does (fakeden.js). The numbers a
++// test pins are the spike's answers.
++
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { compareIds } from '../src/core/ids.js';
++import { PAGE, WINDOW } from '../src/core/paging.js';
++import { denLines, fromPages, newLine, readTargets, uidOf, view, withCreated, withEvent } from '../src/core/merged.js';
++import { conversation, locate } from '../src/chat/conversation.js';
++import { FakeDen, getFrom, rng, rowsAt } from './fakeden.js';
++
++const T0 = Date.UTC(2026, 0, 1);
++const SEC = 1000;
++const MIN = 60 * SEC;
++const DAY = 24 * 60 * MIN;
++
++// every makes n times from start, gap apart.
++const every = (n, start, gap) => Array.from({ length: n }, (_, i) => start + i * gap);
++const uids = (c) => c.view().messages.map((m) => m.uid);
++const threadsOf = (dens) => dens.map((d) => ({ den: d.den, channel: { id: '5' } }));
++const open = (dens) => conversation(threadsOf(dens), getFrom(Object.fromEntries(dens.map((d) => [d.den, d]))));
++const asks = (den, kind) => den.asked.filter((q) => (kind === 'newest' ? !q.before && !q.after && !q.around : q[kind])).length;
++
++// whole is every den's thread merged as the run merges it: by each den's
++// time, never earlier than the row before it in its den, then by den,
++// then by ID.
++function whole(dens) {
++    return dens.flatMap((d, k) => {
++        let at = -Infinity;
++        return d.rows.map((m) => {
++            at = Math.max(at, m.created_at);
++            return { at, k, id: m.id, uid: uidOf(d.den, m.id) };
++        });
++    }).sort((a, b) => a.at - b.at || a.k - b.k || compareIds(a.id, b.id)).map((r) => r.uid);
++}
++
++// sound checks what a run must always be: a stretch of the whole merge
++// with nothing missing inside it, of at most WINDOW rows, each den's part
++// a stretch of its own thread, and the newest row shown when nothing is
++// left after it. It returns how many rows the run holds.
++function sound(c, dens, note = '') {
++    const v = c.view();
++    const all = whole(dens);
++    const shown = v.messages.map((m) => m.uid);
++    assert.ok(shown.length <= WINDOW, `${note}: ${shown.length} rows shown`);
++    if (shown.length) {
++        const at = all.indexOf(shown[0]);
++        assert.ok(at >= 0, `${note}: ${shown[0]} isn't in any den`);
++        assert.deepEqual(shown, all.slice(at, at + shown.length), `${note}: the run isn't a stretch of the merge`);
++    }
++    c.run().parts.forEach((p, k) => {
++        if (!p.messages.length) return;
++        const ids = dens[k].rows.map((r) => r.id);
++        const at = ids.indexOf(p.messages[0].id);
++        assert.deepEqual(p.messages.map((m) => m.id), ids.slice(at, at + p.messages.length), `${note}: ${p.den}'s part isn't a stretch of its thread`);
++    });
++    if (v.loaded && !v.hasNewer && !v.stuck.newer.length && all.length) assert.equal(shown[shown.length - 1], all[all.length - 1], `${note}: attached without the newest`);
++    return v.held;
++}
++
++// toTop and toBottom scroll as far as a way goes, a load at a time, and
++// return how many loads it took and the most rows held on the way.
++async function scroll(c, dens, way, opts = {}) {
++    let loads = 0;
++    let held = 0;
++    let shown = 0;
++    const more = () => (way === 'older' ? c.view().hasOlder : c.view().hasNewer);
++    while (more()) {
++        const end = () => (way === 'older' ? uids(c)[0] : uids(c).at(-1));
++        const was = end();
++        await (way === 'older' ? c.loadOlder(opts) : c.loadNewer(opts));
++        loads++;
++        held = Math.max(held, sound(c, dens, `${way} load ${loads}`));
++        shown = Math.max(shown, c.view().messages.length);
++        assert.ok(end() !== was || !more(), `${way} load ${loads} moved nothing`);
++        assert.ok(loads < 5000, 'the scroll never ends');
++    }
++    return { loads, held, shown };
++}
++
++test("two dens' rows merge by each den's clock, the same millisecond by den and then ID, and the same ID twice stays two rows", () => {
++    // Both dens count their IDs from 1000: an ID names a row only with its den.
++    const a = { messages: rowsAt([T0, T0 + 2 * SEC, T0 + 4 * SEC, T0 + 4 * SEC]), has_older: false, has_newer: false };
++    const b = { messages: rowsAt([T0 + SEC, T0 + 2 * SEC, T0 + 9 * SEC]), has_older: false, has_newer: false };
++    const run = fromPages(['a', 'b'], [{ page: a }, { page: b }]);
++    const v = view(run);
++    assert.deepEqual(v.messages.map((m) => m.uid), ['a/1000', 'b/1000', 'a/1001', 'b/1001', 'a/1002', 'a/1003', 'b/1002']);
++    assert.equal(new Set(v.messages.map((m) => m.uid)).size, 7);
++    assert.equal(new Set(v.messages.map((m) => m.id)).size, 4);
++    assert.equal(denLines(v.messages), 5);
++    // An event names a row by its den's ID, and touches no other den's row of that ID.
++    const after = view(withEvent(run, 'b', { t: 'message.deleted', d: { id: '1001', channel_id: '5' } }));
++    assert.deepEqual(after.messages.map((m) => m.uid), ['a/1000', 'b/1000', 'a/1001', 'a/1002', 'a/1003', 'b/1002']);
++    const edited = view(withEvent(run, 'a', { t: 'message.updated', d: { ...a.messages[1], revision: 2, text: 'edited' } }));
++    assert.deepEqual(edited.messages.filter((m) => m.id === '1001').map((m) => [m.uid, m.text]), [['a/1001', 'edited'], ['b/1001', 'm1']]);
++    // A retention pass names the last ID it took in its own den.
++    const expired = view(withEvent(run, 'a', { t: 'messages.expired', d: { through: '1001' } }));
++    assert.deepEqual(expired.messages.map((m) => m.uid), ['b/1000', 'b/1001', 'a/1002', 'a/1003', 'b/1002']);
++});
++
++test('a den whose clock runs behind puts its rows before the other den\'s rows sent less than the skew earlier, and no others', (t) => {
++    // One person writes through den a, the other answers through den b,
++    // 300 turns each. The answers come 2, 5, 10, 30, 60 and 120 seconds
++    // after what they answer, in turn; the next message a minute later.
++    const gaps = [2, 5, 10, 30, 60, 120].map((s) => s * SEC);
++    const wrong = {};
++    for (const skew of [0, SEC, 5 * SEC, 30 * SEC, 5 * MIN]) {
++        const sent = [];
++        let now = T0;
++        for (let i = 0; i < 300; i++) {
++            sent.push({ den: 'a', at: now });
++            now += gaps[i % gaps.length];
++            sent.push({ den: 'b', at: now });
++            now += MIN;
++        }
++        const a = new FakeDen('a', rowsAt(sent.filter((s) => s.den === 'a').map((s) => s.at)));
++        const b = new FakeDen('b', rowsAt(sent.filter((s) => s.den === 'b').map((s) => s.at - skew)));
++        const order = whole([a, b]);
++        // An answer is out of order when it shows above what it answers.
++        let n = 0;
++        for (let i = 0; i < 300; i++) if (order.indexOf(`b/${1000 + i}`) < order.indexOf(`a/${1000 + i}`)) n++;
++        wrong[skew / SEC] = n;
++    }
++    t.diagnostic(`answers shown above what they answer, of 300, by skew in seconds: ${JSON.stringify(wrong)}`);
++    // Each count is the answers that came sooner than the skew: none, none
++    // (the 2 s ones are not under 1 s), the 2 s ones, the 2, 5 and 10 s
++    // ones, all of them.
++    assert.deepEqual(wrong, { 0: 0, 1: 0, 5: 50, 30: 150, 300: 300 });
++});
++
++test("a den whose clock was set back keeps its own order, and where another den's row lands near the step depends on which rows are held", () => {
++    // Den a's clock went from 10:00 back to 9:55; den b wrote at 9:57.
++    const at = (h, m) => Date.UTC(2026, 0, 1, h, m);
++    const a = rowsAt([at(9, 50), at(10, 0), at(9, 55), at(10, 6)]);
++    const b = rowsAt([at(9, 57)]);
++    const page = (messages, older) => ({ page: { messages, has_older: older, has_newer: false } });
++    const all = view(fromPages(['a', 'b'], [page(a, false), page(b, false)]));
++    assert.deepEqual(all.messages.map((m) => m.uid), ['a/1000', 'b/1000', 'a/1001', 'a/1002', 'a/1003']);
++    // Holding den a from the row after the step, b's row moves below it.
++    const later = fromPages(['a', 'b'], [page(a.slice(2), true), page(b, false)]);
++    assert.deepEqual(view(later).messages.map((m) => m.uid), ['a/1002', 'b/1000', 'a/1003']);
++});
++
++test('older and newer pages work with a cursor a den, and a dense thread beside a sparse one costs the fetches it would alone', async (t) => {
++    const table = [];
++    for (const [na, nb] of [[5005, 0], [5000, 5], [5000, 500], [2500, 2500], [5, 5000]]) {
++        // Both threads span the same 100 days, each at its own even pace.
++        const a = new FakeDen('a', rowsAt(every(na, T0, (100 * DAY) / Math.max(na, 1)), { step: 3 }));
++        const b = new FakeDen('b', rowsAt(every(nb, T0 + 7, (100 * DAY) / Math.max(nb, 1)), { step: 7 }));
++        const dens = nb ? [a, b] : [a];
++        const c = open(dens);
++        await c.loadNewest();
++        sound(c, dens, 'newest');
++        const first = c.view().messages.length;
++        const up = await scroll(c, dens, 'older');
++        assert.equal(uids(c)[0], whole(dens)[0]);
++        const fetchesUp = dens.map((d) => d.asked.length);
++        const down = await scroll(c, dens, 'newer');
++        assert.equal(uids(c).at(-1), whole(dens).at(-1));
++        assert.equal(c.view().hasNewer, false);
++        table.push({
++            rows: `${na}:${nb}`, first, loadsUp: up.loads, fetchesUp: fetchesUp.join('+'), loadsDown: down.loads,
++            fetchesDown: dens.map((d, i) => d.asked.length - fetchesUp[i]).join('+'), shown: Math.max(up.shown, down.shown), held: Math.max(up.held, down.held),
++        });
++        // Every fetch asked one den for a page before or after one of its own IDs.
++        for (const d of dens) assert.equal(asks(d, 'newest') + asks(d, 'before') + asks(d, 'after'), d.asked.length);
++    }
++    for (const row of table) t.diagnostic(JSON.stringify(row));
++    // Alone, 5005 rows take the newest page and 100 more to reach the top.
++    // Beside a thread of 5, of 500 or of as many again, the two dens
++    // together are asked for the pages their rows fill, and one more where
++    // a den's last page isn't full. The run shown never passes WINDOW, and
++    // what's held beyond it is a page and a row a den.
++    assert.deepEqual(table.map((r) => [r.rows, r.fetchesUp, r.loadsUp, r.fetchesDown, r.loadsDown, r.shown, r.held]), [
++        ['5005:0', '101', 100, '97', 98, WINDOW, 201],
++        ['5000:5', '100+1', 104, '96+1', 101, WINDOW, 251],
++        ['5000:500', '100+10', 207, '97+10', 194, WINDOW, 252],
++        ['2500:2500', '50+50', 147, '48+48', 145, WINDOW, 252],
++        ['5:5000', '1+100', 104, '1+96', 101, WINDOW, 252],
++    ]);
++});
++
++test("a den with no row left in the run is still paged from where it stood, both ways, though the rows that marked the place are gone", async () => {
++    // Den b wrote 120 messages, then nothing for the ten days den a wrote
++    // 1000, then 120 more.
++    const a = new FakeDen('a', rowsAt(every(1000, T0 + 10 * DAY, 10 * MIN), { step: 3 }));
++    const b = new FakeDen('b', rowsAt([...every(120, T0, MIN), ...every(120, T0 + 30 * DAY, MIN)], { step: 7 }));
++    const dens = [a, b];
++    const c = open(dens);
++    await c.loadNewest();
++    // Scroll up until the run is all den a's, in the middle of its thread.
++    while (c.view().messages.some((m) => m.den === 'b') || c.view().messages.length < WINDOW) {
++        await c.loadOlder();
++        sound(c, dens, 'up');
++    }
++    const part = () => c.run().parts[1];
++    assert.equal(c.view().messages.length, WINDOW);
++    assert.ok(part().messages.length > 0 && part().hasOlder && part().hasNewer);
++    // The den deletes every row of its own that the run still holds, hidden.
++    for (const m of part().messages) {
++        b.remove(m.id);
++        c.event('b', { t: 'message.deleted', d: { id: m.id, channel_id: '5' } });
++    }
++    assert.equal(part().messages.length, 0);
++    sound(c, dens, 'emptied');
++    const asked = b.asked.length;
++    await scroll(c, dens, 'newer');
++    assert.equal(uids(c).at(-1), whole(dens).at(-1));
++    assert.ok(b.asked.slice(asked).every((q) => q.after), 'den b was asked after its own IDs');
++    await scroll(c, dens, 'older');
++    assert.equal(uids(c)[0], whole(dens)[0]);
++    assert.ok(b.asked.some((q) => q.before));
++});
++
++test('a random walk of loads, cuts, live messages, jumps and deletes over two, three and four dens keeps the run a whole stretch of the merge', async (t) => {
++    let steps = 0;
++    let most = 0;
++    for (const k of [2, 3, 4]) {
++        for (const seed of [1, 2, 3, 4]) {
++            const rand = rng(seed * 100 + k);
++            const pick = (n) => Math.floor(rand() * n);
++            const dens = Array.from({ length: k }, (_, i) => {
++                const n = [5, 40, 300, 1200][pick(4)];
++                let at = T0 + pick(DAY);
++                const times = Array.from({ length: n }, () => (at += Math.ceil(((60 * DAY) / n) * (0.2 + 1.8 * rand()))));
++                return new FakeDen(`d${i}`, rowsAt(times, { first: 1000 + pick(50), step: 1 + pick(9) }));
++            });
++            let now = Math.max(...dens.map((d) => d.rows.at(-1).created_at)) + MIN;
++            const c = open(dens);
++            await c.loadNewest();
++            sound(c, dens, 'newest');
++            for (let i = 0; i < 250; i++) {
++                const r = rand();
++                const shown = uids(c);
++                const far = (from) => (shown.length > 120 && rand() < 0.5 ? shown[from + pick(shown.length - 120)] : null);
++                let what = '';
++                if (r < 0.3) {
++                    what = 'older';
++                    await c.loadOlder({ n: 10 + pick(41), below: far(120) });
++                } else if (r < 0.55) {
++                    what = 'newer';
++                    await c.loadNewer({ n: 10 + pick(41), above: far(0) });
++                } else if (r < 0.75) {
++                    what = 'live';
++                    const j = pick(k);
++                    now += pick(90 * SEC);
++                    // Each den's clock runs 7 s further behind than the one before.
++                    const row = dens[j].add({ id: String(BigInt(dens[j].rows.at(-1).id) + 1n + BigInt(pick(5))), channel_id: '5', author_id: '2', created_at: now - j * 7 * SEC, revision: 1, text: 'live' });
++                    const v = c.view();
++                    c.event(dens[j].den, { t: 'message.created', d: row }, { follow: !v.hasNewer && rand() < 0.6, full: v.messages.length >= WINDOW });
++                } else if (r < 0.85) {
++                    what = 'jump';
++                    const d = dens[pick(k)];
++                    const target = d.rows[pick(d.rows.length)];
++                    await c.jumpTo(d.den, target.id);
++                    assert.ok(uids(c).includes(uidOf(d.den, target.id)), 'the jump shows its message');
++                } else if (r < 0.95) {
++                    what = 'delete';
++                    const parts = c.run().parts.filter((p) => p.messages.length);
++                    if (parts.length) {
++                        const p = parts[pick(parts.length)];
++                        const m = p.messages[pick(p.messages.length)];
++                        dens.find((d) => d.den === p.den).remove(m.id);
++                        c.event(p.den, { t: 'message.deleted', d: { id: m.id, channel_id: '5' } });
++                    }
++                } else if (r < 0.97) {
++                    // A retention pass takes a den's oldest tenth.
++                    what = 'expired';
++                    const d = dens[pick(k)];
++                    const through = d.rows[Math.floor(d.rows.length / 10)].id;
++                    while (d.rows.length > 1 && compareIds(d.rows[0].id, through) <= 0) d.remove(d.rows[0].id);
++                    c.event(d.den, { t: 'messages.expired', d: { through } });
++                } else {
++                    what = 'newest';
++                    await c.loadNewest();
++                }
++                most = Math.max(most, sound(c, dens, `${k} dens, seed ${seed}, step ${i} (${what})`));
++                steps++;
++            }
++            // And from wherever it ended, both ends are still reached.
++            await scroll(c, dens, 'older');
++            assert.equal(uids(c)[0], whole(dens)[0]);
++            await scroll(c, dens, 'newer');
++            assert.equal(uids(c).at(-1), whole(dens).at(-1));
++        }
++    }
++    t.diagnostic(`${steps} steps; the most rows held at once: ${most}`);
++    assert.deepEqual([steps, most], [3000, 308]);
++});
++
++// tail makes two dens whose threads both reach now, a row a minute each,
++// and a conversation open on them at the newest.
++async function tail(n = 300, skew = 0) {
++    const now = T0 + n * MIN;
++    const a = new FakeDen('a', rowsAt(every(n, T0, MIN), { step: 3 }));
++    const b = new FakeDen('b', rowsAt(every(n, T0 + 30 * SEC - skew, MIN), { step: 7 }));
++    const dens = [a, b];
++    const c = open(dens);
++    await c.loadNewest();
++    // send has a den take a message at a true time, stamped by its clock.
++    const send = (den, at, opts) => {
++        const d = den === 'a' ? a : b;
++        const row = d.add({ id: String(BigInt(d.rows.at(-1).id) + 1n), channel_id: '5', author_id: '2', created_at: at - (den === 'b' ? skew : 0), revision: 1, text: 'live' });
++        return c.event(den, { t: 'message.created', d: row }, opts);
++    };
++    return { a, b, dens, c, now, send };
++}
++
++test('a message from either den joins a run at the live tail, at the end while the dens\' clocks agree', async () => {
++    const { dens, c, now, send } = await tail();
++    assert.equal(c.view().hasNewer, false);
++    assert.deepEqual(send('a', now + 10 * SEC, { follow: true }).below, 0);
++    assert.deepEqual(send('b', now + 20 * SEC, { follow: true }).below, 0);
++    assert.deepEqual(uids(c).slice(-2), ['a/1898', 'b/3094']);
++    sound(c, dens, 'live');
++    // Following the tail, the run gives up its oldest rows at WINDOW.
++    for (let i = 0; i < 300; i++) send(i % 2 ? 'a' : 'b', now + MIN + i * SEC, { follow: true });
++    assert.equal(c.view().messages.length, WINDOW);
++    assert.equal(c.view().hasOlder, true);
++    assert.equal(c.view().hasNewer, false);
++    sound(c, dens, 'followed');
++});
++
++test("a message from the den whose clock runs behind lands above the tail, by the rows the other den took within the skew", async (t) => {
++    const above = {};
++    for (const skew of [0, SEC, 5 * SEC, 30 * SEC]) {
++        const { dens, c, now, send } = await tail(300, skew);
++        // Den a takes a message every 2.5 s for a minute, then den b one, a second after the last.
++        for (let i = 0; i < 24; i++) send('a', now + i * 2500, { follow: true });
++        const r = send('b', now + 23 * 2500 + SEC, { follow: true });
++        assert.equal(r.placed, 'shown');
++        above[skew / SEC] = r.below;
++        sound(c, dens, `skew ${skew}`);
++        // The list is at the bottom and holds each den's newest, so marking
++        // read names den b's message, wherever it shows.
++        assert.equal(readTargets(c.run(), { a: '', b: '' }, { a: '', b: '' }).b, c.run().parts[1].messages.at(-1).id);
++    }
++    t.diagnostic(`rows under a new message from the den behind, by skew in seconds: ${JSON.stringify(above)}`);
++    assert.deepEqual(above, { 0: 0, 1: 0, 5: 2, 30: 12 });
++});
++
++test("a run the member reads further up stays as shown while messages come: each den keeps one hidden, then only knows it has more", async () => {
++    const { a, b, dens, c, now, send } = await tail();
++    // Read up until the run is full, still holding the newest.
++    while (c.view().messages.length < WINDOW) await c.loadOlder({ n: Math.min(PAGE, WINDOW - c.view().messages.length) });
++    assert.equal(c.view().hasNewer, false);
++    const shown = uids(c);
++    const held = c.view().held;
++    const opts = { follow: false, full: true };
++    assert.equal(send('a', now + SEC, opts).placed, 'hidden');
++    assert.equal(send('a', now + 2 * SEC, opts).placed, 'missed');
++    assert.equal(send('b', now + 3 * SEC, opts).placed, 'hidden');
++    assert.equal(send('b', now + 4 * SEC, opts).placed, 'missed');
++    for (let i = 0; i < 50; i++) assert.equal(send(i % 2 ? 'a' : 'b', now + 5 * SEC + i, opts).placed, 'missed');
++    assert.deepEqual(uids(c), shown);
++    assert.equal(c.view().hasNewer, true);
++    assert.equal(c.view().held, held + 2);
++    sound(c, dens, 'let go');
++    // Scrolling down brings them: one page from each den.
++    const asked = [a.asked.length, b.asked.length];
++    await scroll(c, dens, 'newer');
++    assert.deepEqual([a.asked.length - asked[0], b.asked.length - asked[1]], [1, 1]);
++    assert.equal(uids(c).at(-1), whole(dens).at(-1));
++    assert.equal(c.view().hasNewer, false);
++});
++
++test("while one den's part has let go of its newest, a message from the other den changes nothing shown", async () => {
++    // Den b's ten messages are all from den a's first hour.
++    const a = new FakeDen('a', rowsAt(every(1000, T0, MIN), { step: 3 }));
++    const b = new FakeDen('b', rowsAt(every(10, T0 + 30 * SEC, 5 * MIN), { step: 7 }));
++    const dens = [a, b];
++    const c = open(dens);
++    await c.loadNewest();
++    await scroll(c, dens, 'older');
++    const [pa, pb] = c.run().parts;
++    assert.deepEqual([pa.hasNewer, pb.hasNewer], [true, false]);
++    const shown = uids(c);
++    const live = (d, at) => c.event(d.den, { t: 'message.created', d: d.add({ id: String(BigInt(d.rows.at(-1).id) + 1n), channel_id: '5', author_id: '2', created_at: at, revision: 1, text: 'live' }) },
++        { follow: false, full: true });
++    assert.equal(live(b, T0 + 1001 * MIN).placed, 'hidden');
++    assert.equal(live(b, T0 + 1002 * MIN).placed, 'missed');
++    assert.equal(live(a, T0 + 1003 * MIN).placed, 'missed');
++    assert.deepEqual(uids(c), shown);
++    sound(c, dens, 'other den live');
++    await scroll(c, dens, 'newer');
++    assert.deepEqual(uids(c).slice(-3), ['b/1064', 'b/1065', 'a/3998']);
++});
++
++test("events that come while a den's page is out apply again on what the load makes, and a load a later one replaced is dropped", async () => {
++    const { a, b, dens, c, now } = await tail(120);
++    // The dens read their pages as they're asked; what follows reaches the
++    // page only as events.
++    const first = c.loadNewest();
++    const load = c.loadNewest();
++    const row = b.add({ id: '9000', channel_id: '5', author_id: '2', created_at: now + MIN, revision: 1, text: 'live' });
++    c.event('b', { t: 'message.created', d: row });
++    const gone = a.rows.at(-1).id;
++    a.remove(gone);
++    c.event('a', { t: 'message.deleted', d: { id: gone, channel_id: '5' } });
++    assert.equal(await first, null);
++    await load;
++    assert.equal(uids(c).at(-1), 'b/9000');
++    assert.ok(!uids(c).includes(uidOf('a', gone)));
++    sound(c, dens, 'replayed');
++});
++
++// keptOf stands for an offline den in sound: only the rows this device
++// kept are there to show.
++const keptOf = (d) => ({ den: d.den, rows: d.rows.filter((r) => d.runs.some((run) => BigInt(r.id) >= BigInt(run.lo) && BigInt(r.id) <= BigInt(run.hi))) });
++
++test("an offline den's part shows what this device kept while the other den pages on from its den, past where the kept part ends", async (t) => {
++    // Den a is reachable, with 1000 messages. Den b is offline: of its 200,
++    // this device kept the newest 80.
++    const a = new FakeDen('a', rowsAt(every(1000, T0, 10 * MIN), { step: 3 }));
++    const b = new FakeDen('b', rowsAt(every(200, T0 + 3 * DAY, 30 * MIN), { step: 7 }));
++    b.runs = [{ lo: b.rows[120].id, hi: b.rows[199].id, first: false }];
++    const dens = [a, keptOf(b)];
++    const c = open([a, b]);
++    await c.loadNewest();
++    sound(c, dens, 'newest');
++    assert.equal(c.view().loaded, true);
++    assert.deepEqual(c.view().stuck, { older: [], newer: [] });
++    const up = await scroll(c, dens, 'older');
++    assert.equal(uids(c)[0], 'a/1000');
++    // Den b answered its newest page and one before it from what was kept,
++    // and refused the next once; the run then went on without asking it.
++    assert.deepEqual(b.asked.map((q) => (q.before ? 'before' : 'newest')), ['newest', 'before', 'before']);
++    assert.equal(b.failed, 1);
++    assert.deepEqual(c.view().stuck.older, ['b']);
++    assert.equal(a.asked.length, 20);
++    // Every kept row of den b showed on the way, each at its time.
++    assert.equal(c.run().parts[1].hasOlder, true);
++    t.diagnostic(`to the top: ${up.loads} loads, den a asked ${a.asked.length} times, den b ${b.asked.length} with ${b.failed} refused`);
++    assert.equal(up.loads, 23);
++    // Back down, den b's rows come from what was kept again.
++    await scroll(c, dens, 'newer');
++    assert.equal(uids(c).at(-1), whole(dens).at(-1));
++    assert.equal(c.view().hasNewer, false);
++    assert.equal(b.failed, 1);
++    // A new message from den a still joins at the tail.
++    const row = a.add({ id: '9000', channel_id: '5', author_id: '2', created_at: T0 + 20000 * MIN, revision: 1, text: 'live' });
++    assert.equal(c.event('a', { t: 'message.created', d: row }, { follow: true }).below, 0);
++});
++
++test('an offline den with nothing kept leaves the other den its whole conversation, and one whose thread was kept whole is never refused', async () => {
++    const a = new FakeDen('a', rowsAt(every(300, T0, 10 * MIN), { step: 3 }));
++    const b = new FakeDen('b', rowsAt(every(200, T0, 15 * MIN), { step: 7 }));
++    b.runs = [];
++    let c = open([a, b]);
++    await c.loadNewest();
++    assert.equal(c.view().loaded, true);
++    assert.deepEqual(c.view().stuck, { older: ['b'], newer: ['b'] });
++    await scroll(c, [a, keptOf(b)], 'older');
++    assert.equal(c.view().messages.length, WINDOW);
++    assert.equal(b.asked.length, 1);
++
++    b.runs = [{ lo: '1', hi: b.rows[199].id, first: true }];
++    b.asked = [];
++    b.failed = 0;
++    c = open([a, b]);
++    await c.loadNewest();
++    await scroll(c, [a, b], 'older');
++    assert.deepEqual(uids(c)[0], 'a/1000');
++    assert.deepEqual(c.view().stuck, { older: [], newer: [] });
++    assert.equal(b.failed, 0);
++});
++
++test('a page that holds fewer than asked, or none, ends nothing: only its den saying so does', async (t) => {
++    // A page's bytes hold 7 of den a's messages and 3 of den b's, whatever is asked.
++    const a = new FakeDen('a', rowsAt(every(300, T0, 10 * MIN), { step: 3 }));
++    const b = new FakeDen('b', rowsAt(every(40, T0 + MIN, 70 * MIN), { step: 7 }));
++    a.fit = 7;
++    b.fit = 3;
++    const dens = [a, b];
++    const c = open(dens);
++    await c.loadNewest();
++    sound(c, dens, 'newest');
++    await scroll(c, dens, 'older');
++    assert.equal(uids(c)[0], whole(dens)[0]);
++    t.diagnostic(`340 rows in pages of 7 and 3: den a asked ${a.asked.length} times, den b ${b.asked.length}`);
++    assert.deepEqual([a.asked.length, b.asked.length], [43, 14]);
++    await scroll(c, dens, 'newer');
++    assert.equal(uids(c).at(-1), whole(dens).at(-1));
++
++    // The service drops rows past their time to disappear from a page, so
++    // one can come empty from a den that says it has more: nothing names
++    // the place to ask before, and the run goes on without that den.
++    const empty = new FakeDen('b', rowsAt(every(120, T0 + MIN, 20 * MIN), { step: 7 }));
++    const history = empty.history.bind(empty);
++    empty.history = (q) => (q.before ? { messages: [], has_older: true, has_newer: true } : history(q));
++    const full = new FakeDen('a', rowsAt(every(300, T0, 10 * MIN), { step: 3 }));
++    const c2 = open([full, empty]);
++    await c2.loadNewest();
++    let loads = 0;
++    while (c2.view().hasOlder && loads++ < 100) await c2.loadOlder();
++    assert.equal(c2.view().hasOlder, false);
++    assert.deepEqual(c2.view().stuck.older, ['b']);
++    assert.equal(empty.asked.filter((q) => q.before).length, 1);
++    assert.equal(c2.view().messages[0].uid, 'a/1000');
++});
++
++// straddles says whether a page reaches both sides of a time, or the end
++// of its thread on the side it doesn't.
++const straddles = (page, at) => (!page.has_older || page.messages[0].created_at <= at) && (!page.has_newer || page.messages.at(-1).created_at >= at);
++
++test('a jump to a message of either den shows it with both dens\' rows around its time', async (t) => {
++    const a = new FakeDen('a', rowsAt(every(3000, T0, 30 * MIN), { step: 3 }));
++    const b = new FakeDen('b', rowsAt(every(3000, T0 + 7 * MIN, 30 * MIN), { step: 7 }));
++    const dens = [a, b];
++    const c = open(dens);
++    await c.loadNewest();
++    const fetches = [];
++    for (const [den, other, i] of [[a, b, 1500], [b, a, 400], [a, b, 2990], [b, a, 0]]) {
++        den.asked = [];
++        other.asked = [];
++        await c.jumpTo(den.den, den.rows[i].id);
++        sound(c, dens, `jump to ${den.den} ${i}`);
++        const shown = c.view().messages;
++        const at = shown.findIndex((m) => m.uid === uidOf(den.den, den.rows[i].id));
++        assert.ok(at >= 0);
++        // Rows of both dens lie on each side of it, unless a thread ends there.
++        const sides = [shown.slice(0, at), shown.slice(at + 1)];
++        if (i > 0) assert.ok(sides[0].some((m) => m.den === other.den) && sides[0].some((m) => m.den === den.den));
++        if (i < 2990) assert.ok(sides[1].some((m) => m.den === other.den) && sides[1].some((m) => m.den === den.den));
++        assert.deepEqual(den.asked.map((q) => Object.keys(q).sort().join()), ['around,limit']);
++        t.diagnostic(`jump to ${den.den}'s message ${i} of 3000: 1 page from its den, ${other.asked.length} from the other; ${shown.length} rows shown`);
++        fetches.push(other.asked.length);
++    }
++    // The other den's page is found in 6, 7 and 5 fetches, and in 1 where
++    // the time is in its newest page.
++    assert.deepEqual(fetches, [6, 7, 1, 5]);
++    // From a jump, both ends are still reached.
++    await scroll(c, dens, 'older');
++    await scroll(c, dens, 'newer');
++    assert.equal(uids(c).at(-1), whole(dens).at(-1));
++});
++
++test("finding the other den's page around a time takes a probe a halving of its IDs, whatever its IDs are", async (t) => {
++    // A thread of n messages over 400 days; its IDs as a den counts them
++    // across all its channels, or, after a restore, from the restore's
++    // time in microseconds.
++    const ids = {
++        counter: (i) => 1000 + i,
++        shared: (i) => 1000 + 37 * i,
++        restored: (i, n) => (i < 0.6 * n ? 1000 + 37 * i : 1_790_000_000_000_000 + 3_600_000_000 * i),
++    };
++    const table = [];
++    for (const n of [100, 1000, 10000, 100000]) {
++        const row = { n };
++        for (const [regime, id] of Object.entries(ids)) {
++            const rows = rowsAt(every(n, T0, (400 * DAY) / n)).map((r, i) => ({ ...r, id: String(id(i, n)) }));
++            const den = new FakeDen('b', rows);
++            const get = getFrom({ b: den });
++            for (const probe of [PAGE, 2]) {
++                let most = 0;
++                for (const part of [0, 0.03, 0.25, 0.5, 0.61, 0.9, 0.999]) {
++                    const at = T0 + Math.floor(part * 400 * DAY) + 1;
++                    den.asked = [];
++                    const page = await locate(get, { den: 'b' }, at, PAGE, probe);
++                    assert.ok(straddles(page, at), `${n} ${regime} ${probe} ${part}`);
++                    assert.ok(page.messages.length > 0);
++                    most = Math.max(most, den.asked.length);
++                }
++                row[`${regime}/${probe}`] = most;
++            }
++        }
++        table.push(row);
++    }
++    for (const row of table) t.diagnostic(`fetches, at most, to find a time among n messages, by IDs and probe size: ${JSON.stringify(row)}`);
++    const by = Object.fromEntries(table.map((r) => [r.n, r]));
++    // A time in the newest page takes that page alone.
++    const near = new FakeDen('b', rowsAt(every(1000, T0, MIN)));
++    await locate(getFrom({ b: near }), { den: 'b' }, T0 + 990 * MIN);
++    assert.equal(near.asked.length, 1);
++    // With whole pages as probes, the newest page and then one a halving;
++    // with probes of two messages, the page itself is fetched last.
++    const counts = (key) => [100, 1000, 10000, 100000].map((n) => by[n][key]);
++    assert.deepEqual(counts('counter/50'), [3, 7, 9, 12]);
++    assert.deepEqual(counts('shared/50'), [2, 6, 9, 12]);
++    assert.deepEqual(counts('restored/50'), [2, 6, 9, 13]);
++    assert.deepEqual(counts('counter/2'), [8, 13, 15, 18]);
++    assert.deepEqual(counts('shared/2'), [7, 12, 15, 19]);
++    assert.deepEqual(counts('restored/2'), [7, 11, 16, 19]);
++});
++
++test("a jump while the other den is offline shows that den's rows only where this device kept them around the time", async () => {
++    const a = new FakeDen('a', rowsAt(every(1000, T0, 10 * MIN), { step: 3 }));
++    const b = new FakeDen('b', rowsAt(every(200, T0 + 3 * DAY, 30 * MIN), { step: 7 }));
++    b.runs = [{ lo: b.rows[120].id, hi: b.rows[199].id, first: false }];
++    const dens = [a, keptOf(b)];
++    const c = open([a, b]);
++    // Den a's message 950 is from a time den b's newest kept page covers.
++    await c.jumpTo('a', a.rows[950].id);
++    sound(c, dens, 'jump inside the newest kept');
++    assert.ok(c.view().messages.some((m) => m.den === 'b'));
++    assert.deepEqual([b.asked.length, b.failed], [1, 0]);
++    // Its message 830 is from further back in what was kept: a probe by ID
++    // is refused, and the walk back from the newest finds the time.
++    b.asked = [];
++    await c.jumpTo('a', a.rows[830].id);
++    sound(c, dens, 'jump inside what was kept');
++    assert.ok(uids(c).includes(uidOf('a', a.rows[830].id)));
++    assert.ok(c.view().messages.some((m) => m.den === 'b'));
++    assert.deepEqual(b.asked.map((q) => Object.keys(q).sort().join()), ['limit', 'around,limit', 'before,limit']);
++    assert.equal(b.failed, 1);
++    // Its message 100 is from before them: den b has nothing to show
++    // there, and is marked, after the walk back through what was kept.
++    b.asked = [];
++    b.failed = 0;
++    await c.jumpTo('a', a.rows[100].id);
++    assert.ok(uids(c).includes('a/1300'));
++    assert.ok(c.view().messages.every((m) => m.den === 'a'));
++    assert.deepEqual(c.view().stuck, { older: ['b'], newer: ['b'] });
++    assert.deepEqual(b.asked.map((q) => Object.keys(q).sort().join()), ['limit', 'around,limit', 'before,limit', 'before,limit']);
++    assert.equal(b.failed, 2);
++    // Den a's own thread still pages both ways from there.
++    await c.loadOlder();
++    await c.loadNewer();
++    assert.ok(c.view().messages.length > PAGE);
++});
++
++test("each den keeps its own read position: the New line goes above the earliest row unread in its own den, and marking read sends each den its own newest", async (t) => {
++    // Den a: a message an hour for two days, read up to the 30th. Den b: a
++    // message every 90 minutes, all read.
++    const a = rowsAt(every(48, T0, 60 * MIN), { step: 3 });
++    const b = rowsAt(every(32, T0 + 20 * MIN, 90 * MIN), { step: 7 });
++    const page = (messages) => ({ page: { messages, has_older: false, has_newer: false } });
++    const run = fromPages(['a', 'b'], [page(a), page(b)]);
++    const shown = view(run).messages;
++    const mine = { a: '1', b: '9' };
++    const line = newLine(shown, { a: a[29].id, b: '' }, mine);
++    assert.equal(line.uid, uidOf('a', a[30].id));
++    // Under the line lie den a's 18 unread rows and 12 of den b's, read already.
++    assert.equal(shown.length - shown.findIndex((m) => m.uid === line.uid), 30);
++    assert.equal(line.read, 12);
++    t.diagnostic(`under New: 18 unread rows of one den and ${line.read} read rows of the other`);
++    // Unread in both: the line is where the earlier of the two starts.
++    assert.equal(newLine(shown, { a: a[29].id, b: b[9].id }, mine).uid, uidOf('b', b[10].id));
++    // Nothing unread, or a den's first unread row the member's own: no line from it.
++    assert.equal(newLine(shown, { a: '', b: '' }, mine).uid, '');
++    assert.equal(newLine(shown, { a: a[29].id, b: '' }, { a: '2', b: '9' }).uid, '');
++
++    // Marking read: each den is sent its own newest ID, and only a den
++    // with something past its position is sent anything.
++    const last = { a: a[47].id, b: b[31].id };
++    assert.deepEqual(readTargets(run, { a: a[29].id, b: b[31].id }, last), { a: a[47].id });
++    assert.deepEqual(readTargets(run, { a: a[29].id, b: b[9].id }, last), { a: a[47].id, b: b[31].id });
++    assert.deepEqual(readTargets(run, { a: a[47].id, b: b[31].id }, last), {});
++    // A den whose read state names a newer message than its part holds, as
++    // after a delete an older den didn't report, is sent that one.
++    assert.deepEqual(readTargets(run, { a: a[47].id, b: b[31].id }, { a: '5000', b: b[31].id }), { a: '5000' });
++    // A run that doesn't hold the newest sends nothing.
++    const cut = fromPages(['a', 'b'], [{ page: { messages: a, has_older: false, has_newer: true } }, page(b)]);
++    assert.deepEqual(readTargets(cut, { a: '', b: '' }, last), {});
++    // A new message from den a moves den a's target and not den b's.
++    const next = withCreated(run, 'a', { ...a[47], id: '2000', created_at: T0 + 3 * DAY }, { follow: true }).run;
++    assert.deepEqual(readTargets(next, { a: a[47].id, b: b[31].id }, last), { a: '2000' });
++});
+diff --git a/internal/ui/test/mergedpane.test.js b/internal/ui/test/mergedpane.test.js
+new file mode 100644
+index 0000000..26128f4
+--- /dev/null
++++ b/internal/ui/test/mergedpane.test.js
+@@ -0,0 +1,224 @@
++// MessagePane over two dens' threads (spike m26-pane): the pane mounted
++// as unread.test.js mounts it, with a second thread, against dens that
++// page as the service does. It checks what the pane asks, draws and
++// sends; with no layout here, nothing of where the list scrolls is
++// checked, and a list with no height sits at both its ends at once, so it
++// loads each way until nothing is left.
++
++import './dom.js';
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { h, render as mount } from 'preact';
++import { FakeDen, rowsAt } from './fakeden.js';
++
++Object.assign(Object.getPrototypeOf(globalThis.document.createElement('div')), { scrollHeight: 0, scrollTop: 0, clientHeight: 0 });
++globalThis.document.visibilityState = 'visible';
++globalThis.document.addEventListener = () => {};
++globalThis.document.removeEventListener = () => {};
++globalThis.requestAnimationFrame = (fn) => setTimeout(fn, 0);
++globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
++globalThis.window = {
++    location: { protocol: 'http:', host: 'localhost:18484', pathname: '/', search: '', hash: '', reload: () => {} },
++    addEventListener: () => {},
++    removeEventListener: () => {},
++    matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }),
++    requestAnimationFrame: globalThis.requestAnimationFrame,
++    cancelAnimationFrame: globalThis.cancelAnimationFrame,
++};
++// The page's event stream, which a test speaks on as the service would.
++let socket = null;
++globalThis.WebSocket = class {
++    static CONNECTING = 0;
++    static OPEN = 1;
++    constructor() {
++        this.readyState = 1;
++        this.listeners = {};
++        socket = this;
++    }
++    addEventListener(type, fn) {
++        this.listeners[type] = fn;
++        if (type === 'open') queueMicrotask(() => fn());
++    }
++    send() {}
++    close() {}
++};
++
++const { MessagePane, openAt } = await import('../src/chat/messages.jsx');
++
++const T0 = Date.UTC(2026, 0, 1);
++const MIN = 60 * 1000;
++const wait = (ms) => new Promise((r) => setTimeout(r, ms));
++const person = (id, name) => ({ id, username: name.toLowerCase(), display_name: name });
++
++// all lists the elements under a node that test accepts, in order.
++function all(node, test, out = []) {
++    if (node.nodeType === 1 && test(node)) out.push(node);
++    for (const child of node.childNodes) all(child, test, out);
++    return out;
++}
++
++const rowsOf = (root) => all(root, (el) => el.hasAttribute('data-id')).map((el) => el.getAttribute('data-id'));
++
++// serve answers the pane's requests from two dens, and keeps what it was
++// asked: each history query, by den, and each read position.
++function serve(a, b) {
++    const dens = { denA: a, denB: b };
++    const puts = [];
++    const gets = [];
++    const origFetch = globalThis.fetch;
++    globalThis.fetch = async (path, opts = {}) => {
++        const ok = (body) => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => (body === undefined ? '' : JSON.stringify(body)) });
++        const read = path.match(/^\/api\/dens\/(\w+)\/channels\/(\w+)\/read$/);
++        if (read && opts.method === 'PUT') {
++            puts.push({ den: read[1], channel: read[2], ...JSON.parse(opts.body) });
++            return ok();
++        }
++        const history = path.match(/^\/api\/dens\/(\w+)\/channels\/(\w+)\/messages\?(.*)$/);
++        if (!history) return ok({});
++        gets.push(path.replace('/api/dens/', '').replace('/messages', ''));
++        const q = Object.fromEntries(new URLSearchParams(history[3]));
++        return ok(await dens[history[1]].get({ ...q, limit: Number(q.limit) }));
++    };
++    return { puts, gets, stop: () => (globalThis.fetch = origFetch) };
++}
++
++// pane is the same person's DM in two dens, with another ID in each, as
++// the member has, read up to the positions given.
++function pane(read) {
++    return h(MessagePane, {
++        denID: 'denA',
++        denName: 'Den A',
++        denURL: 'https://a.example',
++        channel: { id: '5', kind: 'dm', members: ['1', '2'] },
++        me: person('1', 'Me'),
++        members: new Map([['1', person('1', 'Me')], ['2', person('2', 'Friend')]]),
++        readPosition: read.a[0],
++        lastMessage: read.a[1],
++        also: [{
++            den: 'denB', name: 'Den B', url: 'https://b.example', channel: { id: '9', kind: 'dm', members: ['7', '8'] },
++            me: person('7', 'Me'), members: new Map([['7', person('7', 'Me')], ['8', person('8', 'Friend')]]),
++            readPosition: read.b[0], lastMessage: read.b[1],
++        }],
++        role: 'member',
++        dm: person('2', 'Friend'),
++        typing: [],
++        limits: { file_size: 1024 },
++        retention: 0,
++        offline: false,
++        onProfile: () => {},
++        onTyping: () => {},
++    });
++}
++
++test('MessagePane shows two dens\' threads as one conversation, with a line where the den changes, one New line, and each den sent its own read position', async () => {
++    // Both dens count their messages from 10.
++    const a = new FakeDen('denA', rowsAt([0, 2, 4, 6, 20, 22].map((m) => T0 + m * MIN), { first: 10, channel: '5', author: '2' }));
++    const b = new FakeDen('denB', rowsAt([1, 3, 10, 12, 24].map((m) => T0 + m * MIN), { first: 10, channel: '9', author: '8' }));
++    const { puts, gets, stop } = serve(a, b);
++    const root = document.createElement('div');
++    try {
++        // Den A's last two messages are unread; den B's last one is.
++        mount(pane({ a: ['13', '15'], b: ['13', '14'] }), root);
++        await wait(250);
++        // Each den was asked its own newest page, and nothing else.
++        assert.deepEqual(gets.sort(), ['denA/channels/5?limit=50', 'denB/channels/9?limit=50']);
++        // The rows are both threads by time, each named by its den and ID.
++        assert.deepEqual(rowsOf(root), [
++            'denA/10', 'denB/10', 'denA/11', 'denB/11', 'denA/12', 'denA/13', 'denB/12', 'denB/13', 'denA/14', 'denA/15', 'denB/14',
++        ]);
++        // A line names the den at the first row and at each change of den.
++        const lines = all(root, (el) => el.hasAttribute('data-den-line')).map((el) => el.textContent);
++        assert.deepEqual(lines, ['Den A', 'Den B', 'Den A', 'Den B', 'Den A', 'Den B', 'Den A', 'Den B']);
++        // One New line, above den A's first unread row.
++        assert.equal(all(root, (el) => el.textContent === 'New' && el.childNodes.length === 1).length, 1);
++
++        // A jump names a den, its channel and its message, as a link or a
++        // notification does: the pane takes one for either den, and marks
++        // that den's row, with nothing more asked while the row is shown.
++        openAt('denB', '9', '12');
++        await wait(150);
++        const marked = all(root, (el) => el.hasAttribute('data-id') && (el.getAttribute('class') || '').includes('bg-warning/20'));
++        assert.deepEqual(marked.map((el) => el.getAttribute('data-id')), ['denB/12']);
++        assert.equal(gets.length, 2);
++
++        // A new message in den B, by den B's ID for the person, joins at the end.
++        const live = b.add({ id: '15', channel_id: '9', author_id: '8', created_at: T0 + 30 * MIN, revision: 1, text: 'live' });
++        socket.listeners.message({ data: JSON.stringify({ t: 'den', d: { den: 'denB', events: [{ t: 'message.created', d: live }] } }) });
++        // An event of another channel of den B, or with den A's channel's ID, is not this conversation's.
++        socket.listeners.message({ data: JSON.stringify({ t: 'den', d: { den: 'denB', events: [{ t: 'message.created', d: { ...live, id: '16', channel_id: '5' } }] } }) });
++        // A delete in den A of ID 12 takes den A's row, and leaves den B's of the same ID.
++        socket.listeners.message({ data: JSON.stringify({ t: 'den', d: { den: 'denA', events: [{ t: 'message.deleted', d: { id: '12', channel_id: '5' } }] } }) });
++        await wait(250);
++        assert.deepEqual(rowsOf(root), [
++            'denA/10', 'denB/10', 'denA/11', 'denB/11', 'denA/13', 'denB/12', 'denB/13', 'denA/14', 'denA/15', 'denB/14', 'denB/15',
++        ]);
++        mount(null, root);
++        await wait(20);
++    } finally {
++        stop();
++    }
++    // Leaving sends each den its own newest ID, to its own channel.
++    assert.deepEqual(puts.sort((x, y) => x.den.localeCompare(y.den)), [
++        { den: 'denA', channel: '5', message_id: '15' },
++        { den: 'denB', channel: '9', message_id: '15' },
++    ]);
++});
++
++test("MessagePane opens one conversation at a message of either den, then pages each den by its own IDs to both ends", async () => {
++    // Den A has 120 messages, one every ten minutes; den B 30, one every
++    // forty. Both count from 10, so most of den B's IDs are den A's too.
++    const a = new FakeDen('denA', rowsAt(Array.from({ length: 120 }, (_, i) => T0 + i * 10 * MIN), { first: 10, channel: '5', author: '2' }));
++    const b = new FakeDen('denB', rowsAt(Array.from({ length: 30 }, (_, i) => T0 + 5 * MIN + i * 40 * MIN), { first: 10, channel: '9', author: '8' }));
++    const { gets, stop } = serve(a, b);
++    const root = document.createElement('div');
++    try {
++        // A link to den B's fourth message opens the conversation.
++        openAt('denB', '9', '13');
++        mount(pane({ a: ['129', '129'], b: ['39', '39'] }), root);
++        await wait(700);
++        // The pane asked den B around its message, found den A's page for
++        // that time by den A's IDs, and never opened at the newest.
++        assert.equal(gets[0], 'denB/channels/9?around=13&limit=50');
++        assert.ok(gets.some((g) => g.startsWith('denA/channels/5?around=')));
++        assert.ok(!gets.includes('denB/channels/9?limit=50'));
++        // From there it paged each way, each den before and after its own IDs.
++        const paged = (den, way) => gets.filter((g) => g.startsWith(`${den}/`) && g.includes(`?${way}=`)).length;
++        assert.ok(paged('denA', 'after') > 0 && paged('denB', 'after') > 0, gets.join(' '));
++        // All 150 rows show, in the merge's order, the message marked.
++        const rows = rowsOf(root);
++        assert.equal(rows.length, 150);
++        assert.deepEqual(rows.slice(0, 6), ['denA/10', 'denB/10', 'denA/11', 'denA/12', 'denA/13', 'denA/14']);
++        assert.deepEqual(rows.slice(-3), ['denA/127', 'denA/128', 'denA/129']);
++        assert.equal(new Set(rows).size, 150);
++        const marked = all(root, (el) => el.hasAttribute('data-id') && (el.getAttribute('class') || '').includes('bg-warning/20'));
++        assert.deepEqual(marked.map((el) => el.getAttribute('data-id')), ['denB/13']);
++        mount(null, root);
++        await wait(20);
++    } finally {
++        stop();
++    }
++});
++
++test('MessagePane pages one conversation back from the newest, a den at a time, until both threads start', async () => {
++    const a = new FakeDen('denA', rowsAt(Array.from({ length: 120 }, (_, i) => T0 + i * 10 * MIN), { first: 10, channel: '5', author: '2' }));
++    const b = new FakeDen('denB', rowsAt(Array.from({ length: 30 }, (_, i) => T0 + 5 * MIN + i * 40 * MIN), { first: 10, channel: '9', author: '8' }));
++    const { gets, stop } = serve(a, b);
++    const root = document.createElement('div');
++    try {
++        mount(pane({ a: ['129', '129'], b: ['39', '39'] }), root);
++        await wait(700);
++        // Den A is asked its newest page and the two before it; den B's
++        // 30 messages came whole in its newest.
++        assert.deepEqual(gets.filter((g) => g.startsWith('denA/')), ['denA/channels/5?limit=50', 'denA/channels/5?before=80&limit=50', 'denA/channels/5?before=30&limit=50']);
++        assert.deepEqual(gets.filter((g) => g.startsWith('denB/')), ['denB/channels/9?limit=50']);
++        const rows = rowsOf(root);
++        assert.equal(rows.length, 150);
++        assert.deepEqual([rows[0], rows[1], rows.at(-1)], ['denA/10', 'denB/10', 'denA/129']);
++        // Nothing older is left, so the pane says where the conversation starts.
++        assert.ok(root.textContent.includes('This is the start of your conversation with Friend.'));
++        mount(null, root);
++        await wait(20);
++    } finally {
++        stop();
++    }
++});

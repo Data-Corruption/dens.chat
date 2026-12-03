@@ -471,7 +471,7 @@ try {
 
     if (runs('sections')) {
         step('every section of the settings, from the list down the side');
-        await b.eval(`document.querySelector('button[aria-label="Settings"], a[aria-label="Settings"]').click(), true`);
+        await openSettings(b);
         await waitFor(() => b.eval(`!!${SETTINGS}?.querySelector('nav [aria-current=page]')`), 'the settings');
         c.report((await sections('[role=dialog][aria-label="Settings"]')) === 'Appearance|Chat*|Notifications|Voice|Relay|System',
             `the settings list their sections down the side, open at Chat, Appearance taking the window: ${await sections('[role=dialog][aria-label="Settings"]')}`);
@@ -550,13 +550,13 @@ try {
         c.report(escaped === 'Appearance|Chat|Notifications|Voice*|Relay|System', `Escape goes back to Voice too, and again closes the settings: ${escaped}`);
 
         step("every section of Manage, the owner's");
-        await openManage(b, 'General');
+        await openManage(b, den, 'General');
         await waitFor(() => b.eval(`!!${MANAGE}?.querySelector('input[type=url]')`), "Manage's General");
         const manage = await b.eval(`[...document.querySelectorAll('[role=dialog][aria-label^="Manage "] nav button')].map((x) => x.textContent.trim())`);
         c.report(manage.join('|') === 'General|Members|Invites|Bans|Audit log|Soundboard|Emoji|Events|Limits',
             `Manage lists what staff manage, the owner's Events and Limits last: ${manage.join(', ')}`);
         for (const name of manage) {
-            await openManage(b, name);
+            await openManage(b, den, name);
             await sleep(900);
             await h.snap(`manage-${slug(name)}`, { scroll: PANEL, max: 4 });
             const wrapped = await b.eval(WRAPPED);
@@ -564,7 +564,7 @@ try {
             frame(`Manage's ${name}`, await b.eval(FRAME));
         }
         step("bob found in Manage's Members, and his row's menu");
-        await openManage(b, 'Members');
+        await openManage(b, den, 'Members');
         const row = (name) => `${MANAGE}?.querySelector('[data-members] [data-member=${JSON.stringify(name)}]')`;
         await waitFor(() => b.eval(`!!${row('bob')} && !!${row('alice')}`), "Members' rows");
         await b.eval(`(() => {

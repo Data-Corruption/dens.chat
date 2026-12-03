@@ -244,6 +244,10 @@
 #                               run, and a second device signing in. It checks only that each was reached; the
 #                               pictures land in ~/shot-review/PASS. PASS is desk-dark, desk-light, phone-dark
 #                               or phone-light; PART is member, more, call, owner, before or signin
+#   link BROWSER                alice and bob in two dens, hers and one carol's install hosts: each
+#                               install connected to both, each den holding them both, and bob, in
+#                               BROWSER, writing to alice in their DM at each, which her install reads,
+#                               and reading her answer there
 # BROWSER is chromium or firefox.
 
 set -euo pipefail

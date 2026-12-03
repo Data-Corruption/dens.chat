@@ -35,26 +35,15 @@ dm=$(open_dm bob alice)
 other=NotAJoinedDenNotAJoinedDenNotAJoinedDen0000
 send bob "$general" "here $DEN_URL/#m/$DEN/$general/$bob1 there $DEN_URL/#m/$DEN/$random/$rnd staff $DEN_URL/#m/$DEN/$staff/$stf gone $DEN_URL/#m/$DEN/$general/$gone away http://127.0.0.1:18499/#m/$other/1/2 moved http://old.example/#m/$DEN/$general/$bob1 taken $DEN_URL/#m/$other/$general/$bob1" >/dev/null
 
-start m2c --port 18487 --den-port 18488 --media-udp-port 17883 --media-tcp-port 17884
-pair carol
-api carol POST /api/den '{"name":"Second Den","url":"http://127.0.0.1:18488","username":"carol","display_name":"Carol","password":"den password"}' >/dev/null
-den2=$(api carol GET /api/dens | json 'next(x["den_id"] for x in d["dens"] if x["own"])')
-invite2=$(api carol POST "/api/dens/$den2/invites" '{"expires_in":3600,"max_uses":1}' | json 'd["invite"]')
-api bob POST /api/dens/join "{\"invite\":\"$invite2\",\"username\":\"bob\",\"display_name\":\"Bob\",\"password\":\"bob password\"}" >/dev/null
-api carol POST "/api/dens/$den2/channels" '{"name":"lobby","kind":"text"}' >/dev/null
-for _ in $(seq 80); do
-    lobby=$(api bob GET "/api/dens/$den2/state" | json "next((c['id'] for c in d['channels'] if c['name'] == 'lobby'), '')")
-    [[ -n $lobby ]] && break
-    sleep 0.25
-done
+second_den bob
 across="over there $DEN_URL/#m/$DEN/$general/$bob2"
-DEN=$den2 send bob "$lobby" "$across" >/dev/null
+DEN=$SECOND_DEN send bob "$LOBBY" "$across" >/dev/null
 
 echo "DEN=$DEN"
-echo "SECOND_DEN=$den2"
+echo "SECOND_DEN=$SECOND_DEN"
 echo "GENERAL=$general"
 echo "RANDOM_CHANNEL=$random"
-echo "LOBBY=$lobby"
+echo "LOBBY=$LOBBY"
 echo "BOB_FIRST=$bob1"
 echo "BOB_SECOND=$bob2"
 echo "DM=$dm"

@@ -12,11 +12,12 @@ shift
 out=$(mktemp)
 trap 'rm -f "$out"' EXIT
 # A check cut short leaves its drivers and browsers running, the browsers
-# on the debugging ports the next one's take. Checks run one at a time, so
-# whatever runs now is left over. By the path each starts with, which this
-# script's own arguments, chromium or firefox, can't match; Node names its
-# process MainThread, so not by name.
-left='^(([^ ]*/)?node |/usr/(lib/(chromium|firefox-esr)/|bin/(chromium|firefox-esr)( |$)))'
+# on the debugging ports the next one's take, and one cut within its prep
+# leaves the prep, which would go on starting instances beside the next
+# one's. Checks run one at a time, so whatever runs now is left over. By
+# the path each starts with, which this script's own arguments, chromium or
+# firefox, can't match; Node names its process MainThread, so not by name.
+left='^(([^ ]*/)?node |/usr/(lib/(chromium|firefox-esr)/|bin/(chromium|firefox-esr)( |$))|bash \./[^ ]+-prep\.sh$)'
 pkill -u "$UID" -f "$left" || :
 for _ in $(seq 50); do
     pgrep -u "$UID" -f "$left" >/dev/null || break

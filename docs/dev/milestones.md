@@ -34,5 +34,205 @@ Each milestone ends usable on its own and is tested on Linux and Windows, in Chr
 | M23 | v1.15.0 | A call's pane, getting around and staff's tools: a voice channel opening in the main pane, its members tiles that light as they talk and its shares large, with Away; a quick switcher, the page's keys and their list, links to channels and Mark as read; a channel's bell with three levels, and Do not disturb; Members and an audit log in Manage; and ahead of them Tailwind reading the page's own sources, two fixes and the security checklist's missing sections | A member in a call opens its channel and sees who's talking and two shares side by side, on a phone too, and marks themselves away; Ctrl+K takes a member from a channel in one den to a DM in another by a few letters, a channel's link completes from # and opens it, and a den of forty unread channels reads as read at one press; a channel at All messages notifies of each message, and under Do not disturb nothing notifies until its time; and staff find any member in Manage by a few letters, with when they were last seen, and read there who removed whom, and when |
 | M24 | v1.16.0 | What the checklist left, forwarding, names and status, without group DMs: a hold that only its member's choice lifts, on whichever of their devices; a listening that outlasts Relay's stale word; a message forwarded in one step; group DMs gone, with all a den held of them; a DM's file that never opens as the den's bytes; a name for each of a member's devices; and a status line | A DM held since a member's keys changed stays held on every device of the member's until they compare or send anyway, whichever signs in or writes next; a member forwards a photo from a channel to a DM in another den in one step; a den updated from v1.15.0 holds no group DM, and no page offers one; a DM's photo asked for while a Dens holds no key for it fails, where it showed whatever the den answered; a member names their laptop, and reads that name where it asks to sign in; and a status shows under a member's name until its time |
 | M25 | v1.17.0 | Roles, forward links, collections, Steam sizing and trailers, and the stuck-unread fix: roles that say who sees a channel; a channel forward's link back; channel-scoped shared collections and personal collections; Steam's cards sized on their own setting, with primary trailer playback; and unread marks cleared when a channel's newest message is deleted before opening | A channel restricted to a role hides its messages, files, calls, events and badges from everyone else, kicks a member out of its call if they lose the role, and turns staff-only if its last role is deleted; a message forwarded from a channel links back across dens by ID alone and opens where the reader sees it, while a DM's forward carries none; a member saves messages in one click to personal collections and reads channel collections under each text channel's header, with entries hidden if they lose role access; Steam cards resize independently of YouTube players and play their primary trailer on click; and deleting an unopened channel's newest message clears its unread state at once |
+| M26 | v1.18.0, v1.19.0 | One person across dens. v1.18.0: a rail of den tiles in Home's place, with DMs, notes and personal collections in a place of their own; den icons; and a DM's edit, tick, forward and reply held to the message shown. v1.19.0: a member's accounts shown as one person across dens unless they turn it off; a linked friend's DMs as one conversation; a personal collection that holds messages from any den; and a new device signed in to every den by one approval | v1.18.0: a member moves between dens in one click, on a phone too, and reads who is in another den's call from its tile; a den's icon shows on its tile; a DM opens from its notification in the DMs place; and where a den puts another message under one's ID, the edit is refused. v1.19.0: a friend in two of a member's dens shows once, their DMs one conversation whose box names the den the next message goes through; a den kept apart shows nothing of the member's others; a collection kept at one den shows a save from another, grey while that den is offline; and a laptop approved at one den is signed in to the rest with nothing more typed on it |
 
-M26 gets its plan as it begins.
+**M26, one person across dens.** A member's dens come together on the page while no den talks to another: each den keeps its own part, and the page shows one thing. It ships as two releases, so the page's new frame is in everyday use before the link, which can't be taken back once seen, goes out on top of it. v1.18.0 adds no migration. v1.19.0 adds two, steps 26 (links) and 27 (collection links). Everything on the wire is additive, fields, events, routes and info flags, and nothing bumps the protocol's version.
+
+A pick marked *proposed* is the planning session's and stands unless the plan's review changes it. The rest were decided in the design round or on 2026-12-02.
+
+**M26 steps.** A step is a wave: one branch and one pull request, built by several workers (see M26's loop).
+
+| Step | Branch | Merge | Scope |
+| --- | --- | --- | --- |
+| M26.0 Checks and spikes | `m26-checks` | The session, on green | This plan; one command for every browser check; the checks' ways into Home and the DM tab behind shared helpers; a fixture of two people who share two dens; a timed full pass; the two spikes |
+| M26.1 The rail | `m26-rail` | The session, on green | The frame, the rail and no Home; the DMs place with every den's DMs, notes and personal collections; den icons; the dens list's calls and DM count; the collections fixes |
+| M26.2 Held to the message shown | `m26-hold-shown` | By hand: v1.18.0 | A DM's edit, tick, forward and reply held to the message the page showed. The release's last step: its review, the manual test, `Release v1.18.0` |
+| M26.3 The link | `m26-link` | By hand, after its review | The link key and its row at each den; the install's answer and the three places the switch shows; Also in; Reset link and Start over everywhere |
+| M26.4 One conversation | `m26-one-conversation` | The session, on green | A linked person's DMs as one conversation; notes as one; the switcher and Forward listing a person once |
+| M26.5 Collections and signing in once | `m26-carry-collections` | By hand: v1.19.0 | A personal collection's links to other dens' messages; one approval carrying a new device into every den. The release's last step: its review, the manual test, the wrap-up, `Release v1.19.0` |
+
+*M26.0 as built.* The full pass is `scripts/test/browser/all.sh`: 93 entries, 53 minutes with a pass a container, the second being `dens-browsers-2`, and 1 hour 40 minutes in one. Its baseline on main: every entry OK but `reactions` and `settings`, which fail in both browsers on drivers M25 left behind, Save to collection sitting above Add reaction in a message's menu, and Roles in Manage's list and in a member's row menu. The checks' ways in are `openDen`, `openDMs`, `openNotes`, `openManage`, `addDen` and `addDevice` in `screens.mjs`, and `paired` asks `/api/status`; what a driver asserts about Home or the two tabs is still its own, for M26.1 to rewrite. The fixture of two people in two dens is a check already, `link`, which M26.3 extends.
+
+**M26 spikes.** Both ran in M26.0, before the steps whose picks they could reopen, and neither reopened one; the pane spike leaves a question on M26.4's pick of the box's den, in its row. A page spike has no Go module: it is built in a worktree of its own and kept as a patch with its README under `spikes/`, removed by the step it informs *(proposed)*. Each was run by the page's tests alone, so what needs a browser is still to find out, and its README says what the build takes from it.
+
+| Spike | It answers | It can reopen | The fallback | It found |
+| --- | --- | --- | --- | --- |
+| `spikes/m26-lift`: a den's live state out of `Chat` | Whether the frame draws from the dens list alone with a spinner a pane; whether one store holds every den's state and events; what the DMs list shows before each state is in; whether a phone's trail corrects itself for a DM's address; the lines that move | The rail and the DMs place as one step; `/` as the DMs place in v1.18.0 | M26.1 ships the rail with DMs still in each den's tab, and the DMs place becomes a step of its own before M26.2 | Both picks hold, by 24 tests, 8 of them over the mounted page. The frame draws from the dens list, a spinner a pane, once `Chat` is a hook the frame calls. One store holds every den's state, `Chat`'s races a den each, and no existing test changes. The DMs list shows the dens whose state is in and a line for each still out, so rows move as a den lands. A DM's address is corrected by one step back and a replace, a move the history makes today. The lift is 163 lines; M26.1's page is nearer 2,000 to 2,400 lines than the design round's 1,200 to 1,800, and `frame`'s row splits in two at the store. Every read state the service sends has to carry `last_message_at`, since the page replaces one whole. For a browser: the rail inside the phone's list pane, whether the correction's step shows, and Back out of the app |
+| `spikes/m26-pane`: one pane over two dens' threads | Merging two histories by time under the pane's cap of 200 rows; live tails; pages from the cache; a jump to a message; a read position a den | One conversation in v1.19.0; notes as one row | A linked person is one row that opens each den's thread on its own, with Also in, and M26.4 shrinks to that | Both picks hold, by 21 tests. A part a den, each paged by its own cursor, keeps what shows a whole stretch of the merge under 200 rows, for the fetches one thread would take. Two limits. The order across dens is each den's clock's: of 300 answers sent through the other den, none shows above what it answers at a second's skew, 50 at 5 seconds and 150 at 30, and a message from the den that runs behind lands above the bottom. And nothing pages by time, so a jump finds the other den's page by halving its IDs, 12 fetches at most in 100,000 messages. For the author before M26.4, since it touches a decided pick: the box remembering a den a person lets a conversation change den each turn, which is where skew shows, and starting it at the newest message's den would keep both sides in one. For a browser: the list's anchor and its pin to the bottom |
+
+**M26 picks: the frame (M26.1).**
+
+- *The rail.* 56 pixels, always in view on a wide window, and the left edge of the list pane on the phone layout. Options: behind a button, which costs a click a switch and hides other dens' calls.
+- *The frame.* The rail, the row of panes and the notices strip draw from the dens list alone, above whatever waits on a den's state, and each pane shows its own spinner. A shown den that leaves the list sends the page to `/`. With no den joined there is no rail: today's Home without its list stays as that screen, whatever the address.
+- *`/` is the DMs place*, and stays the history's root (`home`), so a v1.17 trail still reads. On a phone, Back goes channel, den's list, DMs list, out. Options: Back from a den's list straight out, one press fewer, with every trail and its tests changed. *(proposed)*
+- *A tile* shows the den's icon, or else the first two letters or digits of its cleaned name as written; an unread dot or the count of its channels' mentions; a speaker mark with a count while a call is on and the den is connected; and a dimmed face with a state dot when it isn't. A click only switches. Options for the letters: the first letters of two words; both collide, and an icon is the cure. *(proposed)*
+- *A tile's tip*, on hover or keyboard focus: the den's name, its address's host, who the member is there and who is in each call, with no button in it. Options: a card with Join, which a keyboard can't reach and a touch screen never shows. The rail is one Tab stop, and arrows move within it. Each entry of a tile's menu is also in the den's name menu, which gains Add device.
+- *The DMs slot* is the page's mark, above the list of dens and outside it, with the count of unread DMs across dens. A tile's count leaves DMs out, so nothing counts twice.
+- *The notices strip* holds one line each: an update, with Dismiss; a sign-in to approve; a sign-in waiting on this device, whose Show opens Add a den at it; and hosting ready to set up. Settings' System always shows the update. The recovery codes after a join stay a screen only Done closes. The owner's hosting-off note moves to the den's list header.
+- *The last place* is one new key, written when the member navigates and never in a render, and used at start only if its den is joined and neither signed out nor removed; otherwise the DMs place. A den opens its last text channel.
+- *A DM keeps `/den/<den>/<id>`*, so notifications, message links and the Android shell don't change. Its place is decided by the channel's kind once its den's state is in, and the trail is corrected then.
+- *The DMs list* is every den's DMs, newest first, by `last_message_at`, an additive field on `ReadState`; an older den's sort by the newest message this device kept. In v1.18.0 a person in two dens is two rows, each naming its den. Its foot holds Do not disturb and the settings cog.
+- *Notes* are a row a den, named for it, in v1.18.0, and one row once the pane merges (M26.4). Options: one row that asks which den, a control used nowhere else. *(proposed)*
+- *Personal collections* are one Collections row in the DMs place, listing every den's with its den named; a den's own Collections row goes, and shared collections stay in their channels. With it, three fixes: a count that goes stale as a saved message goes, "No messages" under a failed fetch, and a left den's collections still listed.
+- *A missing DM recovery key* is a line in the DMs place for each den that lacks one, to that den's Password and recovery. *(proposed)*
+- *One step.* The rail and the DMs place land together, so each screen's checks are rewritten once and the full browser pass runs once. Options: the rail first. The lift spike can reopen this. *(proposed)*
+- *A den's icon* is one of the den's named files, kind `icon`: a still PNG, JPEG or WebP, cropped square in Manage's General, its file's ID on `denproto.Den` and on the dens list. No migration, and no change of the cache's format. Options: a column, which takes a migration; the avatar's path, which ties the file to whoever uploaded it and lets an animation through. *(proposed)*
+
+**M26 picks: held to the message shown (M26.2).**
+
+- *A token.* With each DM or notes message the service shows the page, it gives a token made from the message's author, nonce, key, revision and sealed bytes. An edit, a tick, a forward and a reply give it back, and the service refuses where the den's row under that ID no longer matches. It's required, since the page and the service ship together, and the den e2e's guests pass it back. Options: optional fields, which leave a caller that omits them unguarded. *(proposed)*
+- *A reply's target goes inside the seal*, as `reply_ref`, the target's author and nonce, additive in `DMPayload`. A reader shows a sealed target where there is one, and the den's `reply_to` for an older sender's.
+- *A DM's reactions keep `ReactionsAD` as released*, bound to the den's ID for the message. Changing it would lose every set a v1.17 reader made, so it stays in [loose-ideas.md](loose-ideas.md).
+
+**M26 picks: the link (M26.3).** Its rules:
+
+1. A member's devices share a link key, an Ed25519 seed made at random, and a count, kept in each install's vault, and nothing else. The key changes only at Reset link.
+2. A den keeps one row a member: a revision, a switch, a count in the clear and, while linked, the public key, two signatures (the link key's over the den, the member and their identity; the identity's over the den, the member and the public key) and a copy of the key and count sealed under a key from that den's recovery key, bound to the revision. A write goes over the revision read, or is refused. One account holds a public key in a den.
+3. An off row is the switch and nothing of the key. Turning a den off is one write there, on a session alone, and touches no other den. Nobody reads or writes an off row's count.
+4. A device takes off from any row, and on only from a copy it opens. Anything else is no answer: the device uses what it remembers for that den, or else the install's answer.
+5. An install has one answer, empty until given, kept by the service and told to the page in `/api/status`. While it's empty the install writes nothing. It asks once, before any page: a new install on Set a local password, and an updated one on a screen of its own, the switch on, one button.
+6. On writes on at each den the install is in that has no answer, and off writes off at each. Joining as someone new shows a ticked box once the install is in a den, and the box decides that den; signing in shows none. A stored off beats everything but that den's own switch in the settings.
+7. At a linked den a device opens the copy: the higher count wins, then the higher public key. Where the den's is lower or missing, or its proof names an identity that isn't the member's now, the device writes its own, one try a connect, which needs that den's recovery key.
+8. A device makes a key only when it holds none and has read every linked den it's connected to, at one above the highest count on its rows that aren't off.
+9. Reset link makes a new key at the count plus one and writes it at this device's linked dens. Its screen names the dens it reached, and says to press it on any device that is in none of them.
+10. At the den, Start over clears the proof and the copy and keeps the switch and the count; leaving or removal deletes the row; and each change is logged for members who were away.
+11. A den that is off, or has no answer yet, takes no part in collections across dens: the service never names its messages to another den, to save or to ask, nor another den's to it.
+12. A reader counts two accounts as one person when both dens show one public key and both proofs check against the identity the reader kept for that member, or the den's where it kept none. The same key on two accounts of one den counts for neither. Conversations merge only where a DM exists in each den; anyone else gets Also in on their profile. No verified check crosses a link.
+
+Its picks, all *proposed* but the first two:
+
+- *On unless turned off*, as link previews are. Options: off until asked for, which members read as a missing feature.
+- *A lost device* gets one button in the settings, Start over everywhere. One new DM recovery key, shown once, goes to each connected den by that den's own Start over, on that den's password, and then Reset link is pressed. A den that was offline, or refused its password, waits as a flag on this device, with no secret kept for it but the install's recovery key, which is kept already; once it's connected, a line in the notices strip finishes it, asking its password. Its dialog says what a den's Start over says today, for every den: the DMs from before stop opening, and the member's other devices are signed out. Options: a page of each den's own Sign out and Start over, which is the fallback if this grows past those cases.
+- *Its passwords* are a box a den, with Same for all beside the first. Options: one box tried at every den, which hands a den with another password a verifier of the wrong one.
+- *Every install is asked once*, one in a single den too. Options: ask at a second den, which shows the first den the moment its member joined another.
+- *A sign-in at a den with no row* takes the install's answer. Options: leave the den off, which breaks on-by-default for the first updated device at every den. The limit: a den that drops a stored off is linked by the member's next brand-new device.
+- *Reset link at a den whose recovery key this device lacks* clears the proof there and leaves the switch on. Options: turn the den off, a stored off the member never chose.
+- *Reset link is its own button.* A den's Reset key and its sign-outs don't press it, since a key that changed while another den was offline shows the member as two people there.
+- *An approval hands over no link key*: its handover stays one recovery key (`HandoverSize`), and signing in once carries the link key (M26.5).
+- *A den's switch is refused while that den is offline*, saying so. Options: remembered and applied later, a state nothing shows.
+- *The count has a ceiling*, and a row past it is malformed, which is no answer.
+- *No setting for a den's owner* to refuse links: a member's own switch covers it.
+
+Its limits, which the guide and [security.md](design/security.md) state: anyone in two of a member's linked dens, and those dens' owners, can tell the accounts are one person, and turning it off can't make them forget; a den kept apart can tell its member chose that; for someone whose keys this Dens never kept, a link is that den's word; a den turned off can go on showing what its members saw, until Reset link; a reset reaches only the dens its device is in; and two of a member's devices that share only dens kept apart agree on no link.
+
+**M26 picks: one conversation (M26.4).**
+
+- One row and one conversation for a linked person with a DM in two or more of the member's dens: the pane merges each den's thread by time, with a line where the den changes.
+- The box names the den the next message goes through and remembers it for that person. An offline den is never swapped for another without a click.
+- A reply, an edit, a tick, a reaction and a delete go to their message's den.
+- An offline den's part shows what this device kept, under a line saying the den is offline, and a den that is gone leaves its kept copy.
+- Each den's thread keeps its own read position, disappearing time, hold and verified check, the check named for its den.
+- Notes are one row and one conversation by the same pane, linked or not: the page merges them, and no den learns of it. *(proposed)*
+- The switcher and Forward list a person once.
+
+**M26 picks: collections across dens (M26.5).**
+
+- *Kept at a den the member picks* as they make it, among the connected dens whose info says `collection_links`. Limits as today, 20 a den and 200 items, the 200 counting both kinds. Options: joined by name across dens, page only, where a den offline drops its saves from the list with nothing holding their place.
+- *A link* is a den's ID, a channel, a message and when, in `den_collection_links`, for personal collections only. The storing den checks its shape and nothing else, and sees it in the clear: which messages were saved from elsewhere, never their text. Options: sealed rows, unread on a device signed in by a recovery code and lost at Start over.
+- *Routes and events of their own*, under `/api/collections/{id}/links`, so an older den refuses where a new field on the old route would save the wrong message, and an older client's fetch of items never meets a link.
+- *The page resolves a link* only through a joined den and a channel in that den's state, fetching as a message link does, as its card comes into view. A card is the message, a grey placeholder while its den is offline and this device didn't keep it, "This message is gone, or you can't see it", or "Saved from a den this device isn't in"; the last two have Remove, and Dens removes none by itself.
+- *The storing den offline* closes its collections, and its going for good takes the list; the messages stay where they were sent. Options: a copy of the list on each device, more work, for later.
+- *A den kept apart* is rule 11 of the link, enforced in the service, on asking as on saving. Saves made before it was turned off stay, and the unlink dialog says so. *(proposed)*
+
+**M26 picks: signing in once (M26.5).**
+
+- *A signed-in device adds the new one*, behind its install's local password. Options: each den's password kept, which types nothing more only for a member with one password; forms filled in alone; nothing.
+- *An install with no local password* offers the filled-in sign-ins alone. Options: carry behind nothing, which lets anyone at an unlocked computer add a device everywhere. *(proposed)*
+- *Only from an approval just made*, checked at 16 digits a side. Both devices keep a carry key, made by HKDF from that approval's exchange key under a label of its own, for the request's ten minutes. Boxes under it cross the first den as Relay's signals do, read before Relay.
+- *The offer names the dens*, those it brings and those it can't: not connected, no recovery key here, or a den without the route.
+- *For each den* the approving device hands over the den's ID, address, username and recovery key; the new device reaches the den with its ID pinned, makes a device key and boxes its public half back; the approving device registers it on its own session, `POST /api/me/devices`; and the new device signs in by its key until it succeeds or the ten minutes end, keeping the den only then.
+- *The handed recovery key* is checked against the den's `seal_check` at ready, and dropped where it doesn't match. The link key and its count ride the same boxes.
+- *A key vouched and never used* is revoked by the approving device as the ten minutes end.
+- *A den left out* shows on the new device as a sign-in filled in, its ID pinned.
+- *At the den* the route sits in the authenticated group, counts toward the member's writes, publishes `device.added`, refuses past 32 devices a member *(proposed)*, and is named by an info flag. No migration.
+- *Left out*: a single scanned code, shorter digits, signing a device out of every den at once, dens joined after the approval, and padding the count of boxes.
+
+**M26's loop.** [workflow.md](workflow.md)'s, but for these:
+
+1. *One session, several waves.* A session takes a wave from its branch to its pull request and stops. Told its CI is green, it merges a wave it may merge, syncs main, cuts the next branch and goes on. It ends where more than "green" is needed: a review, a manual test, or a stop below. Every wave leaves its handover.
+2. *What workers share comes first.* Before any worker starts, the coordinator, the session itself, writes what they share: the wire types, the migration step, the routes' paths, and the markup the checks look for.
+3. *Workers in one tree.* Up to four build at once, each on the files it owns (below), from a brief that says what to build, what to hold to, which tests to write and what to report. A worker runs its own packages' tests and the page's. It doesn't commit, switch branches, run `build.sh` or a harness, or edit a file it doesn't own: it asks the coordinator, who owns every shared file and may move a file between workers, noting it in the step.
+4. *The gates are the coordinator's*, one heavy suite at a time, since there is one browsers container and one emulator.
+5. *A blind read before every pull request.* Agents given the diff, the step and the design parts it touches, and none of the builders' reasoning, read it by lens: the released formats, hostile input on the page, and the step's own rules. A second agent tries to refute each finding. What stands is fixed by the file's worker, with a test that failed first, and the gates it touches run again. It is beside workflow.md's reviews, not in their place.
+6. *Snapshots.* After each passed gate the coordinator keeps the whole tree, new files too, as a commit on no branch under `refs/m26/`, since a wave's tree waits uncommitted through hours of gates.
+7. *The guide and the changelog wait for the release.* The site deploys from main at once, so a step merged before its release leaves its guide words as a patch beside its handover, with its changelog lines, for the release's last step.
+8. *Two releases.* M26.2 and M26.5 are each a release's last step and stop before committing, for the review of what no step's review covered and the manual test. M26.2 carries `Release v1.18.0` with no wrap-up, and M26.5 the wrap-up, which folds this plan.
+9. *A checklist line without cryptography merges on the blind read.* workflow.md reviews a step that touches the security checklist before it merges. M26.1 adds the den's icon to it, and M26.4 may add a line on which den a message goes through; each merges on the blind read, whose hostile-input lens reads that line, and the release's review reads it before anything ships. Options: both by hand after a review of their own, two more stops. *(proposed)*
+
+*The merges.* CI isn't watched: the session opens the pull request and stops, and is told when it's green.
+
+| Wave | Who merges | Once |
+| --- | --- | --- |
+| M26.0, M26.1, M26.4 | The session, `gh pr merge --merge` | CI is reported green; the pull request's text lists the local gates with counts, since CI runs no browser check; and the blind read's findings are fixed, or listed there as open |
+| M26.3 | By hand | Its review, in a session of its own, since it's cryptography |
+| M26.2, M26.5 | By hand | The release's review, which reads the step's cryptography and what no review covered (M26.1 for v1.18.0; M26.4 and the collections for v1.19.0), then the manual test |
+
+*The stops*, beside workflow.md's: a spike reopens a pick; a gate fails twice for a cause not found; a finding that stands needs a pick changed, or a released format the step doesn't name; the work needs a migration, a sealed format or a protocol change this plan doesn't number or name; or anything on a machine that isn't this one.
+
+**M26 workers.** The starting split; the coordinator holds what a wave's workers share, among it `migration.go`, `denproto.go`'s flags, `den-guest.sh` and both den e2es, and `screens.mjs`.
+
+| Wave | Worker | Owns |
+| --- | --- | --- |
+| M26.0 | `checks` | `scripts/test/browser/` (a new `all.sh`, `browsers.mjs`, `screens.mjs`, `lib.sh`, a two-den prep, each driver's way in), `scripts/test/android/{desk,call}.mjs` |
+| | `lift`, `pane` | A worktree each; `spikes/m26-lift`, `spikes/m26-pane` |
+| M26.1 | `frame` | `app.jsx`, `home.jsx`, `chat/chat.jsx`, `core/nav.js`, the new frame, rail, store and DMs-place files, `private/private.jsx`, `update.jsx`, `settings.jsx`, `yourden.jsx`, `chat/notes.jsx`, `core/{hosting,switcher}.js`, `ui/{dialogs.js,switcher.jsx}`; the page's nav, signin, chat, notes, update, switcher and hosting tests |
+| | `den` | `denclient/{conn,state,pictures,cached}.go`, `denproto/chat.go`, `den/{chat,members,files,managing}.go` and a new `den/icon.go`, the routes for the icon on both routers, their tests |
+| | `extras` | `manageden.jsx` with `ui/crop.jsx`, `chat/collections.{js,jsx}`, their tests |
+| | `drivers`, two once the markup holds | `scripts/test/browser/`, `scripts/test/android/walk.mjs`, `scripts/test-android-e2e.sh` |
+| | `docs` | The design docs below, and the guide's patch |
+| M26.2 | `seal` | `denproto/e2e.go`, `denclient/{chat,forward}.go`, `http/client/chat.go`, the shared `testdata`, their tests |
+| | `menu` | `chat/messages.jsx`, `chat/forward.jsx`, their tests |
+| M26.3 | `link-den` | A new `den/links.go`, `den/{dmkeys,members,changes}.go`, a new `http/den/links.go`, their tests |
+| | `link-client` | A new `denclient/links.go`, `denclient/{store,manager,conn,identities,seal}.go`, `types/types.go`, `http/client/client.go`, a new `links.go` and `devices.go`'s start over, `app/app.go`, their tests on two dens |
+| | `link-page` | `app.jsx`, the Add a den form, `settings.jsx`, `private/private.jsx`, `people.jsx`, their tests |
+| | `checks` | A new `link` browser check on M26.0's fixture, `walk.mjs`, `test-android-e2e.sh` |
+| | `docs` | The design docs below, and the guide's patch |
+| M26.4 | `pane` | `chat/messages.jsx`, the DMs place's conversation, `chat/{notes,disappearing}.jsx`, `dendraft.js`, their tests |
+| | `people` | The DMs place's list, `core/switcher.js`, `ui/switcher.jsx`, `chat/forward.jsx`, `people.jsx`, their tests |
+| | `checks` | `link` extended, and the drivers the pane moves |
+| M26.5 | `collections` | `den/collections.go`, `http/den/collections.go`, `denclient/{collections,state,cached}.go`, `http/client/collections.go`, `chat/collections.{js,jsx}`, `chat/msglinks.jsx`, `drive-collections.mjs` and its prep |
+| | `carry` | `den/{devices,approval,relay}.go`, `http/den/devices.go`, `denclient/{approval,devices,relay,seal,store,links}.go`, `http/client/devices.go`, `private/private.jsx`, the Add a den and Add device forms, `drive-signin.mjs`, `drive-codes.mjs` |
+| | `docs` | The design docs and the guide below, both releases' patches among it |
+
+**M26 testing.** Each step's gate runs before its pull request, with `-lint` always. A release's last step also runs `-all`, `-windows` and the full browser pass in both browsers, after its review's fixes and before its build is staged.
+
+| Step | Gate |
+| --- | --- |
+| M26.0 | `-js`; the full browser pass in Chromium and Firefox, timed, once on main's drivers before any changes, which is every later pass's baseline and names what fails already, and once after the helpers; `-android-e2e`, since the pairing wait is the walk's too. A second container, so both browsers run at once, is kept only if both passes hold in it |
+| M26.1 | `-js`; the race suite; `setup.sh`, then the full browser pass in both browsers, `phone` and `review` among it; `-android-e2e`; `-den-e2e`, since the den sends `last_message_at` and the icon |
+| M26.2 | The race suite; `-js`; `-den-e2e`, whose guests edit, tick and forward through the same routes; `messages`, `fixes`, `notes` and `reactions` in both browsers; the PowerShell guest's new helpers parsed and tried under strict mode here, since CI first runs them on the release's pull request |
+| M26.3 | The race suite, with tests on two dens, one of them offline through a start over everywhere and finished later; `-js`; `-den-e2e`; `-e2e`, for step 26 and a released backup; `-android-e2e`, since the first run's screens change; `-windows`; the new `link`, and `messages`, `switcher`, `notes`, `codes`, `signin`, `settings`, `phone` and `review`, in both browsers |
+| M26.4 | `-js`; `go test -race ./internal/ui/...`; the full browser pass in both browsers, `link` extended to one conversation |
+| M26.5 | The race suite; `-js`; `-den-e2e`; `-e2e`, for step 27; `-android-e2e`, whose phone approves; the full browser pass in both browsers, `collections` with one instance on v1.17.0's binary, `signin` and `codes` carrying a second den; the PowerShell guest's new helpers tried as in M26.2 |
+
+*Released formats each step keeps reading*, each with a test:
+
+| Step | Format | The test |
+| --- | --- | --- |
+| M26.1 | What the page keeps in the browser: `DENS_LIST_TAB:` and `DENS_LAST_CHANNEL:` holding `dms` or a DM's ID, `DENS_LAST_DM:`, `DENS_LAST_TEXT:`, `DENS_FOLDED:`, `DENS_MEMBERS_OPEN` | A page test starts from v1.17's values: the den opens its last text channel, and the first three keys are left as they were |
+| | A history entry's trail rooted at `home`; `/den/<den>/dms`; a DM's `/den/<den>/<id>` from a notification | `nav.test.js` reads a v1.17 trail, sends the tab's address to `/`, and corrects a DM's trail |
+| | A v1.17 den, which sends no `last_message_at` and no icon, and a v1.17 client, which reads past both | Go tests either way; the DMs list sorts by the kept message's time and the tile shows letters |
+| | The cache's format, 4 | Its number doesn't change |
+| M26.2 | A DM's payload a v1.17 Dens sealed, with no `reply_ref`, and a new one read by v1.17; a 1:1 set of reactions under `ReactionsAD` | Go tests open payloads that the v1.17.0 tag's code sealed, kept in `testdata` |
+| M26.3 | A v1.17.0 database through step 26; a backup from v1.17.0 restored, and one from before a reset, which heals by the higher count and by off; settings with no answer, read as unanswered | The migration's test, a backup test, a settings test |
+| | A v1.17 client, which ignores the row's events; a v1.17 den, which has no flag and is written nothing; the approval's handover, one recovery key | Go tests on two dens, one on the older protocol |
+| M26.4 | A draft kept for a DM; a DM's address | A page test reads a v1.17 draft into the conversation at its den |
+| M26.5 | A v1.17.0 database through step 27, `den_collection_items` as released; a v1.17 den, never offered for a link; a v1.17 client's fetch of items | The migration's test; Go tests against an older den and client |
+| | The sign-in's `Offer`, `Answer` and code; a v1.17 device handed a carry box, which drops it; a den without the route | The shared sign-in cases unchanged; a Go test of each |
+
+*The manual tests*, one a release, on its staged build in Chromium and Firefox on Windows and Fedora, and on the phone, with the den on the staged build too. v1.18.0: the rail by mouse, keyboard and touch, its tips, and a long press on a tile; Back out of the app; a DM's notification opening in the DMs place; an update over v1.17.0 that last sat on a den's DM tab; a den's icon; the update's notice and the first run with no den. v1.19.0: the screen that asks once, on real data, which freezes step 26; two dens with one truly offline; a den kept apart at its join, and what a friend sees; Start over everywhere with one den offline, and Reset link; one conversation and its box; a collection's placeholder with its den down; and a new device carried in, its digits scanned by a real camera.
+
+**M26 doc lines made untrue.** Each step corrects its own in the same change, the guide's with the release.
+
+| Step | Lines |
+| --- | --- |
+| M26.0 | [testing.md](testing.md)'s The browser checks: "By earlier runs, a check takes a few minutes" gives way to the pass as timed, and it and AGENTS.md's Build and test gain the one command |
+| M26.1 | [page.md](design/page.md): "Home is a launcher", the switcher's magnifier "in Home's header", and "The Den tab and the Direct messages tab each show a dot". [phone.md](design/phone.md): Back's "the screens from Home, the history's root" and Between dens' "Home stays the way between dens". [e2ee.md](design/e2ee.md): "The channel list has two tabs: Den and Direct messages" and the notes as "the first row of the Direct messages tab". [auth.md](design/auth.md): a request opening "over whatever is on screen, Home, a den or a dialog". Each other mention of Home or the two tabs in members.md, messages.md, calls.md, sfu.md, notifications.md, android.md, installed.md and flatpak.md. files.md and security.md gain the icon; [protocol.md](protocol.md)'s `den` object and protocol/messages.md's `read_states` the two fields. The headers of `run.sh`, `screens.mjs` and `test-android-e2e.sh` |
+| | The guide, with v1.18.0: usage.md's "on its Home, choose **Add device** beside the den", its Direct messages section, and Collections "under **Events**"; hosting.md's "The home page now shows **Create your den**"; install/android.md's "in a notification and on its home" |
+| M26.2 | [protocol/e2ee.md](protocol/e2ee.md): "keeps the den from moving a sealed text to another message" holds for the seal and not for which message an action lands on; it gains the token and `reply_ref`, as do e2ee.md and security.md's Sealed channels. loose-ideas.md's reply and reaction item keeps its reaction half |
+| M26.3 | members.md: "Dens can't link a member's profiles across dens." e2ee.md: "what one den stores is useless at another", "no den sees what the member is at another", and a leaked seal with a den's data now opening the link key too. security.md's Identities: "a member's identity at one den says nothing of them at another" stays true of the identity, and a Links section joins it. [design.md](design.md)'s privacy table gains who can tell two accounts are one. page.md's first run. e2ee.md's History and starting over, where a start over is one den's and makes a key of its own. sync.md's "two visibility levels" and both `StartOver` comments, stale already. The comments in `denproto/identity.go` and `denclient/store.go` that no den learns of another |
+| | The guide, with v1.19.0: privacy.md's "no den can link it to your others", its devices' names row, and what goes to each den; usage.md's "you have two sets of DMs with them", "no den can link it to your others", "Your profile is per den", and the DM recovery key as "The same for every den on this computer" |
+| M26.4 | e2ee.md's lines on a DM's list and its notes a den; page.md's switcher. The guide's Direct messages section, with v1.19.0 |
+| M26.5 | messages.md's Collections and security.md's, which gains what a storing den learns; protocol/messages.md. auth.md's Approving new devices, where a den's password stops being needed to add a device, and Devices; protocol/auth.md's devices; security.md. The guide's signing in on another device and its collections, with v1.19.0. loose-ideas.md's three Big entries this milestone takes up |
+
+M27 gets its plan as it begins.

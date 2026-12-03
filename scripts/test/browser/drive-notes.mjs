@@ -13,7 +13,7 @@
 //   run.sh notes chromium|firefox
 import { execFileSync } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { BOB, HOME, checks, launch, lib, pair, waitFor } from './browsers.mjs';
+import { BOB, HOME, checks, launch, lib, openDMs, openNotes, pair, waitFor } from './browsers.mjs';
 
 const [, , which] = process.argv;
 const { DEN: den, GENERAL: general, BOB_ID: bobID } = process.env;
@@ -41,7 +41,7 @@ const denDB = 'm2a/data/db/app.db';
 
 // dms shows a page's Direct messages tab.
 async function dms(s) {
-    await s.b.eval(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.trim().startsWith('Direct messages')).click(), true`);
+    await openDMs(s.b, den);
     await waitFor(() => s.b.eval(`!!${ROW}`), `the notes' row on ${s.name}'s page`);
 }
 
@@ -70,7 +70,7 @@ try {
     await dms(PHONE);
     report(await PHONE.b.eval(`!!document.querySelector('nav[aria-label="Direct messages"] li')?.hasAttribute('data-notes-row')`),
         "the notes are the first row of bob's Direct messages tab");
-    await PHONE.b.eval(`${ROW}.click(), true`);
+    await openNotes(PHONE.b, den);
     await waitFor(() => PHONE.b.eval(`!!${COMPOSER} && !!${HEADER}`), "bob's notes open");
     const notes = state('bob').channels.find((x) => x.kind === 'notes');
     report(notes && notes.members.length === 1 && notes.members[0] === bobID, `the den made bob's notes, naming him alone: ${q(notes)}`);

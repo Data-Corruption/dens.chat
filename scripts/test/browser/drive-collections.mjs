@@ -15,7 +15,7 @@
 //   Collections row, channel collections Back trail, and zero horizontal overflow.
 //
 //   run.sh collections chromium|firefox
-import { ALICE, BOB, HOME, MANAGE, checks, launch, manageFromName, openManage, pair, waitFor } from './browsers.mjs';
+import { ALICE, BOB, HOME, MANAGE, checks, launch, manageFromName, openDen, openManage, pair, waitFor } from './browsers.mjs';
 
 const [, , which = 'chromium'] = process.argv;
 const {
@@ -131,7 +131,7 @@ try {
     }
 
     // Bob switches back to the Den tab, opens personal Collections via the sidebar row, and checks all 4 items + decoded DM photo.
-    await bob.eval(`[...document.querySelectorAll('[role=tab]')].find((b) => b.textContent.trim().startsWith('Den')).click(), true`);
+    await openDen(bob, den);
     await waitFor(() => bob.eval(`!!document.querySelector('[data-collections-row] button')`), 'Collections row in Den tab');
     await bob.eval(`document.querySelector('[data-collections-row] button').click(), true`);
     await waitFor(() => bob.eval(`location.pathname.endsWith('/collections') && document.querySelectorAll('[data-collection-item]').length === 4`), '4 items in Saved');
@@ -178,7 +178,7 @@ try {
 
     await manageFromName(alice);
     await waitFor(() => alice.eval(`!!${MANAGE}`), 'Manage dialog');
-    await openManage(alice, 'Audit log');
+    await openManage(alice, den, 'Audit log');
     const auditOK = await waitFor(() => alice.eval(`(() => {
         const t = ${MANAGE}?.querySelector('[data-audit]')?.textContent || '';
         return t.includes('made the collection Guides in #general')
