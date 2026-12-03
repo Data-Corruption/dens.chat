@@ -1,20 +1,22 @@
 // The move check: alice moves her den to another computer from the
 // settings. Move asks her local password, turns hosting off and downloads
-// the den's export; Hosting then says when, and her den's row says so and
-// leads there. Turning hosting on again says first that another computer
+// the den's export; Hosting then says when, and her den's list says so
+// under its name and leads there. Turning hosting on again says first that another computer
 // may host the den by now. Removing her copy is refused while nothing else
 // answers as the den. Once carol's instance, standing in for a server,
 // restores the export and hosts it from the command line, with the den's
 // address forwarded to it, bob reconnects by himself, his next message
 // gets an ID past every one the den gave out, and alice's copy
-// goes: her den's row is connected at its address, as its owner, and no
-// longer hosted here. Once the server is gone for good, Leave den, which
-// can't reach the den, removes it from her computer instead.
+// goes: her den's tile is connected at its address, its tip saying she's
+// its owner and no longer that it's hosted here. Once the server is gone
+// for good, her den's tile dims and its label says the den is offline, and
+// Leave den, which can't reach the den, removes it from her computer
+// instead, and the screen with no den shows.
 //
 //   run.sh move chromium|firefox
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import { ALICE, HOME, SETTINGS, checks, launch, lib, openSettings, openYours, pair, waitFor } from './browsers.mjs';
+import { ALICE, HOME, SETTINGS, TILE, checks, launch, lib, openDen, openSettings, openYours, pair, tileTip, waitFor } from './browsers.mjs';
 
 const [, , which] = process.argv;
 const c = checks();
@@ -32,8 +34,22 @@ const toggle = `document.getElementById('hosting')`;
 const button = (scope, text) => `[...${scope}.querySelectorAll('button')].find((x) => x.textContent.trim() === ${JSON.stringify(text)})`;
 const text = (scope) => b.eval(`${scope}.innerText.replace(/\\s+/g, ' ')`);
 const closeSettings = () => b.eval(`${SETTINGS}.querySelector('button[aria-label=Close]').click(), true`);
-const row = `[...document.querySelectorAll('li')].find((l) => l.innerText.includes('Moving Den'))`;
+const den = process.env.DEN;
+const NOTE = `document.querySelector('[data-hosting-note]')`;
 const said = async (pattern) => (await text(card)).match(pattern)?.[0];
+
+// A den's state as its tile gives it to a member: while the den isn't
+// connected the label ends in the state's words and the face is drawn at
+// half strength, and connected neither. tileIs waits for the tile to be
+// given as test wants it.
+const NOT_CONNECTED = /, (Offline|Connecting)$/;
+const away = (t) => NOT_CONNECTED.test(t.label) && t.face === '0.5';
+const whole = (t) => !NOT_CONNECTED.test(t.label) && t.face === '1';
+const tileIs = (den, test, what, ms) => waitFor(async () => {
+    const t = JSON.parse(await b.eval(`(() => { const t = ${TILE(den)}; return JSON.stringify({ label: t?.getAttribute('aria-label') || '', face: t ? getComputedStyle(t.firstElementChild).opacity : '' }); })()`));
+    if (!test(t)) throw new Error(`the tile is given as ${JSON.stringify(t)}`);
+    return t;
+}, what, ms);
 
 // password types the local password into the card's form, and submits it
 // with the button named.
@@ -55,8 +71,9 @@ const dens = (args, input) => execFileSync(`${HOME}/dens-dev`, args, { input }).
 try {
     step('pairing');
     await pair(b, ALICE);
-    await waitFor(() => b.eval(`!!${row} && ${row}.innerText.includes('Hosted here') && !/Offline|Connecting/.test(${row}.innerText)`),
-        'her den on home, connected');
+    await waitFor(() => b.eval(`${TILE(den)}?.dataset.state === 'connected'`), "her den's tile on the rail, connected");
+    const hosted = await tileTip(b, den);
+    if (!/^Moving Den \S+ Signed in as Alice · Owner · Hosted here$/.test(hosted)) throw new Error(`her den's tile's tip says: ${hosted}`);
 
     step('moving the den');
     await openSettings(b, 'System');
@@ -78,14 +95,15 @@ try {
     ok(`hosting is off, the export downloaded as ${file}, and the card says: ${await said(/You exported.*?member's does\./)}`);
     await shot('exported');
 
-    step('the row leads to Hosting');
+    step("the den's list leads to Hosting");
     await closeSettings();
-    await waitFor(() => b.eval(`!!${row} && ${row}.innerText.includes('Exported')`), "the den's row saying it was exported");
-    ok(`the den's row says: ${(await b.eval(`${row}.innerText.replace(/\\s+/g, ' ')`)).match(/You exported it on.*?this one\./)?.[0]}`);
-    await shot('home-exported');
-    await b.eval(`${button(row, 'Open Hosting')}.click(), true`);
-    await waitFor(() => b.eval(`!!${card}`), 'the hosting card, from the row');
-    ok("the row's link opens Hosting");
+    await openDen(b, den);
+    await waitFor(() => b.eval(`!!${NOTE} && /You exported it on.*?this one\\./.test(${NOTE}.innerText)`), "the den's list saying it was exported");
+    ok(`the den's list says under its name: ${(await text(NOTE)).match(/You exported it on.*?this one\./)?.[0]}`);
+    await shot('den-exported');
+    await b.eval(`${button(NOTE, 'Open Hosting')}.click(), true`);
+    await waitFor(() => b.eval(`!!${card}`), 'the hosting card, from the note');
+    ok("the note's link opens Hosting");
 
     step('turning hosting on again asks first');
     await b.eval(`${toggle}.click(), true`);
@@ -114,7 +132,6 @@ try {
     ok("carol's instance restored the export and hosts the den, and bob is back by himself");
     // The restore moved the den's counters on to its time in microseconds,
     // past every ID the den gave out.
-    const den = process.env.DEN;
     const general = JSON.parse(lib('api', 'bob', 'GET', `/api/dens/${den}/state`)).channels.find((x) => x.name === 'general').id;
     const after = lib('send', 'bob', general, 'after the move');
     if (BigInt(after) < BigInt(restoredAt) * 1000n) throw new Error(`the first message after the restore has ID ${after}`);
@@ -128,25 +145,28 @@ try {
     ok(`the card says: ${await said(/Removed Moving Den.*?now\./)}`);
     await shot('removed');
     await closeSettings();
-    await waitFor(() => b.eval(`!!${row} && ${row}.innerText.includes('Owner') && !/Hosted here|Offline|Connecting|Exported/.test(${row}.innerText)`),
-        'her den at its address, as the owner');
-    ok("her den's row is connected at its address, as its owner, and no longer hosted here");
-    await shot('home-moved');
+    await waitFor(() => b.eval(`${TILE(den)}?.dataset.state === 'connected' && !${NOTE}`), 'her den at its address, connected, its list saying nothing of hosting');
+    const moved = await tileTip(b, den);
+    if (!/^Moving Den \S+ Signed in as Alice · Owner$/.test(moved)) throw new Error(`her den's tile's tip says: ${moved}`);
+    const lit = await tileIs(den, whole, "her connected den's tile whole, its label saying nothing of its state");
+    ok(`her den's tile is connected at its address, as its owner, and no longer hosted here: ${moved}`);
+    await shot('den-moved');
 
     step('the server goes for good');
     lib('stop', 'm2c');
-    await waitFor(() => b.eval(`!!${row} && /Offline|Connecting/.test(${row}.innerText)`), 'her den offline', 60000);
-    // Leave den is the settings' on the den's page, which opens
+    const dimmed = await tileIs(den, away, "her den's tile dimmed, its label ending in Offline or Connecting", 60000);
+    ok(`with its server gone her den's tile, labelled "${lit.label}" with its face whole (${lit.face}) while the den answered, is labelled "${dimmed.label}", its face dimmed (${dimmed.face})`);
+    // Leave den is the settings' at the den's address, which opens
     // from what this computer kept of it.
     await openYours(b, ALICE.port, den, 'Leave den');
     await waitFor(async () => (await text(SETTINGS)).includes("Dens can't reach this den right now"), "Leave den, for a den Dens can't reach");
     ok(`Leave den says: ${(await text(SETTINGS)).match(/Dens can't reach.*?Add a den\./)?.[0]}`);
     await shot('leave-gone');
     await b.eval(`${button(SETTINGS, 'Remove from this device')}.click(), true`);
-    await waitFor(() => b.eval(`!${SETTINGS} && !${row}`), 'the den off home', 30000);
+    await waitFor(() => b.eval(`!${SETTINGS} && !${TILE(den)} && !!document.querySelector('[data-no-dens]')`), 'the den off the rail, and the screen with no den', 30000);
     if (JSON.parse(lib('api', 'alice', 'GET', '/api/dens')).dens.length !== 0) throw new Error('the den is still listed');
     ok('Remove from this device took the den whose server is gone off her computer');
-    await shot('home-gone');
+    await shot('den-gone');
 } catch (e) {
     c.fail(e);
     await shot('failed').catch(() => {});

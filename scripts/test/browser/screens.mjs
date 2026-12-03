@@ -10,7 +10,7 @@
 // so the walk keeps to every screen the browser checks cover; a check that
 // adds a screen adds it here:
 //   calls, talk, callaudio   a call: its block on the list, a member's menu, the call
-//                            from a channel and from Home, a share in the player
+//                            from a channel and from the DMs place, a share in the player
 //   fixes, messages          a channel, its description, a message's menu, deleting,
 //                            editing, replying, the composer's +, letting others edit,
 //                            the writing guide
@@ -20,11 +20,12 @@
 //   relay
 //   hosting, move, cache     the System section, as an owner
 //   retention, files         Manage, each section, as a member and as an owner
-//   settings                 the member's own sections of the den, from the cog on its page
-//   history, hostile, codes  the den's list, its DMs, a DM, comparing codes
+//   settings                 the member's own sections of the den, from the cog under its list
+//   history, hostile, codes  the den's list, a DM, comparing codes
 //   disappearing             a DM's time, from its header to its setting beside it
-//   phone                    Home, adding a den, a member's profile, editing one's own,
-//                            removing a member, a channel's and a group's settings
+//   phone                    the DMs place, adding a den, Add device's code, a member's
+//                            profile, editing one's own, removing a member, a channel's
+//                            and a group's settings
 //   phone                    a profile card's ⋯ as a sheet
 //   phone                    unpaired, setting the local password, joining a den,
 //                            the recovery codes
@@ -319,63 +320,76 @@ const APPEARANCE = `document.querySelector('[role=dialog][aria-label="Settings"]
 const MANAGE_FRAME = '[role=dialog][aria-label^="Manage "]';
 const SCROLLER = `document.querySelector('[data-scroller]')`;
 const COMPOSER = `document.querySelector('textarea[placeholder^="Message "]')`;
-const HOME = `[...document.querySelectorAll('h2')].find((e) => e.textContent.trim() === 'Your dens')`;
+const DMS_LIST = `document.querySelector('[data-dms-list]')`;
 
 // The ways into the page's places that the checks share, by a member's
 // clicks. b is a browser, browsers.mjs's or drive.mjs's WebView, and by
 // presses what an expression names: a click from the script unless given,
 // or a walk's h.click or its d's tap. Each waits for what it presses, and
-// for nothing after it: what a check does next waits for its own.
-const DEN_ROW = (den) => `document.getElementById(${JSON.stringify(`den-state-${den}`)})?.closest('li')`;
+// for nothing after it: what a check does next waits for its own. The
+// rail's stops are in the list pane, so on the phone layout a tap reaches
+// them only while a list shows.
+const TILE = (den) => `document.querySelector(${JSON.stringify(`[data-rail-den="${den}"]`)})`;
+const DEN_SHOWN = (den) => `document.querySelector(${JSON.stringify(`[data-rail-den="${den}"][aria-current=page]`)})`;
+const DMS_SLOT = `document.querySelector('[data-rail-dms]')`;
+const DEN_MENU = `document.querySelector('[data-den-menu]')`;
+const MENU_ITEM = (key) => `document.querySelector('[data-menu-item=${key}]')`;
 const BUTTON_OF = (scope, text) => `[...(${scope})?.querySelectorAll('button') || []].find((x) => x.textContent.trim() === ${JSON.stringify(text)})`;
-const LIST_TAB = (name) => `[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.trim() === ${JSON.stringify(name)})`;
-const IN_DEN = (den) => `(location.pathname + '/').startsWith(${JSON.stringify(`/den/${den}/`)})`;
-const NOTES_ROW = `document.querySelector('[data-notes-row] button')`;
+const NOTES_ROW = (den) => `document.querySelector(${JSON.stringify(`[data-notes-row="${den}"] button`)})`;
 const COG = `document.querySelector('a[aria-label="Settings"], button[aria-label="Settings"]')`;
+const DMS_COG = `(${DMS_LIST} && document.querySelector('[data-pane=list] a[aria-label="Settings"]'))`;
 async function press(b, by, x, what) {
     await waitFor(() => b.eval(`!!(${x})`), what, 20000);
     await (by ? by(x) : b.eval(`(${x}).click(), true`));
 }
 
-// openManage opens a den's Manage from its row on Home, unless Manage is
-// open already, and then the section named, if one is.
+// fromDenMenu picks a row of a den's menu, which its name atop its list
+// opens: by the den's tile first, unless the den's own place shows.
+async function fromDenMenu(b, den, key, what, by) {
+    if (!(await b.eval(`!!${DEN_SHOWN(den)}`))) await press(b, by, TILE(den), "the den's tile");
+    await press(b, by, `${DEN_SHOWN(den)} && ${DEN_MENU}`, "the den's menu");
+    await press(b, by, MENU_ITEM(key), what);
+}
+
+// openManage opens a den's Manage from its menu, unless Manage is open
+// already, and then the section named, if one is. It leaves the page in
+// the den's own place.
 export async function openManage(b, den, section, by) {
-    if (!(await b.eval(`!!${MANAGE}`))) await press(b, by, BUTTON_OF(DEN_ROW(den), 'Manage'), "Manage on the den's row");
+    if (!(await b.eval(`!!${MANAGE}`))) await fromDenMenu(b, den, 'manage', "Manage in the den's menu", by);
     if (!section) return;
     await press(b, by, `[...document.querySelectorAll('[role=dialog] nav button')].find((x) => x.textContent.trim() === ${JSON.stringify(section)})`, `Manage's ${section}`);
 }
 
-// openDen shows a den's own list: from Home by its row's Open, and within
-// the den by its Den tab, pressed even while it shows, as a member's click
-// there, which opens the den's last text channel where none is open.
+// openDen shows a den's own place, by its tile on the rail, pressed even
+// while it shows: a wide window opens the den's last text channel, and
+// the phone layout its list.
 export async function openDen(b, den, by) {
-    await waitFor(() => b.eval(`location.pathname === '/' || ${IN_DEN(den)}`), "Home or the den's page", 20000);
-    if (await b.eval(`location.pathname === '/'`)) await press(b, by, BUTTON_OF(DEN_ROW(den), 'Open'), "Open on the den's row");
-    else await press(b, by, LIST_TAB('Den'), 'the Den tab');
+    await press(b, by, TILE(den), "the den's tile");
 }
 
-// openDMs shows a den's direct messages, by the Direct messages tab of its
-// page, which opens the DM last open there.
+// openDMs shows the DMs place, by the rail's DMs slot: its list holds
+// every den's DMs, and it opens none of them.
 export async function openDMs(b, den, by) {
-    await waitFor(() => b.eval(IN_DEN(den)), "the den's page", 20000);
-    await press(b, by, LIST_TAB('Direct messages'), 'the Direct messages tab');
+    await press(b, by, DMS_SLOT, "the rail's DMs slot");
 }
 
-// openNotes opens the member's notes at a den, by their row atop its
-// direct messages, which it shows first unless the row is there.
+// openNotes opens the member's notes at a den, by their row atop the DMs
+// list, which it shows first unless the row is there.
 export async function openNotes(b, den, by) {
-    if (!(await b.eval(`!!${NOTES_ROW}`))) await openDMs(b, den, by);
-    await press(b, by, NOTES_ROW, "the notes' row");
+    if (!(await b.eval(`!!${NOTES_ROW(den)}`))) await openDMs(b, den, by);
+    await press(b, by, NOTES_ROW(den), "the notes' row");
 }
 
-// addDevice opens Add device's code for a den, from its row on Home.
+// addDevice opens Add device's code for a den, from its menu, leaving the
+// page in the den's own place.
 export async function addDevice(b, den, by) {
-    await press(b, by, BUTTON_OF(DEN_ROW(den), 'Add device'), "Add device on the den's row");
+    await fromDenMenu(b, den, 'device', "Add device in the den's menu", by);
 }
 
-// addDen opens Add a den, from Home, with a den on it or none.
+// addDen opens Add a den: from the rail's last stop, or with no den
+// joined from the button on the screen that shows then.
 export async function addDen(b, by) {
-    await press(b, by, BUTTON_OF('document', 'Add a den'), 'Add a den');
+    await press(b, by, `(document.querySelector('[data-rail-add]') || ${BUTTON_OF("document.querySelector('[data-no-dens]')", 'Add a den')})`, 'Add a den');
 }
 
 async function openSettings(h) {
@@ -408,30 +422,38 @@ const sections = (h, frame) => h.ev(`[...document.querySelectorAll(${JSON.string
 // an event's link, its card.
 export async function memberScreens(h, ctx) {
     const { den, general, dm } = ctx;
-    await h.step('home', async () => {
+    // The DMs place: a page opened at / starts in the place the member
+    // last went to, so the rail's slot goes there.
+    await h.step('dms', async () => {
         await h.go('/');
-        await h.wait(HOME, 'home');
-        await h.snap('home', { scroll: `document.querySelector('main')` });
-        // A phone's width gives Add a den a row of its own, so the title
-        // stays on one line beside the header's buttons.
+        await openDMs(h.b, den, h.click);
+        await h.wait(DMS_LIST, 'the DMs list');
+        await h.snap('dms', { scroll: `document.querySelector('[data-pane=list] [data-list-scroll]')` });
+        // A phone's width leaves the list's title whole, between the rail
+        // and the switcher's button.
         await h.wait(`(() => {
-            const title = [...document.querySelectorAll('h2')].find((t) => t.textContent === 'Your dens');
-            return !!title && title.getBoundingClientRect().height < 1.5 * parseFloat(getComputedStyle(title).lineHeight);
-        })()`, "Home's title on one line", 3000);
+            const title = [...document.querySelectorAll('[data-pane=list] h2')].find((t) => t.textContent === 'Direct messages');
+            return !!title && title.scrollWidth <= title.clientWidth;
+        })()`, "the DMs list's title, whole", 3000);
     });
-    await h.step('home-add', async () => {
+    await h.step('add-den', async () => {
         await addDen(h.b, h.click);
-        await h.snap('home-add');
+        await h.wait(`document.querySelector('[role=dialog][aria-label="Add a den"]')`, 'Add a den');
+        await h.snap('add-den');
     });
-    // Add device's code, from a den's row.
-    await h.step('home-add-device', async () => {
+    // Add device's code, from the den's menu.
+    await h.step('add-device', async () => {
         await h.go('/');
         await addDevice(h.b, den, h.click);
         await h.wait(`document.querySelector('[role=dialog] [data-qr] path')`, "Add device's code");
-        await h.snap('home-add-device', { scroll: `document.querySelector('[role=dialog]')`, max: 2 });
+        await h.snap('add-device', { scroll: `document.querySelector('[role=dialog]')`, max: 2 });
     });
+    // The app's settings alone, from the DMs list's cog: a den's lists its
+    // own sections above them.
     await h.step('settings', async () => {
         await h.go('/');
+        await openDMs(h.b, den, h.click);
+        await h.wait(DMS_COG, "the DMs list's cog");
         await openSettings(h);
         if (await h.has(`document.querySelector('${SETTINGS_FRAME} [data-section]')`)) await h.snap('settings-list');
         for (const [tab, name] of [['Chat', 'chat'], ['Notifications', 'notifications'], ['Voice', 'voice'], ['Relay', 'relay'], ['System', 'system']]) {
@@ -492,7 +514,7 @@ export async function memberScreens(h, ctx) {
         }
     });
     // A member's own sections of the den are the settings', from the cog
-    // on its page, as its group above the app's.
+    // under its list, as its group above the app's.
     await h.step('settings-den', async () => {
         await h.go(`/den/${den}`);
         await h.wait(`document.querySelector('button[aria-label="Settings"]')`, "the den's cog");
@@ -509,18 +531,8 @@ export async function memberScreens(h, ctx) {
     });
     await h.step('den-list', async () => {
         await h.go(`/den/${den}`);
-        // A den reopens at the tab last open in it, which a DM's is after
-        // a walk that ended in one.
-        await h.wait(h.byText('[role=tab]', 'Den'), "the list's tabs");
-        if (!(await h.has(`document.querySelector('nav[aria-label=Channels]')`))) await openDen(h.b, den, h.click);
         await h.wait(`document.querySelector('nav[aria-label=Channels]')`, 'the channel list');
         await h.snap('den-list');
-    });
-    await h.step('den-list-dms', async () => {
-        await openDMs(h.b, den, h.click);
-        await sleep(600);
-        await h.snap('den-list-dms');
-        await openDen(h.b, den, h.click);
     });
     await h.step('channel', async () => {
         await h.go(`/den/${den}/${general}`);
@@ -673,7 +685,7 @@ export async function memberScreens(h, ctx) {
 const MENU_ROW = (key) => `document.querySelector('[data-menu-item=${JSON.stringify(key)}]')`;
 
 // ownerScreens are those only the den's owner reaches: a channel's menu
-// and settings, a group's, the den's name's menu and the Den tab's +, a
+// and settings, a group's, the den's name's menu and the + beside it, a
 // new channel, the list with its ⋯, Manage's every section, the System
 // tab with hosting, and removing a member.
 export async function ownerScreens(h, ctx) {
@@ -694,7 +706,7 @@ export async function ownerScreens(h, ctx) {
         await h.escape();
     });
     await h.step('new-channel', async () => {
-        await h.click(`document.querySelector('[data-tab-add=den]')`, "the Den tab's +");
+        await h.click(`document.querySelector('[data-tab-add=den]')`, "the list's +");
         await h.snap('den-add-menu');
         await h.click(MENU_ROW('channel'), 'New channel');
         await h.snap('new-channel');
@@ -768,7 +780,7 @@ export async function ownerScreens(h, ctx) {
 }
 
 // eventing walks the den's events on the phone layout: the Events
-// row atop the Den tab's list, opening them by a tap; a card's Interested
+// row atop the den's list, opening them by a tap; a card's Interested
 // marked by a tap and taken back by another; and the header's Channels
 // back to the list. Then the card under an event's link in
 // #general, its Interested the same; and a badge on a profile card, whose
@@ -779,10 +791,9 @@ export async function eventing(h, ctx, d, report) {
     const ROW = `document.querySelector('[data-pane=list] [data-events-row] button')`;
     const MARK = `document.querySelector('[data-pane=chan] [data-event] [data-interested]')`;
     await h.go(`/den/${den}`);
-    await openDen(h.b, den, (x) => d.tap(x));
     await h.wait(ROW, 'the Events row');
     did(await h.has(`document.querySelector('[data-pane=list] nav[aria-label="Channels"] li')?.hasAttribute('data-events-row')`),
-        'Events is the first row of the Den tab');
+        "Events is the first row of the den's list");
     await d.tap(ROW);
     const opened = await waitFor(() => h.has(`location.pathname === '/den/${den}/events' && document.querySelector('[data-pane=chan] [data-events-header]') && ${MARK}`),
         'the events', 10000).then(() => true, () => false);
@@ -915,12 +926,13 @@ const selfRings = (den) => `fetch('/api/dens/${den}/state').then((r) => r.json()
     .some((li) => li.textContent.includes(v.me.display_name) && li.textContent.includes('speaking')))`;
 const IN_LIST = (name) => `[...document.querySelectorAll('nav[aria-label=Channels] button')].find((b) => b.textContent.trim() === ${JSON.stringify(name)})`;
 const BUTTON = `document.querySelector('[data-call-button]')`;
+const AWAY_CALL = `document.querySelector('[data-pane=list] [data-dms-call] button[data-call-status]')`;
 
 // callScreens joins the den's voice channel from its list, which opens the
 // call's pane, and looks at the call on the list, a member's sheet, in a
-// channel, in its pane from the bar's tap, and at Home, and at a share,
-// each screen with its picture and its audit. On the phone layout,
-// through the driver's d, as gettingAround and touching have it,
+// channel, in its pane from the bar's tap, and in the DMs place, and at
+// a share, each screen with its picture and its audit. On the phone
+// layout, through the driver's d, as gettingAround and touching have it,
 // the call's bar shows across the top of the channel's pane; where the
 // page has the call's button, a touch screen's, d.down(x) and d.up() hold
 // it, as Settings' Voice sets its role, toggling mute with a tap,
@@ -938,7 +950,6 @@ export async function callScreens(h, ctx, d, report, { share, own } = {}) {
     const call = () => h.ev(CALL);
     await h.step('call', async () => {
         await h.go(`/den/${den}`);
-        await openDen(h.b, den, h.click);
         await h.click(IN_LIST('Lounge'), 'Lounge');
         await waitFor(() => h.ev(`[...document.querySelectorAll('[role=status]')].some((e) => e.textContent.includes('Connected'))`), 'connected', 30000);
         // The click that joined opened the call's pane, above the list,
@@ -1114,11 +1125,15 @@ export async function callScreens(h, ctx, d, report, { share, own } = {}) {
             if (!d.cancel) await d.up();
         });
     }
-    await h.step('call-home', async () => {
+    // Away from its den the call's block is at the DMs list's foot, and
+    // names its channel and its den.
+    await h.step('call-dms', async () => {
         await h.click(`document.querySelector('button[aria-label^="Channels"]')`, 'the channels button');
-        await h.click(`document.querySelector('a[aria-label^="Home"]')`, 'Home');
+        await openDMs(h.b, den, h.click);
+        await h.wait(AWAY_CALL, "the call's block under the DMs list");
         await sleep(800);
-        await h.snap('call-home');
+        await h.snap('call-dms');
+        await openDen(h.b, den, h.click);
     });
     if (share) {
         await h.step('share', async () => {
@@ -1173,7 +1188,6 @@ export async function callScreens(h, ctx, d, report, { share, own } = {}) {
     // its click left the list for.
     await h.step('call-refused', async () => {
         await h.go(`/den/${den}`);
-        await openDen(h.b, den, h.click);
         await h.ev(`(window.__gumKept = navigator.mediaDevices.getUserMedia, navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError')), true)`);
         await h.click(IN_LIST('Lounge'), 'Lounge');
         const said = await waitFor(() => h.ev(`(() => {
@@ -1192,15 +1206,14 @@ export async function callScreens(h, ctx, d, report, { share, own } = {}) {
 // channel's row opens its menu, whose Edit channel opens its settings,
 // and a group's the group's, where a touch screen shows no ⋯ for them, and
 // a tap on a row still opens its channel. Then staff make a channel and a
-// group from each menu a finger reaches: the den's name, the Den
-// tab's +, and a group's, whose channel goes in it.
+// group from each menu a finger reaches: the den's name, the + beside
+// it, and a group's, whose channel goes in it.
 export async function staffPress(h, ctx, d, report) {
     const { den, random } = ctx;
     const did = (good, what) => report(good, `${d.name}: ${what}`);
     const dialog = () => h.ev(`document.querySelector('[role=dialog]:not([data-sheet])')?.getAttribute('aria-label') || ''`);
     const sheet = () => h.has(`document.querySelector('[data-sheet]')`);
     await h.go(`/den/${den}`);
-    if (!(await h.has(IN_LIST('general')))) await openDen(h.b, den, h.click);
     await h.wait(IN_LIST('general'), 'the channel list');
     const dots = await h.ev(`[...document.querySelectorAll('nav[aria-label=Channels] button[aria-label^="Options for"]')].filter((b) => getComputedStyle(b).display !== 'none').length`);
     did(dots === 0, `staff's channels and groups show no ⋯ on a touch screen (${dots} show)`);
@@ -1237,7 +1250,6 @@ export async function switching(h, ctx, d, report) {
     const did = (good, what) => report(good, `${d.name}: ${what}`);
     const switcher = `document.querySelector('[role=dialog][data-switcher]')`;
     await h.go(`/den/${den}`);
-    if (!(await h.has(IN_LIST('general')))) await openDen(h.b, den, h.click);
     await h.wait(IN_LIST('general'), 'the channel list');
     await d.tap(`document.querySelector('[data-pane=list] [data-switcher-button]')`);
     const opened = await waitFor(() => h.has(switcher), 'the switcher', 5000).catch(() => false);
@@ -1272,15 +1284,15 @@ export async function switching(h, ctx, d, report) {
 
 // quieting turns Do not disturb on from the moon in the member's panel,
 // whose ends open in a sheet on the phone layout, Until I turn it off,
-// which lights it; then Home's moon, lit too, turns it off.
+// which lights it; then the moon under the DMs list, lit too, turns it
+// off.
 export async function quieting(h, ctx, d, report) {
     const { den } = ctx;
     const did = (good, what) => report(good, `${d.name}: ${what}`);
     const quiet = () => h.ev(`fetch('/api/settings').then((r) => r.json()).then((s) => ({ on: !!s.notifications.dnd, end: s.notifications.dndUntil || '' }))`);
     const MOON = `document.querySelector('[data-pane=list] [data-quiet]')`;
     await h.go(`/den/${den}`);
-    if (!(await h.has(IN_LIST('general')))) await openDen(h.b, den, h.click);
-    await h.wait(MOON, "the moon in the member's panel");
+    await h.wait(`${IN_LIST('general')} && ${MOON}`, "the moon in the member's panel");
     await d.tap(MOON);
     await h.wait(MENU_ROW('manual'), "the moon's ends", 5000);
     const ends = await h.ev(`[...document.querySelectorAll('[data-sheet] [data-menu-item]')].map((r) => r.textContent.trim()).join(' | ')`);
@@ -1293,17 +1305,17 @@ export async function quieting(h, ctx, d, report) {
     const lit = await waitFor(() => h.ev(`${MOON}?.dataset.quiet === 'on'`), 'the moon lit', 5000).catch(() => false);
     did(ends === 'For an hour | Until tomorrow | Until I turn it off' && on && lit,
         `the moon in the member's panel opens its ends in a sheet (${ends}), whose Until I turn it off turns Do not disturb on (${on}) and lights it (${lit})`);
-    await h.go('/');
-    const HOME_MOON = `document.querySelector('[data-quiet]')`;
-    await h.wait(HOME_MOON, "the moon in Home's header");
-    const homeLit = await h.ev(`${HOME_MOON}.dataset.quiet === 'on'`);
-    await d.tap(HOME_MOON);
+    await openDMs(h.b, den, (x) => d.tap(x));
+    const DMS_MOON = `(${DMS_LIST} && ${MOON})`;
+    await h.wait(DMS_MOON, 'the moon under the DMs list');
+    const dmsLit = await h.ev(`${DMS_MOON}.dataset.quiet === 'on'`);
+    await d.tap(DMS_MOON);
     await h.wait(MENU_ROW('none'), 'Turn off', 5000);
-    await h.snap('moon-home');
+    await h.snap('moon-dms');
     await d.tap(MENU_ROW('none'));
     const off = await waitFor(async () => !(await quiet()).on, 'Do not disturb off', 5000).catch(() => false);
-    const out = await waitFor(() => h.ev(`${HOME_MOON}?.dataset.quiet === 'off'`), 'the moon out', 5000).catch(() => false);
-    did(homeLit && off && out, `Home's moon is lit too (${homeLit}), and its Turn off turns Do not disturb off (${off}) and puts it out (${out})`);
+    const out = await waitFor(() => h.ev(`${DMS_MOON}?.dataset.quiet === 'off'`), 'the moon out', 5000).catch(() => false);
+    did(dmsLit && off && out, `the moon under the DMs list is lit too (${dmsLit}), and its Turn off turns Do not disturb off (${off}) and puts it out (${out})`);
 }
 
 // typeIn sets a field's value as typing does, for the page's onInput.
@@ -1311,7 +1323,7 @@ const typeIn = (x, text) => `(() => { const e = ${x}; Object.getOwnPropertyDescr
     e.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`;
 
 // makeFromMenus has staff make channels and groups by a finger's taps
-// from each menu that makes one: the den's name, the Den tab's +, and a
+// from each menu that makes one: the den's name, the + beside it, and a
 // group's, by its long press, whose channel lands in it; then takes them
 // away through the page's API.
 async function makeFromMenus(h, ctx, d, did) {
@@ -1332,7 +1344,7 @@ async function makeFromMenus(h, ctx, d, did) {
     }
     const name = `document.querySelector('[data-den-menu]')`;
     await h.go(`/den/${den}`);
-    if (!(await h.has(IN_LIST('general')))) await openDen(h.b, den, h.click);
+    await h.wait(IN_LIST('general'), 'the channel list');
     await make(() => d.tap(name), 'channel', `from-name-${tag}`, 'New channel');
     await make(() => d.tap(name), 'group', `Name ${tag}`, 'New group');
     await make(() => d.tap(`document.querySelector('[data-tab-add=den]')`), 'channel', `from-plus-${tag}`, 'New channel');
@@ -1345,7 +1357,7 @@ async function makeFromMenus(h, ctx, d, did) {
     }, 'what was made', 8000).catch(() => null);
     const projects = v?.groups.find((g) => g.name === 'Projects');
     const made = (n) => v?.channels.find((c) => c.name === n);
-    did(!!made(`from-name-${tag}`) && !!made(`from-plus-${tag}`), "a channel made from the den's name, and one from the Den tab's +");
+    did(!!made(`from-name-${tag}`) && !!made(`from-plus-${tag}`), "a channel made from the den's name, and one from the + beside it");
     did(v?.groups.filter((g) => g.name.endsWith(tag)).length === 2, "a group made from each");
     did(!!projects && made(`in-group-${tag}`)?.group_id === projects.id, "and a channel made from a group's menu lands in the group");
     await h.snap('made-from-menus', { scroll: `document.querySelector('aside')`, max: 2 });
@@ -1353,30 +1365,32 @@ async function makeFromMenus(h, ctx, d, did) {
     for (const g of v?.groups.filter((x) => x.name.endsWith(tag)) || []) await h.ev(`fetch('/api/dens/${den}/groups/${g.id}', { method: 'DELETE' }).then((r) => r.ok)`);
 }
 
-// PANE is what the page shows of a den: the pane on screen, by the panes
-// not inert and where each sits, and whether the settings are open.
+// PANE is what the page shows of its panes: the one on screen, by the
+// panes not inert and where each sits, whether its list is the DMs
+// place's, and whether the settings are open.
 const PANE = `(() => {
     const row = document.querySelector('[data-pane=chan]')?.parentElement;
     const settings = !!document.querySelector('[role=dialog][aria-label="Settings"]');
-    if (!row) return { path: location.pathname, home: !!(${HOME}), settings };
+    if (!row) return { path: location.pathname, settings };
     const vw = document.documentElement.clientWidth;
     const on = [...row.children].filter((e) => e.dataset.pane && !e.inert).map((e) => {
         const r = e.getBoundingClientRect();
         return { pane: e.dataset.pane, whole: r.left >= -1 && r.right <= vw + 1 };
     });
-    return { path: location.pathname, pane: on.length === 1 && on[0].whole ? on[0].pane : on.map((p) => p.pane).join('+'), settings };
+    return { path: location.pathname, pane: on.length === 1 && on[0].whole ? on[0].pane : on.map((p) => p.pane).join('+'), dms: !!(${DMS_LIST}), settings };
 })()`;
 
 // gettingAround walks around the phone layout, by what the
 // driver's d does as a member would: d.swipe('right') moves to the pane on
 // the left, d.tap(x) taps what the expression x names, or the point x
 // as [x, y] in the page's pixels, d.back() is the
-// browser's or the phone's Back, and, where d.out says, Back at Home
-// leaves the page. From general, opened from Home where d.fromHome says,
-// and at its address otherwise, it swipes to the list and back, to the
-// members and back; opens random from the list; closes the settings with
-// Back; taps the channel at the list's edge; and from the members goes
-// back to the channel, the list and Home.
+// browser's or the phone's Back, and, where d.out says, Back at the DMs
+// list, the history's root, leaves the page. From general, opened by the
+// den's tile on the rail and its row where d.fromHome says the page
+// starts at a list, and at its address otherwise, it swipes to the list
+// and back, to the members and back; opens random from the list; closes
+// the settings with Back; taps the channel at the list's edge; and from
+// the members goes back to the channel, the den's list and the DMs list.
 export async function gettingAround(h, ctx, d, report) {
     const { den, general, random } = ctx;
     const at = () => h.ev(PANE);
@@ -1394,10 +1408,9 @@ export async function gettingAround(h, ctx, d, report) {
     };
     const inList = (name) => `[...document.querySelectorAll('nav[aria-label=Channels] button')].find((b) => b.textContent.trim() === ${JSON.stringify(name)})`;
     if (d.fromHome) {
-        await d.tap(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Open')`);
-        await settles({ pane: 'list', path: `/den/${den}` }, "Home's Open shows the den's list");
-        // A den reopens at the tab last open in it.
-        if (!(await h.has(inList('general')))) await openDen(h.b, den, (x) => d.tap(x));
+        await openDen(h.b, den, (x) => d.tap(x));
+        await settles({ pane: 'list', path: `/den/${den}`, dms: false }, "the den's tile on the rail shows the den's list");
+        await h.wait(inList('general'), 'general in the list');
         await d.tap(inList('general'));
     } else {
         await h.go(`/den/${den}/${general}`);
@@ -1434,7 +1447,7 @@ export async function gettingAround(h, ctx, d, report) {
     await d.back();
     await settles({ pane: 'list', path: `/den/${den}` }, 'Back goes from the channel to the list');
     await d.back();
-    await settles({ home: true, path: '/' }, 'Back goes from the list to Home');
+    await settles({ pane: 'list', path: '/', dms: true }, "Back goes from the den's list to the DMs list");
     if (d.out) await d.out();
 }
 
@@ -1641,8 +1654,9 @@ export async function pages(h, ctx, d, report) {
     };
 
     await h.go('/');
-    await h.wait(COG, 'the settings cog');
-    await d.tap(COG);
+    await openDMs(h.b, den, (x) => d.tap(x));
+    await h.wait(DMS_COG, "the DMs list's cog");
+    await d.tap(DMS_COG);
     await walk(SETTINGS_FRAME, 'the settings', '', async (row, page) => {
         if (row === 'Notifications') {
             const shown = await until(SETTINGS_FRAME, (s) => s.cards.includes('Sounds'), 'the sounds card');
@@ -1989,7 +2003,7 @@ export async function compact(h, ctx, d, report) {
 }
 
 // noting is the member's notes at 390 pixels: their row at the top
-// of the Direct messages list, opened by a tap, their header with nothing
+// of the DMs list, opened by a tap, their header with nothing
 // beside it, and a note written and sent, by the send button with a finger
 // and Enter with a mouse, which nothing marks unread; and the notes opened
 // again from the member's own profile card, which a tap on their name in
@@ -1998,15 +2012,20 @@ export async function noting(h, ctx, d, report) {
     const { den, general } = ctx;
     const did = (good, what) => report(good, `${d.name}: ${what}`);
     const NOTES = `document.querySelector('textarea[placeholder="Write a note"]')`;
-    const ROW = `document.querySelector('[data-pane=list] [data-notes-row] button')`;
-    // The den's list, at its own address on the phone layout, and its
-    // Direct messages tab.
+    const ROW = `document.querySelector('[data-pane=list] [data-notes-row="${den}"] button')`;
+    // What marks something unread from here: the row, the rail's DMs slot
+    // and the den's tile.
+    const marks = () => h.ev(`JSON.stringify([!!document.querySelector('[data-notes-row] [data-unread]'), document.querySelector('[data-rail-dms] [data-rail-count]')?.textContent || '',
+        !!${TILE(den)}?.querySelector('[data-rail-unread], [data-rail-mentions]')])`);
+    // The den's list, at its own address on the phone layout, and from its
+    // rail the DMs list.
     await h.go(`/den/${den}`);
     await openDMs(h.b, den, (x) => d.tap(x));
     await h.wait(ROW, "the notes' row");
     await h.snap('notes-list');
     did(await h.has(`document.querySelector('[data-pane=list] nav[aria-label="Direct messages"] li')?.hasAttribute('data-notes-row')`),
-        "the notes are the first row of the Direct messages list");
+        "the notes are the first row of the DMs list");
+    const before = await marks();
     await openNotes(h.b, den, (x) => d.tap(x));
     const opened = await waitFor(() => h.has(`${NOTES} && document.querySelector('[data-notes-header]')`), 'the notes', 10000).then(() => true, () => false);
     did(opened, "a tap on the notes' row opens them");
@@ -2024,8 +2043,8 @@ export async function noting(h, ctx, d, report) {
     did(sent, `${d.touch ? 'the send button' : 'Enter'} sends a note`);
     await h.ev(`${NOTES}.blur(), true`);
     await h.snap('notes', { scroll: SCROLLER, up: true, max: 2 });
-    const marked = await h.has(`document.querySelector('[data-notes-row] [data-unread]') || [...document.querySelectorAll('[role=tab]')].some((t) => !!t.querySelector('[aria-label=unread]'))`);
-    did(!marked, 'nothing marks the note unread');
+    const after = await marks();
+    did(after === before && !JSON.parse(after)[0], `nothing marks the note unread: the row, the DMs slot's count and the den's tile were ${before}, and are ${after}`);
     await h.go(`/den/${den}/${general}`);
     await h.wait(COMPOSER, 'the composer');
     await d.tap(`document.querySelector('[data-pane=chan] header button[aria-label="Members"]')`);
@@ -2126,9 +2145,10 @@ export async function reviewScreens(h, ctx) {
         await h.snap('poll-voted');
     });
     await h.step('notes', async () => {
-        await h.go(`/den/${den}/dms`);
-        await h.wait(`document.querySelector('[data-notes-row] button')`, "the notes' row");
-        await h.snap('dm-list');
+        await h.go('/');
+        await openDMs(h.b, den, h.click);
+        await h.wait(NOTES_ROW(den), "the notes' row");
+        await h.snap('dms-list');
         await openNotes(h.b, den, h.click);
         await h.wait(`document.querySelector('textarea[placeholder="Write a note"]')`, 'the notes');
         await h.snap('notes-empty');
@@ -2186,7 +2206,8 @@ export async function reviewScreens(h, ctx) {
 // callReview joins the den's voice channel and shoots the call at any
 // width, by script: its block on the list, the rest of its
 // controls, a member's menu, the soundboard, the lock, the call from a
-// channel and from Home, and a share, where ctx.share says one comes.
+// channel and from the DMs place, and a share, where ctx.share says one
+// comes.
 export async function callReview(h, ctx) {
     const { den } = ctx;
     const one = async (name, open, opts) => {
@@ -2200,7 +2221,6 @@ export async function callReview(h, ctx) {
     };
     await h.step('call', async () => {
         await h.go(`/den/${den}`);
-        await openDen(h.b, den, h.click);
         await h.click(IN_LIST('Lounge'), 'Lounge');
         await waitFor(() => h.ev(`[...document.querySelectorAll('[role=status]')].some((e) => e.textContent.includes('Connected'))`), 'connected', 30000);
         await sleep(2500);
@@ -2235,11 +2255,12 @@ export async function callReview(h, ctx) {
         await sleep(800);
         await h.snap('call-voice-channel');
     });
-    await h.step('call-home', async () => {
+    await h.step('call-dms', async () => {
         if (await h.has(`document.querySelector('button[aria-label^="Channels"]')`)) await h.click(`document.querySelector('button[aria-label^="Channels"]')`);
-        await h.click(`document.querySelector('a[aria-label^="Home"]')`, 'Home');
+        await openDMs(h.b, den, h.click);
+        await h.wait(AWAY_CALL, "the call's block under the DMs list");
         await sleep(800);
-        await h.snap('call-home');
+        await h.snap('call-dms');
         await openDen(h.b, den, h.click);
     });
     if (ctx.share) {

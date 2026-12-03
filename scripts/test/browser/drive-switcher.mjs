@@ -9,11 +9,11 @@
 // sent, drawn as its chip and opened by alice, and one to a staff-only
 // channel reading #unknown to bob; and Enter on a voice channel joining its
 // call and opening its pane, from a channel, which Back returns to, and
-// from Home.
+// from the DMs place.
 //
 //   run.sh switcher chromium|firefox
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ALICE, BOB, HOME, PANE, checks, launch, lib, pair, waitFor } from './browsers.mjs';
+import { ALICE, BOB, HOME, PANE, checks, launch, lib, openDMs, pair, waitFor } from './browsers.mjs';
 
 const [, , which] = process.argv;
 const { DEN: den, SECOND_DEN: den2, GENERAL: general, RANDOM_CHANNEL: random, LONG: long, STAFF: staff, LOBBY: lobby, STAGE: stage } = process.env;
@@ -198,14 +198,17 @@ try {
     const backTo = await may(waitFor(async () => (await path()) === `/den/${den}/${general}` && !(await b.eval(`!!${PANE}`)), 'general again', 8000));
     const stays = await b.eval(`!!document.querySelector('button[aria-label="Leave the call"]')`);
     await b.eval(`document.querySelector('button[aria-label="Leave the call"]').click(), true`);
+    // A page opened at / starts in the place last shown, so the rail's
+    // slot goes to the DMs place.
     await b.go(`http://localhost:${BOB.port}/`);
-    await waitFor(() => b.eval(`!!document.querySelector('[data-switcher-button]')`), 'Home');
+    await openDMs(b, den);
+    await waitFor(() => b.eval(`location.pathname === '/' && !!document.querySelector('[data-dms-list]') && !!document.querySelector('[data-switcher-button]')`), 'the DMs place');
     await switchTo('sta', `${den}:voice:${stage}`);
-    const fromHome = await inPane();
+    const fromDMs = await inPane();
     await shot('stage');
     await b.eval(`document.querySelector('button[aria-label="Leave the call"]').click(), true`);
-    c.report(fromChannel && backTo && stays && fromHome,
-        `Enter on Stage joined its call and opened its pane from general (${fromChannel}), Back returned to general (${backTo}) with the call kept (${stays}), and from Home it did the same (${fromHome})`);
+    c.report(fromChannel && backTo && stays && fromDMs,
+        `Enter on Stage joined its call and opened its pane from general (${fromChannel}), Back returned to general (${backTo}) with the call kept (${stays}), and from the DMs place it did the same (${fromDMs})`);
 } catch (e) {
     c.fail(e);
     await shot('failed').catch(() => {});

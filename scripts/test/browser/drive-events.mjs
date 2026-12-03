@@ -1,5 +1,5 @@
 // The events check: alice, who hosts the den, and bob, a member,
-// each in the browser named. Each page's Den tab starts its list with
+// each in the browser named. Each page's list of the den starts with
 // Events, which opens the den's events in the channel's place; alice's has
 // + Event, bob's, a member's while events are staff's, none. Alice makes
 // an event in Lounge through the form, with a description in the markdown
@@ -87,8 +87,8 @@ const CROP = `document.querySelector(${q(`[role=dialog][aria-label="The badge's 
 const linkCard = (id) => `document.querySelector('[data-event-card="${id}"]')`;
 const PROFILE = `document.querySelector('[role=dialog][aria-label="Profile"]')`;
 
-// openChannel opens a channel from a page's list, or a DM, which another
-// tab lists, at its address, waiting for its composer.
+// openChannel opens a channel from a page's list, or a DM, which the DMs
+// place lists, at its address, waiting for its composer.
 async function openChannel(s, id) {
     if (await s.b.eval(`!!document.querySelector('[data-channel-row="${id}"] button')`)) {
         await s.b.eval(`document.querySelector('[data-channel-row="${id}"] button').click(), true`);
@@ -101,8 +101,8 @@ async function openChannel(s, id) {
 // inCall says who the den has in Lounge's call, as bob's Dens hears.
 const inCall = () => (state('bob').calls || []).find((x) => x.channel_id === lounge)?.members.map((m) => m.id) || [];
 
-// openEvents opens a page's events from the row atop its Den tab, or at
-// their address from a DM, whose tab shows instead.
+// openEvents opens a page's events from the row atop the den's list, or
+// at their address from a DM, where the DMs list shows instead.
 async function openEvents(s) {
     if (await s.b.eval(`location.pathname === '/den/${den}/${dm}'`)) {
         await s.b.go(`http://localhost:${s.port}/den/${den}/events`);
@@ -157,10 +157,10 @@ try {
         await waitFor(() => s.b.eval(`!!document.querySelector('textarea[placeholder="Message #general"]')`), `#general on ${s.name}'s page`);
     }
 
-    step('each page lists the events atop the Den tab, which open in the channel’s place');
+    step('each page lists the events atop the den’s list, which open in the channel’s place');
     for (const s of [A, B]) {
         report(await s.b.eval(`!!document.querySelector('nav[aria-label="Channels"] ul:first-child [data-events-row]')`),
-            `${s.name}'s Den tab starts with Events`);
+            `${s.name}'s list of the den starts with Events`);
         await openEvents(s);
         report(/No events to come\./.test(await s.b.eval('document.body.innerText')), `${s.name}'s events say none are to come`);
     }

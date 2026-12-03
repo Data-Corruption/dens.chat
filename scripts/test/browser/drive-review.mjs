@@ -14,7 +14,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ALICE, BOB, CAROL, HOME, addDen, addDevice, checks, launch, lib, pair, token } from './browsers.mjs';
+import { ALICE, BOB, CAROL, HOME, addDen, addDevice, checks, launch, lib, openDMs, pair, token } from './browsers.mjs';
 import { callReview, helpers, memberScreens, ownerScreens, reviewScreens, waitFor } from './screens.mjs';
 
 const args = process.argv.slice(2);
@@ -151,8 +151,8 @@ for (const pass of passes.length ? passes : ['desk-dark', 'desk-light', 'phone-d
                 await h.snap('set-password');
                 await h.ev(setAll('input[type=password]', 'local password'));
                 await h.click(h.byText('button', 'Set password'));
-                await h.wait(h.byText('button', 'Add a den'), 'home', 15000);
-                await h.snap('home-empty');
+                await h.wait(h.byText('[data-no-dens] button', 'Add a den'), 'the screen with no den', 15000);
+                await h.snap('no-dens');
             });
             await h.step('join', async () => {
                 await addDen(h.b, h.click);
@@ -183,7 +183,9 @@ for (const pass of passes.length ? passes : ['desk-dark', 'desk-light', 'phone-d
                 await sleep(1500);
                 await h.snap('after-codes');
                 await h.go('/');
-                await h.snap('home-one-den');
+                await openDMs(h.b, den, h.click);
+                await h.wait(`document.querySelector('[data-dms-list]')`, 'the DMs list');
+                await h.snap('dms-one-den');
                 await h.go(`/den/${den}`);
                 await sleep(2000);
                 await h.snap('first-den');

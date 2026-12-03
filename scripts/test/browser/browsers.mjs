@@ -68,7 +68,8 @@ export async function tileMenu(b, name) {
 
 // The app's settings: the dialog, a section of it by name in the
 // list down its side, and opening it at a section, or with none at the
-// one it opens at, from the cog on either page, as expressions for a
+// one it opens at, from the cog at the foot of the list shown, the DMs
+// place's or a den's, or on the screen with no den, as expressions for a
 // page's eval and a step that waits.
 export const SETTINGS = `document.querySelector('[role=dialog][aria-label="Settings"]')`;
 export const settingsTab = (name) => `[...document.querySelectorAll('[role=dialog][aria-label="Settings"] nav button')].find((t) => t.textContent.trim() === ${JSON.stringify(name)})`;
@@ -163,11 +164,10 @@ export const CLOSE_CARD = `(document.querySelector('[role=dialog][aria-label="Pr
     ?? document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), true)`;
 
 // openYours opens one of a member's own sections of a den: its
-// page, if the browser isn't on it, then the cog's settings, which list
-// them first.
+// address, if the browser isn't at one of its, then the cog's settings,
+// which list them first there, in the den's place or at one of its DMs.
 export async function openYours(b, port, den, section) {
     if (!(await b.eval(`location.pathname.startsWith(${JSON.stringify(`/den/${den}`)})`))) await b.go(`http://localhost:${port}/den/${den}`);
-    await waitFor(() => b.eval(`!!document.querySelector('button[aria-label="Settings"]')`), "the den's cog");
     await openSettings(b, section);
 }
 
@@ -177,9 +177,25 @@ export async function openYours(b, port, den, section) {
 export const MANAGE = `document.querySelector('[role=dialog][aria-label^="Manage "]')`;
 export { addDen, addDevice, openDMs, openDen, openManage, openNotes } from './screens.mjs';
 
-// The den's name opens its menu, Mark all as read, Manage and staff's
-// rows, and a channel's or a group's ⋯ its menu; a menu's rows are named
-// by their keys. manageFromName opens Manage from the name, and fromMenu picks a
+// TILE is a den's tile on the rail, as an expression for a page's eval;
+// its data-state is the den's. tileTip is what its tip says with the
+// pointer over it, while the rail is in view, as a wide window always has
+// it: the den's name, its address's host, who the member is there, and how
+// the den stands while it isn't connected.
+export const TILE = (den) => `document.querySelector('[data-rail-den="${den}"]')`;
+export async function tileTip(b, den) {
+    await waitFor(() => b.eval(`!!${TILE(den)}`), "the den's tile");
+    const [x, y] = await b.eval(`(() => { const e = ${TILE(den)}; e.scrollIntoView({ block: 'nearest' });
+        const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    await b.move(x, y);
+    const said = await waitFor(() => b.eval(`document.querySelector('[data-rail-tip="${den}"]')?.innerText.replace(/\\s+/g, ' ').trim() || ''`), "the tile's tip", 5000);
+    await b.move(x + 400, y);
+    return said;
+}
+
+// The den's name opens its menu, Mark all as read, Manage, Add device and
+// staff's rows, and a channel's or a group's ⋯ its menu; a menu's rows are
+// named by their keys. manageFromName opens Manage from the name, and fromMenu picks a
 // row from the menu a button opens, as expressions for a page's eval.
 export const DEN_NAME = `document.querySelector('[data-den-menu]')`;
 export const menuRow = (key) => `document.querySelector('[data-menu-item=${JSON.stringify(key)}]')`;
@@ -340,6 +356,7 @@ const CHROMIUM_KEYS = {
     PageDown: ['PageDown', 34],
     Home: ['Home', 36],
     End: ['End', 35],
+    ContextMenu: ['ContextMenu', 93],
     v: ['KeyV', 86, 'v'],
     k: ['KeyK', 75, 'k'],
     '/': ['Slash', 191, '/'],

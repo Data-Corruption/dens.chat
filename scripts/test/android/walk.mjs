@@ -2,8 +2,9 @@
 // CSS pixels, through drive.mjs, as the phone check walks the browsers
 // (scripts/test/browser/screens.mjs), with what only a phone has: Android's
 // own taps, swipes and long presses (adb shell input), Back by
-// KEYCODE_BACK, Back at Home leaving the app, and the keyboard, which the
-// e2e has show beside the emulator's own (show_ime_with_hard_keyboard).
+// KEYCODE_BACK, Back at the DMs list leaving the app, and the keyboard,
+// which the e2e has show beside the emulator's own
+// (show_ime_with_hard_keyboard).
 // Runs in the Android container, beside adb, with screens.mjs beside it.
 //
 //   node walk.mjs SERIAL OUT CTX [PART...]
@@ -13,10 +14,11 @@
 // display name, the passwords, and the phone's name and model. PART is
 // first, the page's first screens: the local password set, with
 // Link previews on, and the den joined through the page's forms,
-// by Android's taps and keyboard, to the recovery codes and Home, where
-// Manage lists the phone among the member's devices by its name, with its
-// model under it; around, getting around from Home to a channel, the list
-// and the members, and Back up to Home and out of the app; touch:
+// by Android's taps and keyboard, to the recovery codes and the den's
+// list, whose settings list the phone among the member's devices by its
+// name, with its model under it; around, getting around from the rail to
+// a channel, the list and the members, and Back up to the DMs list and out
+// of the app; touch:
 // a long press, a sheet's swipe down and Back, three lines sent by the send
 // button with the keyboard up, and a tip's tap;
 // pages: the settings and Manage as lists of pages that Back
@@ -52,8 +54,8 @@ import fs from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { webview } from './drive.mjs';
 import {
-    CALL, LIST_END, audits, barPlaced, buttonPlaced, dockedPlaced, gettingAround, helpers, listEnds, memberScreens, pages, quickReacting, touching,
-    waitFor,
+    CALL, LIST_END, audits, barPlaced, buttonPlaced, dockedPlaced, gettingAround, helpers, listEnds, memberScreens, openDMs, openDen, pages, quickReacting,
+    touching, waitFor,
 } from './screens.mjs';
 
 const ADB = '/opt/android/sdk/platform-tools/adb';
@@ -72,6 +74,13 @@ const report = (good, what) => {
     ok &&= !!good;
     console.log(`${good ? 'OK  ' : 'BAD '} ${what}`);
 };
+
+// The rail is the list pane's left edge, on screen with a den's list and
+// with the DMs list: a page opened at / starts in the place the member
+// last went to, so a step waits for the rail and taps to where it starts.
+// The DMs list alone holds the settings' cog as a link.
+const RAIL = `document.querySelector('[data-rail]')`;
+const DMS_COG = `document.querySelector('[data-pane=list] a[aria-label="Settings"]')`;
 
 // front is whether the app's activity is on top.
 const front = () => new RegExp(`topResumedActivity=[^\\n]*${APP.replaceAll('.', '\\.')}/`).test(adb('shell', 'dumpsys', 'activity', 'activities'));
@@ -98,6 +107,8 @@ async function first(h, d, c) {
         await d.type(text);
     };
     const reached = (x, what, ms = 15000) => h.wait(x, what, ms).then(() => true, () => false);
+    // With no den joined the page is one card, which holds Add a den.
+    const ADD = `[...document.querySelectorAll('[data-no-dens] button')].find((e) => e.textContent.trim() === 'Add a den')`;
     const step = async (name, fn) => {
         try {
             await fn();
@@ -119,11 +130,11 @@ async function first(h, d, c) {
         await fill(field('input[type=password]', 1), c.local);
         await h.snap('set-password-typed');
         await d.tap(button('Set password'));
-        report(await reached(button('Add a den'), 'Home'), 'the local password, set through its form, opens Home');
+        report(await reached(ADD, 'the page with no den'), 'the local password, set through its form, opens the page with no den, which offers Add a den');
     });
     await step('join', async () => {
-        await h.snap('home-empty');
-        await d.tap(button('Add a den'));
+        await h.snap('no-dens');
+        await d.tap(ADD);
         await h.wait(`document.querySelector('[role=dialog] [data-way=invite] input')`, 'Add a den');
         await h.snap('add-den');
         // The emulator has no camera, so Add a den offers no Scan.
@@ -164,14 +175,15 @@ async function first(h, d, c) {
         adb('shell', 'input', 'tap', '540', '400');
         await sleep(1000);
         await d.tap(`[...document.querySelectorAll('main button')].find((e) => e.textContent.trim() === 'Done')`);
-        const joined = await reached(`[...document.querySelectorAll('main li')].find((e) => [...e.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Open'))`, 'the den on Home');
-        report(joined, "the den, joined through the page's forms, is on Home");
-        await h.snap('home-joined');
+        // Done opens the den joined: its list, on the phone layout, beside
+        // the rail, where its tile is the place shown.
+        const joined = await reached(`document.querySelector('[data-rail-den][aria-current=page]') && document.querySelector('[data-den-menu]')
+            && !document.querySelector('[data-pane=list]').inert`, "the den's list");
+        report(joined, "the den, joined through the page's forms, opens at its list, its tile on the rail");
+        await h.snap('den-joined');
     });
     await step('devices', async () => {
-        // A member's own sections of a den are under the cog on its page,
-        // its list's on the phone layout.
-        await d.tap(button('Open'));
+        // A member's own sections of a den are under the cog of its list.
         const cog = `document.querySelector('[data-pane=list] button[aria-label="Settings"]')`;
         await h.wait(cog, "the den's cog");
         await d.tap(cog);
@@ -185,11 +197,12 @@ async function first(h, d, c) {
         report(device?.name === c.device && device.under.length === 1 && device.under[0] === c.model,
             `the den lists this phone by its name, with its model under it: ${JSON.stringify(device)}`);
         await h.snap('devices');
-        // Back to the settings' list, out of them, and out of the den.
+        // Back to the settings' list, out of them, and from the den's list
+        // to the DMs list.
         await d.back();
         await d.back();
         await d.back();
-        await h.wait(button('Add a den'), 'Home again');
+        await h.wait(`location.pathname === '/' && document.querySelector('[data-dms-list]')`, 'the DMs list');
     });
 }
 
@@ -204,8 +217,8 @@ const hex = (rgb) => `#${[...rgb].map((v) => v.toString(16).padStart(2, '0')).jo
 // with the theme the system's, then Dark, then Light, each chosen on the
 // settings' Appearance page and worn by Use, its editor a tab along the
 // page's foot, then a theme of the member's own, pasted as its
-// code, then the system's again.
-async function bars(h, d) {
+// code, then the system's again. The settings open from the DMs list.
+async function bars(h, d, c) {
     const background = () => h.ev(`(() => { const c = document.createElement('canvas').getContext('2d');
         c.fillStyle = getComputedStyle(document.body).backgroundColor; c.fillRect(0, 0, 1, 1);
         return [...c.getImageData(0, 0, 1, 1).data.slice(0, 3)]; })()`);
@@ -233,9 +246,11 @@ async function bars(h, d) {
         await use();
     };
     await h.go('/');
-    await h.wait(`[...document.querySelectorAll('h2')].find((e) => e.textContent.trim() === 'Your dens')`, 'Home');
+    await h.wait(RAIL, 'the rail');
     await painted("system's");
-    await d.tap(`document.querySelector('a[aria-label="Settings"]')`);
+    await openDMs(h.b, c.den, (x) => d.tap(x));
+    await h.wait(DMS_COG, "the DMs list's cog");
+    await d.tap(DMS_COG);
     await d.tap(`document.querySelector('[role=dialog] [data-section=appearance]')`);
     for (const theme of ['dark', 'light']) {
         await pick(theme);
@@ -278,8 +293,9 @@ async function styledName(h, c) {
 // callWalk walks a call with desk, the den's owner,
 // whose desk.mjs answers at c.desk with what its page shows of the call,
 // and c.name the member's name there: the member joins Lounge from the
-// list, as desk shares, which opens the call's pane, and Back returns to
-// the list; taps desk's LIVE there and goes to general, and
+// den's list, opened by its tile on the rail, as desk shares, which opens
+// the call's pane, and Back returns to the list; taps desk's LIVE there
+// and goes to general, and
 // from there on, never back to the list, finds the call's bar under its
 // header, desk's share docked under the bar and the call's button above
 // the composer; plays the share full screen with a tap, which the shell
@@ -313,9 +329,9 @@ async function callWalk(h, d, c) {
     await step('call-join', async () => {
         report((await desk('/share', 'POST')).share === 'clicked', 'desk shares its screen in Lounge');
         await h.go('/');
-        await h.wait(`[...document.querySelectorAll('h2')].find((e) => e.textContent.trim() === 'Your dens')`, 'Home');
-        await d.tap(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Open')`);
-        if (!(await h.has(inList('Lounge')))) await d.tap(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.trim() === 'Den')`);
+        await h.wait(RAIL, 'the rail');
+        await openDen(h.b, c.den, (x) => d.tap(x));
+        await h.wait(inList('Lounge'), "the den's list");
         await d.tap(inList('Lounge'));
         await h.wait(`[...document.querySelectorAll('[role=status]')].some((e) => e.textContent.includes('Connected'))`, 'the call', 30000);
         await waitFor(onDesk, 'desk to see the member in the call', 15000);
@@ -567,7 +583,8 @@ async function pollsWalk(h, d, c) {
     }
 }
 
-// relayWalk is Relay on the phone, from Home by Android's own taps.
+// relayWalk is Relay on the phone, from the DMs list by Android's own
+// taps, and the call it joins from the den's list.
 async function relayWalk(h, d, c) {
     const SECTION = `[...document.querySelectorAll('[role=dialog][aria-label="Settings"] [data-section]')].find((b) => b.textContent.trim() === 'Relay')`;
     const KEYS = `document.getElementById('relay-keys')`;
@@ -588,8 +605,10 @@ async function relayWalk(h, d, c) {
         return from >= 0 && dump.slice(from).split(/\r?\n\s*\r?\n/)[0].includes('dens:relay');
     };
     await h.go('/');
-    await h.wait(`[...document.querySelectorAll('h2')].find((e) => e.textContent.trim() === 'Your dens')`, 'Home');
-    await d.tap(`document.querySelector('a[aria-label="Settings"]')`);
+    await h.wait(RAIL, 'the rail');
+    await openDMs(h.b, c.den, (x) => d.tap(x));
+    await h.wait(DMS_COG, "the DMs list's cog");
+    await d.tap(DMS_COG);
     await h.wait(SECTION, "the settings' Relay");
     await d.tap(SECTION);
     await h.wait(KEYS, 'Keybind relay');
@@ -664,9 +683,9 @@ async function relayWalk(h, d, c) {
     const started = (use) => players().includes(`${use} started`);
     await d.back();
     await d.back();
-    await h.wait(`[...document.querySelectorAll('h2')].find((e) => e.textContent.trim() === 'Your dens')`, 'Home');
-    await d.tap(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Open')`);
-    if (!(await h.has(inList('Lounge')))) await d.tap(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.trim() === 'Den')`);
+    await h.wait(`!document.querySelector('[role=dialog][aria-label="Settings"]') && ${DMS_COG}`, 'the DMs list again');
+    await openDen(h.b, c.den, (x) => d.tap(x));
+    await h.wait(inList('Lounge'), "the den's list");
     await d.tap(inList('Lounge'));
     await h.wait(`[...document.querySelectorAll('[role=status]')].some((e) => e.textContent.includes('Connected'))`, 'the call', 30000);
     const moved = (x) => x.join() === 'playback closed,none running';
@@ -728,11 +747,11 @@ try {
             adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
             await sleep(900);
         },
-        // Back at Home, the history's root, leaves the app.
+        // Back at the DMs list, the history's root, leaves the app.
         async out() {
             adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
             const gone = await waitFor(() => !front(), 'the app to leave', 5000).catch(() => false);
-            report(gone, 'the WebView, by Android\'s input: Back at Home leaves the app');
+            report(gone, 'the WebView, by Android\'s input: Back at the DMs list leaves the app');
         },
         touch: true,
         // A long press is a swipe that stays where it starts.
@@ -829,11 +848,11 @@ try {
     };
     const tall = await b.eval('innerHeight');
     if (want('around')) {
-        await h.wait(`[...document.querySelectorAll('h2')].find((e) => e.textContent.trim() === 'Your dens')`, 'Home');
+        await h.wait(RAIL, 'the rail');
         await gettingAround(h, ctx, d, report).catch((e) => report(false, e.message));
     }
     if (want('touch')) {
-        await h.wait(`[...document.querySelectorAll('h2')].find((e) => e.textContent.trim() === 'Your dens')`, 'Home');
+        await h.wait(RAIL, 'the rail');
         await touching(h, ctx, d, report).catch((e) => report(false, e.message));
     }
     if (want('first')) {
@@ -841,7 +860,7 @@ try {
     }
     if (want('pages')) {
         await pages(h, ctx, d, report).catch((e) => report(false, e.message));
-        await bars(h, d).catch((e) => report(false, e.message));
+        await bars(h, d, ctx).catch((e) => report(false, e.message));
         await styledName(h, ctx).catch((e) => report(false, e.message));
     }
     if (want('reactions')) {

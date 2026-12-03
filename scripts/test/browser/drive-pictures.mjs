@@ -223,7 +223,7 @@ async function center(s, row) {
     })()`));
 }
 
-// back leaves the DMs' tab for the den's, which opens #general again.
+// back leaves the DMs place for the den, which opens #general again.
 async function back(s) {
     await openDen(s.b, den);
     await waitFor(() => s.b.eval(`!!document.querySelector('[data-id="${bobMsg}"]')`), `${s.name}'s #general again`);

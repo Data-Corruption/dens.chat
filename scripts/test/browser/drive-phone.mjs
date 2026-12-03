@@ -9,10 +9,11 @@
 // a hover shows. Then, as a member would, getting around:
 // swipes between the panes, by touch drags or a touchpad's sideways
 // scroll, taps, and the browser's Back, through the settings, the
-// members, the channel, the list and Home, the switcher from the
-// magnifier atop the list, a member's long press on a channel's row for
-// its menu, its levels set from it, and Do not disturb from the moon in
-// the member's panel, and off from Home's; and touch: a message's
+// members, the channel, the den's list and the DMs list, the switcher
+// from the magnifier atop the list, a member's long press on a channel's
+// row for its menu, its levels set from it, and Do not disturb from the
+// moon in the member's panel, and off from the one under the DMs list;
+// and touch: a message's
 // actions by a long press, or the ⋯ with a mouse, in a sheet closed by a
 // swipe down and by Back, its Forward a sheet of its own that sends to a
 // tap, three lines written and sent, by the send button
@@ -40,9 +41,9 @@
 // and Compact: picked in Appearance by a tap, a channel's messages
 // a line each, a long press opening a message's sheet, and a photo sent as
 // a spoiler, covered until a tap shows it; and notes: their row at
-// the top of the Direct messages list opening them by a tap, a note sent
+// the top of the DMs list opening them by a tap, a note sent
 // with nothing marked unread, and the member's own profile card's Notes;
-// and events: the Events row atop the Den tab opening them by a
+// and events: the Events row atop the den's list opening them by a
 // tap, Interested marked and taken back by taps, the header's way back to
 // the list, and the owner's pane, its form as a sheet and Cancel's dialog;
 // and the call timer: Appearance's Call timer, and a call's length
@@ -386,7 +387,7 @@ for (const mode of modes.length ? modes : ['chromium', 'firefox', 'firefox-mouse
                     for (const i of document.querySelectorAll('input[type=password]')) { s.call(i, 'local password'); i.dispatchEvent(new Event('input', { bubbles: true })); }
                     return true; })()`);
                 await h.click(h.byText('button', 'Set password'));
-                await h.wait(h.byText('button', 'Add a den'), 'home', 15000);
+                await h.wait(h.byText('[data-no-dens] button', 'Add a den'), 'the screen with no den', 15000);
             });
             await h.step('join', async () => {
                 await addDen(h.b, h.click);
@@ -421,8 +422,9 @@ for (const mode of modes.length ? modes : ['chromium', 'firefox', 'firefox-mouse
                 const freed = await waitFor(() => h.ev(`${done}?.disabled === false`), 'Done let through', 5000).then(() => true, () => false);
                 report(waited && file === 'Voice Den recovery codes.txt' && codes.length === 10 && codes.join() === shown && key && /Username: dave_/.test(text) && freed,
                     `${mode}: Done waited (${waited}), Save as a file saved ${JSON.stringify(file)} holding the ${codes.length} codes shown and the key (${key}), and let Done through (${freed})`);
+                // Done opens the den joined, its list beside its tile.
                 await h.click(done);
-                await h.wait(h.byText('button', 'Open'), "the den on Home", 15000);
+                await h.wait(`document.querySelector('[data-rail-den="${den}"][aria-current=page]') && document.querySelector('[data-den-menu]')`, "the den's list", 15000);
                 await h.snap('after-codes');
             });
             await h.step('steam-card', async () => {

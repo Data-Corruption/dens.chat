@@ -1,9 +1,11 @@
 // The fixes check, of the small fixes, as alice in the browser named: a
 // dialog that stays open when a selection ends outside it; a key's capture
-// that a click elsewhere cancels; the Den tab leaving a DM for the den's
-// last text channel, and the Direct messages tab opening the DM last open,
-// with its member's profile beside it, or none; the New divider only for
-// what was unread when a channel opened; the message box's focus; Enter in
+// that a click elsewhere cancels; the den's tile leaving a DM for the den's
+// last text channel, the rail's DMs slot opening the DMs place with no DM
+// open, a row there opening its DM with its member's profile beside it, a
+// right click on the row its menu, the ✕ on the DM open leaving none, and
+// /den/<den>/dms going to the DMs place; the New divider only for what
+// was unread when a channel opened; the message box's focus; Enter in
 // a code block; the composer's + bordered as its box is; folding a channel
 // group; a video whose sound starts late playing it in time; a thin video
 // keeping its full screen button as the rest give way; an unread
@@ -12,18 +14,23 @@
 // height beside their names in the member list, a card and a message, the
 // last with Staff marks on, a
 // long name scrolling to its end under the pointer and back, and a right
-// click opening a message's menu and a member's at the pointer, and a
-// link's the browser's own; the den's name with no arrow
+// click opening a message's menu, a member's and a den's tile's at the
+// pointer, and a link's the browser's own; in Chromium the keyboard's menu
+// key opening the tile's menu; the tile's tip beside the rail, drawn
+// whole; the den's name with no arrow
 // beside it, under a pointing hand; the composer's + inside
 // its box, and a profile card opening beside the name clicked, with
 // nothing dimmed; and the message box as an island, its edge
 // taking the focus, the box growing with wrapped lines to half its pane,
 // a reaction's chip in the theme's corners, square on a square theme, and
-// a photo's and a video's name on hover, on and off.
+// a photo's and a video's name on hover, on and off; and the rail and its
+// list at 360 and 320 pixels, nothing past the list pane's edges.
 //
 //   run.sh fixes chromium|firefox
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ALICE, CLOSE_CARD, DEN_NAME, HOME, SETTINGS, checks, closeSettings, fromMenu, launch, lib, openAppearance, openSettings, pair, rowMenu, waitFor } from './browsers.mjs';
+import {
+    ALICE, CLOSE_CARD, DEN_NAME, HOME, SETTINGS, TILE, checks, closeSettings, fromMenu, launch, lib, openAppearance, openSettings, pair, picture, rowMenu, waitFor,
+} from './browsers.mjs';
 
 const [, , which] = process.argv;
 const { DEN: den, GENERAL: general, CLIPS: clips, DM: dm } = process.env;
@@ -95,34 +102,59 @@ try {
     await b.key('Escape');
     await waitFor(async () => !(await b.eval(`!!${SETTINGS}`)), 'the settings closing');
 
-    step('the Den tab leaves a DM for the den');
+    step("the den's tile leaves a DM for the den");
+    const SLOT = `document.querySelector('[data-rail-dms]')`;
+    const DM_ROW = `document.querySelector('[data-dms-row="${den}:${dm}"]')`;
+    const here = (x) => `(${x}?.getAttribute('aria-current') === 'page')`;
     await open(dm);
-    await waitFor(() => b.eval(`document.querySelector('[role=tab][aria-selected=true]')?.textContent.trim().startsWith('Direct messages')`), 'the DM open');
-    await clickOn(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.trim().startsWith('Den'))`, 'the Den tab');
-    const back = await may(waitFor(() => b.eval(`location.pathname === '/den/${den}/${general}'`), 'general open again', 5000));
-    c.report(back, "the Den tab opened general, the den's last text channel, from the DM");
+    await waitFor(() => b.eval(`${here(SLOT)} && !${here(TILE(den))} && !!${DM_ROW} && !!document.querySelector('textarea')`), 'the DM open, in the DMs place');
+    // The tile goes to the den's own address, which shows its last text
+    // channel.
+    const IN_GENERAL = `location.pathname === '/den/${den}' && !!${BOX} && ${here(TILE(den))} && !${here(SLOT)}`;
+    await clickOn(TILE(den), "the den's tile");
+    const back = await may(waitFor(() => b.eval(IN_GENERAL), 'general open again', 5000));
+    c.report(back, `the den's tile opened general, the den's last text channel, from the DM, at the den's own address, and the rail marks the den (${await b.eval('location.pathname')})`);
 
-    step('the Direct messages tab opens the DM last open, or none');
-    const TAB = (name) => `[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.trim().startsWith(${JSON.stringify(name)}))`;
+    step("the rail's DMs slot opens the DMs place with no DM open, and a row opens its DM");
     const SIDE = `[...document.querySelectorAll('aside')].find((a) => ['Profile', 'Members'].includes(a.querySelector('span.font-semibold')?.textContent))`;
-    await clickOn(TAB('Direct messages'), 'the Direct messages tab');
-    const last = await may(waitFor(() => b.eval(`location.pathname === '/den/${den}/${dm}'`), 'the DM last open', 5000));
+    const NONE = `location.pathname === '/' && !!document.querySelector('[data-no-dm]') && !document.querySelector('textarea') && !${SIDE}`;
+    await clickOn(SLOT, "the rail's DMs slot");
+    const noneOpen = await may(waitFor(() => b.eval(`${NONE} && ${here(SLOT)}`), 'the DMs place, none open', 5000));
+    // A right click on the row opens its menu at the pointer's height,
+    // held within the list, which is narrower than the two side by side.
+    const rowAt = await at(DM_ROW);
+    await b.click(rowAt[0], rowAt[1], 'right');
+    const ROW_MENU = `document.querySelector('ul[role=menu][aria-label="Options for Bartholomew Fitzwilliam-Jones"]')`;
+    const rowMenuAt = await may(waitFor(() => b.eval(`(() => { const m = ${ROW_MENU}; if (!m || !m.contains(document.activeElement)) return false; const r = m.getBoundingClientRect();
+        const l = document.querySelector('[data-pane=list] [data-list-scroll]').getBoundingClientRect();
+        return JSON.stringify({ x: Math.round(r.left), right: Math.round(r.right), y: Math.round(r.top), list: [Math.round(l.left), Math.round(l.right)],
+            items: [...m.querySelectorAll('[role=menuitem]')].map((i) => i.textContent.trim()) }); })()`), "the row's menu", 3000));
+    const onRow = rowMenuAt && JSON.parse(rowMenuAt);
+    await b.key('Escape');
+    await waitFor(async () => !(await b.eval(`!!${ROW_MENU}`)), "the row's menu closing");
+    const stayedNone = await b.eval(NONE);
+    await clickOn(DM_ROW, "the DM's row");
+    const last = await may(waitFor(() => b.eval(`location.pathname === '/den/${den}/${dm}' && ${here(SLOT)}`), 'the DM', 5000));
     const profile = await may(waitFor(() => b.eval(`(() => { const s = ${SIDE}; return !!s && s.querySelector('span.font-semibold').textContent === 'Profile' && s.innerText.includes('@bob'); })()`), "bob's profile beside the DM", 5000));
     const toggle = await b.eval(`!!document.querySelector('header button[aria-label="Profile"]')`);
     await shot('dm');
     await b.eval(`document.querySelector('button[aria-label^="Close the DM with"]').click(), true`);
-    const noDM = await may(waitFor(() => b.eval(`location.pathname === '/den/${den}/dms'`), 'no DM open', 5000));
-    const blank = noDM && !(await b.eval(`!!document.querySelector('textarea') || !!${SIDE}`));
+    const noDM = await may(waitFor(() => b.eval(NONE), 'no DM open', 5000));
+    const gone = noDM && await b.eval(`!${DM_ROW} && !!document.querySelector('[data-dms-none]')`);
+    // /den/<den>/dms, which links kept from before may hold, goes to the
+    // DMs place.
     await open('dms');
-    const stays = await may(waitFor(() => b.eval(`${TAB('Direct messages')}?.getAttribute('aria-selected') === 'true' && !document.querySelector('textarea')`), 'the tab, blank, after a reload', 5000));
-    await clickOn(TAB('Den'), 'the Den tab');
-    const den2 = await may(waitFor(() => b.eval(`location.pathname === '/den/${den}/${general}'`), 'general from no DM', 5000));
-    await clickOn(TAB('Direct messages'), 'the Direct messages tab again');
-    const closed2 = await may(waitFor(() => b.eval(`location.pathname === '/den/${den}/dms' && !document.querySelector('textarea')`), 'none, with the DM closed', 5000));
-    await clickOn(TAB('Den'), 'the Den tab again');
-    await waitFor(() => b.eval(`location.pathname === '/den/${den}/${general}'`), 'general again');
-    c.report(last && profile && toggle && noDM && blank && stays && den2 && closed2,
-        `the tab opened the DM last open (${last}) with bob's profile in the members' place (${profile}, toggled as Profile: ${toggle}); closing it left none open (${noDM}), a blank panel (${blank}), still after a reload (${stays}); Den opened general again (${den2}), and the tab then opened none, the DM closed (${closed2})`);
+    const stays = await may(waitFor(() => b.eval(`${NONE} && ${here(SLOT)}`), 'the DMs place, from /den/<den>/dms', 5000));
+    await clickOn(TILE(den), "the den's tile");
+    const den2 = await may(waitFor(() => b.eval(IN_GENERAL), 'general from no DM', 5000));
+    await clickOn(SLOT, "the rail's DMs slot again");
+    const closed2 = await may(waitFor(() => b.eval(`${NONE} && !${DM_ROW}`), 'none, with the DM closed', 5000));
+    await clickOn(TILE(den), "the den's tile again");
+    await waitFor(() => b.eval(IN_GENERAL), 'general again');
+    c.report(noneOpen && onRow && onRow.x >= onRow.list[0] && onRow.right <= onRow.list[1] && Math.abs(onRow.y - rowAt[1]) <= 2 && onRow.items.join('|') === 'Mark as read|Copy link' && stayedNone,
+        `the DMs slot opened the DMs place at / with no DM open (${noneOpen}), and a right click on bob's row at ${rowAt.map(Math.round)} opened its menu at the pointer's height, within the list, opening nothing (${stayedNone}): ${JSON.stringify(onRow)}`);
+    c.report(last && profile && toggle && noDM && gone && stays && den2 && closed2,
+        `the row opened its DM (${last}) with bob's profile in the members' place (${profile}, toggled as Profile: ${toggle}); its ✕ left none open, at / (${noDM}), its row off the list (${gone}); /den/<den>/dms went there too (${stays}); the den's tile opened general again (${den2}), and the slot then opened none (${closed2})`);
 
     step('the New divider marks only what was unread when a channel opened');
     await waitFor(async () => (await rows()) >= 3, "general's messages");
@@ -453,13 +485,72 @@ try {
     await clickOn(`[...${MENU('Options for Bartholomew')}.querySelectorAll('[role=menuitem]')].find((i) => i.textContent.trim() === 'Profile')`, 'Profile');
     const card = await may(waitFor(() => b.eval(`${CARD}?.innerText.includes('@bob') || false`), "bob's card", 3000));
     await b.eval(CLOSE_CARD);
+    // A den's tile's menu holds what its name's does, under the same words,
+    // and the click switches nowhere.
+    const tileAt = await at(TILE(den));
+    const pathBefore = await b.eval('location.pathname');
+    await b.click(tileAt[0], tileAt[1], 'right');
+    const onTile = await where(MENU('Options for Voice Den'), "the tile's menu");
+    const pathAfter = await b.eval('location.pathname');
+    await b.key('Escape');
+    await waitFor(async () => !(await b.eval(`!!${MENU('Options for Voice Den')}`)), "the tile's menu closing");
     const took = await b.eval(`JSON.stringify(window.__took)`);
     const near = (m, q) => m && Math.abs(m.x - q[0]) <= 2 && Math.abs(m.y - q[1]) <= 2;
     // The member list is at the window's edge, so their menu opens left of
     // the pointer, held within the list.
     c.report(near(onMessage, text) && onMessage.focused && onMessage.items.includes('Copy text') && !onLink && onMember && Math.abs(onMember.y - memberAt[1]) <= 2 &&
-        onMember.focused && onMember.items[0] === 'Profile' && onMember.items.includes('Demote to member') && card && took === '[true,false,true]',
+        onMember.focused && onMember.items[0] === 'Profile' && onMember.items.includes('Demote to member') && card && took === '[true,false,true,true]',
     `a right click at ${text.map(Math.round)} opened a message's menu there (${JSON.stringify(onMessage)}), left a link's to the browser (page's menu ${onLink}), and one at ${memberAt.map(Math.round)} opened a member's (${JSON.stringify(onMember)}), whose Profile opened their card (${card}); the page took them as ${took}`);
+    c.report(near(onTile, tileAt) && onTile.focused && onTile.items.join('|') === 'Mark all as read|Manage|Add device' && pathAfter === pathBefore,
+        `a right click on the den's tile at ${tileAt.map(Math.round)} opened its menu there, the page staying at ${pathAfter}: ${JSON.stringify(onTile)}`);
+
+    const box = (sel) => b.eval(`JSON.stringify((() => { const r = ${sel}.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); })())`).then(JSON.parse);
+    // Firefox's driver has no menu key, and its Shift+F10 reaches the page
+    // as keys alone, with no menu's event after them.
+    if (which === 'chromium') {
+        step("the keyboard's menu key on a den's tile opens its menu, its only way there by keyboard");
+        await b.eval(`(window.__keyed = [], document.addEventListener('contextmenu', (e) => window.__keyed.push(e.defaultPrevented)), ${TILE(den)}.focus(), true)`);
+        await b.key('ContextMenu');
+        const onKey = await where(MENU('Options for Voice Den'), "the tile's menu, by the keyboard");
+        const keyed = await b.eval(`JSON.stringify(window.__keyed)`);
+        const tileBox = await box(TILE(den));
+        await b.key('Escape');
+        const keyClosed = await may(waitFor(async () => !(await b.eval(`!!${MENU('Options for Voice Den')}`)), "the tile's menu closing", 3000));
+        const focusBack = await b.eval(`document.activeElement === ${TILE(den)}`);
+        // The menu opens at the tile: at its middle, or under it.
+        const atTile = !!onKey && onKey.x >= tileBox[0] - 2 && onKey.x <= tileBox[2] + 12 && onKey.y >= tileBox[1] - 2 && onKey.y <= tileBox[3] + 6;
+        c.report(keyed === '[true]' && atTile && onKey.focused && onKey.items.join('|') === 'Mark all as read|Manage|Add device' && keyClosed && focusBack,
+            `the menu key on the den's tile, focused, reached the page as a menu's event it took (${keyed}), which opened its menu at the tile (${JSON.stringify(tileBox)}): ${
+                JSON.stringify(onKey)}; Escape closed it (${keyClosed}) and gave the tile the focus back (${focusBack})`);
+    }
+
+    step("a den's tile's tip stands beside the rail, whole, over the list");
+    const TIP = `document.querySelector('[data-rail-tip="${den}"]')`;
+    const tipShots = [`${HOME}/shot-fixes-${which}-tip-before.png`, `${HOME}/shot-fixes-${which}-tip.png`];
+    // The tile kept the focus the menu gave back, which shows its tip too.
+    await b.eval(`document.activeElement?.blur(), true`);
+    await b.move(900, 500);
+    await waitFor(async () => !(await b.eval(`!!${TIP}`)), 'no tip');
+    await b.shot(tipShots[0]);
+    const tipTile = await at(TILE(den));
+    await b.move(tipTile[0], tipTile[1]);
+    const tip = await may(waitFor(() => b.eval(`(() => { const t = ${TIP}; if (!t) return false; const r = t.getBoundingClientRect();
+        return JSON.stringify({ box: [r.left, r.top, r.right, r.bottom].map(Math.round), rail: Math.round(document.querySelector('[data-rail]').getBoundingClientRect().right),
+            win: [innerWidth, innerHeight], described: ${TILE(den)}.getAttribute('aria-describedby') === t.id, said: t.innerText.replace(/\\s+/g, ' ').trim() }); })()`), "the tile's tip", 5000)
+        .then(JSON.parse));
+    await sleep(300);
+    await b.shot(tipShots[1]);
+    await b.move(900, 500);
+    const tipBox = tip ? tip.box : [0, 0, 0, 0];
+    const tileNow = await box(TILE(den));
+    // Its padding, at its left and right ends, is one color the list
+    // under it didn't have: drawn whole, with nothing clipping it.
+    const [was, is] = tipShots.map(picture);
+    const ends = [[tipBox[0] + 4, Math.round((tipBox[1] + tipBox[3]) / 2)], [tipBox[2] - 4, Math.round((tipBox[1] + tipBox[3]) / 2)]];
+    const drawn = !!tip && ends.every(([x, y]) => JSON.stringify(is.at(x, y)) !== JSON.stringify(was.at(x, y))) && JSON.stringify(is.at(...ends[0])) === JSON.stringify(is.at(...ends[1]));
+    c.report(!!tip && tip.described && tip.said.startsWith('Voice Den ') && tipBox[0] >= tip.rail && tipBox[0] >= tileNow[2] && Math.abs(tipBox[1] - tileNow[1]) <= 1 &&
+        tipBox[2] <= tip.win[0] && tipBox[3] <= tip.win[1] && drawn,
+    `the pointer over the den's tile (${JSON.stringify(tileNow)}) shows its tip, which the tile is described by, right of the rail (${tip?.rail}), level with the tile, inside the window, drawn whole (${drawn}): ${JSON.stringify(tip)}`);
 
     step("a reaction's chip takes the theme's corners for selectors, square on a square theme");
     await open(general);
@@ -499,6 +590,60 @@ try {
     c.report(JSON.stringify(named) === '["photo.jpg","clip.mp4"]' && JSON.stringify(unnamed) === '[null,null]' && keptOff === 'off' && JSON.stringify(renamed) === JSON.stringify(named),
         `the names showed on hover (${JSON.stringify(named)}), none once turned off (${JSON.stringify(unnamed)}, kept as ${keptOff}), and again once on (${JSON.stringify(renamed)})`);
     await shot('done');
+
+    step('the rail and its list at 360 and 320 pixels, in the list pane of the phone layout');
+    const windowAt = async (size) => {
+        if (which === 'chromium') await b.cdp(size ? 'Emulation.setDeviceMetricsOverride' : 'Emulation.clearDeviceMetricsOverride', size ? { width: size[0], height: size[1], deviceScaleFactor: 1, mobile: false } : {});
+        else await b.bidi('browsingContext.setViewport', { context: b.context, viewport: size ? { width: size[0], height: size[1] } : null });
+        await sleep(600);
+    };
+    // What the list pane shows: the rail and the list side by side, each
+    // control's and title's box against the pane's, and the pointer's tip.
+    const FITS = `JSON.stringify((() => {
+        const pane = document.querySelector('[data-pane=list]'), p = pane.getBoundingClientRect();
+        const rail = pane.querySelector('[data-rail]').getBoundingClientRect(), body = pane.querySelector('[data-pane-body]').getBoundingClientRect();
+        const row = pane.parentElement, round = (r) => [r.left, r.right].map(Math.round);
+        const out = [], small = [];
+        for (const e of pane.querySelectorAll('button, a[href], h2')) {
+            const s = getComputedStyle(e), r = e.getBoundingClientRect();
+            if (!e.getClientRects().length || s.visibility === 'hidden') continue;
+            const name = e.localName + ' ' + JSON.stringify((e.getAttribute('aria-label') || e.textContent).trim().slice(0, 30));
+            if (r.left < p.left - 1 || r.right > p.right + 1) out.push(name + ' ' + round(r).join('..'));
+            if (e.localName !== 'h2' && (r.width < 24 || r.height < 24)) small.push(name + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
+        }
+        const title = pane.querySelector('[data-pane-body] h2, [data-den-menu]');
+        const tip = document.querySelector('[data-rail-tip]')?.getBoundingClientRect();
+        return { vw: document.documentElement.clientWidth, narrow: !pane.inert && document.querySelector('[data-pane=chan]').inert, pane: round(p), rail: round(rail), body: round(body), out, small,
+            stops: [...pane.querySelectorAll('[data-rail] button')].map((x) => Math.round(x.getBoundingClientRect().width)).join(),
+            sideways: pane.scrollWidth > pane.clientWidth + 1 || row.scrollLeft !== 0, title: title && [title.textContent.trim().slice(0, 20), title.clientWidth, title.scrollWidth],
+            tip: tip ? round(tip) : null };
+    })())`;
+    try {
+        for (const width of [360, 320]) {
+            await windowAt([width, 700]);
+            for (const place of ['den', 'dms']) {
+                await open('');
+                await waitFor(() => b.eval(`!!${TILE(den)} && !!document.querySelector('nav[aria-label=Channels]') && !document.querySelector('[data-pane=list]').inert`), "the den's list");
+                if (place === 'dms') {
+                    await clickOn(SLOT, "the rail's DMs slot");
+                    await waitFor(() => b.eval(`location.pathname === '/' && !!document.querySelector('[data-dms-list]')`), 'the DMs list');
+                }
+                const over = await at(TILE(den));
+                await b.move(over[0], over[1]);
+                await may(waitFor(() => b.eval(`!!document.querySelector('[data-rail-tip]')`), "the tile's tip", 3000));
+                const f = JSON.parse(await b.eval(FITS));
+                await shot(`rail-${width}-${place}`);
+                await b.move(over[0] + 200, over[1] + 300);
+                const paneWidth = Math.round(width * 0.85);
+                c.report(f.vw === width && f.narrow && f.pane[0] === 0 && Math.abs(f.pane[1] - paneWidth) <= 1 && f.rail.join() === '0,56' && f.body[0] === 56 && f.body[1] === f.pane[1] &&
+                    f.out.length === 0 && f.small.length === 0 && /^(40,)+40$/.test(f.stops) && !f.sideways && !!f.tip && f.tip[0] >= 56 && f.tip[1] <= width,
+                `at ${width} pixels, ${place === 'den' ? "a den's list" : 'the DMs list'}: the rail takes 56 pixels of the list pane's ${paneWidth}, the list the rest, every stop 40 wide, nothing past the pane's edges or under 24 pixels, nothing scrolling sideways, and a tile's tip inside the window; its title has ${f.title?.[1]} pixels for its ${f.title?.[2]}: ${
+                    JSON.stringify(f)}`);
+            }
+        }
+    } finally {
+        await windowAt(null);
+    }
 } catch (e) {
     c.fail(e);
     await shot('failed').catch(() => {});

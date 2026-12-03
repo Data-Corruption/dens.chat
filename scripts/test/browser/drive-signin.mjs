@@ -169,8 +169,9 @@ try {
     await B.b.shot(`${HOME}/shot-signin-devices-${which}.png`);
 
     await L.b.eval(`${button(DIALOG, 'OK')}.click(), true`);
-    const listed = await waitFor(() => L.b.eval(`document.body.innerText.includes('Voice Den') && !${DIALOG}`), "the den on the laptop's list").catch(() => false);
-    report(listed, "the den is on the laptop's list");
+    const LAPTOP_TILE = `document.querySelector('[data-rail-den="${den}"]')`;
+    const listed = await waitFor(() => L.b.eval(`!${DIALOG} && ${LAPTOP_TILE}?.dataset.state === 'connected' && ${LAPTOP_TILE}.getAttribute('aria-label')`), "the den on the laptop's rail").catch(() => false);
+    report(listed && listed.startsWith('Voice Den, '), `the den's tile is on the laptop's rail, connected: ${listed}`);
 } catch (e) {
     c.fail(e);
 } finally {

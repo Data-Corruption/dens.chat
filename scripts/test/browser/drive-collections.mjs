@@ -7,15 +7,17 @@
 //   (everyone) appears, adds his message to Tips, and checks ← #general back;
 // - bob uses lazy "Saved" one-click bookmarking + filter/create ("Recipes"),
 //   saves channel, role-gated #raids, DM-with-photo, and Notes messages into
-//   Saved, and opens them (including decoded DM photo) in personal Collections;
+//   Saved, and opens them (including decoded DM photo) in personal Collections,
+//   from the DMs list's row, in the DMs place under the den's name, the den's
+//   own list holding no row of them;
 // - alice revokes Raiders from bob: bob's Saved count drops and the #raids
 //   message disappears; alice re-grants Raiders and both return;
 // - bob opens personal ("Recipes") and shared ("Tips") collections from Ctrl+K;
-// - bob checks 390×844 phone layout: bottom-sheet Save picker, sidebar
-//   Collections row, channel collections Back trail, and zero horizontal overflow.
+// - bob checks 390×844 phone layout: bottom-sheet Save picker, channel
+//   collections Back trail, and zero horizontal overflow.
 //
 //   run.sh collections chromium|firefox
-import { ALICE, BOB, HOME, MANAGE, checks, launch, manageFromName, openDen, openManage, pair, waitFor } from './browsers.mjs';
+import { ALICE, BOB, HOME, MANAGE, checks, launch, manageFromName, openDMs, openDen, openManage, pair, waitFor } from './browsers.mjs';
 
 const [, , which = 'chromium'] = process.argv;
 const {
@@ -130,11 +132,29 @@ try {
         await waitFor(() => bob.eval(`!document.querySelector('[data-save-picker]')`), 'picker closed');
     }
 
-    // Bob switches back to the Den tab, opens personal Collections via the sidebar row, and checks all 4 items + decoded DM photo.
+    // His collections' row is the DMs list's alone. Bob has collections by
+    // here, so a den's list that drew the row would show it: the one
+    // question is put to the den's list, with its channels in it, and then
+    // to the DMs list, where the row is.
+    const ROW = `!!document.querySelector('[data-pane=list] [data-collections-row]')`;
+    const CHANNELS = `[...document.querySelectorAll('[data-pane=list] nav[aria-label=Channels] button')].map((x) => x.textContent.trim()).filter((name) => name && name !== '⋯')`;
     await openDen(bob, den);
-    await waitFor(() => bob.eval(`!!document.querySelector('[data-collections-row] button')`), 'Collections row in Den tab');
-    await bob.eval(`document.querySelector('[data-collections-row] button').click(), true`);
-    await waitFor(() => bob.eval(`location.pathname.endsWith('/collections') && document.querySelectorAll('[data-collection-item]').length === 4`), '4 items in Saved');
+    await waitFor(() => bob.eval(`document.querySelector('[data-rail-den="${den}"]')?.getAttribute('aria-current') === 'page' && ${CHANNELS}.some((name) => name.startsWith('general'))`), "the den's list, with general in it");
+    const inDen = JSON.parse(await bob.eval(`JSON.stringify({ channels: ${CHANNELS}, row: ${ROW} })`));
+
+    // Bob opens personal Collections via the DMs list's row, and checks all 4 items + decoded DM photo.
+    await openDMs(bob, den);
+    await waitFor(() => bob.eval(`!!document.querySelector('[data-dms-list] [data-collections-row] button')`), 'Collections row in the DMs list');
+    const inDMs = await bob.eval(ROW);
+    await bob.eval(`document.querySelector('[data-dms-list] [data-collections-row] button').click(), true`);
+    await waitFor(() => bob.eval(`location.pathname === '/den/${den}/collections' && document.querySelectorAll('[data-collection-item]').length === 4`), '4 items in Saved');
+    // The pane is the DMs place's, its tabs grouped under the den's name.
+    const placed = JSON.parse(await bob.eval(`JSON.stringify({
+        slot: document.querySelector('[data-rail-dms]')?.getAttribute('aria-current'), tile: document.querySelector('[data-rail-den="${den}"]')?.getAttribute('aria-current'),
+        group: document.querySelector('[data-collections-den="${den}"] [data-collections-den-name]')?.textContent.trim(),
+        saved: !!document.querySelector('[data-collections-den="${den}"] [data-collection-tab=${JSON.stringify(savedID)}]') })`));
+    c.report(placed.slot === 'page' && !placed.tile && !!placed.group && placed.saved && inDMs && inDen.channels.length > 0 && !inDen.row,
+        `personal Collections show in the DMs place, Saved under its den's name, their row in the DMs list (${inDMs}) and none in the den's list, which holds ${inDen.channels.join(', ')} (${inDen.row}): ${JSON.stringify(placed)}`);
     const dmPhotoLoaded = await waitFor(() => bob.eval(`(() => {
         const item = document.querySelector('[data-collection-item=${JSON.stringify(dmMsg)}]');
         const img = item?.querySelector('img');

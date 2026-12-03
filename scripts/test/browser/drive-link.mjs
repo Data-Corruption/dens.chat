@@ -1,7 +1,8 @@
 // The link check: two people who share two dens. Alice and bob are each in
 // alice's den and in Second Den, which carol's install hosts, their
 // installs connected to both; and bob, in a browser, writes to alice in
-// their DM at each, which her install reads, and reads her answer there.
+// their DM at each, which her install reads, and reads her answer there,
+// his DMs list holding both DMs, each under its den's name.
 //
 //   run.sh link chromium|firefox
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -46,6 +47,14 @@ try {
         const shown = await waitFor(() => b.eval(`document.body.innerText.includes(${q(answer)})`), "alice's answer on bob's page", 15000).then(() => true, () => false);
         c.report(read && shown, `in ${d.name}, alice's install reads what bob wrote in their DM (${read}), and his page shows her answer (${shown})`);
     }
+    // A DM shows in the DMs place, whose list holds every den's: each of
+    // the two rows names its den, beside a tile for each on the rail.
+    const place = JSON.parse(await b.eval(`JSON.stringify({
+        rows: ${q(DENS)}.map((d) => document.querySelector('[data-dms-list] [data-dms-row="' + d.id + ':' + d.dm + '"] [data-dms-den]')?.textContent || ''),
+        tiles: ${q(DENS)}.map((d) => { const t = document.querySelector('[data-rail-den="' + d.id + '"]'); return t ? t.getAttribute('aria-current') || 'there' : 'missing'; }),
+        slot: document.querySelector('[data-rail-dms]')?.getAttribute('aria-current') || '' })`));
+    c.report(place.rows.join('|') === DENS.map((d) => d.name).join('|') && place.tiles.join('|') === 'there|there' && place.slot === 'page',
+        `bob's DMs list holds the DM of each den under its den's name, the DMs slot ringed on the rail and a tile for each den beside it: ${q(place)}`);
     await b.shot(`${HOME}/shot-link-${which}.png`);
 } catch (e) {
     c.fail(e);
