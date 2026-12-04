@@ -37,7 +37,7 @@ Clients take metadata out of images before uploading, so a den never receives it
 | Kind | Kept | Everything else goes, including |
 | --- | --- | --- |
 | JPEG | Frame headers, tables, scans, the JFIF header with no thumbnail, the ICC profile, Adobe's color transform (12 bytes), and the orientation | EXIF and its GPS, XMP, IPTC, comments, other application segments, and everything after the image's end, where the Multi-Picture Format stores extra images such as gain maps |
-| PNG | `IHDR`, `PLTE`, `IDAT`, `IEND`, `tRNS`, `cHRM`, `gAMA`, `iCCP`, `sBIT`, `sRGB`, `cICP`, `mDCV`, `cLLI`, `bKGD`, `hIST`, `pHYs`, and the animation chunks `acTL`, `fcTL` and `fdAT` | `eXIf` (with its orientation, which browsers don't agree on), text chunks, time stamps, private chunks, anything after `IEND`. An unknown critical chunk refuses the file. |
+| PNG | `IHDR`, `PLTE`, `IDAT`, `IEND`, `tRNS`, `cHRM`, `gAMA`, `iCCP`, `sBIT`, `sRGB`, `cICP`, `mDCV`, `cLLI`, `bKGD`, `hIST`, `pHYs`, and the animation chunks `acTL`, `fcTL` and `fdAT` | `eXIf` (with its orientation, which browsers don't agree on), text chunks, time stamps, private chunks, anything after `IEND`. An unknown critical chunk refuses the file, as does a second `IHDR`. |
 | GIF | Images, their graphic control extensions, and the `NETSCAPE2.0` or `ANIMEXTS1.0` loop extension | Comments, plain text blocks, other application extensions (XMP among them), anything after the trailer |
 | WebP | `VP8X` with its EXIF and XMP flags cleared, `VP8 `, `VP8L`, `ALPH`, `ANIM`, `ANMF` (keeping only `ALPH`, `VP8 ` and `VP8L` inside) and `ICCP` | `EXIF`, `XMP `, unknown chunks, anything past the RIFF size |
 
