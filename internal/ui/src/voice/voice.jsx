@@ -16,8 +16,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../core/api.js';
 import { HoverRow } from '../appearance/animations.js';
 import { Avatar } from '../ui/avatar.jsx';
-import { CallLock, KeysChangedMark, keysChanged } from './calllock.jsx';
-import { CallMore } from './callmore.jsx';
+import { CallLock, CallLockDialog, KeysChangedMark, LockKey, keysChanged } from './calllock.jsx';
 import { Button, LongName, Slider, StatusText, Tip } from '../ui/components.jsx';
 import { sendRelayKey } from '../core/events.js';
 import { AwayIcon, CogIcon, ICON, SpeakerIcon, StatusIcon } from '../ui/icons.jsx';
@@ -35,7 +34,7 @@ import { useStaffMarks } from '../ui/staffmarks.js';
 import { createHold, useCoarse, useHoldsButton } from '../core/touch.js';
 import {
     LOUDEST, byName, clearNotice, clearShareNotice, keysElsewhere, leaveCall, onCall, openCall, pressButton, releaseButton,
-    rings, setDeafened, setMemberMuted, setMuted, setPreview, setVolume, startShare, stopShare, unwatchShare, voiceSettings, volumeIn, watchShare,
+    rings, setAway, setDeafened, setMemberMuted, setMuted, setPreview, setVolume, startShare, stopShare, unwatchShare, voiceSettings, volumeIn, watchShare,
 } from './voice.js';
 
 // useCall is the page's call, why the last one ended, who is speaking in
@@ -122,11 +121,13 @@ export function notices(call, notice, denID, staffMuted, shareNotice, holds) {
     const ptt = voiceSettings();
     const lines = [];
     // The block's lines are small, so each draws its state's icon itself,
-    // as StatusText does, its words in the text's color.
-    const warn = () => <span class="mt-px shrink-0 text-warning"><StatusIcon kind="warning" size="h-3.5 w-3.5" /></span>;
+    // as StatusText does, its words in the text's color, in a box as wide
+    // as the speaker of the call's line under them, so every line's words
+    // start at one indent.
+    const warn = () => <span class="mt-px flex w-4 shrink-0 justify-center text-warning"><StatusIcon kind="warning" size="h-3.5 w-3.5" /></span>;
     if (!call && notice) {
         lines.push(
-            <div key="notice" role="status" class="flex items-start gap-1.5" data-call-notice>
+            <div key="notice" role="status" class="flex items-start gap-2" data-call-notice>
                 {warn()}
                 <span class="min-w-0 flex-1">
                     {notice.text}
@@ -149,7 +150,7 @@ export function notices(call, notice, denID, staffMuted, shareNotice, holds) {
     }
     if (call && shareNotice) {
         lines.push(
-            <div key="share" role="status" class="flex items-start gap-1.5">
+            <div key="share" role="status" class="flex items-start gap-2">
                 {warn()}
                 <span class="min-w-0 flex-1">{shareNotice.text}</span>
                 <Button kind="quiet" size="xs" aria-label="Dismiss" onClick={clearShareNotice}>✕</Button>
@@ -157,11 +158,11 @@ export function notices(call, notice, denID, staffMuted, shareNotice, holds) {
         );
     }
     if (call?.waitingForMic) lines.push(<p key="mic">Waiting for the microphone. If your browser asks for it, allow it.</p>);
-    if (call && staffMuted && call.den === denID) lines.push(<p key="staff" class="flex items-start gap-1.5">{warn()}Muted by staff: nobody hears you</p>);
+    if (call && staffMuted && call.den === denID) lines.push(<p key="staff" class="flex items-start gap-2">{warn()}Muted by staff: nobody hears you</p>);
     // A key the desktop runs counts as much as one the page knows.
     if (call && ptt.mode === 'ptt' && !holds && !ptt.keys.ptt && !keysElsewhere().covers.includes('ptt')) {
         lines.push(
-            <p key="ptt" class="flex items-start gap-1.5">
+            <p key="ptt" class="flex items-start gap-2">
                 {warn()}
                 <button type="button" class="link link-primary text-left" onClick={() => openSettings('voice')}>Push to talk has no key: set one</button>
             </p>,
@@ -170,11 +171,11 @@ export function notices(call, notice, denID, staffMuted, shareNotice, holds) {
     return lines;
 }
 
-// CallBlock holds the page's call at the foot of a den's channel list,
-// or of the DMs list, above the member's panel and in the message box's shade: its notices,
-// then, while the member shares their screen, the share's row, then
-// its controls in a row. On the phone layout it keeps clear of the call's
-// button in the screen's corner, as roomy says.
+// CallBlock holds the page's call in the list pane's foot, above the
+// member's panel and in the message box's shade: its notices, then, while
+// the member shares their screen, the share's row, then its controls in a
+// row. On the phone layout it keeps clear of the call's button in the
+// screen's corner, as roomy says.
 export function CallBlock({ denID, roomy }) {
     const { call, notice, share, shareNotice, den, sounding, board } = useCall();
     const holds = useHoldsButton();
@@ -186,7 +187,7 @@ export function CallBlock({ denID, roomy }) {
     if (!call && !lines.length) return null;
     return (
         <div class={`flex flex-col gap-1 border-t border-base-300 bg-bar py-1.5 pl-2 ${roomy && call ? 'pr-10' : 'pr-2'}`}>
-            {lines.length > 0 && <div class="flex flex-col gap-1 px-1 py-0.5 text-xs">{lines}</div>}
+            {lines.length > 0 && <div class="flex flex-col gap-1 px-1.5 py-0.5 text-xs">{lines}</div>}
             {call && <StatusLine denID={denID} call={call} />}
             {call && share && <ShareRow call={call} share={share} den={den} />}
             {call && <CallControls denID={denID} call={call} share={share} den={den} sounding={sounding} board={board} />}
@@ -443,15 +444,15 @@ function ShareButton({ call, share, den }) {
     );
 }
 
-// CallControls are the call, in this den or another, in a row: the arrow
-// that opens the rest of them, and the buttons to share, mute,
-// deafen and leave, spread evenly, with how the call stands for a screen
-// reader, which the block's line and the channel's row show; the voice
-// settings open from the call's pane. labeled spells out where and how it
-// stands, before the buttons, for pages with room for it, a screen's box,
-// which holds the lock, the soundboard, where the den has one, and the
-// voice settings in the row. They show only what the browser can do: a
-// share where it can share.
+// CallControls are the call, in this den or another, in a row, spread
+// evenly: the lock, the soundboard, where the den has one, Away, where it
+// keeps it, and the buttons to share, mute, deafen and leave, with how the
+// call stands for a screen reader, which the block's line and the
+// channel's row show; the voice settings open from the call's pane.
+// labeled spells out where and how it stands, before the buttons, for
+// pages with room for it, a screen's box, which holds the voice settings
+// in the row too. They show only what the browser can do: a share where
+// it can share.
 export function CallControls({ denID, call, share, den, sounding, board, labeled }) {
     const where = call.den === denID ? call.label.channel : `${call.label.channel} in ${call.label.den}`;
     const said = STATUS[call.status](where);
@@ -493,10 +494,35 @@ export function CallControls({ denID, call, share, den, sounding, board, labeled
     return (
         <div class="flex items-center justify-between">
             <span role="status" class="sr-only">{said}</span>
-            <CallMore call={call} den={den} board={board} sounding={sounding} />
+            <RowLock call={call} den={den} />
+            <SoundboardButton call={call} den={den} board={board} sounding={sounding} where="block" />
+            {den?.away && <AwayKey call={call} />}
             {sharing}
             {buttons}
         </div>
+    );
+}
+
+// RowLock is the call's lock as one of the row's buttons.
+function RowLock({ call, den }) {
+    const [open, setOpen] = useState(false);
+    return (
+        <>
+            <LockKey call={call} many onClick={() => setOpen(true)} />
+            {open && <CallLockDialog call={call} den={den} onClose={() => setOpen(false)} />}
+        </>
+    );
+}
+
+// AwayKey marks the member away in their call, which mutes them, or back,
+// lit while they're away.
+function AwayKey({ call }) {
+    return (
+        <button type="button" class={`btn btn-ghost btn-sm btn-square ${call.away ? 'text-success' : ''}`} aria-label="Away"
+            title={call.away ? "You're away. Click when you're back." : 'Away: mutes you, and shows you away to the call'} aria-pressed={!!call.away}
+            data-away-button="block" onClick={() => setAway(!call.away)}>
+            <AwayIcon />
+        </button>
     );
 }
 

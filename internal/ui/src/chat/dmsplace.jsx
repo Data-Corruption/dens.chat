@@ -5,8 +5,8 @@
 // the row's label, on the name and heading its menu, since a den's name is
 // its own choosing and can be another's; then a line for each den
 // whose DMs the list may lack, and one for each den whose DM recovery key
-// this device lacks. Its foot holds Do not disturb and the settings' cog,
-// under the page's call where the frame gives one.
+// this device lacks. DMsFoot is its row of the pane's foot: Do not disturb
+// and the settings' cog.
 
 import { useEffect, useState } from 'preact/hooks';
 import { HoverRow } from '../appearance/animations.js';
@@ -64,12 +64,11 @@ function DenLine({ line }) {
     );
 }
 
-// DMsList takes the dens list's dens, open, { den, id } for what the
-// channel pane shows of a den, or null, and call, the page's call as the
-// frame draws it for a list's foot. A closed DM stays out until it has a
+// DMsList takes the dens list's dens, and open, { den, id } for what the
+// channel pane shows of a den, or null. A closed DM stays out until it has a
 // new message, unless it's open. A DM's row has a menu, as a text
 // channel's does, and a ✕ that closes it.
-export function DMsList({ dens, open, call }) {
+export function DMsList({ dens, open }) {
     const states = useDenStates();
     const { rows, notes, collections, keys, lines } = dmRows(dens, states, open);
     const { menu, setMenu, presses, dots } = useRowMenu();
@@ -223,21 +222,23 @@ export function DMsList({ dens, open, call }) {
                     last row clears it. */}
                 {button && <div class="h-11 shrink-0" aria-hidden="true"></div>}
             </div>
-            <div class="shrink-0">
-                {call}
-                {/* As tall as a den's list's foot, so the message box beside
-                    either sits at one height. */}
-                <div class="flex h-[73px] items-center justify-end gap-1 border-t border-base-300 px-2">
-                    <QuietButton />
-                    <a href="/settings" class="btn btn-ghost btn-sm btn-square" aria-label="Settings" title="Settings"
-                        onClick={(e) => {
-                            e.preventDefault();
-                            openSettings();
-                        }}>
-                        <CogIcon />
-                    </a>
-                </div>
-            </div>
+        </div>
+    );
+}
+
+// DMsFoot is as tall as a den's panel, so the message box beside either
+// sits at one height.
+export function DMsFoot() {
+    return (
+        <div class="flex h-[73px] items-center justify-end gap-1 border-t border-base-300 px-2">
+            <QuietButton />
+            <a href="/settings" class="btn btn-ghost btn-sm btn-square" aria-label="Settings" title="Settings"
+                onClick={(e) => {
+                    e.preventDefault();
+                    openSettings();
+                }}>
+                <CogIcon />
+            </a>
         </div>
     );
 }

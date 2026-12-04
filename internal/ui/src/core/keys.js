@@ -54,9 +54,9 @@ export function onPageKey(name, fn) {
 }
 
 // LAYERS are what shows over the page that Esc closes: dialogs, a
-// profile card and the emoji picker among them, menus, a sheet, a
-// completion's list, and the call's more controls.
-const LAYERS = '[role="dialog"], [role="menu"], [role="listbox"], [data-sheet], [data-call-more]';
+// profile card and the emoji picker among them, menus, a sheet and a
+// completion's list.
+const LAYERS = '[role="dialog"], [role="menu"], [role="listbox"], [data-sheet]';
 
 // layerOpen says whether a layer shows, of those the page keeps: one
 // hidden has no box.

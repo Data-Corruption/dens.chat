@@ -9,7 +9,7 @@ import { after, test } from 'node:test';
 import { h, render as mount } from 'preact';
 
 browser.open('/');
-const { DMsList } = await import('../src/chat/dmsplace.jsx');
+const { DMsFoot, DMsList } = await import('../src/chat/dmsplace.jsx');
 const { dens, useDensList } = await import('../src/chat/denstore.js');
 const { LONG_PRESS } = await import('../src/core/touch.js');
 const { onOpenSettings } = await import('../src/ui/dialogs.js');
@@ -89,7 +89,6 @@ test("the list is up from the dens list alone, with a line for each den whose DM
     assert.ok(root.find(has('data-key-needed', 'b')), "the key's line needs no state");
     assert.equal(findAll(root, has('data-key-needed')).length, 1);
     assert.ok(root.find(has('data-switcher-button')), 'the way to the switcher');
-    assert.ok(root.find((n) => n.localName === 'a' && n.attributes.href === '/settings' && n.attributes['aria-label'] === 'Settings'), "the settings' cog");
 });
 
 test("every den's DMs sort into one list by their newest message, under the notes and the Collections row", async () => {
@@ -236,16 +235,20 @@ test("a DM's row has the menu a text channel's has", { timeout: LONG_PRESS + 400
     await until(() => requests('PUT /api/dens/a/channels/40/read') === 1, 'the DM marked read');
 });
 
-test("the frame's call shows in the foot, over the row that holds the cog", () => {
-    const cog = () => root.find((n) => n.localName === 'a' && n.attributes.href === '/settings');
-    assert.ok(!root.find(has('data-test-call')));
-    assert.equal(cog().parentNode.parentNode.childNodes.filter((n) => n.nodeType === 1).length, 1, 'with no call, the row alone');
-    draw({ call: h('div', { 'data-test-call': '' }, 'the call') });
-    const foot = cog().parentNode.parentNode;
-    const held = foot.childNodes.filter((n) => n.nodeType === 1);
-    assert.ok(held.length === 2 && held[0] === root.find(has('data-test-call')) && held[1] === cog().parentNode, 'the call, then the row');
-    assert.ok(!root.find(has('data-dms-list')).find(has('data-test-call')), 'outside what scrolls');
-    draw();
+test("the DMs place's row of the pane's foot holds the settings' cog, and the list none", () => {
+    const cog = (n) => n.localName === 'a' && n.attributes.href === '/settings' && n.attributes['aria-label'] === 'Settings';
+    assert.ok(!root.find(cog), 'the list holds no foot of its own');
+    const foot = document.createElement('div');
+    mount(h(DMsFoot), foot);
+    try {
+        assert.ok(foot.find(cog), "the settings' cog");
+        const was = opened.length;
+        click(foot.find(cog));
+        assert.equal(opened.length, was + 1, 'the cog opens the settings');
+        opened.pop();
+    } finally {
+        mount(null, foot);
+    }
 });
 
 test('with one den joined no row names it, and with no DM the list says so', async () => {

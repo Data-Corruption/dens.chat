@@ -41,7 +41,7 @@ import { createPress, useCoarse } from '../core/touch.js';
 import { DockedPlayer } from '../voice/player.jsx';
 import { openCall } from '../voice/voice.js';
 import { DRAG_CHANNEL, DRAG_GROUP, DRAG_MEMBER, channelDrop, channelMoves, groupDrop, groupMoves, moveTargets } from '../core/drag.js';
-import { CallBar, CallBlock, CallMembers, CallNotice, callState, useCall, useCallButton } from '../voice/voice.jsx';
+import { CallBar, CallMembers, CallNotice, callState, useCall, useCallButton } from '../voice/voice.jsx';
 import { CallPane } from '../voice/callpane.jsx';
 import { setPaneShown } from '../voice/pane.js';
 import { CallLength } from '../voice/calltimer.jsx';
@@ -161,7 +161,8 @@ function useKeyed(key, init) {
 // It keeps no den's state itself, so the frame calls it for whichever den
 // shows, and what it does keep starts again with the den. pane is the pane
 // the page's history shows on the phone layout: list, chan or side. list
-// is the den's own list; chan and side are what the address names, which
+// is the den's own list, and foot its row of the pane's foot, the member's
+// panel; chan and side are what the address names, which
 // for a DM, the notes and the member's collections the frame shows beside
 // the DMs list.
 export function useDenPanes({ denID, channelID, pane, navigate }) {
@@ -505,13 +506,9 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
                                 the last row clears it. */}
                             {button && <div class="h-11 shrink-0" aria-hidden="true"></div>}
                         </div>
-                        <div class="shrink-0">
-                            <RelayBar />
-                            <CallBlock denID={denID} roomy={button} />
-                            <UserPanel me={view.me} online={live && view.state === 'connected'} onEdit={() => setDialog({ kind: 'edit' })} />
-                        </div>
         </>
     );
+    const foot = <UserPanel me={view.me} online={live && view.state === 'connected'} onEdit={() => setDialog({ kind: 'edit' })} />;
     const chan = (
         <>
                         {gone && (
@@ -682,7 +679,7 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
                 {dialog?.kind === 'remove' && <RemoveMember denID={denID} member={dialog.member} onClose={() => setDialog(null)} />}
         </>
     );
-    return { ready: true, error: '', at, toPane, wrap, list, chan, side: side || false, over };
+    return { ready: true, error: '', at, toPane, wrap, list, foot, chan, side: side || false, over };
 }
 
 /** denMenu lists what the den's name opens: Mark all as read, where the
@@ -820,8 +817,8 @@ export function groupMenu(view, group) {
     ];
 }
 
-// UserPanel is the member's own corner at the foot of the channel list,
-// its middle level with the message box's beside it: their picture and
+// UserPanel is the member's own corner, the den's row of the list pane's
+// foot, its middle level with the message box's beside it: their picture and
 // name, which open their profile to edit, Do not disturb's moon and the
 // cog for the settings. It keeps the list's color, so the call's lighter
 // block above it shows at a glance.
