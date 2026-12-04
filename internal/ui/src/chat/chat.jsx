@@ -451,7 +451,7 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
 
     const list = (
         <>
-                        <div class="shrink-0 border-b border-base-300 p-3">
+                        <div class="shrink-0 border-b border-base-300 p-3" data-list-head>
                             <div class="flex items-center gap-2">
                                 {/* The den's name opens its menu, as a server's name
                                     does elsewhere: Mark all as read, Manage, Add

@@ -357,3 +357,52 @@ test("a den's name of marks stays in its own line of the tip, whose lines still 
     tile('a').dispatch('pointerleave');
     await until(() => !tip(), 'no tip');
 });
+
+// The slot's mark is the D the shell carries, alone and in the text's
+// colour: a picture would be the mark's own colours, louder than a tile.
+// Nothing else is drawn over the slot's face, where its rings are, and no
+// style attribute, which the page's policy would refuse.
+test("the DMs slot draws the mark's D alone, in the rail's head, its rings inside its face, and a message's icon where the shell carries no D", async () => {
+    const drawn = () => {
+        const mark = slot().find(has('data-mark'));
+        return {
+            mark: mark?.attributes['data-mark'],
+            inked: mark?.attributes.class.split(' ').includes('fill-current'),
+            drawn: mark ? findAll(mark, (n) => n !== mark).map((n) => `${n.localName} ${n.attributes.d || ''}`.trim()) : [],
+            styled: findAll(slot(), has('style')).length,
+            img: findAll(slot(), (n) => n.localName === 'img').length,
+        };
+    };
+    draw({ dms: true });
+    await settle();
+    assert.deepEqual(drawn(), { mark: undefined, inked: undefined, drawn: [], styled: 0, img: 0 }, 'no D in the shell');
+
+    const was = document.getElementById;
+    document.getElementById = (id) => (id === 'app' ? { dataset: { mark: 'data:image/svg+xml,<svg/>', markD: 'M1 2h3z' } } : null);
+    try {
+        draw({ dms: false });
+        await settle();
+        assert.deepEqual(drawn(), { mark: 'glyph', inked: true, drawn: ['path M1 2h3z'], styled: 0, img: 0 });
+        // The ring of the place shown is inside the face: the head leaves
+        // 4 pixels over the slot, and the keyboard's outline needs them.
+        const face = () => slot().find(has('data-mark')).parentNode.attributes.class.split(' ');
+        assert.ok(!face().includes('ring-primary'), 'another place');
+        draw({ dms: true });
+        await settle();
+        assert.deepEqual(['ring-2', 'ring-inset', 'ring-primary'].filter((c) => !face().includes(c)), [], 'the DMs place');
+    } finally {
+        document.getElementById = was;
+        draw({ dms: false });
+        await settle();
+    }
+
+    // The slot stands in the rail's head, the first thing in the rail,
+    // and each stop's outline stands off it by one measure, never two.
+    const rail = root.find(has('data-rail'));
+    const first = rail.childNodes.find((n) => n.nodeType === 1);
+    assert.equal('data-rail-head' in first.attributes && !!first.find(has('data-rail-dms')), true);
+    assert.equal(first.attributes.class.split(' ').includes('rail-head'), true);
+    const off = (n) => n.attributes.class.split(' ').filter((c) => c.startsWith('focus-visible:outline-offset-')).join();
+    assert.equal(off(slot()), 'focus-visible:outline-offset-2');
+    assert.deepEqual([...new Set([...tiles(), add()].map(off))], ['focus-visible:outline-offset-4']);
+});

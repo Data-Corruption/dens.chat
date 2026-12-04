@@ -13,11 +13,23 @@ import { markURL } from '../core/platform.js';
 import { hexColor } from '../appearance/themes.js';
 import { tipShift } from '../core/touch.js';
 
-// Mark is Dens's mark, where a screen says it's Dens: the first run's,
-// Dens with no den, and the rail's DMs slot.
+// Mark is Dens's mark, where a screen says it's Dens: the first run's and
+// Dens with no den. Its corners are its own.
 export function Mark({ size = 'h-14 w-14' }) {
     const src = markURL();
-    return src ? <img src={src} alt="Dens" class={`${size} shrink-0 rounded-box`} draggable={false} data-mark /> : null;
+    return src ? <img src={src} alt="Dens" class={`${size} shrink-0`} draggable={false} data-mark /> : null;
+}
+
+// MarkGlyph is the mark's D alone, in the text's colour, on the ground of
+// whatever holds it: the rail's DMs slot, a round of a tile's own ground,
+// so the slot is no louder than a tile in any theme. It draws nothing
+// else, which leaves the slot's face free for the rings drawn inside it.
+export function MarkGlyph({ d }) {
+    return (
+        <svg viewBox="0 0 48 48" class="h-full w-full fill-current" aria-hidden="true" data-mark="glyph">
+            <path d={d} />
+        </svg>
+    );
 }
 
 // Lead is a screen with one thing to do, as the first run's and Dens with

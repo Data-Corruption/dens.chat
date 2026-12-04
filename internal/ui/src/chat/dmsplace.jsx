@@ -139,7 +139,7 @@ export function DMsList({ dens, open }) {
     const empty = rows.length === 0 && lines.every((l) => l.why === 'gone');
     return (
         <div class="flex min-h-0 flex-1 flex-col">
-            <div class="shrink-0 border-b border-base-300 p-3">
+            <div class="shrink-0 border-b border-base-300 p-3" data-list-head>
                 <div class="flex items-center gap-2">
                     <h2 class="min-w-0 flex-1 truncate px-1 font-semibold leading-6">Direct messages</h2>
                     <SwitcherButton class="-my-1" />
