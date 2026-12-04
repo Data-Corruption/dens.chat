@@ -3,7 +3,9 @@
 // in Firefox, moves through a message's images in the viewer. Then
 // spoilers: bob sends a photo as one in #general, which alice's page shows
 // covered until she clicks it, and alice one in their DM, which bob's does,
-// each page clicking the other's. And a message's GIF, far up
+// each page clicking the other's. Then bob's photo in the DM, swapped and
+// deleted from Your files as alice's page shows, each with its message's
+// token, which a channel's file goes without. And a message's GIF, far up
 // #gifs: neither page fetches its file until it nears the screen, where
 // under Always it plays, and under Hover it plays while the pointer is
 // over its message.
@@ -22,6 +24,46 @@ const files = (who, message) => {
     return m ? (m.attachments || []).map((f) => f.name) : null;
 };
 const used = () => api('bob', `/api/dens/${den}/storage`).used;
+
+// WATCH keeps, of each write a page asks of its service as JSON, the
+// method, the path, the answer's status, the service's words where it
+// refused, and how long the token its body carried is once decoded: never
+// the token, nor an answer's body, which carries one. read is set a task
+// after the page took the answer, by when it has acted on it.
+const WATCH = `(() => {
+    window.__asked = [];
+    const real = window.fetch;
+    window.fetch = (...args) => {
+        const init = args[1] || {}, p = real(...args);
+        if (!init.method || init.method === 'GET' || typeof init.body !== 'string') return p;
+        let body = {}, shown = 0;
+        try { body = JSON.parse(init.body); } catch {}
+        try { shown = typeof body.shown === 'string' ? atob(body.shown.replace(/-/g, '+').replace(/_/g, '/')).length : 0; } catch { shown = -1; }
+        const entry = { method: init.method, path: new URL(String(args[0]), location.href).pathname, shown };
+        window.__asked.push(entry);
+        return p.then((r) => {
+            entry.status = r.status;
+            if (!r.ok) r.clone().json().then((d) => { entry.error = typeof d?.error === 'string' ? d.error : ''; }, () => {});
+            const text = r.text.bind(r);
+            r.text = () => text().then((t) => { setTimeout(() => { entry.read = true; }, 0); return t; });
+            return r;
+        });
+    };
+    return true;
+})()`;
+// written lists the swaps and removes a watched page asked for, and brief
+// what a line says of each.
+const written = async (b) => JSON.parse(await b.eval(`JSON.stringify(window.__asked || [])`))
+    .map((a) => ({ what: a.path.endsWith('/swap') ? 'swap' : a.path.endsWith('/remove') ? 'remove' : '', ...a })).filter((a) => a.what);
+const brief = (list) => list.map((a) => ({ what: a.what, status: a.status, shown: a.shown, ...(a.error === undefined ? {} : { error: a.error }) }));
+// took waits for the page to have an answer, which for a swap follows its upload.
+const took = (b, what) => waitFor(async () => (await written(b)).some((a) => a.what === what && a.read), `the ${what}'s answer`, 60000);
+// went says whether a page asked for one of these once, with a token of
+// so many bytes, and the service took it.
+const went = (list, what, bytes) => {
+    const of = list.filter((a) => a.what === what);
+    return of.length === 1 && of[0].status >= 200 && of[0].status < 300 && of[0].shown === bytes;
+};
 
 // Bob's Chromium hands this driver its file choosers, and takes each step
 // as from a click, which a file chooser needs.
@@ -55,6 +97,7 @@ try {
     ok(`bob's list starts with: ${listed[0]}`);
     await bob.eval(`${section}.scrollIntoView(), true`);
     await bob.shot(`${HOME}/shot-files-files-list.png`);
+    await bob.eval(WATCH);
 
     // A swap puts the new file in the old one's place, for everyone.
     const button = (row, label) => `[...${section}.querySelectorAll('li')].find((li) => li.innerText.includes(${JSON.stringify(row)}))`
@@ -74,6 +117,10 @@ try {
     await waitFor(async () => !(await bob.eval(rows)).some((r) => r.startsWith('two.jpg')), 'two.jpg leaving the list');
     await waitFor(() => JSON.stringify(files('alice', three)) === JSON.stringify(['one.jpg', 'three.jpg']), "alice's copy of the three photos");
     ok('the delete took two.jpg off its message for alice');
+    // A channel's file is held to no message shown: its swap and its
+    // delete go with no token.
+    const plain = await written(bob);
+    c.report(went(plain, 'swap', 0) && went(plain, 'remove', 0), `in #general, the swap and the delete each went with no token, and the service took each: ${JSON.stringify(brief(plain))}`);
 
     // Open shows a file's message in its channel.
     await bob.eval(`${button('one.jpg', 'Open')}.click(), true`);
@@ -142,6 +189,83 @@ try {
     }
     await spoil(alice, bob, dm, 'bob');
     ok("alice's photo, sent as a spoiler in their DM, showed covered on bob's page until he clicked it");
+
+    // A DM's file is swapped and deleted from Your files with its
+    // message's token, which the service wants with each: bob's photo, as
+    // alice's page shows it.
+    {
+        const WORDS = 'The boat at the pier';
+        const COMPOSER = `document.querySelector('textarea[placeholder^="Message "]')`;
+        // The one file of bob's in a DM: the names of his others repeat.
+        const MINE = `[...(${SETTINGS}?.querySelectorAll('[data-panel] li') || [])].find((li) => li.innerText.includes('In your DM with '))`;
+        const act = (label) => `[...${MINE}.querySelectorAll('button')].find((x) => x.textContent.trim() === ${JSON.stringify(label)})`;
+        let doing = 'the photo sent in the DM', broke = '', row = '';
+        // hers says what alice's page shows of the message: whether its
+        // words, and each file's tile, once its picture is drawn.
+        const hers = () => alice.eval(`(() => { const r = ${row}; if (!r) return 'null';
+            return JSON.stringify({ words: r.innerText.includes(${JSON.stringify(WORDS)}), files: [...r.querySelectorAll('button[aria-label^="Open "]')].map((t) => { const i = t.querySelector('img');
+                return t.getAttribute('aria-label').slice(5) + (i && i.complete && i.naturalWidth > 0 ? '' : ', not drawn'); }) }); })()`).then(JSON.parse);
+        const seen = [];
+        const shows = async (names, what) => {
+            await waitFor(async () => {
+                const h = await hers();
+                return !!h && h.words && JSON.stringify(h.files) === JSON.stringify(names);
+            }, `${what} on alice's page`, 30000);
+            seen.push(await hers());
+        };
+        try {
+            await bob.eval(WATCH);
+            await bob.attach('input[type=file][multiple]', [`${HOME}/photo.jpg`]);
+            await waitFor(() => bob.eval(`!!document.querySelector('button[aria-label="Remove photo.jpg"]') && !document.querySelector('form progress, li progress')`), "bob's upload done");
+            await bob.eval(`${COMPOSER}.focus(), true`);
+            await bob.type(WORDS);
+            await waitFor(() => bob.eval(`${COMPOSER}.value === ${JSON.stringify(WORDS)}`), 'the words typed', 5000);
+            await bob.key('Enter');
+            const sent = await waitFor(() => api('alice', `/api/dens/${den}/channels/${dm}/messages?limit=5`).messages.find((x) => x.text === WORDS), "alice's copy of bob's photo");
+            row = `document.querySelector('[data-id="${sent.id}"]')`;
+            await shows(['photo.jpg'], 'the photo');
+
+            // The list is read as it opens, so after the message is there.
+            doing = 'Your files listing it';
+            await openYours(bob, BOB.port, den, 'Your files');
+            await waitFor(() => bob.eval(`!!${MINE}?.innerText.includes('photo.jpg') && !!${act('Swap')}`), "the DM's photo in bob's list");
+
+            // The row shows the upload's progress in its buttons' place,
+            // and the list is read again after the swap: the buttons are
+            // back once it holds the new file.
+            doing = 'the swap';
+            const choosing = bob.choose(`${HOME}/photos/iphone-5.jpg`);
+            // A click that fails leaves the chooser's wait with nobody to
+            // hear it fail, which would end the driver from in here.
+            choosing.catch(() => {});
+            await bob.eval(`${act('Swap')}.click(), true`);
+            await choosing;
+            await took(bob, 'swap');
+            await waitFor(() => bob.eval(`!!${MINE}?.innerText.includes('iphone-5.jpg') && !!${act('Delete')}`), "the new file in bob's list");
+            await shows(['iphone-5.jpg'], 'the swap');
+
+            doing = 'the delete';
+            await bob.eval(`${act('Delete')}.click(), true`);
+            await waitFor(() => bob.eval(`!!${MINE}?.innerText.includes('Delete it for good?')`), 'the confirmation');
+            await bob.eval(`${act('Delete')}.click(), true`);
+            await took(bob, 'remove');
+            await waitFor(() => bob.eval(`!!${SETTINGS} && !${MINE}`), "the DM's file leaving bob's list");
+            await shows([], 'the message without its file');
+        } catch (e) {
+            broke = `${doing}: ${e.message}`;
+            await bob.shot(`${HOME}/shot-files-dm-failed-bob.png`).catch(() => {});
+            await alice.shot(`${HOME}/shot-files-dm-failed-alice.png`).catch(() => {});
+        }
+        const record = brief(await written(bob).catch(() => []));
+        let said = '';
+        if (broke) {
+            const list = await bob.eval(`JSON.stringify({ alerts: [...(${SETTINGS}?.querySelectorAll('[role=alert]') || [])].map((x) => x.textContent.trim()), row: ${MINE}?.innerText.replace(/\\s+/g, ' ').trim() || '' })`).catch((e) => e.message);
+            const last = row ? await hers().catch((e) => e.message) : null;
+            said = `stopped at ${broke}; bob's Your files shows ${list}, and alice's page ${JSON.stringify(last)}`;
+        }
+        c.report(!broke, `bob's photo in the DM, sent with words, was swapped from Your files for iphone-5.jpg and then deleted there, alice's page showing the message with each file in turn and then with its words alone: ${said || JSON.stringify(seen)}`);
+        c.report(went(record, 'swap', 72) && went(record, 'remove', 72), `the DM's swap and delete each carried the message's token, 72 bytes of it, and the service took each: ${JSON.stringify(record)}`);
+    }
 
     // A message's GIF plays as Animations says.
     const page = api('bob', `/api/dens/${den}/channels/${gifs}/messages?around=${gif}&limit=1`);

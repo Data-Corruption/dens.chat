@@ -182,15 +182,15 @@ function Wait-Out($Browser, [string]$State, [datetime]$Started) {
 }
 
 # Invoke-Refused makes a request that must fail, and returns why.
-function Invoke-Refused($Browser, [string]$Path, $Body) {
+function Invoke-Refused($Browser, [string]$Path, $Body, [string]$Method = "POST") {
     try {
-        Invoke-WebRequest -Uri "$($Browser.Origin)$Path" -Method POST -WebSession $Browser.Session -UseBasicParsing `
+        Invoke-WebRequest -Uri "$($Browser.Origin)$Path" -Method $Method -WebSession $Browser.Session -UseBasicParsing `
             -Headers @{ Origin = $Browser.Origin } -ContentType "application/json" -Body ($Body | ConvertTo-Json -Compress) `
             -TimeoutSec 60 | Out-Null
     } catch {
         return "$($_.ErrorDetails.Message)"
     }
-    Fail "POST $Path was accepted"
+    Fail "$Method $Path was accepted"
 }
 
 # Wait-Connected waits until the instance's only den is connected with a
@@ -458,6 +458,42 @@ function Get-MessageText($Browser, [string]$DenID, [string]$Channel, [string]$ID
     $texts = @(@($page.messages) | Where-Object { $_.id -eq $ID } | ForEach-Object { $_.text })
     if ($texts.Count -eq 0) { Fail "message $ID isn't in channel $Channel" }
     return $texts[0]
+}
+
+# Find-Message returns a message of a page of history, as the page is given
+# it, or $null where the page doesn't hold it.
+function Find-Message($Page, [string]$ID) {
+    $found = @(@(Get-Field $Page "messages") | Where-Object { $null -ne $_ -and $_.id -eq $ID })
+    if ($found.Count -eq 0) { return $null }
+    return $found[0]
+}
+
+# Get-Message returns a message as the instance's page is given it.
+function Get-Message($Browser, [string]$DenID, [string]$Channel, [string]$ID) {
+    $m = Find-Message (Invoke-Api $Browser GET "/api/dens/$DenID/channels/$Channel/messages?limit=100") $ID
+    if ($null -eq $m) { Fail "message $ID isn't in channel $Channel" }
+    return $m
+}
+
+# Get-Shown returns the token of a DM's message as the page was shown it,
+# which an edit, a tick, a forward and a reply give back.
+function Get-Shown($Message) {
+    $shown = Get-Field $Message "shown"
+    if (-not $shown) { Fail "message $($Message.id) came with no token" }
+    return [string]$shown
+}
+
+# Test-Reply says what's wrong with a reply as a reader is given it: it
+# quotes text that starts as $Starts does, and the target its seal names is
+# $Target. It returns "" for a reply that is right.
+function Test-Reply($Reply, $Target, [string]$Starts) {
+    $quote = Get-Field $Reply "reply"
+    if ($null -eq $quote) { return "it quotes nothing" }
+    if (-not ([string](Get-Field $quote "text")).StartsWith($Starts)) { return "it quotes: $(Get-Field $quote 'text')" }
+    $ref = Get-Field $Reply "reply_ref"
+    if (-not $ref) { return "its seal names no target" }
+    if ([string]$ref -cne [string](Get-Field $Target "ref")) { return "its seal names another message" }
+    return ""
 }
 
 function Wait-Channel($Browser, [string]$DenID) {
@@ -1028,6 +1064,38 @@ den.test:$HttpsPort {
     $linked = Invoke-Api $owner POST "/api/dens/$denID/channels/$dm/messages" @{ nonce = New-Nonce; text = "watch https://youtu.be/dQw4w9WgXcQ?si=Xa1B2c3D4e5F6g7H&t=42" }
     $linkedText = Get-MessageText $member $denID $dm $linked.id
     if ($linkedText -cne "watch https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42") { Fail "a YouTube share link reached the DM as: $linkedText" }
+    # The den can't read a DM either to edit it, tick it, forward it or
+    # quote it, so each is the member's own Dens's, and held to the message
+    # its page was shown: it gives the message's token back.
+    $todo = (Invoke-Api $owner POST "/api/dens/$denID/channels/$dm/messages" @{ nonce = New-Nonce; text = "[ ] item 0`n[ ] item 1" }).id
+    $shown = Get-Shown (Get-Message $owner $denID $dm $todo)
+    $left = (Invoke-Api $owner POST "/api/dens/$denID/messages/$todo/tasks/1?channel=$dm" @{ checked = $true; text = "item 1"; shown = $shown }).text
+    if ($left -cne "[ ] item 0`n[x] item 1") { Fail "the owner's tick in the DM left: $left" }
+    $want = "[x] item 0`n[x] item 1`n[ ] item 2"
+    $now = Get-Message $owner $denID $dm $todo
+    $left = (Invoke-Api $owner PATCH "/api/dens/$denID/messages/$($todo)?channel=$dm" @{ revision = $now.revision; text = $want; shown = (Get-Shown $now) }).text
+    if ($left -cne $want) { Fail "the owner's edit in the DM left: $left" }
+    # The member's page reads from its cache, which the den's events fill.
+    $target = $null
+    $deadline = (Get-Date).AddSeconds(10)
+    while ((Get-Date) -lt $deadline) {
+        $target = Find-Message (Invoke-Api $member GET "/api/dens/$denID/channels/$dm/messages?limit=100") $todo
+        if ($null -ne $target -and $target.text -ceq $want) { break }
+        Start-Sleep -Milliseconds 250
+    }
+    if ($null -eq $target -or $target.text -cne $want) { Fail "the owner's list didn't reach the member as edited" }
+    $answer = (Invoke-Api $member POST "/api/dens/$denID/channels/$dm/messages" @{ nonce = New-Nonce; text = "on it"; reply_to = $todo; reply_shown = (Get-Shown $target) }).id
+    $wrong = Test-Reply (Get-Message $owner $denID $dm $answer) (Get-Message $owner $denID $dm $todo) "[x] item 0"
+    if ($wrong) { Fail "the member's reply reached the owner wrong: $wrong" }
+    $carried = (Invoke-Api $member POST "/api/dens/$denID/messages/$todo/forward?channel=$dm" @{ den = $denID; channel = $dm; nonce = New-Nonce; shown = (Get-Shown $target) }).id
+    $copy = Get-Message $member $denID $dm $carried
+    if (-not (Get-Field $copy "forwarded") -or $copy.text -cne $want) { Fail "the member's forward of the list reads: $($copy.text)" }
+    $unheld = Invoke-Refused $owner "/api/dens/$denID/messages/$($todo)?channel=$dm" @{ revision = 3; text = "unheld" } "PATCH"
+    if ($unheld -notlike "*Reload the page, then try that again.*") { Fail "an edit in the DM with no token: $unheld" }
+    $other = Get-Shown (Get-Message $owner $denID $dm $linked.id)
+    $unheld = Invoke-Refused $owner "/api/dens/$denID/messages/$($todo)?channel=$dm" @{ revision = 3; text = "unheld"; shown = $other } "PATCH"
+    if ($unheld -notlike "*That isn't the message shown here anymore.*") { Fail "an edit with another message's token: $unheld" }
+    if ((Get-MessageText $owner $denID $dm $todo) -cne $want) { Fail "a refused edit changed the list" }
     try {
         $upload = Invoke-WebRequest -Uri "$($member.Origin)/api/dens/$denID/uploads?channel=$dm" -Method POST -WebSession $member.Session `
             -UseBasicParsing -Headers @{ Origin = $member.Origin; "Dens-Filename" = "IMG_0002.jpg" } `

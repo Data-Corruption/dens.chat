@@ -2,7 +2,10 @@
 // in the browser named: the ⋯ showing on hover and focus, and its menu by
 // keyboard, Reply, Copy text and Copy message link, Edit, and Delete through its
 // dialog; Forward, a photo to a DM and to another den, where alice and
-// carol open it; the hover bar's Reply and Edit, an edit's one row,
+// carol open it; a DM's list of tasks, on bob's page and alice's beside
+// it, ticked, edited, replied to under its quote and forwarded to a
+// channel, the page naming to its service the message it shows with each;
+// the hover bar's Reply and Edit, an edit's one row,
 // and who else edits from the ⋯; the menu by touch, through a long press, a touch screen having
 // no ⋯; a message's link in its color, underlined only on hover
 // and keyboard focus; the chips of links to messages, opening one
@@ -16,7 +19,7 @@
 //
 //   run.sh messages chromium|firefox
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ALICE, BOB, CAROL, HOME, checks, launch, lib, pair, waitFor } from './browsers.mjs';
+import { ALICE, BOB, CAROL, HOME, checks, launch, lib, openDMs, openDen, pair, waitFor } from './browsers.mjs';
 
 const [, , which] = process.argv;
 const { DEN: den, SECOND_DEN: den2, GENERAL: general, RANDOM_CHANNEL: random, LOBBY: lobby, BOB_FIRST: bob1, BOB_SECOND: bob2, DM: dm } = process.env;
@@ -350,6 +353,184 @@ try {
         && carolHdr.text === 'Forwarded from another den' && carolHdr.chip === ''
         && bobHdr.text === 'Forwarded from Voice Den · #general' && bobHdr.chip === 'Voice Den · #general' && crossJumped,
     `Forward found ${JSON.stringify(toDM.marked)} and sent it (${toDM.went}), and ${JSON.stringify(toLobby.marked)} (${toLobby.went}); alice opens it in the DM (${inDM}, ${JSON.stringify(dmHdr)}, jumped: ${dmJumped}), carol in Second Den (${inLobby}, ${JSON.stringify(carolHdr)}), and bob follows ${JSON.stringify(bobHdr)} (${crossJumped})`);
+
+    step("a DM's list of tasks, ticked, edited, replied to and forwarded, on bob's page and alice's beside it");
+    const o = await launch(which, which === 'chromium' ? 9536 : 9537, { hover: true });
+    try {
+        const FIRST = 'Pack the tent', SECOND = 'Fill the stove', MORE = ' and bring matches', REPLY = 'I have the matches';
+        const COMPOSER = `document.querySelector('textarea[placeholder^="Message "]')`;
+        const DM_ROW = `document.querySelector('[data-dms-list] [data-dms-row="${den}:${dm}"]')`;
+        const RANDOM_ROW = `document.querySelector('[data-channel-row="${random}"] button')`;
+        const NEWEST = `[...document.querySelectorAll('[data-id]')].at(-1)`;
+        const QUOTE = `${ROW(REPLY)}?.querySelector(':scope > button')`;
+        const pages = [[b, 'bob'], [o, 'alice']];
+        // WATCH keeps, of each write a page asks of its service, the method,
+        // the path, the answer's status, the service's words where it
+        // refused, and whether the body carried a token: never the token,
+        // nor an answer's body, which carries one. read is set a task after
+        // the page took the answer, by when it has acted on it.
+        const WATCH = `(() => {
+            window.__asked = [];
+            const real = window.fetch;
+            window.fetch = (...args) => {
+                const init = args[1] || {}, p = real(...args);
+                if (!init.method || init.method === 'GET' || typeof init.body !== 'string') return p;
+                let body = {};
+                try { body = JSON.parse(init.body); } catch {}
+                const held = (v) => typeof v === 'string' && v.length > 0;
+                const entry = { method: init.method, path: new URL(String(args[0]), location.href).pathname, shown: held(body.shown), reply_shown: held(body.reply_shown), reply_to: held(body.reply_to) };
+                window.__asked.push(entry);
+                return p.then((r) => {
+                    entry.status = r.status;
+                    if (!r.ok) r.clone().json().then((d) => { entry.error = typeof d?.error === 'string' ? d.error : ''; }, () => {});
+                    const text = r.text.bind(r);
+                    r.text = () => text().then((t) => { setTimeout(() => { entry.read = true; }, 0); return t; });
+                    return r;
+                });
+            };
+            return true;
+        })()`;
+        const what = (a) => (a.method === 'PATCH' && /\/messages\/[^/]+$/.test(a.path) ? 'edit' : /\/tasks\/[0-9]+$/.test(a.path) ? 'tick' : a.path.endsWith('/forward') ? 'forward'
+            : a.path.endsWith(`/channels/${dm}/messages`) ? (a.reply_to ? 'reply' : 'send') : '');
+        const written = async (on) => JSON.parse(await on.eval(`JSON.stringify(window.__asked || [])`)).map((a) => ({ what: what(a), ...a })).filter((a) => a.what);
+        const took = (on, w) => waitFor(async () => (await written(on)).some((a) => a.what === w && a.read), `the ${w}'s answer`, 15000);
+        // tasks reads a row's boxes: each task's words, and whether it's ticked.
+        const tasks = (on, sel) => on.eval(`JSON.stringify([...(${sel}?.querySelectorAll('input[type=checkbox]') || [])].map((x) => [x.getAttribute('aria-label'), x.checked]))`);
+        const boxes = (ticked, second) => JSON.stringify([[FIRST, ticked], [second, false]]);
+        // What a page shows of an action refused or gone wrong, in the list
+        // or a dialog.
+        const SAID = ["That isn't the message shown here anymore.", 'Reload the page, then try that again.', 'This message changed while you were editing', 'Not sent', 'The original message was deleted.'];
+        const troubles = (on) => on.eval(`JSON.stringify([...document.querySelectorAll('[data-scroller] [role=alert], [role=dialog] [role=alert]')].map((x) => x.textContent.trim())
+            .concat(${JSON.stringify(SAID)}.filter((s) => document.body.innerText.includes(s))))`).then(JSON.parse);
+        const clickOn = async (on, sel, name) => {
+            const p = await waitFor(() => at(on, sel), name, 5000);
+            await on.click(p[0], p[1]);
+        };
+        const hover = async (on, text) => {
+            const p = await waitFor(() => at(on, ROW(text)), `the row of ${JSON.stringify(text)}`, 5000);
+            await on.move(p[0], p[1]);
+            await waitFor(async () => (await shown(on, text)) === '1', `the bar over ${JSON.stringify(text)}`, 5000);
+        };
+        const done = [], errors = [];
+        const quotes = [];
+        let doing = 'the DM opened on both pages', broke = '', mark = '';
+        // after ends a stage: what either page shows gone wrong is kept
+        // with the stage it followed.
+        const after = async (next) => {
+            for (const [on, who] of pages) errors.push(...(await troubles(on)).map((t) => `${who}'s page, after ${doing}: ${t}`));
+            done.push(doing);
+            doing = next;
+        };
+        try {
+            await pair(o, ALICE);
+            for (const [on, who] of pages) {
+                await openDMs(on, den);
+                await waitFor(() => on.eval(`!!${DM_ROW}`), `the DM's row on ${who}'s page`);
+                await on.eval(`${DM_ROW}.click(), true`);
+                await waitFor(() => on.eval(`location.pathname === '/den/${den}/${dm}' && !!${COMPOSER}`), `the DM on ${who}'s page`);
+                await on.eval(WATCH);
+            }
+            await after('the list sent');
+
+            // Chromium's chord types nothing, so its line break is typed.
+            await b.eval(`${COMPOSER}.focus(), true`);
+            await b.type(`[ ] ${FIRST}`);
+            await (which === 'chromium' ? b.type('\n') : b.chord(['Shift'], 'Enter'));
+            await b.type(`[ ] ${SECOND}`);
+            await waitFor(() => b.eval(`${COMPOSER}.value === ${JSON.stringify(`[ ] ${FIRST}\n[ ] ${SECOND}`)}`), 'both lines in the composer', 5000);
+            await b.key('Enter');
+            for (const [on, who] of pages) await waitFor(async () => (await tasks(on, ROW(FIRST))) === boxes(false, SECOND), `the list on ${who}'s page`, 15000);
+            await after('its first task ticked');
+
+            // The box shows a tick before the service takes it: alice's
+            // page shows it once it did.
+            await clickOn(b, `${ROW(FIRST)}?.querySelector('input[type=checkbox]')`, "the first task's box");
+            await took(b, 'tick');
+            for (const [on, who] of pages) await waitFor(async () => (await tasks(on, ROW(FIRST))) === boxes(true, SECOND), `the tick on ${who}'s page`, 15000);
+            await after('the list edited');
+
+            // The edit starts from the message as the page holds it, which
+            // the tick's answer changed: the box opens on its tick.
+            await hover(b, FIRST);
+            const editAt = await spotOf(b, `${BAR(FIRST)}.querySelector('[data-edit-button]')`);
+            await b.click(editAt[0], editAt[1]);
+            const held = `[x] ${FIRST}\n[ ] ${SECOND}`;
+            await waitFor(() => b.eval(`document.activeElement?.tagName === 'TEXTAREA' && document.activeElement.value === ${JSON.stringify(held)}`), 'the edit box, on the list as ticked', 5000);
+            await b.type(MORE);
+            await waitFor(() => b.eval(`document.activeElement.value === ${JSON.stringify(held + MORE)}`), 'the new words in the edit box', 5000);
+            const save = await spotOf(b, `[...document.activeElement.closest('[data-id]').querySelectorAll('button')].find((x) => x.textContent.trim() === 'Save')`);
+            await b.click(save[0], save[1]);
+            await took(b, 'edit');
+            for (const [on, who] of pages) {
+                await waitFor(async () => (await tasks(on, ROW(FIRST))) === boxes(true, SECOND + MORE) && (await on.eval(`${ROW(FIRST)}.textContent.includes('(edited)')`)), `the edit on ${who}'s page`, 15000);
+            }
+            await after("alice's reply under its quote");
+
+            await hover(o, FIRST);
+            const replyAt = await spotOf(o, `${BAR(FIRST)}.querySelector('[data-reply-button]')`);
+            await o.click(replyAt[0], replyAt[1]);
+            await waitFor(async () => (await has('Replying to Bob', o)) && (await o.eval(`document.activeElement === ${COMPOSER}`)), 'the reply in the composer', 5000);
+            await o.type(REPLY);
+            await waitFor(() => o.eval(`${COMPOSER}.value === ${JSON.stringify(REPLY)}`), 'the reply typed', 5000);
+            await o.key('Enter');
+            await took(o, 'reply');
+            for (const [on, who] of pages) {
+                await waitFor(() => on.eval(`!!${QUOTE}?.textContent.includes(${JSON.stringify(FIRST)})`), `the reply under its quote on ${who}'s page`, 15000);
+                quotes.push(await on.eval(`${QUOTE}.textContent.trim()`));
+            }
+            await after('the quote lighting the list');
+
+            for (const [on, who] of pages) {
+                await clickOn(on, QUOTE, `the quote on ${who}'s page`);
+                await waitFor(() => lit(on, FIRST), `the list lit on ${who}'s page`, 5000);
+            }
+            await after('the list forwarded to #random');
+
+            // Forward sends the message as its picker opened on it: bob's
+            // page holds the edit by now, having shown it.
+            await b.eval(`${DOTS(FIRST)}.focus(), true`);
+            await press('Enter');
+            await menuWith('Reply');
+            await b.eval(`[...${MENU}.querySelectorAll('[role=menuitem]')].find((x) => x.textContent.trim() === 'Forward').click(), true`);
+            await waitFor(() => b.eval(`!!${FORWARD} && document.activeElement === ${FORWARD}.querySelector('input')`), 'Forward, typing', 5000);
+            await b.type('random');
+            await waitFor(() => b.eval(`(${FORWARD}.querySelector('[aria-selected="true"]')?.textContent.trim() || '').startsWith('random')`), '#random marked in Forward', 5000);
+            await press('Enter');
+            await took(b, 'forward');
+            await waitFor(() => b.eval(`!${FORWARD}`), 'Forward closed, the list sent on', 30000);
+            await after('the forward in #random');
+
+            for (const [on, who] of pages) {
+                await openDen(on, den);
+                await waitFor(() => on.eval(`!!${RANDOM_ROW}`), `#random's row on ${who}'s page`);
+                await on.eval(`${RANDOM_ROW}.click(), true`);
+                await waitFor(async () => (await on.eval(`location.pathname`)) === `/den/${den}/${random}` && (await on.eval(`!!${NEWEST}?.querySelector('[data-forwarded]')`))
+                    && (await tasks(on, NEWEST)) === boxes(true, SECOND + MORE), `the forward in #random on ${who}'s page`, 15000);
+            }
+            mark = await b.eval(`${NEWEST}.querySelector('[data-forwarded]').textContent.trim()`);
+            await after('');
+        } catch (e) {
+            broke = `${doing}: ${e.message}`;
+            await shot('dm-list-failed').catch(() => {});
+            await shot('dm-list-failed-alice', o).catch(() => {});
+            for (const [on, who] of pages) errors.push(...(await troubles(on).catch(() => [])).map((t) => `${who}'s page, at ${doing}: ${t}`));
+            const dialog = await b.eval(`${FORWARD}?.innerText || ''`).catch(() => '');
+            if (dialog) errors.push(`bob's Forward still open: ${dialog}`);
+        }
+        const writes = [];
+        for (const [on, who] of pages) {
+            writes.push(...(await written(on).catch(() => [])).map((a) => ({ by: who, what: a.what, status: a.status, shown: a.shown, reply_shown: a.reply_shown, ...(a.error === undefined ? {} : { error: a.error }) })));
+        }
+        c.report(!broke && done.length === 8 && errors.length === 0,
+            `in the DM, with bob's page and alice's both open, bob sent a list of two tasks, ticked its first and edited its second from the bar, each showing on both; alice replied under its quote on each (${JSON.stringify(quotes)}), which lit the list there; and bob forwarded it to #random, where both show it marked ${JSON.stringify(mark)} with the same tasks: ${done.length} of 8 stages done${broke ? `, stopped at ${broke}` : ''}, and of anything refused or gone wrong the pages showed ${JSON.stringify(errors)}`);
+        const one = (by, w) => writes.filter((x) => x.by === by && x.what === w);
+        const went = (by, w, field) => one(by, w).length === 1 && one(by, w)[0].status >= 200 && one(by, w)[0].status < 300 && (!field || one(by, w)[0][field]);
+        const bare = one('bob', 'send').every((x) => !x.shown && !x.reply_shown);
+        c.report(went('bob', 'tick', 'shown') && went('bob', 'edit', 'shown') && went('bob', 'forward', 'shown') && went('alice', 'reply', 'reply_shown') && went('bob', 'send') && bare,
+            `the page named the message it showed with each, and the service took each: shown with bob's tick (${went('bob', 'tick', 'shown')}), his edit (${went('bob', 'edit', 'shown')}) and his forward (${went('bob', 'forward', 'shown')}), reply_shown with alice's reply (${went('alice', 'reply', 'reply_shown')}), and neither with the list's own send (${bare}): ${JSON.stringify(writes)}`);
+    } finally {
+        await Promise.race([o.close(), sleep(5000)]);
+    }
 
     step("the owner sees whose message she's deleting");
     await pair(b, ALICE);

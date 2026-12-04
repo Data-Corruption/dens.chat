@@ -35,6 +35,13 @@ json() {
     python3 -c "import json, sys; d = json.load(sys.stdin); print($1)"
 }
 
+# field DEN_ID CHANNEL_ID MESSAGE_ID NAME prints one field of a message as
+# this client's page is given it, or nothing where it has none.
+field() {
+    api GET "/api/dens/$1/channels/$2/messages?limit=100" |
+        json 'next(m for m in d["messages"] if m["id"] == "'"$3"'").get("'"$4"'", "")'
+}
+
 step=$1
 shift
 case $step in
@@ -926,6 +933,56 @@ edit)
     # edit DEN_ID CHANNEL_ID MESSAGE_ID TEXT: edit a message at its first
     # revision, as the page does.
     api PATCH "/api/dens/$1/messages/$3?channel=$2" "{\"revision\":1,\"text\":\"$4\"}" >/dev/null
+    ;;
+dm-edit)
+    # dm-edit DEN_ID CHANNEL_ID MESSAGE_ID TEXT: edit a DM's message as the
+    # page does, giving back the token of the message it was shown; print
+    # the text it leaves, its lines joined with |. TEXT is JSON-escaped.
+    api PATCH "/api/dens/$1/messages/$3?channel=$2" \
+        "{\"revision\":$(field "$1" "$2" "$3" revision),\"text\":\"$4\",\"shown\":\"$(field "$1" "$2" "$3" shown)\"}" |
+        json 'd["text"].replace("\n", "|")'
+    ;;
+dm-tick)
+    # dm-tick DEN_ID CHANNEL_ID MESSAGE_ID N: tick task N of a DM's
+    # message, whose text is "item N", with the token of the message
+    # shown; print the text it leaves, its lines joined with |.
+    api POST "/api/dens/$1/messages/$3/tasks/$4?channel=$2" \
+        "{\"checked\":true,\"text\":\"item $4\",\"shown\":\"$(field "$1" "$2" "$3" shown)\"}" |
+        json 'd["text"].replace("\n", "|")'
+    ;;
+dm-forward)
+    # dm-forward DEN_ID CHANNEL_ID MESSAGE_ID TO_CHANNEL_ID: forward a DM's
+    # message, with the token of the message shown, to a place in the same
+    # den; print the forward's ID.
+    nonce=$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(16)).decode().rstrip("="))')
+    api POST "/api/dens/$1/messages/$3/forward?channel=$2" \
+        "{\"den\":\"$1\",\"channel\":\"$4\",\"nonce\":\"$nonce\",\"shown\":\"$(field "$1" "$2" "$3" shown)\"}" | json 'd["id"]'
+    ;;
+dm-reply)
+    # dm-reply DEN_ID CHANNEL_ID MESSAGE_ID TEXT: reply to a DM's message,
+    # with the token of the message shown; print the reply's ID.
+    nonce=$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(16)).decode().rstrip("="))')
+    api POST "/api/dens/$1/channels/$2/messages" \
+        "{\"nonce\":\"$nonce\",\"text\":\"$4\",\"reply_to\":\"$3\",\"reply_shown\":\"$(field "$1" "$2" "$3" shown)\"}" | json 'd["id"]'
+    ;;
+reply-of)
+    # reply-of DEN_ID CHANNEL_ID MESSAGE_ID: print what a reply quotes, a
+    # space, and whether its target is its seal's ("sealed") or the den's
+    # word ("den").
+    api GET "/api/dens/$1/channels/$2/messages?limit=100" |
+        json '(lambda m: "%s %s" % ((m.get("reply") or {}).get("text", ""), "sealed" if m.get("reply_ref") and m.get("reply_ref") == next(t for t in d["messages"] if t["id"] == m["reply_to"]).get("ref") else "den"))(next(m for m in d["messages"] if m["id"] == "'"$3"'"))'
+    ;;
+shown)
+    # shown DEN_ID CHANNEL_ID MESSAGE_ID: print the token of a DM's message
+    # as this client's page is shown it.
+    field "$1" "$2" "$3" shown
+    ;;
+refused)
+    # refused METHOD PATH JSON: print why a call was refused.
+    status=$(curl -sS -b "$JAR" -c "$JAR" -X "$1" -H "Origin: $BASE" -H "Content-Type: application/json" \
+        -d "$3" -o /root/refused.json -w '%{http_code}' "$BASE$2")
+    [ "$status" -ge 400 ] || fail "$1 $2 was taken"
+    json 'd["error"]' < /root/refused.json
     ;;
 delete)
     # delete DEN_ID MESSAGE_ID: delete a message for good.

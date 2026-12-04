@@ -695,6 +695,36 @@ run() {
   linked_text=$(member text-of "$den_id" "$dm" "$linked")
   [[ "$linked_text" == "watch https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42" ]] ||
     { echo "error: a YouTube share link reached the DM as: $linked_text" >&2; return 1; }
+  # The den can't read a DM either to edit it, tick it, forward it or
+  # quote it, so each is the member's own Dens's, and held to the message
+  # its page was shown: it gives the message's token back.
+  local todo left answer quoted carried unheld
+  todo=$(guest "$DEN" send "$den_id" "$dm" '[ ] item 0\n[ ] item 1')
+  left=$(guest "$DEN" dm-tick "$den_id" "$dm" "$todo" 1)
+  [[ "$left" == "[ ] item 0|[x] item 1" ]] || { echo "error: the owner's tick in the DM left: $left" >&2; return 1; }
+  left=$(guest "$DEN" dm-edit "$den_id" "$dm" "$todo" '[x] item 0\n[x] item 1\n[ ] item 2')
+  [[ "$left" == "[x] item 0|[x] item 1|[ ] item 2" ]] || { echo "error: the owner's edit in the DM left: $left" >&2; return 1; }
+  # The member's page reads from its cache, which the den's events fill.
+  for _ in $(seq 1 40); do
+    left=$(member text-of "$den_id" "$dm" "$todo" 2>/dev/null) || left=""
+    [[ "$left" == "[x] item 0|[x] item 1|[ ] item 2" ]] && break
+    sleep 0.25
+  done
+  [[ "$left" == "[x] item 0|[x] item 1|[ ] item 2" ]] || { echo "error: the member reads the owner's list as: $left" >&2; return 1; }
+  answer=$(member dm-reply "$den_id" "$dm" "$todo" "on it")
+  quoted=$(guest "$DEN" reply-of "$den_id" "$dm" "$answer")
+  [[ "$quoted" == "[x] item 0"*" sealed" ]] || { echo "error: the member's reply reached the owner quoting: $quoted" >&2; return 1; }
+  carried=$(member dm-forward "$den_id" "$dm" "$todo" "$dm")
+  [[ "$(member forwarded "$den_id" "$dm" "$carried")" == true && "$(member text-of "$den_id" "$dm" "$carried")" == "[x] item 0|[x] item 1|[ ] item 2" ]] ||
+    { echo "error: the member's forward of the list reads: $(member text-of "$den_id" "$dm" "$carried")" >&2; return 1; }
+  unheld=$(guest "$DEN" refused PATCH "/api/dens/$den_id/messages/$todo?channel=$dm" '{"revision":3,"text":"unheld"}')
+  [[ "$unheld" == "Reload the page, then try that again."* ]] || { echo "error: an edit in the DM with no token: $unheld" >&2; return 1; }
+  unheld=$(guest "$DEN" refused PATCH "/api/dens/$den_id/messages/$todo?channel=$dm" \
+    "{\"revision\":3,\"text\":\"unheld\",\"shown\":\"$(guest "$DEN" shown "$den_id" "$dm" "$linked")\"}")
+  [[ "$unheld" == "That isn't the message shown here anymore."* ]] || { echo "error: an edit with another message's token: $unheld" >&2; return 1; }
+  [[ "$(guest "$DEN" text-of "$den_id" "$dm" "$todo")" == "[x] item 0|[x] item 1|[ ] item 2" ]] ||
+    { echo "error: a refused edit changed the list" >&2; return 1; }
+  echo ">> In the DM, a tick, an edit, a reply and a forward each gave back the token of the message shown, and an edit with none, or with another message's, was refused"
   upload=$(member upload "$den_id" /root/gps-photo.jpg IMG_0002.jpg "$dm")
   read -r file stripped size preview <<<"$upload"
   [[ "$stripped $size $preview" == "true 300x400 preview" ]] || { echo "error: the DM photo came back as: $upload" >&2; return 1; }
