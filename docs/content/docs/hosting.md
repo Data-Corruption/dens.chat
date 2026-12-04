@@ -33,9 +33,11 @@ to give the den another.
 
 ### Create the den
 
-The home page now shows **Create your den**: give it a name, its public
-address (`https://` and your domain), and your owner account. This works
-before the steps below, since Dens reaches its own den directly.
+Dens now shows **Create your den**: give it a name, its public
+address (`https://` and your domain), and your owner account. If you're
+already in another den, a line across the top of Dens says yours is ready to
+set up instead: choose **Set up** there. This works before the steps below,
+since Dens reaches its own den directly.
 
 ### Point your domain at your home
 
@@ -150,6 +152,9 @@ what's different:
   them can't join one until they update.
 - **A new address.** Change it in **General**, and keep the old name pointing
   at the den for a while, so members who were offline find the new one.
+- **An icon.** **Add an icon** in **General** takes any picture and crops it
+  square. Every member sees it on the den's tile, in place of the first
+  letters of its name, and only the owner changes it.
 - **Updates.** Your den updates along with the Dens that hosts it. If you'd
   rather keep them apart, host the den from [an install of its
   own](#a-second-den).
