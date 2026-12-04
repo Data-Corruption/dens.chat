@@ -644,6 +644,53 @@ try {
     } finally {
         await windowAt(null);
     }
+
+    step("the rail's line, level with the list's head's");
+    // The line under the DMs slot runs on from the line under the list's
+    // head, in a den's list and in the DMs', whatever a theme's sizes make
+    // of the head's buttons: the generator's largest and smallest too.
+    const LEVEL = `JSON.stringify((() => {
+        const pane = document.querySelector('[data-pane=list]');
+        const bottom = (e) => (e ? Math.round(e.getBoundingClientRect().bottom * 2) / 2 : null);
+        return [bottom(pane.querySelector('[data-rail-head]')), bottom(pane.querySelector('[data-list-head]'))];
+    })())`;
+    const levels = [];
+    try {
+        for (const place of ['den', 'dms']) {
+            await open('');
+            await waitFor(() => b.eval(`!!${TILE(den)} && !!document.querySelector('nav[aria-label=Channels]')`), "the den's list");
+            if (place === 'dms') {
+                await clickOn(SLOT, "the rail's DMs slot");
+                await waitFor(() => b.eval(`location.pathname === '/' && !!document.querySelector('[data-dms-list]')`), 'the DMs list');
+            }
+            for (const size of ['', '0.3125rem', '0.1875rem']) {
+                await b.eval(`(document.documentElement.style.${size ? `setProperty('--size-field', '${size}')` : `removeProperty('--size-field')`}, true)`);
+                await sleep(200);
+                const [rail, list] = JSON.parse(await b.eval(LEVEL));
+                levels.push({ place, size: size || 'default', rail, list });
+                if (!size) await shot(`level-${place}`);
+            }
+        }
+    } finally {
+        await b.eval(`(document.documentElement.style.removeProperty('--size-field'), true)`);
+    }
+    // In the DMs place the slot is ringed, and under the keyboard's focus
+    // outlined too: the ring inside its face, the outline 2 pixels off it,
+    // within the 4 the head leaves over it.
+    await b.eval(`(${SLOT}.focus(), true)`);
+    await b.key('ArrowDown');
+    await b.key('ArrowUp');
+    await sleep(200);
+    const focus = JSON.parse(await b.eval(`JSON.stringify((() => {
+        const s = ${SLOT}, cs = getComputedStyle(s), face = getComputedStyle(s.firstElementChild);
+        return { focused: document.activeElement === s && s.matches(':focus-visible'), current: s.getAttribute('aria-current'),
+            outline: [cs.outlineStyle, cs.outlineWidth, cs.outlineOffset].join(' '), inside: face.boxShadow.includes('inset'), over: Math.round(s.getBoundingClientRect().top) };
+    })())`));
+    await shot('level-focus');
+    c.report(focus.focused && focus.current === 'page' && focus.outline === 'solid 2px 2px' && focus.inside && focus.over >= 4,
+        `the DMs slot, shown and under the keyboard's focus, has its ring inside its face and its outline 2 pixels off it, in the room over it: ${JSON.stringify(focus)}`);
+    c.report(levels.length === 6 && levels.every((l) => l.rail !== null && l.rail === l.list),
+        `the line under the DMs slot ends where the line under the list's head does, in a den's list and the DMs', at a theme's default, largest and smallest sizes: ${JSON.stringify(levels)}`);
 } catch (e) {
     c.fail(e);
     await shot('failed').catch(() => {});
