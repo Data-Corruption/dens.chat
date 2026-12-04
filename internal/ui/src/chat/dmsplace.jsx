@@ -16,7 +16,7 @@ import { copyText } from '../core/clipboard.js';
 import { unread } from '../core/ids.js';
 import { chatRoute, nav, pathOf, useNarrow } from '../core/nav.js';
 import { mutedIn, notifying } from '../core/notify.js';
-import { hostOf, tileState } from '../core/tile.js';
+import { hostOf, shownCount, tileState } from '../core/tile.js';
 import { VerifiedMark } from '../private/private.jsx';
 import { Avatar, DenContext } from '../ui/avatar.jsx';
 import { StatusText, Tip, useNotifications } from '../ui/components.jsx';
@@ -90,15 +90,19 @@ export function DMsList({ dens, open, call }) {
     }, [collectionsOpen, open?.den]);
     const failed = (err) => setError(err.message);
 
-    // openNotes opens a den's notes, which the den makes the first time.
+    // openNotes opens a den's notes, which the den makes the first time,
+    // and then only where the page still is once the den answered: the
+    // member may have gone elsewhere meanwhile.
     async function openNotes(n) {
         const id = n.den.den_id;
         setError('');
         try {
             let mine = n.channel;
             if (!mine) {
+                const from = pathOf(nav().trail);
                 mine = await api.post(`/api/dens/${id}/notes`);
                 await denStore().reload(id);
+                if (pathOf(nav().trail) !== from) return;
             }
             nav().dm(id, mine.id, 'chan');
         } catch (err) {
@@ -183,7 +187,7 @@ export function DMsList({ dens, open, call }) {
                                             {isUnread && <UnreadPill />}
                                             {isMuted && <Tip id={`muted-${id}`} label="Muted" trigger={<BellIcon off size="h-3.5 w-3.5" />}>{MUTED}</Tip>}
                                             {verified && <VerifiedMark id={`verified-${id}`} name={who} />}
-                                            {mentions > 0 && <span class="badge badge-error badge-xs ml-1" data-dms-mentions>{mentions}</span>}
+                                            {mentions > 0 && <span class="badge badge-error badge-xs ml-1" data-dms-mentions>{shownCount(mentions)}</span>}
                                             {dots(r.key, `Options for ${who}`, 'DM options', 'absolute right-7 top-1/2 -translate-y-1/2')}
                                             {/* Touch screens have no hover, so there the ✕ always shows. */}
                                             <button type="button"

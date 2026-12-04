@@ -157,6 +157,33 @@ test("the notes open where the den made them, and are made on their first openin
     assert.equal(findAll(root, has('data-collections-row')).length, 1);
 });
 
+test('notes a den makes after the member opened something else leave them where they went', async () => {
+    answers['GET /api/dens/c/state'] = view('c', { has_notes: true, members: people('c'), read_states: [read('40', 1000)] });
+    await dens().reload('c');
+    await until(() => notes('c'), "the den's row of notes");
+    const making = later();
+    answers['POST /api/dens/c/notes'] = making.answer;
+    click(notes('c').find((n) => n.localName === 'button'));
+    await until(() => making.give, 'the notes asked for');
+    click(row('b:40'));
+    assert.equal(browser.path(), '/den/b/40');
+    const states = requests('GET /api/dens/c/state');
+    making.give({ id: '72', kind: 'notes', members: ['1'] });
+    await until(() => requests('GET /api/dens/c/state') > states, "the den's state read again");
+    await settle(50);
+    assert.equal(browser.path(), '/den/b/40', 'the DM they opened meanwhile, not the notes');
+    delete answers['POST /api/dens/c/notes'];
+});
+
+test("a DM's count shows as a tile's does, whatever its den says", async () => {
+    const count = () => root.find(has('data-dms-item', 'c:40')).find(has('data-dms-mentions'));
+    hear({ t: 'den', d: { den: 'c', events: [], reads: [{ channel_id: '40', mention_count: 1234567890123, last_message_id: '9', last_message_at: 1000 }] } });
+    await until(count, "the DM's count");
+    assert.equal(count().textContent, '99+');
+    hear({ t: 'den', d: { den: 'c', events: [], reads: [{ channel_id: '40', mention_count: 0, last_message_id: '9', last_message_at: 1000 }] } });
+    await until(() => !count(), 'the count going');
+});
+
 test("a DM's ✕ closes it, the page going to / when it was open, and a failure shows under the list", async () => {
     const close = () => root.find(has('data-dms-item', 'a:40')).find(has('aria-label', 'Close the DM with Bo of a'));
     draw({ open: { den: 'a', id: '40' } });
