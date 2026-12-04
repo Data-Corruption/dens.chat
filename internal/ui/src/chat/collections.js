@@ -68,6 +68,25 @@ export function personalByDen(dens, states) {
     return out;
 }
 
+// collectionDens is the dens a new personal collection can be kept in,
+// { den_id, name }, in the dens list's order: den, whose collections show,
+// however it stands, and each other that is connected, keeps collections
+// and has room for one more.
+export function collectionDens(den, dens, states) {
+    const out = [];
+    let listed = false;
+    for (const g of personalByDen(dens, states)) {
+        if (g.den.den_id === den.den_id) {
+            listed = true;
+            out.push(den);
+        } else if (g.den.state === 'connected' && g.cols.length < MAX_COLLECTIONS) {
+            out.push({ den_id: g.den.den_id, name: g.den.name });
+        }
+    }
+    if (!listed) out.unshift(den);
+    return out;
+}
+
 // tabCount is the count a collection's tab shows: the messages the pane
 // holds of it, where it holds them, since the den counts again only as a
 // message is saved or taken out, not as one saved is deleted or expires.

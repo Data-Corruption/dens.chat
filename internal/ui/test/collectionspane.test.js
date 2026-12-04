@@ -1,6 +1,7 @@
 // The member's personal collections across dens: one pane lists every
 // joined den's, each den's under its name, opens another den's at that
-// den's address, and makes a new one in the den whose collections show.
+// den's address, and makes a new one in the den the member picks, the one
+// whose collections show unless they pick another.
 
 import { answers, asked, browser, button, click, dialog, findAll, has, hear, later, list, sent, settle, status, submit, type, until, view } from './page.js';
 import assert from 'node:assert/strict';
@@ -11,7 +12,7 @@ browser.open('/den/a/collections');
 const { Panes, got } = await import('./panes.js');
 const { dens } = await import('../src/chat/denstore.js');
 const { nav } = await import('../src/core/nav.js');
-const { personalByDen, tabCount } = await import('../src/chat/collections.js');
+const { collectionDens, personalByDen, tabCount } = await import('../src/chat/collections.js');
 
 const root = document.createElement('div');
 after(() => {
@@ -90,12 +91,21 @@ test("a pick of another den's collection opens it at that den's address, without
     assert.equal(browser.path(), '/den/b/collections');
 });
 
-test('a new collection is made in the den whose collections show, which the form names, and stays open as the den tells of it', async () => {
+// The form's dens to keep a new collection in, as their names, and the one
+// chosen.
+const keptIn = (form) => {
+    const select = form.find(has('data-collection-den'));
+    return select && { dens: findAll(select, (n) => n.localName === 'option').map((n) => `${n.attributes.value}:${n.textContent}`), chosen: select.attributes.value ?? select.value };
+};
+
+test('a new collection is made in the den whose collections show unless another is picked, of those that can keep one, and stays open as the den tells of it', async () => {
     click(pane().find(has('data-new-collection')));
     await until(() => findAll(root, dialog).length === 1, 'the form');
     const form = findAll(root, dialog)[0];
     assert.match(form.textContent, /New personal collection/);
-    assert.match(form.textContent, /Kept in Den b\./);
+    assert.deepEqual(keptIn(form), { dens: ['a:Den a', 'b:Den b', 'c:Den c', 'f:Den f'], chosen: 'b' },
+        'each den that keeps collections and is there, one with none yet too; not one older than collections, nor one away');
+    assert.match(form.textContent, /A collection holds messages from its own den\./);
     answers['POST /api/dens/b/collections'] = col('3', 'Quotes', 0);
     answers['GET /api/dens/b/collections/3/items'] = { collection: col('3', 'Quotes', 0), items: [] };
     type(form.find(has('data-collection-name')), 'Quotes');
@@ -111,6 +121,29 @@ test('a new collection is made in the den whose collections show, which the form
     await until(() => !!tab('b', 'Quotes'), "the new collection's tab");
     await settle(30);
     assert.deepEqual(open(), ['Quotes 0'], 'the collection just made, not the one the pane was opened at');
+});
+
+test("a new collection kept in another den is made there, and the pane moves to that den's, open at it once the den tells of it", async () => {
+    click(pane().find(has('data-new-collection')));
+    await until(() => findAll(root, dialog).length === 1, 'the form');
+    const form = findAll(root, dialog)[0];
+    form.find(has('data-collection-den')).dispatch('change', { currentTarget: { value: 'a' } });
+    await until(() => keptIn(form)?.chosen === 'a', 'the other den chosen');
+    answers['POST /api/dens/a/collections'] = col('4', 'Elsewhere', 0);
+    answers['GET /api/dens/a/collections/4/items'] = { collection: col('4', 'Elsewhere', 0), items: [] };
+    const before = requests('POST /api/dens/b/collections');
+    type(form.find(has('data-collection-name')), 'Elsewhere');
+    await until(() => form.find(has('data-collection-submit')).attributes.disabled === undefined, 'a name to submit');
+    submit(form.find((n) => n.localName === 'form'));
+    await until(() => browser.path() === '/den/a/collections', "the other den's collections");
+    assert.deepEqual(sent['POST /api/dens/a/collections'], { name: 'Elsewhere' });
+    assert.equal(requests('POST /api/dens/b/collections'), before, 'nothing made in the den that showed');
+    assert.equal(findAll(root, dialog).length, 0, 'the form closed');
+
+    hear({ t: 'den', d: { den: 'a', events: [{ t: 'collection.created', d: col('4', 'Elsewhere', 0) }] } });
+    await until(() => !!tab('a', 'Elsewhere'), "the new collection's tab");
+    await settle(30);
+    assert.deepEqual(open(), ['Elsewhere 0']);
 });
 
 test('a den with none yet says so by name, under the other dens\' collections', async () => {
@@ -155,6 +188,24 @@ test("the dens' collections as one list: who gives any, and the count the open t
     assert.deepEqual(personalByDen(null, states), []);
     assert.deepEqual(personalByDen(rowsOf, new Map()), []);
 
+
+    // The dens a new one can be kept in: the one whose collections show,
+    // however it stands, and each other that is there with room for one.
+    const full = Array.from({ length: 20 }, (_, i) => col(String(i + 1), `c${i}`, 0));
+    const pickFrom = [status('a'), status('b'), status('d'), status('g', { state: 'offline' }), status('j'), status('k', { state: 'connecting' })];
+    const held = new Map([
+        ['a', state(keeps('a', []))],
+        ['b', state(keeps('b', [col('1', 'Kept', 1)]))],
+        ['d', state(view('d', {}))],
+        ['g', state(keeps('g', [col('1', 'Away', 1)], { state: 'offline' }))],
+        ['j', state(keeps('j', full))],
+        ['k', state(keeps('k', []))],
+    ]);
+    const names = (den) => collectionDens(den, pickFrom, held).map((d) => `${d.den_id}:${d.name}`);
+    assert.deepEqual(names({ den_id: 'b', name: 'Den b' }), ['a:Den a', 'b:Den b'], 'not one older than collections, away, full or still connecting');
+    assert.deepEqual(names({ den_id: 'g', name: 'Den g' }), ['a:Den a', 'b:Den b', 'g:Den g'], 'the den shown stays, away as it is');
+    assert.deepEqual(names({ den_id: 'z', name: 'Den z' }), ['z:Den z', 'a:Den a', 'b:Den b'], 'and leads where the list has nothing of it');
+    assert.deepEqual(collectionDens({ den_id: 'b', name: 'Den b' }, null, new Map()).map((d) => d.den_id), ['b']);
 
     assert.equal(tabCount(col('1', 'Saved', 3), null), 3, "the den's count, while the pane holds none of the collection's messages");
     assert.equal(tabCount(col('1', 'Saved', 3), [saved('1', 'a'), saved('2', 'b')]), 2);
