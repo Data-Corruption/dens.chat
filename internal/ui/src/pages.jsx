@@ -45,14 +45,15 @@ export function PageHeader({ title, onBack, onClose, children }) {
 }
 
 // SectionList lists the sections to open, in groups, each [heading,
-// [[id, name, danger]...]], a heading of '' showing none, as rows a finger
-// fits; onPick opens the one picked.
+// [[id, name, danger]...], under], a heading of '' showing none and under
+// a line beneath it, as rows a finger fits; onPick opens the one picked.
 export function SectionList({ label, groups, onPick }) {
     return (
         <nav aria-label={label} class="flex min-h-0 flex-1 flex-col overflow-y-auto pb-4">
-            {groups.filter(([, items]) => items.length).map(([heading, items]) => (
+            {groups.filter(([, items]) => items.length).map(([heading, items, under]) => (
                 <div key={heading || items[0][0]} class="flex flex-col">
                     {heading ? <h3 class="px-4 pb-1 pt-4 text-xs font-semibold uppercase text-base-content/60">{heading}</h3> : <div class="pt-3"></div>}
+                    {heading && under && <p class="break-all px-4 pb-1 text-xs text-base-content/60" data-group-under>{under}</p>}
                     <ul class="flex flex-col">
                         {items.map(([id, name, danger]) => (
                             <li key={id}>
@@ -83,7 +84,8 @@ export const PLAIN_CARDS = 'max-md:[&>.card]:rounded-none max-md:[&>.card]:bg-tr
     section at at beside them, bar under it. On the phone layout it takes
     the screen: the list of sections as rows, under title, or a section's
     page under its own name, with ← to the list, onList. groups are
-    [heading, [[id, name, danger]...]], a heading of '' showing none. The
+    [heading, [[id, name, danger]...], under], a heading of '' showing
+    none, and under a line of its own beneath the heading. The
     section's groups are cards in both, which a phone shows plain. A full
     section, Appearance, takes the window at any width, its list folded to
     ← back, onList, and lays out what it holds itself. */
@@ -129,9 +131,10 @@ export function SectionsFrame({ label, title, groups, at, narrow, full = false, 
                 </div>
                 <div class="flex min-h-0 flex-1 flex-row">
                     <nav aria-label="Sections" class="flex w-52 shrink-0 flex-col gap-1 overflow-y-auto border-r border-base-300 p-2">
-                        {shown.map(([heading, items]) => (
+                        {shown.map(([heading, items, under]) => (
                             <Fragment key={heading || items[0][0]}>
                                 {heading && <p class="truncate px-3 pt-2 text-xs font-semibold uppercase text-base-content/60">{heading}</p>}
+                                {heading && under && <p class="-mt-1 break-all px-3 text-xs text-base-content/60" data-group-under>{under}</p>}
                                 {items.filter(([, , danger]) => !danger).map(item)}
                             </Fragment>
                         ))}

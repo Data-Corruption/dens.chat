@@ -220,11 +220,11 @@ class Socket {
     close() {}
 }
 
-test("on a den's page, the member's own sections of it are a group above the app's, Leave den at the column's foot", async () => {
+test("on a den's page, the member's own sections of it are a group above the app's, under the den's name and its address's host, Leave den at the column's foot", async () => {
     globalThis.WebSocket = Socket;
     document.addEventListener ||= () => {};
     document.removeEventListener ||= () => {};
-    const den = { den_id: 'd1', name: 'Voice Den', state: 'connected', role: 'member', own: false, username: 'bob' };
+    const den = { den_id: 'd1', name: 'Voice Den', url: 'https://voice.example:8443', state: 'connected', role: 'member', own: false, username: 'bob' };
     globalThis.fetch = async (path) => {
         const body = path === '/api/dens' ? { dens: [den] } : path === '/api/dens/d1/state' ? { me: { id: 'm1' }, keeps_identities: true } : { ok: true };
         return { ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(body) };
@@ -236,7 +236,7 @@ test("on a den's page, the member's own sections of it are a group above the app
         const nav = all(root, (n) => n.localName === 'nav' && n.attributes['aria-label'] === 'Sections')[0];
         const read = all(nav, (n) => n.localName === 'p' || n.localName === 'button')
             .map((x) => (x.localName === 'p' ? `[${x.textContent.trim()}]` : x.textContent.trim() + (x.attributes['aria-current'] ? '*' : '')));
-        assert.deepEqual(read, ['[Voice Den]', 'Devices', 'Password and recovery', 'Your code*', 'Your files', '[App]', 'Appearance', 'Chat', 'Notifications',
+        assert.deepEqual(read, ['[Voice Den]', '[voice.example:8443]', 'Devices', 'Password and recovery', 'Your code*', 'Your files', '[App]', 'Appearance', 'Chat', 'Notifications',
             'Voice', 'Relay', 'System', 'Leave den']);
         assert.equal(all(root, (n) => n.localName === 'h2' && n.textContent.trim().startsWith('Your code')).length, 1, 'with the section shown');
     } finally {
