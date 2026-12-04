@@ -10,6 +10,12 @@
 // run is full; jumping to an old message (a reply's quote) loads the page
 // around it and detaches, and new messages then only update a "jump to
 // present" bar.
+//
+// A DM's or a note's message comes with shown, a token of which message
+// it is and at which revision, as the service gave it to the page. An
+// edit, a tick, a forward and a reply send it back, and the service acts
+// only where the den still lists that message under the ID: the ID alone
+// is the den's word. A channel's message has none.
 
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../core/api.js';
@@ -33,7 +39,8 @@ import { channelLinkTo, linkTo } from './links.js';
 import { canSeeChannel } from '../core/roles.js';
 import { OFFLINE_NOTE } from '../core/offline.js';
 import {
-    PAGE, REACTIONS, SCREENS, WINDOW, atTail, farIds, fromPage, mergeIn, pageSize, replayed, withDelete, withExpired, withNewer, withOlder, withUpdate,
+    PAGE, REACTIONS, SCREENS, WINDOW, atTail, farIds, fromPage, mergeIn, pageSize, repliesTo, replayed, withDelete, withExpired, withNewer, withOlder,
+    withUpdate,
 } from '../core/paging.js';
 import { reactionOf, room, withReaction } from './reactions.js';
 import { QuickReactions, ReactionPicker, Reactions, RemoveReactions, useChips } from './reactions.jsx';
@@ -108,7 +115,7 @@ export function openAt(denID, channelID, messageID) {
 // a run's header shows, and with no line between them; in Compact never,
 // as each message shows its own name.
 export function continues(prev, m, line, between = false) {
-    return !line && !between && !!prev && prev.author_id === m.author_id && !m.reply_to && m.created_at - prev.created_at < GROUP_GAP &&
+    return !line && !between && !!prev && prev.author_id === m.author_id && !m.reply_to && !m.reply_ref && m.created_at - prev.created_at < GROUP_GAP &&
         new Date(prev.created_at).toDateString() === new Date(m.created_at).toDateString() && lasts(prev) === lasts(m);
 }
 
@@ -159,6 +166,8 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
     typing, closed, limits, retention, offline, spoilers, hasCollections = false, collections = [], channels = null, onProfile, onCompare, onTyping }) {
     const [list, setList] = useState({ messages: [], hasOlder: false, hasNewer: false, loaded: false });
     const [pending, setPending] = useState([]);
+    // highlight is the message a jump marks, by its ID and, in a DM, its
+    // ref: another the den puts under the ID meanwhile doesn't wear the mark.
     const [highlight, setHighlight] = useState(null);
     const [newCount, setNewCount] = useState(0);
     const [replyTo, setReplyTo] = useState(null);
@@ -167,8 +176,9 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
     // waits on the member's word.
     const [menu, setMenu] = useState(null);
     const [deleting, setDeleting] = useState(null);
-    // forwarding is the message whose Forward is open, and forwarded the
-    // one just forwarded, with where to, which it says for a moment.
+    // forwarding is the message Forward opened on, as it was then, and
+    // forwarded the one just sent, by ID and ref, with where to, which its
+    // row says for a moment.
     const [forwarding, setForwarding] = useState(null);
     const [forwarded, setForwarded] = useState(null);
     const forwardedTimer = useRef(null);
@@ -202,8 +212,14 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
     const [editors, setEditors] = useState([]);
     const [editing, setEditing] = useState(null);
     // sharing is the member's own message whose other editors they're
-    // picking, from its ⋯.
+    // picking, from its ⋯, as it was when they started.
     const [sharing, setSharing] = useState(null);
+    // dropHeld closes Forward and Let others edit as the list they opened
+    // over is replaced: what the new one holds isn't what the member picked.
+    function dropHeld() {
+        setForwarding(null);
+        setSharing(null);
+    }
     const [error, setError] = useState('');
     // files are the attachments the member is getting ready to send.
     const [files, setFiles] = useState([]);
@@ -330,6 +346,7 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
             const got = await fetchPage(`${base}?limit=${PAGE}`, true);
             if (!got) return;
             anchor.current = { bottom: true };
+            dropHeld();
             setList(replayed(fromPage(got.page), got.since));
             setNewCount(0);
             setError('');
@@ -378,8 +395,10 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
 
     // jumpTo shows a message, loading the page around it. A pane that
     // opens on one it can't load, as from a den that's offline, opens at
-    // the newest instead, saying why.
-    async function jumpTo(id, opening) {
+    // the newest instead, saying why. A reply's quote jumps with ref, the
+    // message its seal names: where the den lists another under the ID, or
+    // none, the list stays where it is, rather than show another as the quoted.
+    async function jumpTo(id, opening, ref) {
         let next = null;
         if (!listRef.current.messages.some((m) => m.id === id)) {
             try {
@@ -392,10 +411,19 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
                 return;
             }
         }
+        const row = (next || listRef.current).messages.find((m) => m.id === id);
+        if (ref && (!row || row.ref !== ref)) {
+            setError("The original message isn't where this den lists it.");
+            return;
+        }
         anchor.current = { jump: id };
-        if (next) setList(next);
-        else setList((l) => ({ ...l }));
-        setHighlight(id);
+        if (next) {
+            dropHeld();
+            setList(next);
+        } else {
+            setList((l) => ({ ...l }));
+        }
+        setHighlight({ id, ref: row?.ref });
         clearTimeout(highlightTimer.current);
         highlightTimer.current = setTimeout(() => setHighlight(null), 2500);
     }
@@ -571,6 +599,8 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
         setReplyTo((r) => (r && out.has(r.id) ? null : r));
         setEditing((id) => (out.has(id) ? null : id));
         setMenu((open) => (open && out.has(open.id) ? null : open));
+        setForwarding((m) => (m && out.has(m.id) ? null : m));
+        setSharing((m) => (m && out.has(m.id) ? null : m));
         setList((cur) => ids.reduce((l, id) => withDelete(l, { id, channel_id: channel.id }), cur));
     }
 
@@ -648,6 +678,8 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
         setEditing((id) => (id && gone(id) ? null : id));
         setDeleting((m) => (m && gone(m.id) ? null : m));
         setSaving((s) => (s && gone(s.id) ? null : s));
+        setForwarding((m) => (m && gone(m.id) ? null : m));
+        setSharing((m) => (m && gone(m.id) ? null : m));
         setList((cur) => withExpired(cur, through));
         // A run that lost every message it held starts again from the newest.
         if (l.hasNewer && l.messages.length && l.messages.every((m) => gone(m.id))) loadNewest();
@@ -727,8 +759,11 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
 
     async function send(text, poll, pendingEntry) {
         if (listRef.current.hasNewer) loadNewest();
+        // reply_shown is the target as the member chose it, which a retry
+        // sends again.
         const entry = pendingEntry || {
-            nonce: newNonce(), text, reply_to: replyTo?.id || '', attachments: files.map((f) => f.result), editors, poll, failed: false,
+            nonce: newNonce(), text, reply_to: replyTo?.id || '', reply_shown: replyTo?.shown, attachments: files.map((f) => f.result), editors, poll,
+            failed: false,
             spoilers: canSpoil ? files.filter((f) => f.spoiler && f.result).map((f) => f.result.id) : [],
         };
         setPending((p) => [...p.filter((x) => x.nonce !== entry.nonce), { ...entry, failed: false }]);
@@ -740,7 +775,7 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
         anchor.current = { bottom: true };
         try {
             const m = await api.post(base, {
-                nonce: entry.nonce, text: entry.text, reply_to: entry.reply_to || undefined,
+                nonce: entry.nonce, text: entry.text, reply_to: entry.reply_to || undefined, reply_shown: entry.reply_shown,
                 attachments: entry.attachments.length ? entry.attachments.map((f) => f.id) : undefined,
                 editors: entry.editors.length ? entry.editors : undefined,
                 poll: entry.poll || undefined,
@@ -769,6 +804,9 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
     // place.
     const canSend = !sealed || gate === '';
     const byId = new Map(list.messages.map((m) => [m.id, m]));
+    // still says whether the list holds the message a dialog opened on: in
+    // a DM a row under its ID may be another message, which its ref tells.
+    const still = (m) => !!m && byId.has(m.id) && byId.get(m.id).ref === m.ref;
     const rows = [];
     let prev = null;
     // In a DM, dividers mark where its keys changed before v1.9.0, and
@@ -798,8 +836,10 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
             rows.push(<div key="unread" class="divider divider-error my-0 cursor-default select-none text-xs text-error">New</div>);
         }
         const compact = continues(prev, m, line, between);
-        // The loaded copy is newer than the den's preview, if there is one.
-        const replied = m.reply_to ? byId.get(m.reply_to) || m.reply : null;
+        // The loaded copy is newer than the den's preview, if there is one,
+        // and if it's the message a DM's reply names under its seal.
+        const target = byId.get(m.reply_to);
+        const replied = m.reply_to ? (repliesTo(m, target) ? target : m.reply) : null;
         rows.push(
             <MessageRow
                 key={m.id}
@@ -811,14 +851,14 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
                 replied={replied}
                 repliedAuthor={replied ? members.get(replied.author_id) : null}
                 me={me}
-                highlighted={highlight === m.id}
+                highlighted={highlight?.id === m.id && highlight.ref === m.ref}
                 editing={editing === m.id}
-                canReply={!closed && canSend}
+                canReply={!m.locked && !closed && canSend}
                 canEdit={editable(m, me)}
                 canShare={!notes && !m.locked && !m.poll && !m.forwarded && m.author_id === me.id}
                 canForward={!m.locked && !m.poll && (!!m.text.trim() || m.attachments?.length > 0)}
                 canSave={hasCollections && !m.locked && !closed}
-                note={forwarded?.id === m.id ? forwarded.text : ''}
+                note={forwarded?.id === m.id && forwarded.ref === m.ref ? forwarded.text : ''}
                 canDelete={m.author_id === me.id || (!sealed && rank(role) > rank(members.get(m.author_id)?.role))}
                 link={denURL ? linkTo(denURL, denID, channel.id, m.id) : ''}
                 menuOpen={menu?.id === m.id}
@@ -843,12 +883,12 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
                 onMenu={(open, at) => setMenu(open ? { id: m.id, at } : null)}
                 onReply={() => setReplyTo(m)}
                 onEdit={() => setEditing(m.id)}
-                onEditors={() => setSharing(m.id)}
-                onForward={() => setForwarding(m.id)}
+                onEditors={() => setSharing(m)}
+                onForward={() => setForwarding(m)}
                 onSave={(anchor) => setSaving({ id: m.id, anchor })}
                 onEditDone={() => setEditing(null)}
                 onDelete={() => setDeleting(m)}
-                onJump={jumpTo}
+                onJump={(id) => jumpTo(id, false, m.reply_ref)}
                 onView={(f, covered) => setViewing(viewed(m, f, covered))}
                 onToggle={toggled}
                 denID={denID}
@@ -985,14 +1025,14 @@ export function MessagePane({ denID, denURL, channel, me, members, readPosition,
             {deleting && (
                 <DeleteDialog denID={denID} m={deleting} author={members.get(deleting.author_id)} me={me} onClose={() => setDeleting(null)} />
             )}
-            {sharing && byId.has(sharing) && (
-                <EditorsDialog denID={denID} channelID={channel.id} m={byId.get(sharing)} candidates={candidates} onClose={() => setSharing(null)} />
+            {still(sharing) && (
+                <EditorsDialog denID={denID} channelID={channel.id} m={sharing} candidates={candidates} onClose={() => setSharing(null)} />
             )}
-            {forwarding && byId.has(forwarding) && (
-                <Forward denID={denID} channelID={channel.id} m={byId.get(forwarding)} onClose={() => setForwarding(null)}
+            {still(forwarding) && (
+                <Forward denID={denID} channelID={channel.id} m={forwarding} onClose={() => setForwarding(null)}
                     onDone={(e) => {
                         setForwarding(null);
-                        setForwarded({ id: forwarding, text: `Forwarded to ${placeName(e)}` });
+                        setForwarded({ id: forwarding.id, ref: forwarding.ref, text: `Forwarded to ${placeName(e)}` });
                         clearTimeout(forwardedTimer.current);
                         forwardedTimer.current = setTimeout(() => setForwarded(null), 2500);
                     }} />
@@ -1097,7 +1137,7 @@ export function MessageRow({ m, compact, line, marks = false, author, replied, r
     async function tick(n, checked, text) {
         setError('');
         try {
-            onUpdated(await api.post(`/api/dens/${denID}/messages/${m.id}/tasks/${n}?channel=${channelID}`, { checked, text }));
+            onUpdated(await api.post(`/api/dens/${denID}/messages/${m.id}/tasks/${n}?channel=${channelID}`, { checked, text, shown: m.shown }));
         } catch (e) {
             // A list that changed meanwhile shows as it is now.
             if (e.status === 409 && e.data?.message) onUpdated(e.data.message);
@@ -1201,7 +1241,7 @@ export function MessageRow({ m, compact, line, marks = false, author, replied, r
                     <span class="truncate"><Quoted text={replied.text} locked={replied.locked} me={me} /></span>
                 </button>
             )}
-            {m.reply_to && !replied && (
+            {(m.reply_to || m.reply_ref) && !replied && (
                 <div class={`flex items-center gap-1 text-xs italic text-base-content/50 ${line ? 'pl-14' : 'pl-2'}`}>
                     <Spine />
                     The original message was deleted.
@@ -1585,7 +1625,7 @@ function EditBox({ m, denID, channelID, touch, onDone }) {
         setBusy(true);
         setError('');
         try {
-            await api.patch(`/api/dens/${denID}/messages/${m.id}?channel=${channelID}`, { revision: base.revision, text });
+            await api.patch(`/api/dens/${denID}/messages/${m.id}?channel=${channelID}`, { revision: base.revision, text, shown: base.shown });
             onDone();
         } catch (e) {
             if (e.status === 409 && e.data?.message) {
@@ -1647,7 +1687,7 @@ function EditorsDialog({ denID, channelID, m, candidates, onClose }) {
                 e.preventDefault();
                 if (!changed) return onClose();
                 act.run(async () => {
-                    await api.patch(`/api/dens/${denID}/messages/${m.id}?channel=${channelID}`, { revision: base.revision, text: base.text, editors });
+                    await api.patch(`/api/dens/${denID}/messages/${m.id}?channel=${channelID}`, { revision: base.revision, text: base.text, editors, shown: base.shown });
                     onClose();
                 });
             }}>
