@@ -155,7 +155,7 @@
 #                               theme editor and the chat background's card with its Dim; and Edit
 #                               profile's Name style, a font and a gradient picked; and Staff marks
 #                               and the background's Hover; and Call timer, and a call's length at
-#                               its row's right, its lock behind the call's block's arrow; and the den's
+#                               its row's right, its lock in the call's block's row; and the den's
 #                               own sections from the cog on its page, Manage's pages headed by their names, and
 #                               every button one of the page's kinds, a dialog leading with one primary;
 #                               and before's first run asking about Link previews, and a Steam link's card;

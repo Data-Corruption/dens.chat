@@ -237,10 +237,8 @@ try {
     // leaves his page where it was, which shows the channel before it.
     const stayed = await bob.eval(`location.pathname.endsWith('/${lounge}') && !document.querySelector('[data-call-pane]')`);
     c.report(stayed, `${bobBrowser}: the move left bob's page where it was, the call's pane closed with Lounge's call`);
-    // The lock is among the rest of the call's controls, behind the block's arrow.
-    await bob.eval(`document.querySelector('[data-call-more-button]').click(), true`);
-    const lock = await waitFor(() => bob.eval(`document.querySelector('[data-call-more] [data-call-lock]')?.dataset.callLock || ''`), "bob's lock", 5000).catch(() => '');
-    await bob.eval(`document.querySelector('[data-call-more-button]').click(), true`);
+    // The lock is a button of the call's row, in the list pane's foot.
+    const lock = await waitFor(() => bob.eval(`document.querySelector('[data-pane-foot] [data-call-lock]')?.dataset.callLock || ''`), "bob's lock", 5000).catch(() => '');
     c.report(lock === 'sealed', `${aliceBrowser} → ${bobBrowser}: bob dragged onto Games, whose call his page joined, sealed (${lock}) and muted as he was`);
     await bob.shot(`${HOME}/shot-drag-${bobBrowser}-moved.png`);
 

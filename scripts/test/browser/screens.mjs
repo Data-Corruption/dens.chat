@@ -926,7 +926,7 @@ const selfRings = (den) => `fetch('/api/dens/${den}/state').then((r) => r.json()
     .some((li) => li.textContent.includes(v.me.display_name) && li.textContent.includes('speaking')))`;
 const IN_LIST = (name) => `[...document.querySelectorAll('nav[aria-label=Channels] button')].find((b) => b.textContent.trim() === ${JSON.stringify(name)})`;
 const BUTTON = `document.querySelector('[data-call-button]')`;
-const AWAY_CALL = `document.querySelector('[data-pane=list] [data-dms-call] button[data-call-status]')`;
+const AWAY_CALL = `document.querySelector('[data-pane=list] [data-pane-foot] button[data-call-status]')`;
 
 // callScreens joins the den's voice channel from its list, which opens the
 // call's pane, and looks at the call on the list, a member's sheet, in a
@@ -963,9 +963,8 @@ export async function callScreens(h, ctx, d, report, { share, own } = {}) {
         const share = await h.has(`[...document.querySelectorAll('button')].some((b) => b.getAttribute('aria-label') === 'Share your screen')`);
         const can = await h.ev(`typeof navigator.mediaDevices?.getDisplayMedia === 'function'`);
         did(share === can, `the call's block shows a share button only where the browser can share: ${share}`);
-        // The call's length at its row's right, and no lock there:
-        // the block's arrow opens the rest of the call's controls, the lock
-        // among them, up from it and within the window.
+        // The call's length at its row's right, and no lock there: the
+        // block's row holds it.
         const row = JSON.parse(await h.ev(`(() => {
             const row = [...document.querySelectorAll('[data-channel-row]')].find((r) => r.textContent.includes('Lounge'));
             const length = row?.querySelector('[data-call-length]');
@@ -976,21 +975,20 @@ export async function callScreens(h, ctx, d, report, { share, own } = {}) {
         })()`));
         did(/^\d+:\d\d$/.test(row.text || '') && row.right !== null && row.right <= 40 && !row.lock,
             `the call's row shows its length at its right and no lock: ${JSON.stringify(row)}`);
-        const MORE = `document.querySelector('[data-call-more-button]')`;
-        await h.click(MORE, "the block's arrow");
-        await h.wait(`document.querySelector('[data-call-more] [data-call-lock]')`, "the rest of the call's controls");
-        await h.snap('call-more');
-        const more = JSON.parse(await h.ev(`(() => {
-            const grid = document.querySelector('[data-call-more]').getBoundingClientRect();
-            const arrow = ${MORE}.getBoundingClientRect();
-            const keys = [...document.querySelectorAll('[data-call-more] button')];
-            return JSON.stringify({ up: grid.bottom <= arrow.top, within: grid.left >= 0 && grid.right <= innerWidth && grid.top >= 0,
-                keys: keys.length, smallest: Math.min(...keys.map((k) => Math.round(Math.min(k.getBoundingClientRect().width, k.getBoundingClientRect().height)))),
-                expanded: ${MORE}.getAttribute('aria-expanded') });
+        // The block's row holds the lock among the call's buttons, in
+        // the list pane's foot, each a finger's size and none past the
+        // pane's edge or under the call's button in the corner.
+        const block = JSON.parse(await h.ev(`(() => {
+            const foot = document.querySelector('[data-pane=list] [data-pane-foot]');
+            const keys = [...foot.querySelector('[data-call-lock]').parentElement.querySelectorAll('button')];
+            const pane = foot.getBoundingClientRect(), held = document.querySelector('[data-call-button]')?.getBoundingClientRect();
+            const boxes = keys.map((k) => k.getBoundingClientRect());
+            return JSON.stringify({ keys: keys.length, lock: !!foot.querySelector('[data-call-lock]'), arrow: !!document.querySelector('[data-call-more-button]'),
+                smallest: Math.min(...boxes.map((r) => Math.round(Math.min(r.width, r.height)))),
+                within: boxes.every((r) => r.left >= pane.left && r.right <= pane.right && (!held || r.right <= held.left || r.bottom <= held.top || r.top >= held.bottom)),
+                lines: new Set(boxes.map((r) => Math.round(r.top))).size });
         })()`));
-        did(more.up && more.within && more.keys >= 1 && more.smallest >= 32 && more.expanded === 'true', `the block's arrow opens the lock among the rest of the call's controls: ${JSON.stringify(more)}`);
-        await h.click(MORE, "the block's arrow again");
-        did(!(await h.has(`!!document.querySelector('[data-call-more]')`)), 'and closes them');
+        did(block.lock && !block.arrow && block.keys >= 4 && block.smallest >= 32 && block.within && block.lines === 1, `the block's row holds the lock among the call's buttons, with no arrow: ${JSON.stringify(block)}`);
     });
     await h.step('call-menu', async () => {
         await h.click(`document.querySelector('button[data-call-menu]')`, "a member's ⋯ in the call");
@@ -1125,7 +1123,7 @@ export async function callScreens(h, ctx, d, report, { share, own } = {}) {
             if (!d.cancel) await d.up();
         });
     }
-    // Away from its den the call's block is at the DMs list's foot, and
+    // Away from its den the call's block is in the list pane's foot, and
     // names its channel and its den.
     await h.step('call-dms', async () => {
         await h.click(`document.querySelector('button[aria-label^="Channels"]')`, 'the channels button');
@@ -2226,10 +2224,8 @@ export async function callReview(h, ctx) {
         await sleep(2500);
         await h.snap('call-list');
     });
-    await h.step('call-more', async () => {
-        await h.click(`document.querySelector('[data-call-more-button]')`, "the block's arrow");
-        await h.snap('call-more');
-        await h.click(`document.querySelector('[data-call-more] [data-call-lock]')`, "the call's lock");
+    await h.step('call-lock', async () => {
+        await h.click(`document.querySelector('[data-pane=list] [data-pane-foot] [data-call-lock]')`, "the call's lock");
         await h.wait(`document.querySelector('[data-call-lock-dialog]')`, "the lock's dialog");
         await sleep(800);
         await h.snap('call-lock');
@@ -2237,9 +2233,6 @@ export async function callReview(h, ctx) {
     });
     await one('call-member-menu', () => h.click(`document.querySelector('button[data-call-menu]')`, "a member's ⋯ in the call"));
     await one('call-soundboard', async () => {
-        for (let i = 0; i < 3 && !(await h.has(`document.querySelector('[data-soundboard-button]')`)); i++) {
-            await h.click(`document.querySelector('[data-call-more-button]')`, "the block's arrow");
-        }
         await h.click(`document.querySelector('[data-soundboard-button]')`, 'the soundboard');
         await h.wait(`document.querySelector('[data-board]')`, "the soundboard's sounds");
     });
