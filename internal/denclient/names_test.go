@@ -155,9 +155,11 @@ func TestAStatusReachesMembers(t *testing.T) {
 	if got := statusOf(owner, "🍕 at lunch"); got.StatusUntil != until {
 		t.Fatalf("the owner reads the status until %d", got.StatusUntil)
 	}
-	if v, _ := owner.View(denID); v.Me.Status != "🍕 at lunch" {
-		t.Fatalf("the owner's own record: %+v", v.Me)
-	}
+	// Her own record takes it a step after the members' list does.
+	eventually(t, "the owner's own record with the status", func() bool {
+		v, err := owner.View(denID)
+		return err == nil && v.Me.Status == "🍕 at lunch" && v.Me.StatusUntil == until
+	})
 
 	time.Sleep(time.Until(time.UnixMilli(until)))
 	carol := h.client(t, noOwnDen)
