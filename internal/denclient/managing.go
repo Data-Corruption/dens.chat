@@ -20,6 +20,9 @@ import (
 type PageFile struct {
 	denproto.OwnFile
 	Locked string `json:"locked,omitempty"`
+	// Shown is the token of the message a DM's or a note's file is on,
+	// which the page gives back to swap the file or take it off.
+	Shown denproto.Bytes `json:"shown,omitempty"`
 }
 
 // FilesPage is a page of this member's files, largest first; Next
@@ -71,11 +74,15 @@ func (m *Manager) Files(ctx context.Context, denID, after string) (FilesPage, er
 			pf.Forwarded = false
 			pm, ok := opened[f.MessageID]
 			switch {
-			case !ok:
+			// The page uploads a swap to the channel the den lists the
+			// file in, which says whether it goes sealed: one that isn't
+			// its message's gets no token, and so no swap.
+			case !ok || pm.ChannelID != f.ChannelID:
 				pf.Locked = lockedBroken
 			case pm.Locked != "":
-				pf.Locked = pm.Locked
+				pf.Locked, pf.Shown = pm.Locked, pm.Shown
 			default:
+				pf.Shown = pm.Shown
 				i := slices.IndexFunc(pm.Attachments, func(a denproto.File) bool { return a.ID == f.ID })
 				if i < 0 {
 					pf.Locked = lockedBroken
@@ -132,18 +139,20 @@ func (m *Manager) DropUpload(ctx context.Context, denID, uploadID string) error 
 
 // RemoveFile takes one of this member's files off the message it's on,
 // which deletes it. A message that would be left with neither text nor
-// files is deleted instead.
-func (m *Manager) RemoveFile(ctx context.Context, denID, channelID, messageID, fileID string) error {
-	return m.changeFile(ctx, denID, channelID, messageID, fileID, "")
+// files is deleted instead. In a DM or notes, shown is the token the
+// member's files listed the file with.
+func (m *Manager) RemoveFile(ctx context.Context, denID, channelID, messageID, fileID string, shown []byte) error {
+	return m.changeFile(ctx, denID, channelID, messageID, fileID, "", shown)
 }
 
 // SwapFile puts an upload made with Replace in the place of the file it
-// replaces, on that file's message, which deletes the file.
-func (m *Manager) SwapFile(ctx context.Context, denID, channelID, messageID, fileID, uploadID string) error {
+// replaces, on that file's message, which deletes the file. In a DM or
+// notes, shown is the token the member's files listed the file with.
+func (m *Manager) SwapFile(ctx context.Context, denID, channelID, messageID, fileID, uploadID string, shown []byte) error {
 	if err := checkID("upload", uploadID); err != nil {
 		return err
 	}
-	return m.changeFile(ctx, denID, channelID, messageID, fileID, uploadID)
+	return m.changeFile(ctx, denID, channelID, messageID, fileID, uploadID, shown)
 }
 
 // errEmpty is a change of files that would leave a message with nothing.
@@ -151,8 +160,9 @@ var errEmpty = errors.New("the message would be empty")
 
 // changeFile takes a file off its message, or with upload set, puts that
 // in its place. An edit that lands meanwhile doesn't stop it: it tries
-// again on the message as that left it.
-func (m *Manager) changeFile(ctx context.Context, denID, channelID, messageID, fileID, upload string) error {
+// again on the message as that left it, which in a DM or notes is each
+// time the message the member's files listed, as a tick's is.
+func (m *Manager) changeFile(ctx context.Context, denID, channelID, messageID, fileID, upload string, shown []byte) error {
 	c, err := m.find(denID)
 	if err != nil {
 		return err
@@ -163,7 +173,16 @@ func (m *Manager) changeFile(ctx context.Context, denID, channelID, messageID, f
 		}
 	}
 	var with *denproto.DMFile
-	dm := c.private(channelID)
+	var at held
+	dm, err := c.sealedPlace(channelID)
+	if err != nil {
+		return err
+	}
+	if dm {
+		if at, err = parseShown(shown); err != nil {
+			return err
+		}
+	}
 	if dm && upload != "" {
 		c.mu.Lock()
 		u, ok := c.uploads[upload]
@@ -175,7 +194,7 @@ func (m *Manager) changeFile(ctx context.Context, denID, channelID, messageID, f
 	}
 	for attempt := 0; ; attempt++ {
 		if dm {
-			err = c.changeDMFile(ctx, channelID, messageID, fileID, with)
+			err = c.changeDMFile(ctx, channelID, messageID, fileID, with, at)
 		} else {
 			err = c.changeChannelFile(ctx, channelID, messageID, fileID, upload)
 		}
@@ -208,16 +227,18 @@ func (c *conn) changeChannelFile(ctx context.Context, channelID, messageID, file
 	if len(files) == 0 && denproto.CheckMessageText(current.Text, false) != nil {
 		return errEmpty
 	}
-	_, err = change(ctx, c, http.MethodPatch, "/api/messages/"+messageID,
-		denproto.EditRequest{Revision: current.Revision, Text: current.Text, Attachments: &files})
+	_, err = c.change(ctx, http.MethodPatch, messageID, "",
+		denproto.EditRequest{Revision: current.Revision, Text: current.Text, Attachments: &files}, nil, 0)
 	return err
 }
 
 // changeDMFile changes a file of a DM's message, which lists its files in
 // its sealed text: the message is sealed again with the new list, and the
-// edit names every blob it keeps.
-func (c *conn) changeDMFile(ctx context.Context, channelID, messageID, fileID string, with *denproto.DMFile) error {
-	_, err := c.editDM(ctx, channelID, messageID, 0, nil, func(p *denproto.DMPayload) (bool, error) {
+// edit names every blob it keeps. The den gives a file its ID, and can
+// give one to two messages' files, so the row is held to the message at
+// names, not taken for it by the ID its seal lists.
+func (c *conn) changeDMFile(ctx context.Context, channelID, messageID, fileID string, with *denproto.DMFile, at held) error {
+	_, err := c.editShown(ctx, channelID, messageID, 0, nil, func(p *denproto.DMPayload) (bool, error) {
 		i := slices.IndexFunc(p.Files, func(f denproto.DMFile) bool { return f.ID == fileID })
 		if i < 0 {
 			return false, inputError(errors.New("that file isn't on that message any more"))
@@ -238,7 +259,7 @@ func (c *conn) changeDMFile(ctx context.Context, channelID, messageID, fileID st
 			return false, errEmpty
 		}
 		return true, nil
-	}, true)
+	}, true, at, notOlder)
 	return err
 }
 

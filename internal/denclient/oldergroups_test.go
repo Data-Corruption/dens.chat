@@ -150,7 +150,7 @@ func TestNothingGoesToAGroupsID(t *testing.T) {
 	c, _, _ := testConn(t)
 	c.den.kinds["3"] = denproto.KindGroupDM
 	ctx := context.Background()
-	if _, err := c.sendMessage(ctx, "3", denproto.SendRequest{Nonce: denproto.Random(denproto.NonceBytes), Text: "hi"}); !errors.Is(err, ErrUnknownChannel) {
+	if _, err := c.sendMessage(ctx, "3", denproto.SendRequest{Nonce: denproto.Random(denproto.NonceBytes), Text: "hi"}, nil); !errors.Is(err, ErrUnknownChannel) {
 		t.Errorf("a message sent to a group's ID: %v", err)
 	}
 	if _, err := c.takesForward(ctx, "3"); !errors.Is(err, ErrUnknownChannel) {

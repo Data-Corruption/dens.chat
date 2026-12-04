@@ -69,7 +69,7 @@ func (rt *router) handleHistory(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *router) handleSend(w http.ResponseWriter, r *http.Request) {
-	var req denproto.SendRequest
+	var req denclient.PageSend
 	if !decodeJSONLimit(w, r, &req, maxMessageBody) {
 		return
 	}
@@ -82,7 +82,7 @@ func (rt *router) handleSend(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *router) handleEdit(w http.ResponseWriter, r *http.Request) {
-	var req denproto.EditRequest
+	var req denclient.PageEdit
 	if !decodeJSONLimit(w, r, &req, maxMessageBody) {
 		return
 	}
@@ -96,7 +96,7 @@ func (rt *router) handleTask(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusNotFound, "No such task.")
 		return
 	}
-	var req denproto.TaskRequest
+	var req denclient.PageTask
 	if !decodeJSONLimit(w, r, &req, maxMessageBody) {
 		return
 	}

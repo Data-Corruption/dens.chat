@@ -161,6 +161,13 @@ func (m *Manager) UploadVersions(ctx context.Context, denID, channelID, name str
 	if err != nil {
 		return Uploaded{}, err
 	}
+	// Whether it goes sealed is settled before any of it is read.
+	dm := false
+	if channelID != "" {
+		if dm, err = c.sealedPlace(channelID); err != nil {
+			return Uploaded{}, err
+		}
+	}
 	var f *following
 	if o.Progress != "" {
 		var done func()
@@ -195,10 +202,6 @@ func (m *Manager) UploadVersions(ctx context.Context, denID, channelID, name str
 	k.channel, k.replaces = channelID, replaces
 
 	limits := c.limits()
-	dm := false
-	if channelID != "" {
-		dm = c.private(channelID)
-	}
 	fits := func(v *version) bool {
 		n := v.size()
 		if dm {

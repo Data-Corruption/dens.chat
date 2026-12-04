@@ -110,7 +110,7 @@ func TestADayAwayDownloadsOnlyWhatChanged(t *testing.T) {
 	// ring of events is gone.
 	stop()
 	edited := sent[10]
-	if _, err := owner.Edit(ctx, denID, channelID, edited.ID, denproto.EditRequest{Revision: 1, Text: "edited while away"}); err != nil {
+	if _, err := owner.Edit(ctx, denID, channelID, edited.ID, denclient.PageEdit{EditRequest: denproto.EditRequest{Revision: 1, Text: "edited while away"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := owner.DeleteMessage(ctx, denID, sent[20].ID); err != nil {

@@ -70,9 +70,16 @@ func channelIn(t *testing.T, m *denclient.Manager, denID, name string) string {
 	return v.Channels[slices.IndexFunc(v.Channels, func(c denproto.Channel) bool { return c.Name == name })].ID
 }
 
+// forward forwards a message as the member's page shows it, with its
+// token where it's a DM's or a note's.
 func forward(t *testing.T, m *denclient.Manager, denID, channel, message, toDen, place string) denclient.PageMessage {
 	t.Helper()
-	fwd, err := m.Forward(context.Background(), denID, channel, message, denclient.ForwardTo{Den: toDen, Channel: place, Nonce: denproto.Random(16)})
+	ctx := context.Background()
+	page, err := m.History(ctx, denID, channel, denclient.HistoryQuery{Around: message, Limit: 1})
+	if err != nil || len(page.Messages) != 1 || page.Messages[0].ID != message {
+		t.Fatalf("the message to forward: %+v %v", page.Messages, err)
+	}
+	fwd, err := m.Forward(ctx, denID, channel, message, denclient.ForwardTo{Den: toDen, Channel: place, Nonce: denproto.Random(16), Shown: page.Messages[0].Shown})
 	if err != nil {
 		t.Fatalf("forward to %s: %v", place, err)
 	}
@@ -161,8 +168,8 @@ func TestForwardWithItsFiles(t *testing.T) {
 	photo := upload(t, alice, denID, "IMG_1234.jpg", gpsJPEG(t))
 	doc := upload(t, alice, denID, "list.txt", []byte("milk\neggs\n"))
 	first := send(t, alice, denID, general, "first")
-	src, err := alice.Send(ctx, denID, general, denproto.SendRequest{Nonce: denproto.Random(16), Text: "[ ] the beach ||at noon||",
-		ReplyTo: first.ID, Attachments: []string{photo.ID, doc.ID}, Spoilers: []string{photo.ID}})
+	src, err := alice.Send(ctx, denID, general, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: "[ ] the beach ||at noon||",
+		ReplyTo: first.ID, Attachments: []string{photo.ID, doc.ID}, Spoilers: []string{photo.ID}}})
 	if err != nil || len(src.Attachments) != 2 || !src.Attachments[0].Spoiler {
 		t.Fatalf("the original: %+v %v", src, err)
 	}
@@ -226,21 +233,26 @@ func TestForwardWithItsFiles(t *testing.T) {
 	if got := newest(t, alice, denID, dm); got.ID != plain.ID || got.Forwarded || got.ForwardSource != nil {
 		t.Errorf("a DM's message the den marked reads %+v", got)
 	}
-	if m, err := bob.Send(ctx, denID, general, denproto.SendRequest{Nonce: denproto.Random(16), Text: "mine", Forwarded: true, ForwardSource: wantSrc}); err != nil || m.Forwarded || m.ForwardSource != nil {
+	if m, err := bob.Send(ctx, denID, general, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: "mine", Forwarded: true, ForwardSource: wantSrc}}); err != nil || m.Forwarded || m.ForwardSource != nil {
 		t.Errorf("a send the page marked: %+v %v", m, err)
 	}
 
 	// A forward is its sender's to delete, not to edit, share or tick.
 	for _, m := range []denclient.PageMessage{back, inDM} {
-		if _, err := bob.Edit(ctx, denID, m.ChannelID, m.ID, denproto.EditRequest{Revision: m.Revision, Text: "mine now"}); err == nil {
-			t.Errorf("bob edited a forward in %s", m.ChannelID)
+		// Each with the token a DM's needs, so it's the forward that's
+		// refused; the den refuses a channel's in words of its own.
+		notForwards := func(err error) bool {
+			return err == nil || m.ChannelID == dm && !strings.Contains(err.Error(), "forward")
+		}
+		if _, err := bob.Edit(ctx, denID, m.ChannelID, m.ID, denclient.PageEdit{EditRequest: denproto.EditRequest{Revision: m.Revision, Text: "mine now"}, Shown: m.Shown}); notForwards(err) {
+			t.Errorf("bob edited a forward in %s: %v", m.ChannelID, err)
 		}
 		others := []string{me(t, alice, denID).ID}
-		if _, err := bob.Edit(ctx, denID, m.ChannelID, m.ID, denproto.EditRequest{Revision: m.Revision, Text: m.Text, Editors: &others}); err == nil {
-			t.Errorf("bob shared a forward in %s", m.ChannelID)
+		if _, err := bob.Edit(ctx, denID, m.ChannelID, m.ID, denclient.PageEdit{EditRequest: denproto.EditRequest{Revision: m.Revision, Text: m.Text, Editors: &others}, Shown: m.Shown}); notForwards(err) {
+			t.Errorf("bob shared a forward in %s: %v", m.ChannelID, err)
 		}
-		if _, err := bob.SetTask(ctx, denID, m.ChannelID, m.ID, 0, denproto.TaskRequest{Checked: true, Text: "the beach ||at noon||"}); err == nil {
-			t.Errorf("bob ticked a forward in %s", m.ChannelID)
+		if _, err := bob.SetTask(ctx, denID, m.ChannelID, m.ID, 0, denclient.PageTask{TaskRequest: denproto.TaskRequest{Checked: true, Text: "the beach ||at noon||"}, Shown: m.Shown}); notForwards(err) {
+			t.Errorf("bob ticked a forward in %s: %v", m.ChannelID, err)
 		}
 		// Its sender takes a file off it, which frees their space, and
 		// swaps none: their files list it as a forward's.
@@ -262,10 +274,10 @@ func TestForwardWithItsFiles(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := bob.SwapFile(ctx, denID, m.ChannelID, m.ID, doc, up.ID); err == nil {
+		if err := bob.SwapFile(ctx, denID, m.ChannelID, m.ID, doc, up.ID, fileShown(t, bob, denID, doc)); err == nil {
 			t.Errorf("bob swapped a file of a forward in %s: %v", m.ChannelID, err)
 		}
-		if err := bob.RemoveFile(ctx, denID, m.ChannelID, m.ID, doc); err != nil {
+		if err := bob.RemoveFile(ctx, denID, m.ChannelID, m.ID, doc, fileShown(t, bob, denID, doc)); err != nil {
 			t.Errorf("bob taking a file off his forward in %s: %v", m.ChannelID, err)
 		}
 		if left, _ := messageIn(t, alice, denID, m.ChannelID, m.ID); !left.Forwarded || left.Text != m.Text || len(left.Attachments) != 1 ||
@@ -298,6 +310,24 @@ func TestForwardKeepsAPagesPreview(t *testing.T) {
 		t.Fatalf("the DM reads %+v", got)
 	}
 	sameFile(t, "the clip", bob, denID, general, src.ID, src.Attachments[0], alice, denID, dm, got.ID, got.Attachments[0])
+
+	// And on from the DM, where the preview is a sealed blob of its own,
+	// opened by what the message forwarded seals of it.
+	on := forward(t, bob, denID, dm, fwd.ID, denID, general)
+	last := newest(t, alice, denID, general)
+	if last.ID != on.ID || len(last.Attachments) != 1 || last.Attachments[0].Thumb == nil {
+		t.Fatalf("the channel reads %+v", last)
+	}
+	sameFile(t, "the clip, forwarded on", alice, denID, dm, got.ID, got.Attachments[0], alice, denID, general, last.ID, last.Attachments[0])
+}
+
+// randomFile is n random bytes that read as no kind of media: random ones
+// now and then start as an MPEG audio frame does, and the upload refuses
+// them as a damaged one.
+func randomFile(n int) []byte {
+	data := denproto.Random(n)
+	data[0] = '#'
+	return data
 }
 
 // A forward goes to another den, from a channel and from a DM, where
@@ -305,8 +335,8 @@ func TestForwardKeepsAPagesPreview(t *testing.T) {
 func TestForwardToAnotherDen(t *testing.T) {
 	_, alice, bob, denID, general := chatDen(t)
 	h2, carol, den2, lobby := secondDen(t, bob)
-	src, err := alice.Send(context.Background(), denID, general, denproto.SendRequest{Nonce: denproto.Random(16), Text: "look",
-		Attachments: []string{upload(t, alice, denID, "IMG_1234.jpg", gpsJPEG(t)).ID}})
+	src, err := alice.Send(context.Background(), denID, general, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: "look",
+		Attachments: []string{upload(t, alice, denID, "IMG_1234.jpg", gpsJPEG(t)).ID}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -345,10 +375,10 @@ func TestForwardToAnotherDen(t *testing.T) {
 	sameFile(t, "the DM's photo", bob, denID, dm, inDM.ID, inDM.Attachments[0], carol, den2, theirs, got.ID, got.Attachments[0])
 }
 
-// A member whose Dens keeps a cache forwards a DM's photo, read through
-// the cache, to another den, where it opens. Started again while that den
-// is down, its state from the cache says nothing of forwards: Forward says
-// the den is offline, not that it's too old.
+// A member whose Dens keeps a cache forwards a DM's photo, its message read
+// through the cache, to another den, where it opens. Started again while
+// that den is down, its state from the cache says nothing of forwards:
+// Forward says the den is offline, not that it's too old.
 func TestForwardThroughTheCache(t *testing.T) {
 	h, alice, _, denID, _ := chatDen(t)
 	ctx := context.Background()
@@ -394,6 +424,49 @@ func TestForwardThroughTheCache(t *testing.T) {
 	}
 }
 
+// A den that's down still forwards what the cache holds of it. Started
+// again, the member's Dens has that den's state from the cache alone,
+// which tells its DM from its channel, and each one's text goes to a den
+// that's up.
+func TestForwardFromADenThatsDown(t *testing.T) {
+	h, alice, _, denID, general := chatDen(t)
+	ctx := context.Background()
+	s := newCachedStore(t)
+	erin, stop := h.clientFrom(t, s, noOwnDen)
+	invite, _, err := alice.CreateInvite(ctx, denID, denproto.InviteCreateRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	join(t, erin, invite, "erin")
+	h2, carol, den2, lobby := secondDen(t, erin)
+	dm := openDM(t, carol, erin, den2)
+	readyDM(t, carol, erin, den2, dm)
+	said := send(t, carol, den2, lobby, "the plan is on the board")
+	private := sendDM(t, carol, den2, dm, "a private word")
+	from := []struct{ channel, id, text string }{{lobby, said.ID, said.Text}, {dm, private.ID, private.Text}}
+	for _, f := range from {
+		eventually(t, "the message in erin's cache", func() bool {
+			got := history(t, erin, den2, f.channel)
+			return len(got) > 0 && got[len(got)-1].ID == f.id
+		})
+	}
+
+	h2.stop()
+	stop()
+	erin, stop = h.clientFrom(t, s, noOwnDen)
+	defer stop()
+	if v := viewOf(t, erin, den2, "Second Den from the cache", func(v denclient.View) bool { return channelNamed(v, "lobby") }); v.Status.State == denclient.StateConnected {
+		t.Fatal("the den that's down is connected")
+	}
+	viewOf(t, erin, denID, "Chat Den", func(v denclient.View) bool { return v.Status.State == denclient.StateConnected })
+	for _, f := range from {
+		fwd := forward(t, erin, den2, f.channel, f.id, denID, general)
+		if got := waitNewest(t, alice, denID, general, fwd.ID); !got.Forwarded || got.Text != f.text {
+			t.Errorf("#general reads %+v, forwarded from %s of a den that's down", got, f.channel)
+		}
+	}
+}
+
 // A file larger than the place's den takes, or past the member's space
 // there, sends nothing: nothing goes up, and no message goes.
 func TestForwardWithinThePlacesLimits(t *testing.T) {
@@ -412,9 +485,9 @@ func TestForwardWithinThePlacesLimits(t *testing.T) {
 	post := func(sizes ...int) denclient.PageMessage {
 		var ids []string
 		for _, n := range append([]int{1000}, sizes...) {
-			ids = append(ids, upload(t, alice, denID, "data.bin", denproto.Random(n)).ID)
+			ids = append(ids, upload(t, alice, denID, "data.bin", randomFile(n)).ID)
 		}
-		m, err := alice.Send(ctx, denID, general, denproto.SendRequest{Nonce: denproto.Random(16), Text: "data", Attachments: ids})
+		m, err := alice.Send(ctx, denID, general, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: "data", Attachments: ids}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -452,8 +525,8 @@ func TestForwardRefusals(t *testing.T) {
 	ids := []string{me(t, alice, denID).ID, me(t, bob, denID).ID}
 	ctx := context.Background()
 	general := channelIn(t, alice, denID, "general")
-	poll, err := alice.Send(ctx, denID, general, denproto.SendRequest{Nonce: denproto.Random(16), Text: "Lunch?",
-		Poll: &denproto.PollRequest{Choices: []string{"Tacos", "Pho"}, Hours: 1, ShowVoters: denproto.VotersNever, ShowTotals: denproto.TotalsLive}})
+	poll, err := alice.Send(ctx, denID, general, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: "Lunch?",
+		Poll: &denproto.PollRequest{Choices: []string{"Tacos", "Pho"}, Hours: 1, ShowVoters: denproto.VotersNever, ShowTotals: denproto.TotalsLive}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -471,8 +544,8 @@ func TestForwardRefusals(t *testing.T) {
 	}
 	forward(t, bob, denID, general, plain.ID, denID, dm)
 
-	filed, err := alice.Send(ctx, denID, general, denproto.SendRequest{Nonce: denproto.Random(16), Text: "data",
-		Attachments: []string{upload(t, alice, denID, "data.bin", denproto.Random(1000)).ID}})
+	filed, err := alice.Send(ctx, denID, general, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: "data",
+		Attachments: []string{upload(t, alice, denID, "data.bin", randomFile(1000)).ID}}})
 	if err != nil {
 		t.Fatal(err)
 	}

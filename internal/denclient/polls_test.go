@@ -49,7 +49,7 @@ func said(p denproto.Poll) string {
 
 func sendPoll(t *testing.T, m *denclient.Manager, denID, channelID, question string, p denproto.PollRequest) denclient.PageMessage {
 	t.Helper()
-	msg, err := m.Send(context.Background(), denID, channelID, denproto.SendRequest{Nonce: denproto.Random(16), Text: question, Poll: &p})
+	msg, err := m.Send(context.Background(), denID, channelID, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: question, Poll: &p}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestPolls(t *testing.T) {
 		if what == "in a DM" {
 			channel = dm
 		}
-		if _, err := owner.Send(ctx, denID, channel, req); err == nil {
+		if _, err := owner.Send(ctx, denID, channel, denclient.PageSend{SendRequest: req}); err == nil {
 			t.Errorf("a poll %s went", what)
 		}
 	}

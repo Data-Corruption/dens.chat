@@ -1,6 +1,7 @@
 package denclient
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -148,21 +149,23 @@ func (c *conn) message(ctx context.Context, channelID, messageID string) (denpro
 }
 
 // Send posts a message. The page picks the nonce, so a retry after a lost
-// answer doesn't post twice. In a DM, its text and files go sealed. Only
-// Forward marks a message forwarded.
-func (m *Manager) Send(ctx context.Context, denID, channelID string, req denproto.SendRequest) (PageMessage, error) {
+// answer doesn't post twice. In a DM, its text and files go sealed, and a
+// reply is held to the message the page showed. Only Forward marks a
+// message forwarded.
+func (m *Manager) Send(ctx context.Context, denID, channelID string, req PageSend) (PageMessage, error) {
 	c, err := m.find(denID)
 	if err != nil {
 		return PageMessage{}, err
 	}
 	req.Forwarded = false
 	req.ForwardSource = nil
-	return c.sendMessage(ctx, channelID, req)
+	return c.sendMessage(ctx, channelID, req.SendRequest, req.ReplyShown)
 }
 
 // sendMessage posts a message, as Send does. A sealed place's forwarded
-// mark goes inside its seal, never to the den.
-func (c *conn) sendMessage(ctx context.Context, channelID string, req denproto.SendRequest) (PageMessage, error) {
+// mark goes inside its seal, never to the den, and so does what it
+// replies to, which replyShown holds to the message the page showed.
+func (c *conn) sendMessage(ctx context.Context, channelID string, req denproto.SendRequest, replyShown []byte) (PageMessage, error) {
 	if err := checkID("channel", channelID); err != nil {
 		return PageMessage{}, err
 	}
@@ -196,13 +199,22 @@ func (c *conn) sendMessage(ctx context.Context, channelID string, req denproto.S
 		return PageMessage{}, inputError(err)
 	}
 	req.Sealed, req.KeyID = nil, ""
-	dm := c.private(channelID)
-	var err error
+	dm, err := c.sealedPlace(channelID)
+	if err != nil {
+		return PageMessage{}, err
+	}
 	if req.Poll, err = checkPollSend(req, dm); err != nil {
 		return PageMessage{}, err
 	}
 	if dm {
-		p := denproto.DMPayload{Text: req.Text, Forwarded: req.Forwarded, ForwardSource: req.ForwardSource}
+		// Every message says what it replies to, or that it replies to
+		// nothing, so the den can't hang it on a message of its choosing.
+		p := denproto.DMPayload{Text: req.Text, Forwarded: req.Forwarded, ForwardSource: req.ForwardSource, ReplyRef: &denproto.ReplyRef{}}
+		if req.ReplyTo != "" {
+			if p.ReplyRef, err = c.replyRef(ctx, channelID, req.ReplyTo, replyShown); err != nil {
+				return PageMessage{}, err
+			}
+		}
 		var blobs []string
 		if p.Files, blobs, err = c.takeUploads(channelID, req.Attachments); err != nil {
 			return PageMessage{}, err
@@ -257,8 +269,8 @@ func (e *ErrEditConflict) Error() string { return "the message changed since you
 // changed it since revision, it returns *ErrEditConflict with the message
 // as it is now. The page names the message's channel, which a DM's edit
 // takes: the message is sealed again, with its files, at the next
-// revision.
-func (m *Manager) Edit(ctx context.Context, denID, channelID, messageID string, req denproto.EditRequest) (PageMessage, error) {
+// revision, once it's the revision the page showed.
+func (m *Manager) Edit(ctx context.Context, denID, channelID, messageID string, req PageEdit) (PageMessage, error) {
 	c, err := m.find(denID)
 	if err != nil {
 		return PageMessage{}, err
@@ -278,28 +290,43 @@ func (m *Manager) Edit(ctx context.Context, denID, channelID, messageID string, 
 		}
 	}
 	req.Sealed, req.KeyID, req.Unedited = nil, "", false
-	if c.private(channelID) {
-		return c.editDM(ctx, channelID, messageID, req.Revision, req.Editors, func(p *denproto.DMPayload) (bool, error) {
+	dm, err := c.sealedPlace(channelID)
+	if err != nil {
+		return PageMessage{}, err
+	}
+	if dm {
+		at, err := parseShown(req.Shown)
+		if err != nil {
+			return PageMessage{}, err
+		}
+		return c.editShown(ctx, channelID, messageID, req.Revision, req.Editors, func(p *denproto.DMPayload) (bool, error) {
 			if err := denproto.CheckMessageText(req.Text, len(p.Files) > 0); err != nil {
 				return false, inputError(err)
 			}
 			changed := p.Text != req.Text
 			p.Text = req.Text
 			return changed, nil
-		}, false)
+		}, false, at, toRevision)
 	}
-	return change(ctx, c, http.MethodPatch, "/api/messages/"+messageID, req)
+	return c.change(ctx, http.MethodPatch, messageID, "", req.EditRequest, nil, 0)
 }
 
-// editDM changes a DM message: it opens the message as it is now, lets
+// editShown changes a DM message: it opens the message as it is now, lets
 // edit change what it seals, which reports whether that changed the text,
 // and seals it again at the next revision. A revision other than the
 // current one is a conflict, as on the den, and so is errConflict from
 // edit; revision 0 takes the current one. With files set, the edit changes
-// the message's files, so it names every blob they take.
-func (c *conn) editDM(ctx context.Context, channelID, messageID string, revision int, editors *[]string,
-	edit func(*denproto.DMPayload) (bool, error), files bool) (PageMessage, error) {
+// the message's files, so it names every blob they take. The row it opens
+// is the message the page showed, as far as how holds it, or it's
+// ErrNotShown, and so is the row the den answers with, at a later
+// revision than the one it opened.
+func (c *conn) editShown(ctx context.Context, channelID, messageID string, revision int, editors *[]string,
+	edit func(*denproto.DMPayload) (bool, error), files bool, at held, how heldTo) (PageMessage, error) {
 	current, err := c.message(ctx, channelID, messageID)
+	if err != nil {
+		return PageMessage{}, err
+	}
+	moved, err := c.stillShown(current, at, how)
 	if err != nil {
 		return PageMessage{}, err
 	}
@@ -314,7 +341,7 @@ func (c *conn) editDM(ctx context.Context, channelID, messageID string, revision
 	if revision == 0 {
 		revision = current.Revision
 	}
-	if current.Revision != revision {
+	if current.Revision != revision || moved {
 		return PageMessage{}, &ErrEditConflict{Current: opened}
 	}
 	switch {
@@ -343,14 +370,15 @@ func (c *conn) editDM(ctx context.Context, channelID, messageID string, revision
 		}
 		req.Attachments = &blobs
 	}
-	return change(ctx, c, http.MethodPatch, "/api/messages/"+messageID, req)
+	return c.change(ctx, http.MethodPatch, messageID, "", req, at.ref, revision)
 }
 
 // SetTask checks or unchecks task n of a message. If the message changed
 // so that task n isn't the text the member ticked, it returns
 // *ErrEditConflict with the message as it is now. The den can't read a
-// DM's text, so a DM's tick is an edit this service makes.
-func (m *Manager) SetTask(ctx context.Context, denID, channelID, messageID string, n int, req denproto.TaskRequest) (PageMessage, error) {
+// DM's text, so a DM's tick is an edit this service makes, on the message
+// the page showed.
+func (m *Manager) SetTask(ctx context.Context, denID, channelID, messageID string, n int, req PageTask) (PageMessage, error) {
 	c, err := m.find(denID)
 	if err != nil {
 		return PageMessage{}, err
@@ -361,15 +389,24 @@ func (m *Manager) SetTask(ctx context.Context, denID, channelID, messageID strin
 	if n < 0 || n > denproto.MaxTextRunes || len(req.Text) > denproto.MaxTextBytes {
 		return PageMessage{}, inputError(errors.New("no such task"))
 	}
-	if !c.private(channelID) {
-		return change(ctx, c, http.MethodPost, "/api/messages/"+messageID+"/tasks/"+strconv.Itoa(n), req)
+	dm, err := c.sealedPlace(channelID)
+	if err != nil {
+		return PageMessage{}, err
+	}
+	if !dm {
+		return c.change(ctx, http.MethodPost, messageID, "/tasks/"+strconv.Itoa(n), req.TaskRequest, nil, 0)
+	}
+	at, err := parseShown(req.Shown)
+	if err != nil {
+		return PageMessage{}, err
 	}
 	// Ticks on other tasks may land meanwhile; each is its own edit, so
-	// this one tries again against what they left. A task whose text moved
-	// is a conflict, as on the den.
+	// this one tries again against what they left, held each time to the
+	// message the page showed, at that revision or a later one. A task
+	// whose text moved is a conflict, as on the den.
 	for attempt := 0; ; attempt++ {
 		moved := false
-		msg, err := c.editDM(ctx, channelID, messageID, 0, nil, func(p *denproto.DMPayload) (bool, error) {
+		msg, err := c.editShown(ctx, channelID, messageID, 0, nil, func(p *denproto.DMPayload) (bool, error) {
 			tasks := denproto.Tasks(p.Text)
 			if n >= len(tasks) || tasks[n].Text != req.Text {
 				moved = true
@@ -377,7 +414,7 @@ func (m *Manager) SetTask(ctx context.Context, denID, channelID, messageID strin
 			}
 			p.Text, _ = denproto.SetTask(p.Text, n, req.Checked)
 			return false, nil
-		}, false)
+		}, false, at, notOlder)
 		var conflict *ErrEditConflict
 		if moved || !errors.As(err, &conflict) || attempt == 2 {
 			return msg, err
@@ -388,26 +425,43 @@ func (m *Manager) SetTask(ctx context.Context, denID, channelID, messageID strin
 // errConflict is an edit that no longer fits the message.
 var errConflict = errors.New("the message changed")
 
-// change sends an edit or a tick, and reads the message it leaves, or the
-// conflict that carries it.
-func change(ctx context.Context, c *conn, method, path string, req any) (PageMessage, error) {
+// change sends an edit or a tick of message id, rest naming the tick, and
+// reads the message it leaves, or the conflict that carries it. Either is
+// the den's word, which the page takes for the message it acted on, so
+// it's held before it opens, which keeps its files' keys: the ID asked,
+// and in a DM or notes the message ref names, above the revision the
+// change went over, since the page edits on from a conflict's; with no
+// ref, a channel's, never sealed nor of a place this client holds as a DM
+// or notes.
+func (c *conn) change(ctx context.Context, method, id, rest string, req any, ref []byte, over int) (PageMessage, error) {
 	var msg denproto.Message
-	err := c.call(ctx, method, path, req, &msg)
+	err := c.call(ctx, method, "/api/messages/"+id+rest, req, &msg)
 	var perr *denproto.Error
-	if errors.As(err, &perr) && perr.Code == denproto.CodeEditConflict {
+	conflict := errors.As(err, &perr) && perr.Code == denproto.CodeEditConflict
+	switch {
+	case conflict:
 		var body struct {
 			Message denproto.Message `json:"message"`
 		}
-		if json.Unmarshal(perr.Body, &body) != nil || denproto.CheckMessage(body.Message) != nil {
+		if json.Unmarshal(perr.Body, &body) != nil {
 			return PageMessage{}, errMalformed
 		}
-		return PageMessage{}, &ErrEditConflict{Current: c.open(body.Message)}
-	}
-	if err != nil {
+		msg = body.Message
+	case err != nil:
 		return PageMessage{}, err
 	}
-	if denproto.CheckMessage(msg) != nil {
+	if denproto.CheckMessage(msg) != nil || msg.ID != id {
 		return PageMessage{}, errMalformed
+	}
+	if ref == nil {
+		if msg.Sealed != nil || c.private(msg.ChannelID) {
+			return PageMessage{}, errMalformed
+		}
+	} else if got, _ := c.shownOf(msg); !bytes.Equal(got, ref) || msg.Revision <= over {
+		return PageMessage{}, ErrNotShown
+	}
+	if conflict {
+		return PageMessage{}, &ErrEditConflict{Current: c.open(msg)}
 	}
 	return c.open(msg), nil
 }

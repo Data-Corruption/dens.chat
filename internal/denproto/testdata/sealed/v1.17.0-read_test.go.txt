@@ -1,0 +1,74 @@
+package denproto
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"reflect"
+	"testing"
+)
+
+// v1.17.0's reading of reply-ref.json, for a checkout of the v1.17.0 tag:
+// copy it to internal/denproto/replyref_read_test.go there and run it as
+// the README.txt beside it says. It opens each message a later Dens
+// sealed, with what it replies to inside, by v1.17.0's own OpenDMMessage.
+func TestReadReplyRefFixture(t *testing.T) {
+	path := os.Getenv("DENS_REPLY_REF_FIXTURE")
+	if path == "" {
+		t.Skip("DENS_REPLY_REF_FIXTURE names the file to read")
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fx struct {
+		DenID    Bytes  `json:"den_id"`
+		Channel  string `json:"channel"`
+		KeyID    string `json:"key_id"`
+		Key      Bytes  `json:"key"`
+		Messages []struct {
+			What     string          `json:"what"`
+			Author   string          `json:"author"`
+			Nonce    Bytes           `json:"nonce"`
+			Revision int             `json:"revision"`
+			Sealed   Bytes           `json:"sealed"`
+			Payload  json.RawMessage `json:"payload"`
+		} `json:"messages"`
+	}
+	if err := json.Unmarshal(b, &fx); err != nil {
+		t.Fatal(err)
+	}
+	if len(fx.Messages) == 0 {
+		t.Fatal("no messages")
+	}
+	ch, _ := ParseID(fx.Channel)
+	key, _ := ParseID(fx.KeyID)
+	for _, m := range fx.Messages {
+		who, _ := ParseID(m.Author)
+		got, err := OpenDMMessage(fx.Key, MessageAD{DenID: fx.DenID, Channel: ch, Author: who, Nonce: m.Nonce, KeyID: key, Revision: m.Revision}, m.Sealed)
+		if err != nil {
+			t.Errorf("%s: %v", m.What, err)
+			continue
+		}
+		// What it seals, less the field v1.17.0 doesn't know.
+		var want DMPayload
+		var has struct {
+			ReplyRef json.RawMessage `json:"reply_ref"`
+		}
+		if err := json.Unmarshal(m.Payload, &want); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(m.Payload, &has); err != nil || has.ReplyRef == nil {
+			t.Fatalf("%s seals no reply_ref: %v", m.What, err)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s opens as %+v, not %+v", m.What, got, want)
+			continue
+		}
+		var ref bytes.Buffer
+		if err := json.Compact(&ref, has.ReplyRef); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("v1.17.0 opens %s, reply_ref %s: %q, %d files, forwarded %v", m.What, ref.String(), got.Text, len(got.Files), got.Forwarded)
+	}
+}

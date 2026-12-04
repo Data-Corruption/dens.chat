@@ -106,7 +106,7 @@ func TestPhotoArrivesStripped(t *testing.T) {
 		up.Thumb.Width != 480 || up.Thumb.Height != 640 {
 		t.Fatalf("%+v", up)
 	}
-	if _, err := member.Send(ctx, denID, channelID, denproto.SendRequest{Nonce: denproto.Random(16), Attachments: []string{up.ID}}); err != nil {
+	if _, err := member.Send(ctx, denID, channelID, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Attachments: []string{up.ID}}}); err != nil {
 		t.Fatal(err)
 	}
 	got, kind, err := fetch(t, owner, denID, up.ID, false)
@@ -198,7 +198,7 @@ func TestWebPStripped(t *testing.T) {
 	if !up.Stripped || up.Type != "image/webp" || up.Width != 32 || up.Thumb == nil {
 		t.Fatalf("%+v", up)
 	}
-	if _, err := member.Send(ctx, denID, channelID, denproto.SendRequest{Nonce: denproto.Random(16), Text: "look", Attachments: []string{up.ID}}); err != nil {
+	if _, err := member.Send(ctx, denID, channelID, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: "look", Attachments: []string{up.ID}}}); err != nil {
 		t.Fatal(err)
 	}
 	got, kind, err := fetch(t, owner, denID, up.ID, false)

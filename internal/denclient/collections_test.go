@@ -36,10 +36,10 @@ func TestCollectionsSyncDMOpeningAndRoleFiltering(t *testing.T) {
 	})
 
 	// Post a message in #general and have bob add it to Guides.
-	genMsg, err := alice.Send(ctx, denID, general, denproto.SendRequest{
+	genMsg, err := alice.Send(ctx, denID, general, denclient.PageSend{SendRequest: denproto.SendRequest{
 		Nonce: denproto.Random(denproto.NonceBytes),
 		Text:  "Welcome guide",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,10 +70,10 @@ func TestCollectionsSyncDMOpeningAndRoleFiltering(t *testing.T) {
 			raidsID = c.ID
 		}
 	}
-	raidMsg, err := alice.Send(ctx, denID, raidsID, denproto.SendRequest{
+	raidMsg, err := alice.Send(ctx, denID, raidsID, denclient.PageSend{SendRequest: denproto.SendRequest{
 		Nonce: denproto.Random(denproto.NonceBytes),
 		Text:  "Secret boss strat",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,18 +82,18 @@ func TestCollectionsSyncDMOpeningAndRoleFiltering(t *testing.T) {
 	dm := openDM(t, alice, bob, denID)
 	readyDM(t, alice, bob, denID, dm)
 	dmFiles := sendFiles(t, alice, denID, dm)
-	dmTextMsg, err := alice.Send(ctx, denID, dm, denproto.SendRequest{
+	dmTextMsg, err := alice.Send(ctx, denID, dm, denclient.PageSend{SendRequest: denproto.SendRequest{
 		Nonce: denproto.Random(denproto.NonceBytes),
 		Text:  "secret dm recipe",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	notes := openNotes(t, bob, denID).ID
-	noteMsg, err := bob.Send(ctx, denID, notes, denproto.SendRequest{
+	noteMsg, err := bob.Send(ctx, denID, notes, denclient.PageSend{SendRequest: denproto.SendRequest{
 		Nonce: denproto.Random(denproto.NonceBytes),
 		Text:  "private note to self",
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -92,7 +92,11 @@ func (m *Manager) uploadReady(ctx context.Context, c *conn, channelID string, p 
 func (m *Manager) uploadFile(ctx context.Context, c *conn, channelID, name string, size int64, body io.Reader, replaces string,
 	ready *prepared) (Uploaded, error) {
 	if channelID != "" {
-		if c.private(channelID) {
+		dm, err := c.sealedPlace(channelID)
+		if err != nil {
+			return Uploaded{}, err
+		}
+		if dm {
 			return c.uploadDM(ctx, channelID, name, size, body, replaces, ready)
 		}
 	}

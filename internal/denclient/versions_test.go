@@ -311,7 +311,7 @@ func TestDMPhotoGoesSmaller(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sent, err := owner.Send(ctx, denID, dm, denproto.SendRequest{Nonce: denproto.Random(16), Attachments: []string{back.ID}})
+	sent, err := owner.Send(ctx, denID, dm, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Attachments: []string{back.ID}}})
 	if err != nil {
 		t.Fatal(err)
 	}

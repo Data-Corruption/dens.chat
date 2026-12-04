@@ -471,7 +471,22 @@ type DMPayload struct {
 	Files         []DMFile       `json:"files,omitempty"`
 	Forwarded     bool           `json:"forwarded,omitempty"`
 	ForwardSource *ForwardSource `json:"forward_source,omitempty"`
+	// ReplyRef names the message this one replies to, by its author and
+	// nonce, which its seal binds; a message that replies to none carries it
+	// empty, so the den can't hang a reply on it. An older Dens leaves it
+	// out, reads past it, and drops it from a message it edits.
+	ReplyRef *ReplyRef `json:"reply_ref,omitempty"`
 }
+
+// ReplyRef is the message a DM message replies to: its author's ID and its
+// nonce. Empty, it says the message replies to none.
+type ReplyRef struct {
+	Author string `json:"author,omitempty"`
+	Nonce  Bytes  `json:"nonce,omitempty"`
+}
+
+// None reports whether a message's seal says it replies to no message.
+func (r *ReplyRef) None() bool { return r != nil && r.Author == "" && len(r.Nonce) == 0 }
 
 // DMFile is an attachment in a DM: the den's sealed blob of the file and
 // of its preview, and what the page needs to show them.
@@ -570,6 +585,11 @@ func CheckDMPayload(p DMPayload) error {
 		}
 		if err := CheckForwardSource(p.ForwardSource); err != nil {
 			return err
+		}
+	}
+	if r := p.ReplyRef; r != nil && !r.None() {
+		if _, err := ParseID(r.Author); err != nil || len(r.Nonce) != NonceBytes {
+			return errors.New("a DM message names an invalid message to reply to")
 		}
 	}
 	for _, f := range p.Files {

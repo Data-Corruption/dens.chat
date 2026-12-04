@@ -39,7 +39,7 @@ func TestDMsOpenAtOnce(t *testing.T) {
 	errs := make([]error, 2)
 	for i, m := range []*denclient.Manager{owner, member} {
 		wg.Go(func() {
-			sent[i], errs[i] = m.Send(context.Background(), denID, dm, denproto.SendRequest{Nonce: denproto.Random(16), Text: "hi from " + string(rune('a'+i))})
+			sent[i], errs[i] = m.Send(context.Background(), denID, dm, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: "hi from " + string(rune('a'+i))}})
 		})
 	}
 	wg.Wait()
@@ -137,7 +137,7 @@ func TestKeysChangedHold(t *testing.T) {
 	if code := codeOf(t, owner, denID, bob); code.Verified || !code.Held {
 		t.Fatalf("comparing with bob after the change: %+v", code)
 	}
-	if _, err := owner.Send(ctx, denID, dm, denproto.SendRequest{Nonce: denproto.Random(16), Text: "held"}); !isInput(err) ||
+	if _, err := owner.Send(ctx, denID, dm, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: "held"}}); !isInput(err) ||
 		!strings.Contains(err.Error(), "keys changed") {
 		t.Fatalf("sending while the DM holds: %v", err)
 	}
@@ -185,9 +185,9 @@ func TestHoldOverTheirKey(t *testing.T) {
 			t.Fatalf("%s while the DM holds: %v", what, err)
 		}
 	}
-	_, err := owner.Send(ctx, denID, dm, denproto.SendRequest{Nonce: denproto.Random(16), Text: "held"})
+	_, err := owner.Send(ctx, denID, dm, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: "held"}})
 	held("sending", err)
-	_, err = owner.Edit(ctx, denID, dm, mine.ID, denproto.EditRequest{Revision: mine.Revision, Text: "held too"})
+	_, err = owner.Edit(ctx, denID, dm, mine.ID, denclient.PageEdit{EditRequest: denproto.EditRequest{Revision: mine.Revision, Text: "held too"}, Shown: mine.Shown})
 	held("editing", err)
 	_, err = owner.React(ctx, denID, dm, theirs.ID, denclient.PageReaction{Emoji: "👍", On: true})
 	held("reacting", err)
@@ -234,7 +234,7 @@ func TestHoldOnEveryDevice(t *testing.T) {
 				if v, _ := m.View(denID); !v.Identities[bob].Held {
 					t.Fatalf("%s: bob isn't held: %+v", what, v.Identities[bob])
 				}
-				_, err := m.Send(ctx, denID, dm, denproto.SendRequest{Nonce: denproto.Random(16), Text: "held"})
+				_, err := m.Send(ctx, denID, dm, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: "held"}})
 				if !isInput(err) || !strings.Contains(err.Error(), "keys changed") {
 					t.Fatalf("%s: sending while the DM holds: %v", what, err)
 				}
@@ -289,7 +289,7 @@ func TestDMKeysForTheIdentityKept(t *testing.T) {
 	dm := openDM(t, owner, member, denID)
 	readyDM(t, owner, member, denID, dm)
 	swapKeys(t, h, me(t, member, denID).ID)
-	_, err := owner.Send(context.Background(), denID, dm, denproto.SendRequest{Nonce: denproto.Random(16), Text: "to the den's keys"})
+	_, err := owner.Send(context.Background(), denID, dm, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: "to the den's keys"}})
 	if !isInput(err) || !strings.Contains(err.Error(), "keys just changed") {
 		t.Fatalf("sending with keys that aren't bob's identity: %v", err)
 	}

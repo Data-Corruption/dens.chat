@@ -1,6 +1,7 @@
 package denclient
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -46,6 +47,13 @@ type PageMessage struct {
 	// DMReactions are a DM message's sets of reactions, opened, in place
 	// of the den's sealed ones.
 	DMReactions []PageReactionSet `json:"dm_reactions,omitempty"`
+	// Ref names a sealed message by what its seal binds it to, and Shown
+	// this revision of it too, which the page gives back with an action
+	// on it (see shown.go). ReplyRef is the Ref of the message its seal
+	// says it replies to.
+	Ref      denproto.Bytes `json:"ref,omitempty"`
+	Shown    denproto.Bytes `json:"shown,omitempty"`
+	ReplyRef denproto.Bytes `json:"reply_ref,omitempty"`
 }
 
 // PageReply previews the message another replies to, for the page.
@@ -221,17 +229,6 @@ func (c *conn) openPayloadLocked(channel, author, keyID string, nonce []byte, re
 // openLocked opens a DM message for the page; other messages pass as they
 // are. The caller holds c.mu.
 func (c *conn) openLocked(m denproto.Message) PageMessage {
-	var reply *PageReply
-	if r := m.Reply; r != nil {
-		reply = &PageReply{AuthorID: r.AuthorID, Text: r.Text}
-		if r.Sealed != nil {
-			p, locked := c.openPayloadLocked(m.ChannelID, r.AuthorID, r.KeyID, r.Nonce, r.Revision, r.Sealed)
-			reply.Text, reply.Locked = "", locked != ""
-			if locked == "" {
-				reply.Text = denproto.Excerpt(p.Text)
-			}
-		}
-	}
 	out := m
 	out.Reply = nil
 	if m.Sealed == nil {
@@ -243,20 +240,63 @@ func (c *conn) openLocked(m denproto.Message) PageMessage {
 				Revision: m.Revision}, Locked: lockedBroken}
 		}
 		c.noteLocked(m)
-		return PageMessage{Message: out, Reply: reply}
+		return PageMessage{Message: out, Reply: c.replyLocked(m)}
 	}
 	// Its members' sets of reactions open with the keys they name, which
-	// may be newer than the message's. Its mark and forward source are its
+	// may be newer than the message's, and it has none in the clear, which
+	// a copy from the cache can carry. Its mark and forward source are its
 	// seal's alone.
 	sets := c.openSetsLocked(m)
-	out.Sealed, out.DMReactions, out.Forwarded, out.ForwardSource = nil, nil, false, nil
+	ref, shown := c.shownOf(m)
+	out.Sealed, out.Reactions, out.DMReactions, out.Forwarded, out.ForwardSource = nil, nil, nil, false, nil
 	p, locked := c.openPayloadLocked(m.ChannelID, m.AuthorID, m.KeyID, m.Nonce, m.Revision, m.Sealed)
 	if locked != "" {
-		return PageMessage{Message: out, Locked: locked, Reply: reply, DMReactions: sets}
+		// What it replies to is its seal's to say, and can't be read, so
+		// the den's word shows as no reply until the message opens.
+		out.ReplyTo = ""
+		return PageMessage{Message: out, Locked: locked, DMReactions: sets, Ref: ref, Shown: shown}
 	}
 	out.Text, out.Forwarded, out.ForwardSource = p.Text, p.Forwarded, p.ForwardSource
 	out.Attachments = append(out.Attachments, c.dmFilesLocked(m, p)...)
-	return PageMessage{Message: out, Reply: reply, DMReactions: sets}
+	pm := PageMessage{Message: out, DMReactions: sets, Ref: ref, Shown: shown}
+	switch to := p.ReplyRef; {
+	case to == nil:
+		// An older Dens sealed it, or sealed it again, and its seal says
+		// nothing of a reply: the den's word stands, as it did.
+		pm.Reply = c.replyLocked(m)
+	case to.None():
+		pm.ReplyTo = ""
+	default:
+		pm.ReplyRef = messageRef(c.j.denID, m.ChannelID, to.Author, to.Nonce)
+		// The den's quote is sealed under its author and nonce, so one
+		// that names those the seal does is the message replied to; any
+		// other shows as a message that's gone.
+		if r := m.Reply; r != nil && r.Sealed != nil && r.AuthorID == to.Author && bytes.Equal(r.Nonce, to.Nonce) {
+			pm.Reply = c.replyLocked(m)
+		}
+	}
+	return pm
+}
+
+// replyLocked previews the message the den says m replies to: a channel's
+// as the den gives it, a DM's opened, or saying it can't be. The caller
+// holds c.mu.
+func (c *conn) replyLocked(m denproto.Message) *PageReply {
+	r := m.Reply
+	// A sealed message's quote comes sealed. One in the clear is the
+	// den's words, which a copy from the cache can carry, unchecked.
+	if r == nil || m.Sealed != nil && r.Sealed == nil {
+		return nil
+	}
+	reply := &PageReply{AuthorID: r.AuthorID, Text: r.Text}
+	if r.Sealed != nil {
+		p, locked := c.openPayloadLocked(m.ChannelID, r.AuthorID, r.KeyID, r.Nonce, r.Revision, r.Sealed)
+		reply.Text, reply.Locked = "", locked != ""
+		if locked == "" {
+			reply.Text = denproto.Excerpt(p.Text)
+		}
+	}
+	return reply
 }
 
 // dmFilesLocked lists a DM message's files for the page, keeping their
@@ -278,7 +318,14 @@ func (c *conn) open(m denproto.Message) PageMessage {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.den == nil {
-		return PageMessage{Message: m, Locked: lockedBroken}
+		// Nothing opens yet, so a sealed message shows no reply here
+		// either: what it replies to is its seal's to say. Nor has it
+		// reactions in the clear.
+		ref, shown := c.shownOf(m)
+		if m.Sealed != nil {
+			m.ReplyTo, m.Reactions = "", nil
+		}
+		return PageMessage{Message: m, Locked: lockedBroken, Ref: ref, Shown: shown}
 	}
 	return c.openLocked(m)
 }
@@ -390,6 +437,19 @@ func (c *conn) private(channel string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.privateLocked(channel)
+}
+
+// sealedPlace is private, for what's about to send there and seals by its
+// answer, or forward from there and is held by it. Until the den's state
+// is here there's no telling a DM from a channel, and what's sent then
+// would go to a DM in the clear.
+func (c *conn) sealedPlace(channel string) (bool, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.den == nil {
+		return false, ErrNotStarted
+	}
+	return c.privateLocked(channel), nil
 }
 
 // privateLocked is private, for a caller that holds c.mu.

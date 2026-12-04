@@ -88,16 +88,20 @@ func (c *conn) openSetsLocked(m denproto.Message) []PageReactionSet {
 // newer than the one the message holds. A change that would pass what a
 // message holds is left for the den's next word on it.
 func applyReaction(m *denproto.Message, e denproto.Event) bool {
+	// A reaction in the clear is a channel's message's, in the channel
+	// its event names. The den gives an event any message's ID, and on a
+	// sealed message it would show as a member's reaction no one sealed.
+	inClear := func(channel string) bool { return m.Sealed == nil && m.ChannelID == channel }
 	switch e.T {
 	case denproto.EventReactionAdded, denproto.EventReactionRemoved:
 		var ch denproto.ReactionChange
-		if json.Unmarshal(e.D, &ch) != nil || ch.MessageID != m.ID {
+		if json.Unmarshal(e.D, &ch) != nil || ch.MessageID != m.ID || !inClear(ch.ChannelID) {
 			return false
 		}
 		return applyChange(m, ch.Emoji, ch.EmojiID, []string{ch.MemberID}, e.T == denproto.EventReactionAdded)
 	case denproto.EventReactionCleared:
 		var cl denproto.ReactionCleared
-		if json.Unmarshal(e.D, &cl) != nil || cl.MessageID != m.ID {
+		if json.Unmarshal(e.D, &cl) != nil || cl.MessageID != m.ID || !inClear(cl.ChannelID) {
 			return false
 		}
 		return applyChange(m, cl.Emoji, cl.EmojiID, cl.Members, false)
@@ -190,7 +194,11 @@ func (m *Manager) React(ctx context.Context, denID, channelID, messageID string,
 	if c.isNotes(channelID) {
 		return nil, inputError(errors.New("notes take no reactions"))
 	}
-	if c.private(channelID) {
+	dm, err := c.sealedPlace(channelID)
+	if err != nil {
+		return nil, err
+	}
+	if dm {
 		return c.reactDM(ctx, channelID, messageID, req)
 	}
 	r := denproto.ReactionRequest{Emoji: req.Emoji, EmojiID: req.EmojiID}
