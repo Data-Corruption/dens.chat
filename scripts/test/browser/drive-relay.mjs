@@ -254,22 +254,30 @@ try {
     const barB = await waitFor(async () => ((await bar(B.b)).includes('playing') ? bar(B.b) : ''), "bob's bar", 10000).catch(() => '');
     report(barB.includes('Listening to') && barB.includes('Stop'), `bob's bar says he listens, with Stop: ${barB}`);
 
-    // In the DMs place the bar and the call are one box in the DMs list's
-    // foot, the bar first, as under the channel list. The page moves there
-    // without loading again, which would end its listening.
+    // In the DMs place the bar and the call stand in the list pane's foot,
+    // the bar first, as under the channel list, over the list's own row,
+    // and the foot runs from the window's edge, under the rail. The bar's
+    // row and the call's line under it start at one indent, in one size.
+    // The page moves there without loading again, which would end its
+    // listening.
     const goIn = (path) => B.b.eval(`(history.pushState(null, '', ${JSON.stringify(path)}), dispatchEvent(new PopStateEvent('popstate')), true)`);
     await B.b.key('Escape');
     await waitFor(async () => !(await B.b.eval(`!!${SETTINGS}`)), "bob's settings closed", 5000);
     await goIn('/');
-    const joined = await waitFor(() => B.b.eval(`(() => { const box = document.querySelector('[data-pane=list] [data-dms-call]');
-        if (!box || box.children.length !== 2) return '';
+    const joined = await waitFor(() => B.b.eval(`(() => { const box = document.querySelector('[data-pane=list] [data-pane-foot]');
+        if (!box || box.children.length !== 3) return '';
+        const row = box.children[0].querySelector('[data-relay]'), line = box.children[1].querySelector('[data-call-status]');
+        const left = (e) => Math.round(e.querySelector('svg').getBoundingClientRect().left), size = (e) => getComputedStyle(e.querySelector('[role=status]')).fontSize;
+        const pane = box.parentElement.getBoundingClientRect(), b = box.getBoundingClientRect();
         return JSON.stringify({ path: location.pathname, first: box.children[0].matches('[data-relay-bar]'), call: !!box.children[1].querySelector('button[aria-label="Leave the call"]'),
-            foot: !!box.parentElement.querySelector(':scope > div > a[aria-label="Settings"]') && !!box.parentElement.previousElementSibling?.matches('[data-list-scroll]') }); })()`),
-        "the DMs list's box", 10000).then(JSON.parse, () => null);
+            foot: !!box.children[2].querySelector(':scope > a[aria-label="Settings"]') && !!box.previousElementSibling?.querySelector('[data-rail]')
+                && Math.round(b.left) === Math.round(pane.left) && Math.round(b.right) === Math.round(pane.right),
+            level: !!row && !!line && left(row) === left(line) && size(row) === size(line), at: row && line ? [left(row), size(row), left(line), size(line)] : null }); })()`),
+        "the list pane's foot", 10000).then(JSON.parse, () => null);
     await B.b.shot(`${HOME}/shot-relay-${which}-dms.png`).catch(() => {});
     await goIn(`/den/${den}`);
-    report(joined?.path === '/' && joined.first && joined.call && joined.foot,
-        `in the DMs place, Relay's bar and the call are one box in the list's foot, the bar first: ${JSON.stringify(joined)}`);
+    report(joined?.path === '/' && joined.first && joined.call && joined.foot && joined.level,
+        `in the DMs place, Relay's bar and the call stand in the list pane's foot, the bar first, under the rail too, its row level with the call's line: ${JSON.stringify(joined)}`);
 
     // Ten seconds in front, then as the tab goes behind another and ten
     // seconds there: what came, at the tone's level (a sine at half of full

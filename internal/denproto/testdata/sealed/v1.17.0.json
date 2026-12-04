@@ -1,0 +1,284 @@
+{
+  "den_id": "nfrVINas8T_5dVAo2m8SVel4cw4-Lkzg9ynlvmGdOKY",
+  "member": "2",
+  "seal": "CNXM-H7V5-HO5A-TDBG-ONUV-FAZO-63CH-WL5E-ZI72-TVAD-D5RV-ABTC-VRBA",
+  "dm": {
+    "channel": {
+      "id": "2",
+      "group_id": null,
+      "name": "",
+      "kind": "dm",
+      "position": 0,
+      "staff_only": false,
+      "members": [
+        "1",
+        "2"
+      ]
+    },
+    "key_id": "1",
+    "key": "qXP4N8k2fX8J1FHjgo5hb5C8YmNbpkjy1RPTmh4m9is",
+    "listed": [
+      {
+        "id": "1",
+        "channel_id": "2",
+        "author_id": "1",
+        "created_at": 1796340156629,
+        "revision": 3,
+        "edited_at": 1796340156633,
+        "edited_by": "1",
+        "text": "",
+        "nonce": "dNH_Pwa7v84uxkI7xlP11g",
+        "sealed": "NgZnZxozyZOzKCiMDo9lfblHkAdyZviOK1uMSAslSENLVDym56B5T6X9xeF1bM0kUOE_kJ_HZl0PXPtIN4BDUeg7cuKqSQDZke_Cfay-Y5yZHRE_GgmVjXQt",
+        "key_id": "1",
+        "dm_reactions": [
+          {
+            "member_id": "2",
+            "key_id": "1",
+            "revision": 2,
+            "sealed": "IN1UjGNi948CRP1gomg5xLacaI9-GE8XoC_ccISI0sRDg62_NreTNk4MhpbdKanz9JKg8VGlkfwK8jg5a6QcGNYIpA8GEB1BLcIOuug7MCFTeX2S3B9R-CXB9m3rJ2RoJJ7F62q6c7xbgi_Y-1_Fd97XkQeZCECIV8saQOP10XVpnke2X756OzYH3gNTmGGxu1ymXDNiMGbXZCuQPBaVcxpPp-3fddkmoYkC6IQDa2lQzKTAmlEE7N8mumgC_s67y_t9KzfFbRiYldQe35gKqfDw6zxy5IMUboYP7pCDz4F5tygTXE2kdDspmqEqabMKtZKwrNKP-QSDRol40slsHosG7pEmeiCrKL_GSbWZv0JekCy-7VF33C8eDAu1Iea0-lpgJVvbvOWoz0Zdzw9OW7L5OmyB_TDTQ0A7_MK7Ie848MYze9_WpCMQcz7DnUrsXmRXqQF6vw4d0F3JY0Bpdi9oi95U30o2g-edpkWVF7ItRcCMWqQNpeYBioZDfXx-W6FPRFTvA8qMCXqFRYDlZKVCW3BKfCuz1E-6ViKmwbxYXlD9x2DPmt8ltlW8uQC8jCzu95SmLD1hBYr34-Syh4Ze56_zmCkknoPgx0aZgnf8ecimH8WdFS0UxUStEvAxlEyqvOHYDoWwSXqgGobUzRM2nNVH40MV_MJHj2AOW0BhLGdfxnoo0mie0IW-Q3aoQc5uqmUHIyWcMYCGwQB765C9Z0Zou6IcL36wWLl0jF-YztgsAquFVy5TC6h2uNctVAO3g3BhtHnQ0UxTwQgDrMyhqr9EizeDA_ivxol9UQfLwiJhFxoR1PkiennRd9CaK0lK1_rQkHE_o6qSHImR-tnovyews8K2E1qVCbbKEBR2PrUK_J2nr0kmtnf2BQguc03OdXBWEbBNGJds26_o8pvrwxdB4NGPGLqv0nY7Qqt-SQOffIez59owBtx99eSAIQA9flvdMq9kJOtELMfaNNbZSjC2iBmJ9GfTSKTuSEjZNdOuDW_OreSlLpbtGUqwlqzD7r31qQ59256j9avgIs9zlwAwQ1kePc-IEGEfg1XuGkpCtmiZp6YcfbTwY_zYsKqtAyHMQRnIZuEqSkG3Iwy5MXEC6YJmMZDjhk02ZK9NgdgJ8bmUWEArbh6UQWKaYJ8Q2SzqBm_4n-fRtuftI-DKcoot-Pxxf0DHyz97WDBw06NuxJn8IucsarFIgn9mOu779JqKv9c0XKHBpyS3mbg2IIb60iN9hyxH__i200zV-_cpJiXbHihV7Kc9XKoGLJUwCaqsC7NxbNicvjfNQo949p4yQdzREkOEVpWF_6U5R4NaN9Fhr1ylK9Pejk90ovuJPTwjTuBiX0Yl0E46rKhr5c3Cd9KnDpaK49S4sPuCAqko76H5YlgSKOUnrdhbFoQ8DFk0NGc"
+          }
+        ]
+      },
+      {
+        "id": "2",
+        "channel_id": "2",
+        "author_id": "2",
+        "created_at": 1796340156631,
+        "revision": 1,
+        "text": "",
+        "reply_to": "1",
+        "reply": {
+          "author_id": "1",
+          "text": "",
+          "sealed": "NgZnZxozyZOzKCiMDo9lfblHkAdyZviOK1uMSAslSENLVDym56B5T6X9xeF1bM0kUOE_kJ_HZl0PXPtIN4BDUeg7cuKqSQDZke_Cfay-Y5yZHRE_GgmVjXQt",
+          "key_id": "1",
+          "nonce": "dNH_Pwa7v84uxkI7xlP11g",
+          "revision": 3
+        },
+        "nonce": "a_B_J29v-GkMMmH3aBk7ow",
+        "sealed": "BBir426Gjwo0i2EVrQ8Tj_4yUMPLQVZwHtpTH0SrrlGggpJGA2JY2-nG5ZalxkQbNBY2qhBKeMfiLHbPnRH0j7th",
+        "key_id": "1"
+      },
+      {
+        "id": "4",
+        "channel_id": "2",
+        "author_id": "1",
+        "created_at": 1796340156637,
+        "revision": 1,
+        "text": "",
+        "nonce": "u0DYhTwuJtxPUBYtdUeH9A",
+        "sealed": "EmIPVF432qTZkG2UYGRwKHF1QNsG9HQ_jiyAaMWr7Ut5RLy5mZ4TQPg7PsVcfdrgLblmD0j5aIKGwEXb-qB-CkRqXNP4hJMXsZu4LzV8Rq5Fh9vkEDI7DN4e_ycJEvVep4ASzyBplDXBckvyebZO261ew4Eo57QlzkIk0q3NNErTQcmrKSUYm91ChUw2-Awb1qTRXsqVjv5zozHf3CZeBBhnhQ2xjlgzeTqY-7-wTc_FQoG-_ezJMSn-ZTiPm61YNSoGnqEGjS7hqivoOcHLlOU",
+        "key_id": "1",
+        "dm_reactions": [
+          {
+            "member_id": "1",
+            "key_id": "1",
+            "revision": 1,
+            "sealed": "s4FWw4ODv5LxYtfvyjrEjT7_7B1EFUvgKn06wRlWz7aaPr0UzigkOgLlTIFK9BVSZVPqSpyZ_qTuVaWx6e1pCnDqqxblS0yGrRrq5GecegZpBARIuym9vf5XqWBQ85J7d-V7yeBfRMJvF5G9fRSBVEbyejkLPW_oQmZNw0SLBHEXo2y6oCH7nTqy0VwZgE6ribgjO5TBZI05qC6puNlUbRTq70UgOIOXQfeexDOuNSmEJvgHGtIqwtNUk9uvwHT9TDGVKn0nfxeqLWBmIzu-7wqjJDpDKQMrm_7kVuY0DaLMChgWxgIB6fmVKQnBrqv4EBDISK6pP_3CX6mftW7n_vTZq69gD3yINErAEv2r-_0KAYIVrc8PjtB3txkHlX5iZRHMM7wYCX6J0kWR4C_lSzp-FiF7cLDTyfYJhCV-1GTaQ6jX4wbWjp-G8_C_rQSawGT-yi2loF6oQs-yv9AXyDYaC77wK-TPr5I2jkIU0BljA-KuHX26YLxtLRG2Gkz_ZU9OxIscPm8C1TwMUo7hMH3eVr21GacjV4PVwL5rpSyPV0LlhMdI04jh3hJgXYXcefe6Rxum9ihEdKppDylodhY_kMR4YiNO6efWbkHE0cdqC8BHxYeOmdEb4sxVnZocPfNdR9svuPs-RfzJ1Q8xIvpAMaZ5CQzWjnSOjRCZwlAt49ErvBXU_KwY0z_ufaDiFdRemd7N8WhHyrl18aeFiQ1t9SwIPHuEhAEVZL0jISktSnFF2nBp48h5gOyMHx54cI0KIreZu1UtA1ZpuXgn_o6h0sOICsf5jDqa6Uoo8fgboqEXBYJGsmjLfiwODJat7WGftgaTX5FWtCpXkeGQKGNKQ62J3hUhc58e14fMWQ2GL86JLf1snFFVvTY3v4NkfAycgnYd0i8Vu9UC8zVeir-BN9VrUiIw0IEkaKBiMPnTPPLW1XOfBnVtGTGeWHdfwTAmm45QB2XlK7s2FDOTffTXU9byG9v0paZCSr3gllJcHGQsjBfTFBK4Vx9ovbgq2KvSvdjzK75H8RoTe0KmaInpZarYUagPDN4EhVhUDXMeW4OmQxXDjDW5uo1TiiGPJNdEX1PcFz6n-OD8bd3tp_okIb4Iddjf6xTBN-eieJohe_bNXB0YWQ8ky8iqezaMnAi32y3_082gRZA5J9s6gU3crekTpnpfcY3Kft4Cz1f_ZBT8yI8Lk0gs6vLmbkl7IAtTDlAdcA4J_Kvj4rGaG0UXf9VuBBVIVY7gieC6PQt1oNZ3krn-XaURysStWrh-nbsurq6VUYcyhd3bH3QbJNf_2f8nAEuNgCNg_Ss5vU3TX5uFj9xvBURzAG-ZV-Rpuy7X4XbBM3zJ8TSE6nczAY_6i79qHts_FzaHr8Dbu9WLgk1PS7bzoD7lqCUFY9dKVIKUqR8pJbY"
+          }
+        ]
+      },
+      {
+        "id": "5",
+        "channel_id": "2",
+        "author_id": "1",
+        "created_at": 1796340156714,
+        "revision": 1,
+        "text": "",
+        "nonce": "hKWdrhGKnXlCd9ETEyii8g",
+        "sealed": "GVnQIsU8mRDjPV9g6ipvg3sprfIcKvgzQHqq-TOH-A8DFcFpd1qZQYNCPZrSpt2AyA9ww27f2CdaWMpXICUVvc54iDhHcInKG2OdpWD-mDw5q5nUF754c5i3X-bcHxwhjntJQJRBXuSDj15G9CpcVKeauTMXrP8lvfN7UPdDJBOuVq9wp8-Ku-H4NHVgE8Uv8EG-1CLX5cd9ITUCNaGes9LUemKg3dO85l_NKXaHYs8Bur7FJUHSjKSPVgEmf5TKERlUxNWz9fvwfk1l2UGZsgIhcY_GD5dkQw2q8pFjKKoyr0toeiVEGFJ-hajGBlecvwVHASkyUb7lNxRPxKEKNpYH",
+        "key_id": "1"
+      }
+    ],
+    "read": [
+      {
+        "id": "1",
+        "channel_id": "2",
+        "author_id": "1",
+        "created_at": 1796340156629,
+        "revision": 3,
+        "edited_at": 1796340156633,
+        "edited_by": "1",
+        "text": "the plan, so far:\n[ ] tent\n[x] stove",
+        "key_id": "1",
+        "dm_reactions": [
+          {
+            "member_id": "2",
+            "revision": 2,
+            "emoji": [
+              "👍",
+              "🏕️"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "2",
+        "channel_id": "2",
+        "author_id": "2",
+        "created_at": 1796340156631,
+        "revision": 1,
+        "text": "I have a stove",
+        "reply_to": "1",
+        "key_id": "1",
+        "reply": {
+          "author_id": "1",
+          "text": "the plan, so far:\n[ ] tent\n[x] stove"
+        }
+      },
+      {
+        "id": "4",
+        "channel_id": "2",
+        "author_id": "1",
+        "created_at": 1796340156637,
+        "revision": 1,
+        "text": "the trailhead is past the bridge",
+        "key_id": "1",
+        "forwarded": true,
+        "forward_source": {
+          "den_id": "nfrVINas8T_5dVAo2m8SVel4cw4-Lkzg9ynlvmGdOKY",
+          "channel_id": "1",
+          "message_id": "3"
+        },
+        "dm_reactions": [
+          {
+            "member_id": "1",
+            "revision": 1,
+            "emoji": [
+              "❤️"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "5",
+        "channel_id": "2",
+        "author_id": "1",
+        "created_at": 1796340156714,
+        "revision": 1,
+        "text": "the map",
+        "attachments": [
+          {
+            "id": "1",
+            "name": "IMG_2001.jpg",
+            "type": "image/jpeg",
+            "size": 82707,
+            "width": 1200,
+            "height": 1600,
+            "thumb": {
+              "width": 480,
+              "height": 640
+            }
+          }
+        ],
+        "key_id": "1"
+      }
+    ]
+  },
+  "notes": {
+    "channel": {
+      "id": "3",
+      "group_id": null,
+      "name": "",
+      "kind": "notes",
+      "position": 0,
+      "staff_only": false,
+      "members": [
+        "2"
+      ]
+    },
+    "listed": [
+      {
+        "id": "6",
+        "channel_id": "3",
+        "author_id": "2",
+        "created_at": 1796340156721,
+        "revision": 1,
+        "text": "",
+        "nonce": "qHI8CV_OUwlsZMEoKwHwEA",
+        "sealed": "gUNUfm_zL9bke0f1085Eebs6IYQ3rkUP0_6BcSkcVEDJ0L2MpLqMmzi4pxzoPZoBbrJfQZvATajF5WBDXSu2rwVnAdTEqs3RNRYk3-9U8w",
+        "key_id": "3"
+      },
+      {
+        "id": "7",
+        "channel_id": "3",
+        "author_id": "2",
+        "created_at": 1796340156722,
+        "revision": 1,
+        "text": "",
+        "reply_to": "6",
+        "reply": {
+          "author_id": "2",
+          "text": "",
+          "sealed": "gUNUfm_zL9bke0f1085Eebs6IYQ3rkUP0_6BcSkcVEDJ0L2MpLqMmzi4pxzoPZoBbrJfQZvATajF5WBDXSu2rwVnAdTEqs3RNRYk3-9U8w",
+          "key_id": "3",
+          "nonce": "qHI8CV_OUwlsZMEoKwHwEA",
+          "revision": 1
+        },
+        "nonce": "2YW6-Pr4cFccvFAGiLq_-g",
+        "sealed": "21UuLTZreY2FoJh7GauMnttCCY6gs4ycfrpVwrtPamfjU0sSRnkjHxBOGWFARCJ6ZaI0ok97A5NGiZF4p37T2jNRTPE",
+        "key_id": "3"
+      },
+      {
+        "id": "8",
+        "channel_id": "3",
+        "author_id": "2",
+        "created_at": 1796340156784,
+        "revision": 1,
+        "text": "",
+        "nonce": "JFo3__xqUUmLT34ke8k9Cg",
+        "sealed": "bvowihOW_h_mRAA3-bwUYmJHkqd6Jh4kPKevwflSQfXt1fMpVW1xQd28xZ751dzaSqoN1BzciVcpzgxMOLYAylyJabPVYVhUJb-1WrebBg85tTo1MxkPtRAwBJ02-c_w_Ur0kIweit51TSzS7isppM4hSqhTiFHottJI5q4cUSAkeOZTZkukgcCuhhf64b1YCBb9rIgkdihSqTztTP7hYo7HhNt5KGvr8EMHEzEAbgbev_CgBB__JC3DNHdSTiflt0OKafeOEdfZT0b1aKS4rFxawq2OYZGQuQN56jSMF973uosbaAJthanPocY4g3v5nGQRuLVuTmVAVB0iKVvEmCvCoCeVFEV7mxlJVDmnR4_FIX0",
+        "key_id": "3"
+      }
+    ],
+    "read": [
+      {
+        "id": "6",
+        "channel_id": "3",
+        "author_id": "2",
+        "created_at": 1796340156721,
+        "revision": 1,
+        "text": "film to buy:\n[ ] 400 speed",
+        "key_id": "3"
+      },
+      {
+        "id": "7",
+        "channel_id": "3",
+        "author_id": "2",
+        "created_at": 1796340156722,
+        "revision": 1,
+        "text": "bought two rolls",
+        "reply_to": "6",
+        "key_id": "3",
+        "reply": {
+          "author_id": "2",
+          "text": "film to buy:\n[ ] 400 speed"
+        }
+      },
+      {
+        "id": "8",
+        "channel_id": "3",
+        "author_id": "2",
+        "created_at": 1796340156784,
+        "revision": 1,
+        "text": "the map",
+        "attachments": [
+          {
+            "id": "3",
+            "name": "IMG_2001.jpg",
+            "type": "image/jpeg",
+            "size": 82707,
+            "width": 1200,
+            "height": 1600,
+            "thumb": {
+              "width": 480,
+              "height": 640
+            }
+          }
+        ],
+        "key_id": "3",
+        "forwarded": true
+      }
+    ]
+  }
+}

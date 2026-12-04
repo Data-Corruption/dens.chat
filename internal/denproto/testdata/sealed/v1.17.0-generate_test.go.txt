@@ -1,0 +1,153 @@
+package denclient_test
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"os"
+	"slices"
+	"testing"
+
+	"github.com/Data-Corruption/dens.chat/internal/den"
+	"github.com/Data-Corruption/dens.chat/internal/denclient"
+	"github.com/Data-Corruption/dens.chat/internal/denproto"
+)
+
+// The generator of v1.17.0.json, for a checkout of the v1.17.0 tag: copy
+// it to internal/denclient/sealedfixture_test.go there and run it as the
+// README.txt beside it says. It plays alice and bob on a v1.17.0 den, with
+// v1.17.0's Dens sealing what they send in their DM and in bob's notes,
+// and writes what the den then lists to bob, what opens it, and how bob's
+// v1.17.0 Dens read it.
+
+type sealedPlace struct {
+	Channel denproto.Channel `json:"channel"`
+	// KeyID and Key are the DM's key as bob's copy opens; the notes' key
+	// comes from his seal.
+	KeyID  string                  `json:"key_id,omitempty"`
+	Key    denproto.Bytes          `json:"key,omitempty"`
+	Listed []denproto.Message      `json:"listed"`
+	Read   []denclient.PageMessage `json:"read"`
+}
+
+type sealedFixture struct {
+	DenID  string      `json:"den_id"`
+	Member string      `json:"member"`
+	Seal   string      `json:"seal"`
+	DM     sealedPlace `json:"dm"`
+	Notes  sealedPlace `json:"notes"`
+}
+
+func TestWriteSealedFixture(t *testing.T) {
+	out := os.Getenv("DENS_SEALED_FIXTURE")
+	if out == "" {
+		t.Skip("DENS_SEALED_FIXTURE names the file to write")
+	}
+	h, alice, bob, denID, general := chatDen(t)
+	ctx := context.Background()
+	must := func(m denclient.PageMessage, err error) denclient.PageMessage {
+		t.Helper()
+		if err != nil || m.Locked != "" {
+			t.Fatalf("%+v %v", m, err)
+		}
+		return m
+	}
+	say := func(m *denclient.Manager, channel string, req denproto.SendRequest) denclient.PageMessage {
+		t.Helper()
+		req.Nonce = denproto.Random(16)
+		return must(m.Send(ctx, denID, channel, req))
+	}
+
+	dm := openDM(t, alice, bob, denID)
+	readyDM(t, alice, bob, denID, dm)
+	// A message, edited and ticked, each of which seals it again; a reply
+	// to it; a forward from a channel, whose source goes in the seal; one
+	// with a photo; and a set of reactions from each.
+	list := say(alice, dm, denproto.SendRequest{Text: "the plan:\n[ ] tent\n[ ] stove"})
+	say(bob, dm, denproto.SendRequest{Text: "I have a stove", ReplyTo: list.ID})
+	must(alice.Edit(ctx, denID, dm, list.ID, denproto.EditRequest{Revision: 1, Text: "the plan, so far:\n[ ] tent\n[ ] stove"}))
+	must(alice.SetTask(ctx, denID, dm, list.ID, 1, denproto.TaskRequest{Checked: true, Text: "stove"}))
+	src := send(t, alice, denID, general, "the trailhead is past the bridge")
+	fwd := forward(t, alice, denID, general, src.ID, denID, dm)
+	photo := gpsJPEG(t)
+	up, err := alice.Upload(ctx, denID, dm, "IMG_2001.jpg", int64(len(photo)), bytes.NewReader(photo))
+	if err != nil {
+		t.Fatal(err)
+	}
+	filed := say(alice, dm, denproto.SendRequest{Text: "the map", Attachments: []string{up.ID}})
+	react(t, bob, denID, dm, list.ID, denclient.PageReaction{Emoji: "👍", On: true})
+	react(t, bob, denID, dm, list.ID, denclient.PageReaction{Emoji: "🏕️", On: true})
+	react(t, alice, denID, dm, fwd.ID, denclient.PageReaction{Emoji: "❤️", On: true})
+
+	// Notes: a note, a reply to it, and a forward from the DM, which
+	// carries no source.
+	notes := openNotes(t, bob, denID)
+	note := say(bob, notes.ID, denproto.SendRequest{Text: "film to buy:\n[ ] 400 speed"})
+	say(bob, notes.ID, denproto.SendRequest{Text: "bought two rolls", ReplyTo: note.ID})
+	forward(t, bob, denID, dm, filed.ID, denID, notes.ID)
+
+	who := me(t, bob, denID)
+	bobID, _ := denproto.ParseID(who.ID)
+	sess := &den.Session{MemberID: bobID, Role: who.Role, Version: denproto.Version}
+	shown, err := bob.ShowSeal(denID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seal, err := denproto.ParseSeal(shown)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rawDen denproto.Bytes
+	if err := json.Unmarshal([]byte(`"`+denID+`"`), &rawDen); err != nil {
+		t.Fatal(err)
+	}
+	view, err := bob.View(denID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	place := func(channel string) sealedPlace {
+		t.Helper()
+		listed, err := h.d.History(ctx, sess, channel, den.HistoryQuery{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		read, err := bob.History(ctx, denID, channel, denclient.HistoryQuery{})
+		if err != nil || len(read.Messages) != len(listed.Messages) {
+			t.Fatalf("bob read %d of %d messages: %v", len(read.Messages), len(listed.Messages), err)
+		}
+		for _, m := range read.Messages {
+			if m.Locked != "" {
+				t.Fatalf("bob can't open %+v", m)
+			}
+		}
+		i := slices.IndexFunc(view.Channels, func(c denproto.Channel) bool { return c.ID == channel })
+		return sealedPlace{Channel: view.Channels[i], Listed: listed.Messages, Read: read.Messages}
+	}
+	fx := sealedFixture{DenID: denID, Member: who.ID, Seal: shown, DM: place(dm), Notes: place(notes.ID)}
+
+	// The DM's key, from bob's copy of it, as his Dens opens it.
+	keys, err := h.d.SignedKeys(ctx, sess, dm)
+	if err != nil || len(keys.Keys) != 1 {
+		t.Fatalf("the DM's keys: %+v %v", keys, err)
+	}
+	k := keys.Keys[0]
+	ik, err := denproto.DeriveIdentity(seal, rawDen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ik.Close()
+	ch, _ := denproto.ParseID(dm)
+	key, err := ik.OpenKeyCopy(rawDen, ch, k.KID, bobID, k.Copy)
+	if err != nil || !denproto.Equal(denproto.KeyCommit(k.KID, key), k.Commit) {
+		t.Fatalf("bob's copy of the DM's key: %v", err)
+	}
+	fx.DM.KeyID, fx.DM.Key = k.ID, key
+
+	b, err := json.MarshalIndent(fx, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(out, append(b, '\n'), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}

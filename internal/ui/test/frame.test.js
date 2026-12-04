@@ -137,22 +137,41 @@ test("the DMs place lists every den's DMs in the frame's list pane, and a DM sho
     assert.ok(pane('side'), "the other member's profile");
     same(before, 'with a DM open');
 
-    // No den's list shows here, whose foot holds them elsewhere.
+    // The pane's foot holds them under any list, the DMs place's too.
     hear({ t: 'relay', d: { sharing: { id: 'd1', name: 'Laptop' } } });
     await until(() => pane('list').find(has('data-relay-bar')), "Relay's bar under the DMs list");
-    assert.match(pane('list').find(has('data-dms-call')).textContent, /Sharing this computer's sound with Laptop/);
+    assert.match(pane('list').find(has('data-pane-foot')).textContent, /Sharing this computer's sound with Laptop/);
     await joinCall('a', '20', { den: 'Den a', channel: 'voice' });
     await until(() => pane('list').find(has('data-call-notice')), "the call's word, a browser here having no calls");
-    assert.ok(pane('list').find(has('data-dms-call')).find(has('data-call-notice')));
+    assert.ok(pane('list').find(has('data-pane-foot')).find(has('data-call-notice')));
     click(pane('list').find(has('data-call-notice')).find(has('aria-label', 'Dismiss')));
     hear({ t: 'relay', d: {} });
     await until(() => !pane('list').find(has('data-relay-bar')) && !pane('list').find(has('data-call-notice')), 'both gone');
     same(before, 'as they come and go');
 });
 
+test("the list pane's foot runs under the rail and the list, and its last row is the list's own", async () => {
+    const before = frame();
+    const foot = () => pane('list').find(has('data-pane-foot'));
+    const held = pane('list').childNodes.filter((n) => n.nodeType === 1);
+    assert.ok(held.length === 2 && held[1] === foot(), 'the row of the rail and the list, then the foot');
+    assert.ok(!!held[0].find(has('data-rail')) && !!held[0].find(has('data-pane-body')));
+    assert.ok(!foot().find(has('data-rail')) && !pane('list').find(has('data-pane-body')).find(has('data-pane-foot')), 'under both, in neither');
+    const cog = (n) => n.localName === 'a' && n.attributes.href === '/settings' && n.attributes['aria-label'] === 'Settings';
+    assert.ok(!!foot().find(cog) && !foot().find(has('aria-label', 'Edit your profile')), "in the DMs place, Do not disturb and the cog");
+    click(tiles()[0]);
+    await until(() => /general-a/.test(pane('list').textContent), "a den's list");
+    assert.ok(!!foot().find(has('aria-label', 'Edit your profile')) && !foot().find(cog), "in a den, the member's panel there");
+    click(root.find(has('data-rail-dms')));
+    await until(() => browser.path() === '/' && !!root.find(has('data-no-dm')), 'the DMs place');
+    click(root.find(has('data-dms-row', 'b:40')));
+    await until(() => browser.path() === '/den/b/40' && /Bo of b/.test(pane('chan').textContent), 'the DM open before');
+    same(before, 'through both');
+});
+
 test("a staff mute in the member's call shows wherever the call's block does: under the DMs list, and at the foot of a den's own", async () => {
     const before = frame();
-    const block = () => pane('list').find(has('data-dms-call'))?.textContent || '';
+    const block = () => pane('list').find(has('data-pane-foot'))?.textContent || '';
     // A browser that has calls, and has yet to give the page its
     // microphone: the call stands, joining, for as long as the test wants.
     const browsers = Object.getOwnPropertyDescriptor(globalThis, 'navigator');

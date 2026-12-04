@@ -23,9 +23,11 @@
 #   two-shares                  two shares on the call's pane's stage, then in a player, one the probe's
 #   retention                   retention, Chromium and Firefox
 #   files                       managing files, Chromium and Firefox, and a photo
-#                               sent as a spoiler in a channel and a DM, covered until clicked; and
-#                               a message's GIF far up a channel, unfetched until it nears the screen, playing
-#                               there under Always, and under the pointer with On hover
+#                               sent as a spoiler in a channel and a DM, covered until clicked; a
+#                               DM's photo swapped and deleted from Your files, with its message's
+#                               token; and a message's GIF far up a channel, unfetched until it
+#                               nears the screen, playing there under Always, and under the
+#                               pointer with On hover
 #   photos BROWSER              smaller photos and the viewer
 #   videos BROWSER              smaller videos
 #   webcodecs BROWSER           copies the page makes
@@ -60,8 +62,10 @@
 #   messages BROWSER            each message's ⋯ menu by keyboard, and by touch through a long
 #                               press, its delete dialog, and links to messages, in a den and
 #                               from another; a link underlined only on hover and focus; a covered
-#                               spoiler hiding its links; and a photo forwarded to a DM and to
-#                               another den, where alice and carol open it
+#                               spoiler hiding its links; a photo forwarded to a DM and to
+#                               another den, where alice and carol open it; and a DM's list of
+#                               tasks ticked, edited, replied to and forwarded, on both its
+#                               members' pages
 #   talk BROWSER                push to talk ringing in silence for the call, a watched share
 #                               in a window of its own and back, and the logs downloaded; and a
 #                               release delay holding the gate and the rings open after the key's
@@ -151,7 +155,7 @@
 #                               theme editor and the chat background's card with its Dim; and Edit
 #                               profile's Name style, a font and a gradient picked; and Staff marks
 #                               and the background's Hover; and Call timer, and a call's length at
-#                               its row's right, its lock behind the call's block's arrow; and the den's
+#                               its row's right, its lock in the call's block's row; and the den's
 #                               own sections from the cog on its page, Manage's pages headed by their names, and
 #                               every button one of the page's kinds, a dialog leading with one primary;
 #                               and before's first run asking about Link previews, and a Steam link's card;

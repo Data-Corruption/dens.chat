@@ -340,6 +340,11 @@ waitfor 60 "the page" check paired
 phone trust >/dev/null
 adb shell input keyevent KEYCODE_HOME
 sleep 2
+# The app's icon as Android draws it, for the logs: nothing reads it.
+adb shell am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d "package:$APP" >/dev/null 2>&1 || :
+sleep 2
+adb exec-out screencap -p >"$RUN_LOG_DIR/icon-$serial.png" 2>/dev/null || :
+adb shell input keyevent KEYCODE_HOME
 phone stop
 phone start
 waitfor 60 "the page again" check paired
@@ -506,6 +511,8 @@ waitfor 20 "the DM's notification" shows "a DM for the phone"
 phone drive eval 'window.heldOver = true' >/dev/null
 adb shell cmd statusbar expand-notifications
 sleep 2
+# The notification's icon, for the logs too.
+adb exec-out screencap -p >"$RUN_LOG_DIR/shade-$serial.png" 2>/dev/null || :
 bounds=$(adb exec-out uiautomator dump /dev/tty 2>/dev/null | grep -oE 'text="a DM for the phone"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' |
   head -n 1 | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr -c '0-9\n' ' ' || :)
 [[ -n "$bounds" ]] || fail "no notification to tap in the shade"

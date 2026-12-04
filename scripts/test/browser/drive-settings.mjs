@@ -646,8 +646,12 @@ try {
         await waitFor(() => b.eval(`!!${SETTINGS}?.querySelector('nav [data-section=devices]')`), "the den's group");
         const listedSections = await b.eval(`[...document.querySelectorAll('[role=dialog][aria-label="Settings"] nav > *')]
             .map((x) => (x.localName === 'p' ? '[' + x.textContent.trim() + ']' : x.textContent.trim())).join('|')`);
-        c.report(/^\[[^\]]+\]\|Devices\|Password and recovery\|Your code\|Your files\|\[App\]\|Appearance\|Chat\|Notifications\|Voice\|Relay\|System$/.test(listedSections),
-            `on the den's page the settings list her own sections of it first, under its name, then the app's; the den she hosts has no Leave den: ${listedSections}`);
+        // The den's address's host, on a line of its own under the name
+        // the den chose.
+        const host = await b.eval(`(async () => new URL((await (await fetch('/api/dens')).json()).dens.find((d) => d.den_id === ${JSON.stringify(den)}).url).host)()`);
+        c.report(/^\[[^\]]+\]\|\[[^\]]+\]\|Devices\|Password and recovery\|Your code\|Your files\|\[App\]\|Appearance\|Chat\|Notifications\|Voice\|Relay\|System$/.test(listedSections)
+            && listedSections.split('|')[1] === `[${host}]`,
+            `on the den's page the settings list her own sections of it first, under its name and its address's host (${host}), then the app's; the den she hosts has no Leave den: ${listedSections}`);
         for (const name of ['Devices', 'Password and recovery', 'Your code', 'Your files']) {
             await openSettings(b, name);
             await sleep(900);

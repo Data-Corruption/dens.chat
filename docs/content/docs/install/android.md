@@ -77,8 +77,9 @@ and notifications reach you. Two settings stop that:
 
 ## Updates
 
-Dens tells you about an update in a notification and on its home. Tap either,
-and Android asks you to confirm. The first time, Android also asks you to let
+Dens tells you about an update in a notification and in a line across the
+top of the app. Tap the notification, or **Install** on the line, and Android
+asks you to confirm. The first time, Android also asks you to let
 Dens install apps, as it asked of your browser, and Play Protect may warn
 again.
 

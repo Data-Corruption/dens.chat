@@ -114,10 +114,9 @@ http.createServer(async (req, res) => {
         }
         if (req.method === 'POST' && req.url.startsWith('/sound?')) {
             const name = new URL(req.url, 'http://desk').searchParams.get('name');
-            // The soundboard is among the rest of the call's controls, behind the block's arrow.
-            await page.eval(`document.querySelector('[data-call-more-button]').click(), true`);
-            await waitFor(() => page.eval(`!!document.querySelector('[data-call-more] [data-soundboard-button=block]')`), "the rest of desk's controls", 5000);
-            await page.eval(`document.querySelector('[data-call-more] [data-soundboard-button=block]').click(), true`);
+            // The soundboard is a button of the call's row, in the list pane's foot.
+            await waitFor(() => page.eval(`!!document.querySelector('[data-pane-foot] [data-soundboard-button=block]')`), "desk's soundboard button", 5000);
+            await page.eval(`document.querySelector('[data-pane-foot] [data-soundboard-button=block]').click(), true`);
             const TILE = `[...document.querySelectorAll('[data-soundboard] [data-sound-tile]')].find((t) => t.querySelector('span').textContent === ${JSON.stringify(name)})`;
             await waitFor(() => page.eval(`!!${TILE}`), `desk's tile ${name}`, 5000);
             await page.eval(`(${TILE}.click(), true)`, true);

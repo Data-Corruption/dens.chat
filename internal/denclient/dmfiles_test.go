@@ -67,8 +67,8 @@ func sendFiles(t *testing.T, m *denclient.Manager, denID, channel string) sentFi
 	if sf.data, err = m.Upload(ctx, denID, channel, "data.bin", int64(len(sf.dataPlain)), bytes.NewReader(sf.dataPlain)); err != nil {
 		t.Fatal(err)
 	}
-	sent, err := m.Send(ctx, denID, channel, denproto.SendRequest{Nonce: denproto.Random(16),
-		Attachments: []string{sf.photo.ID, sf.data.ID}})
+	sent, err := m.Send(ctx, denID, channel, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16),
+		Attachments: []string{sf.photo.ID, sf.data.ID}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,8 +109,8 @@ func TestDMFileWithNoKeyHeld(t *testing.T) {
 	}
 	plainPhoto := upload(t, bob, denID, "plain.jpg", photo(t, 320, 240, 80))
 	plainData := upload(t, bob, denID, "plain.bin", randomBytes(len(inDM.dataPlain)))
-	if _, err := bob.Send(context.Background(), denID, general, denproto.SendRequest{Nonce: denproto.Random(16),
-		Attachments: []string{plainPhoto.ID, plainData.ID}}); err != nil {
+	if _, err := bob.Send(context.Background(), denID, general, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16),
+		Attachments: []string{plainPhoto.ID, plainData.ID}}}); err != nil {
 		t.Fatal(err)
 	}
 	swapAll := func() {

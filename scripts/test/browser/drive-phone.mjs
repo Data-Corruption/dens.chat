@@ -47,7 +47,7 @@
 // tap, Interested marked and taken back by taps, the header's way back to
 // the list, and the owner's pane, its form as a sheet and Cancel's dialog;
 // and the call timer: Appearance's Call timer, and a call's length
-// at its row's right, the call's lock behind its block's arrow; and before,
+// at its row's right, the call's lock in its block's row; and before,
 // a new install's first run, its Link previews answered on,
 // and a Steam link shown as a card after it; and Appearance as a
 // page, its Themes, Editor and Preview along its foot, the editor's Theme,

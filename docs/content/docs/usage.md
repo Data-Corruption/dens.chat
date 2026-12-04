@@ -33,6 +33,28 @@ others. Each den has a **Den ID**, which everyone in it sees the same:
 compare it with someone already there to be sure you joined the den you
 meant.
 
+## Moving between dens
+
+Once you're in a den, a **rail** runs down the left edge of Dens, with a tile
+for each den you're in. On a phone it shows beside the channel list.
+
+- **A tile** takes you to its den, at the channel you last had open there. A
+  number on it counts your mentions in the den's channels, a dot means unread
+  messages, and a speaker shows how many people are in its calls. Hover over
+  it to see who they are.
+- **A den's icon** is its owner's to set. Until they do, the tile shows the
+  first letters of the den's name. A den picks its own name and icon, and one
+  den can copy another's: when you need to be sure which den a tile is, hover
+  over it for the den's address.
+- **A tile's menu**, on a right click or a long press, has **Mark all as
+  read**, **Manage** and **Add device**.
+- **Direct messages**, at the top of the rail, holds your DMs from every den
+  in one list (see [Direct messages](#direct-messages)). Its number counts the
+  messages waiting in them.
+- **The +** at the foot of the rail adds another den.
+
+Dens opens where you last were: a den, or your direct messages.
+
 ## Your passwords and keys
 
 There's no company keeping your account for you, so Dens asks you to keep a few
@@ -52,8 +74,8 @@ The local password is in **System**.
 ## Signing in on another device {#signing-in-from-another-computer}
 
 Every device runs its own Dens. To add one, a phone say, start on a device
-that's already in the den: on its Home, choose **Add device** beside the den.
-Then, on the new device:
+that's already in the den: click the den's name at the top of its channel
+list, and choose **Add device**. Then, on the new device:
 
 1. Choose **Add a den**, then **Scan a code**, and point the camera at the
    code. With no camera, type the den's address and your username, which Add
@@ -86,6 +108,12 @@ Relay. To name a device, open **Settings** → **Devices** on it and choose
 DMs are end-to-end encrypted: only you and the other person can read them, not
 the den. Open someone's profile and choose **Message**; it opens at once.
 
+**Direct messages**, at the top of the rail, lists your DMs from every den
+together, the most recent first. A DM still belongs to the den you started it
+in, so a friend you share two dens with shows twice; when you're in more than
+one den, each DM says which den it's in. The **✕** on a DM closes it until
+its next message.
+
 The den passes your keys between you, so if it were tampered with, it could
 slip in keys of its own. To be sure it didn't, compare codes.
 
@@ -108,9 +136,9 @@ compares with you. Your own code is in **Settings** on the den's page, under
 **Your code**. Comparing is up to you, any time, and the den never learns whether you
 did. The check shows on your other devices too, within the hour.
 
-Calls are end-to-end encrypted too, with the same codes: the lock behind the
-arrow beside a call's buttons shows yours, and everyone in the call, to
-compare with right there. A comparison holds wherever you meet them after, in
+Calls are end-to-end encrypted too, with the same codes: the lock among a
+call's buttons shows yours, and everyone in the call, to compare with right
+there. A comparison holds wherever you meet them after, in
 DMs and calls.
 Whether the check shows beside people in lists is yours to choose, under
 **Settings** → **Appearance** → **Messages** → **Verified mark**.
@@ -139,8 +167,9 @@ can still copy or screenshot it before then.
 
 ### Notes to self
 
-Your notes are a conversation with yourself, at the top of your DMs: links,
-lists, drafts and files you want on each of your devices. They're end-to-end
+Your notes are a conversation with yourself, one in each den, at the top of
+your direct messages: links, lists, drafts and files you want on each of your
+devices. They're end-to-end
 encrypted with a key made from your DM recovery key, so only your devices can
 read them. Resetting that key, or leaving the den, loses them.
 
@@ -154,9 +183,8 @@ soundboard work as you'd expect. What's different:
   Open any channel and the call goes on, its buttons under the channel list.
   **Away** mutes you and shows everyone who can see the call that you're
   away, until you unmute or push to talk. Calls are end-to-end encrypted:
-  the arrow beside the buttons under the channel list opens the soundboard,
-  **Away** and the lock, which lists who's in the call, to compare codes
-  with. Each call's length shows beside
+  the lock among the call's buttons lists who's in the call, to compare
+  codes with. Each call's length shows beside
   its channel, counted from the first person in to the last one out, and
   turns to a rainbow once it beats the channel's longest call; staff reset
   that in the channel's settings. Turn the timer off under **Settings** →
@@ -165,9 +193,10 @@ soundboard work as you'd expect. What's different:
   call, or **Mute** them just for you; past 100% a loud voice may crackle.
   **Unmute** brings back the volume they had. **Settings** → **Voice** holds
   push to talk's **Release delay** and a **Toggle deafen** shortcut.
-- **Getting around**: **Ctrl+K**, or the magnifier beside the den's name,
-  finds any channel, DM or den you're in by a few letters, what's unread
-  first. **Alt+↑** and **Alt+↓** go to the channel above or below, and
+- **Getting around**: **Ctrl+K**, or the magnifier at the top of a den's
+  channel list and of your direct messages, finds any channel, DM or den
+  you're in by a few letters, what's unread first. **Alt+↑** and **Alt+↓** go
+  to the channel or DM above or below, and
   **Esc** marks the one open read and jumps to its newest message.
   **Ctrl+/** lists every shortcut. A shortcut you set under **Settings** →
   **Voice** wins over these.
@@ -192,7 +221,10 @@ soundboard work as you'd expect. What's different:
   shared collection for that text channel or into your own personal collections
   across the den (including messages from DMs and Notes). Open a channel's
   shared collections from the bookmark button in its header, your personal
-  collections from **Collections** under **Events**, or either from **Ctrl+K**.
+  collections from **Collections** at the top of your direct messages, where
+  every den's are listed under its name, or either from **Ctrl+K**. A new
+  personal collection asks which den keeps it when you're in more than one,
+  and holds messages from that den.
   Staff manage shared collections and choose whether everyone or staff only can
   add to them. Personal collections are private to you on the den, though the
   den stores their names and which message IDs you saved (DM and Notes text
@@ -233,8 +265,8 @@ soundboard work as you'd expect. What's different:
   reviews and who's playing. A browser opening Dens for the first time asks
   whether to show them, and **Settings** → **Chat** changes it for each.
   YouTube and Steam see your IP address as each one loads.
-- **Staff** make channels and groups from the **+** at the end of the **Den**
-  tab, from the den's name, or with a right click on the channel list, and
+- **Staff** make channels and groups from the **+** beside the den's name,
+  from the den's name itself, or with a right click on the channel list, and
   move a channel from its **⋯** or by dragging it. Under **Manage** → **Roles**,
   staff can create custom roles to limit which members see specific channels
   (staff always see every channel); deleting a role turns any channel that

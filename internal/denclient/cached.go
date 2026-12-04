@@ -768,6 +768,15 @@ func (c *conn) fromCache(channel int64, q cache.Query, gen int64, offline bool) 
 	if err != nil || !ok {
 		return denproto.History{}, false, err
 	}
+	// A row that names another channel is no answer, as history refuses
+	// one from the den: read as this channel's, a channel's would show in
+	// a DM in the clear, and a DM's opened in a channel.
+	id := denproto.FormatID(channel)
+	for _, m := range p.Messages {
+		if m.ChannelID != id {
+			return denproto.History{}, false, nil
+		}
+	}
 	return denproto.History{Messages: p.Messages, HasOlder: p.HasOlder, HasNewer: p.HasNewer}, true, nil
 }
 

@@ -41,7 +41,7 @@ func TestManagingFiles(t *testing.T) {
 	viewOf(t, member, denID, "the new limits", func(v denclient.View) bool { return v.Limits == limits })
 	big := upload(t, member, denID, "big.bin", bytes.Repeat([]byte("b"), 600<<10))
 	small := upload(t, member, denID, "small.txt", []byte("small"))
-	sent, err := member.Send(ctx, denID, channelID, denproto.SendRequest{Nonce: denproto.Random(16), Text: "two files", Attachments: []string{big.ID, small.ID}})
+	sent, err := member.Send(ctx, denID, channelID, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: "two files", Attachments: []string{big.ID, small.ID}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestManagingFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := member.SwapFile(ctx, denID, channelID, sent.ID, big.ID, up.ID); err != nil {
+	if err := member.SwapFile(ctx, denID, channelID, sent.ID, big.ID, up.ID, nil); err != nil {
 		t.Fatal(err)
 	}
 	viewed := func(what string, want ...string) {
@@ -78,16 +78,16 @@ func TestManagingFiles(t *testing.T) {
 
 	// Deleting takes a file off its message, which keeps its text, and a
 	// message left with nothing goes.
-	if err := member.RemoveFile(ctx, denID, channelID, sent.ID, small.ID); err != nil {
+	if err := member.RemoveFile(ctx, denID, channelID, sent.ID, small.ID, nil); err != nil {
 		t.Fatal(err)
 	}
 	viewed("the delete", up.ID)
 	alone := upload(t, member, denID, "alone.txt", []byte("alone"))
-	lonely, err := member.Send(ctx, denID, channelID, denproto.SendRequest{Nonce: denproto.Random(16), Attachments: []string{alone.ID}})
+	lonely, err := member.Send(ctx, denID, channelID, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Attachments: []string{alone.ID}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := member.RemoveFile(ctx, denID, channelID, lonely.ID, alone.ID); err != nil {
+	if err := member.RemoveFile(ctx, denID, channelID, lonely.ID, alone.ID, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := messageIn(t, owner, denID, channelID, lonely.ID); ok {
@@ -117,7 +117,7 @@ func TestManagingDMFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sent, err := owner.Send(ctx, denID, dm, denproto.SendRequest{Nonce: denproto.Random(16), Text: "a photo for you", Attachments: []string{up.ID}})
+	sent, err := owner.Send(ctx, denID, dm, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: "a photo for you", Attachments: []string{up.ID}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestManagingDMFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := owner.SwapFile(ctx, denID, dm, sent.ID, up.ID, next.ID); err != nil {
+	if err := owner.SwapFile(ctx, denID, dm, sent.ID, up.ID, next.ID, fileShown(t, owner, denID, up.ID)); err != nil {
 		t.Fatal(err)
 	}
 	seen, _ := messageIn(t, member, denID, dm, sent.ID)
@@ -144,7 +144,7 @@ func TestManagingDMFiles(t *testing.T) {
 	if _, _, err := fetchIn(t, member, denID, dm, sent.ID, next.ID, true); err != nil {
 		t.Fatalf("the new file's preview: %v", err)
 	}
-	if err := owner.RemoveFile(ctx, denID, dm, sent.ID, next.ID); err != nil {
+	if err := owner.RemoveFile(ctx, denID, dm, sent.ID, next.ID, fileShown(t, owner, denID, next.ID)); err != nil {
 		t.Fatal(err)
 	}
 	if seen, _ := messageIn(t, member, denID, dm, sent.ID); len(seen.Attachments) != 0 || seen.Text != "a photo for you" {
@@ -175,10 +175,10 @@ func TestSpoilersReachTheOtherMember(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := owner.Send(ctx, denID, channelID, denproto.SendRequest{Nonce: denproto.Random(16), Text: "x", Spoilers: []string{up.ID}}); err == nil {
+	if _, err := owner.Send(ctx, denID, channelID, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: "x", Spoilers: []string{up.ID}}}); err == nil {
 		t.Fatal("a spoiler that isn't among the message's files went")
 	}
-	sent, err := owner.Send(ctx, denID, channelID, denproto.SendRequest{Nonce: denproto.Random(16), Attachments: []string{up.ID}, Spoilers: []string{up.ID}})
+	sent, err := owner.Send(ctx, denID, channelID, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Attachments: []string{up.ID}, Spoilers: []string{up.ID}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +196,7 @@ func TestSpoilersReachTheOtherMember(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sent, err = owner.Send(ctx, denID, dm, denproto.SendRequest{Nonce: denproto.Random(16), Attachments: []string{up.ID, plain.ID}, Spoilers: []string{up.ID}})
+	sent, err = owner.Send(ctx, denID, dm, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Attachments: []string{up.ID, plain.ID}, Spoilers: []string{up.ID}}})
 	if err != nil || !slices.Equal(spoiled(sent), []bool{true, false}) {
 		t.Fatalf("sending the DM's spoiler: %+v %v", sent, err)
 	}
@@ -213,11 +213,29 @@ func TestSpoilersReachTheOtherMember(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := owner.SwapFile(ctx, denID, dm, sent.ID, up.ID, next.ID); err != nil {
+	if err := owner.SwapFile(ctx, denID, dm, sent.ID, up.ID, next.ID, fileShown(t, owner, denID, up.ID)); err != nil {
 		t.Fatal(err)
 	}
 	if seen, _ := messageIn(t, member, denID, dm, sent.ID); len(seen.Attachments) != 2 || seen.Attachments[0].ID != next.ID ||
 		!slices.Equal(spoiled(seen), []bool{true, false}) {
 		t.Fatalf("the other member sees the swap as %+v", seen.Attachments)
 	}
+}
+
+// fileShown is the token a member's list of files gives a file's message,
+// which the page sends back to swap the file or take it off; a channel's
+// file has none.
+func fileShown(t *testing.T, m *denclient.Manager, denID, fileID string) []byte {
+	t.Helper()
+	page, err := m.Files(context.Background(), denID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range page.Files {
+		if f.ID == fileID {
+			return f.Shown
+		}
+	}
+	t.Fatalf("file %s isn't among the member's files: %+v", fileID, page.Files)
+	return nil
 }

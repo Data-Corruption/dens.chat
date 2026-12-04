@@ -47,8 +47,8 @@ func TestNotesAcrossDevices(t *testing.T) {
 	if err != nil || !up.Stripped || up.Thumb == nil || up.Type != "image/jpeg" {
 		t.Fatalf("a photo for the notes: %+v %v", up, err)
 	}
-	first, err := member.Send(ctx, denID, notes.ID, denproto.SendRequest{Nonce: denproto.Random(16),
-		Text: "the receipt:\n[ ] return the lamp", Attachments: []string{up.ID}})
+	first, err := member.Send(ctx, denID, notes.ID, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16),
+		Text: "the receipt:\n[ ] return the lamp", Attachments: []string{up.ID}}})
 	if err != nil || first.Text != "the receipt:\n[ ] return the lamp" || first.Locked != "" || first.KeyID != notes.ID || len(first.Attachments) != 1 {
 		t.Fatalf("a note: %+v %v", first, err)
 	}
@@ -75,19 +75,19 @@ func TestNotesAcrossDevices(t *testing.T) {
 		t.Fatalf("the laptop's copy of the photo: %d bytes, %v, %v", len(data), kind, err)
 	}
 
-	ticked, err := laptop.SetTask(ctx, denID, notes.ID, first.ID, 0, denproto.TaskRequest{Checked: true, Text: "return the lamp"})
+	ticked, err := laptop.SetTask(ctx, denID, notes.ID, first.ID, 0, denclient.PageTask{TaskRequest: denproto.TaskRequest{Checked: true, Text: "return the lamp"}, Shown: got[0].Shown})
 	if err != nil || ticked.Text != "the receipt:\n[x] return the lamp" || ticked.EditedAt != 0 {
 		t.Fatalf("a tick on the laptop: %+v %v", ticked, err)
 	}
-	reply, err := laptop.Send(ctx, denID, notes.ID, denproto.SendRequest{Nonce: denproto.Random(16), Text: "done", ReplyTo: first.ID})
+	reply, err := laptop.Send(ctx, denID, notes.ID, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: "done", ReplyTo: first.ID}, ReplyShown: got[0].Shown})
 	if err != nil || reply.Reply == nil || reply.Reply.Text != ticked.Text || reply.Reply.Locked {
 		t.Fatalf("a reply on the laptop: %+v %v", reply, err)
 	}
-	edited, err := laptop.Edit(ctx, denID, notes.ID, reply.ID, denproto.EditRequest{Revision: 1, Text: "done, refunded"})
+	edited, err := laptop.Edit(ctx, denID, notes.ID, reply.ID, denclient.PageEdit{EditRequest: denproto.EditRequest{Revision: 1, Text: "done, refunded"}, Shown: reply.Shown})
 	if err != nil || edited.Text != "done, refunded" || edited.EditedAt == 0 {
 		t.Fatalf("an edit on the laptop: %+v %v", edited, err)
 	}
-	typo, err := laptop.Send(ctx, denID, notes.ID, denproto.SendRequest{Nonce: denproto.Random(16), Text: "tpyo"})
+	typo, err := laptop.Send(ctx, denID, notes.ID, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: "tpyo"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,8 +108,8 @@ func TestNotesAcrossDevices(t *testing.T) {
 	if _, err := member.React(ctx, denID, notes.ID, first.ID, denclient.PageReaction{Emoji: "👍", On: true}); !isInput(err) {
 		t.Errorf("a reaction in the notes: %v", err)
 	}
-	if _, err := member.Send(ctx, denID, notes.ID, denproto.SendRequest{Nonce: denproto.Random(16),
-		Poll: &denproto.PollRequest{Choices: []string{"a", "b"}, Hours: 1}}); err == nil {
+	if _, err := member.Send(ctx, denID, notes.ID, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16),
+		Poll: &denproto.PollRequest{Choices: []string{"a", "b"}, Hours: 1}}}); err == nil {
 		t.Error("the notes took a poll")
 	}
 
@@ -134,7 +134,7 @@ func TestNotesAcrossDevices(t *testing.T) {
 	if err := laptop.DeleteMessage(ctx, denID, got[0].ID); err != nil {
 		t.Fatal(err)
 	}
-	fresh, err := laptop.Send(ctx, denID, notes.ID, denproto.SendRequest{Nonce: denproto.Random(16), Text: "a fresh start"})
+	fresh, err := laptop.Send(ctx, denID, notes.ID, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: "a fresh start"}})
 	if err != nil || fresh.Locked != "" || fresh.Text != "a fresh start" {
 		t.Fatalf("a note after starting over: %+v %v", fresh, err)
 	}

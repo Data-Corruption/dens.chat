@@ -5,7 +5,9 @@
 // in the DMs place every den's DMs; the channel and what's beside it are
 // the den's whose channel the address names. The rail is the list pane's
 // left edge, so a wide window always shows it and the phone layout shows
-// it with the list. Below 768 pixels the panes are three in a row, one on
+// it with the list, and the pane's foot runs under both, to the window's
+// edge: Relay's bar, the page's call, and the list's own row, the member's
+// panel in a den. Below 768 pixels the panes are three in a row, one on
 // screen at a time, which the browser's own scrolling swipes between,
 // snapping to each, and the page's history walks.
 
@@ -19,7 +21,7 @@ import { HiddenRequests, WaitingSignIns } from './private/private.jsx';
 import { UpdateNotice } from './update.jsx';
 import { useDenPanes } from './chat/chat.jsx';
 import { placeOf } from './chat/dmsplace.js';
-import { DMsList } from './chat/dmsplace.jsx';
+import { DMsFoot, DMsList } from './chat/dmsplace.jsx';
 import { Rail } from './rail.jsx';
 import { useDen } from './chat/denstore.js';
 import { DockedPlayer } from './voice/player.jsx';
@@ -85,17 +87,17 @@ export function Frame({ list, trail, navigate, status, onSetUp }) {
 
     const waiting = <PaneWaiting error={den.error} />;
     let listed = waiting;
-    // A den's list holds Relay's bar and the page's call at its foot; in
-    // the DMs place no den's list shows, so the DMs list takes them for
-    // its own.
-    const call = (
-        <div class="shrink-0" data-dms-call>
-            <RelayBar />
-            <CallBlock denID="" roomy={button} />
-        </div>
-    );
-    if (place === 'dms') listed = <DMsList dens={dens} open={denID ? { den: denID, id: channelID } : null} call={call} />;
-    else if (den.ready) listed = den.list;
+    // The foot's last row is the list's own: in a den the member's panel
+    // there, in the DMs place, which is no den's, Do not disturb and the
+    // cog.
+    let own = null;
+    if (place === 'dms') {
+        listed = <DMsList dens={dens} open={denID ? { den: denID, id: channelID } : null} />;
+        own = <DMsFoot />;
+    } else if (den.ready) {
+        listed = den.list;
+        own = den.foot;
+    }
     let chan = waiting;
     if (!denID) chan = <p class="m-auto p-6 text-center text-base-content/60" data-no-dm>Pick a conversation from the list.</p>;
     else if (den.ready) chan = den.chan;
@@ -128,10 +130,19 @@ export function Frame({ list, trail, navigate, status, onSetUp }) {
             <div ref={row}
                 class={`relative flex min-h-0 flex-1 snap-x snap-mandatory overscroll-x-contain [scrollbar-width:none] md:snap-none md:overflow-x-visible [&::-webkit-scrollbar]:hidden ${denID ? 'overflow-x-auto' : 'overflow-x-hidden'}`}
                 onClick={(e) => at && at !== 'chan' && e.target === e.currentTarget && den.toPane('chan')}>
-                <aside data-pane="list" inert={!!at && at !== 'list'} class="flex min-h-0 w-[85%] shrink-0 snap-start bg-base-200 md:w-[19.5rem]">
-                    <Rail dens={dens} shown={place === 'den' ? denID : ''} dms={place === 'dms'} />
-                    <div class="flex min-h-0 min-w-0 flex-1 flex-col" data-pane-body>
-                        {listed}
+                <aside data-pane="list" inert={!!at && at !== 'list'} class="flex min-h-0 w-[85%] shrink-0 snap-start flex-col bg-base-200 md:w-[19.5rem]">
+                    <div class="flex min-h-0 flex-1">
+                        <Rail dens={dens} shown={place === 'den' ? denID : ''} dms={place === 'dms'} />
+                        <div class="flex min-h-0 min-w-0 flex-1 flex-col" data-pane-body>
+                            {listed}
+                        </div>
+                    </div>
+                    {/* The call names its den wherever that den's list
+                        isn't the one above it. */}
+                    <div class="shrink-0" data-pane-foot>
+                        <RelayBar />
+                        <CallBlock denID={place === 'den' ? denID : ''} roomy={button} />
+                        {own}
                     </div>
                 </aside>
                 <section data-pane="chan" inert={!!at && at !== 'chan'}

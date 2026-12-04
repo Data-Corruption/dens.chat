@@ -112,7 +112,9 @@ try {
     if (hosting().enabled === false) throw new Error('hosting went off before she confirmed');
     await shot('confirm-off');
     await b.eval(`${button(card, 'Turn hosting off')}.click(), true`);
-    await waitFor(async () => !(await b.eval(`${toggle}.checked`)) && !(await text(card)).includes('Caddy forwards'), 'the switch off');
+    // The switch shows off from her click on it; the confirmation goes
+    // once the service has answered.
+    await waitFor(async () => !(await b.eval(`${toggle}.checked || !!${button(card, 'Turn hosting off')}`)) && !(await text(card)).includes('Caddy forwards'), 'the switch off, its confirmation gone');
     const off = hosting();
     if (off.enabled || off.serving) throw new Error(`hosting after turning it off: ${JSON.stringify(off)}`);
     ok('hosting turned off once she confirmed');

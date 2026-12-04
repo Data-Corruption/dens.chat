@@ -3,17 +3,17 @@
 // state is. A tile's click only switches to its den. What a tile shows, an
 // icon or two letters, is the den's own choosing and proof of nothing: its
 // label, its tip and its menu's head give the den's name and its address's
-// host, as text, the host apart from the name wherever it's drawn. The
-// rail is one Tab stop, which the arrow keys move along.
+// host, as text, the host apart from the name wherever it's drawn. Tab
+// stops at each of its stops, and the arrow keys move along them too.
 
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { api } from './core/api.js';
 import { nav } from './core/nav.js';
-import { markURL } from './core/platform.js';
+import { markD } from './core/platform.js';
 import { hostOf, railStep, shownCount, slotCount, tileCalls, tileIcon, tileLabel, tileLetters, tileMarks, tileMenu, tileState, whoThere } from './core/tile.js';
 import { useRowMenu } from './chat/chat.jsx';
 import { dens as denStore, useDen } from './chat/denstore.js';
-import { Mark } from './ui/components.jsx';
+import { MarkGlyph } from './ui/components.jsx';
 import { openAddDen, openAddDevice, openManage } from './ui/dialogs.js';
 import { ICON, MenuIcon, PlusIcon, SpeakerIcon } from './ui/icons.jsx';
 import { MenuHead, RowMenu } from './ui/menus.jsx';
@@ -21,12 +21,22 @@ import { MenuHead, RowMenu } from './ui/menus.jsx';
 // A stop's button: 40 pixels in the rail's 56, with an outline for the
 // keyboard's focus. FACE is what it shows, in a box that clips, ringed
 // while its place is the one shown, HERE, or under the pointer, THERE.
-const STOP = 'group relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary';
+const STOP = 'group relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-primary';
+// The keyboard's outline stands off a stop, past its ring.
+const OFF = 'focus-visible:outline-offset-4';
 const FACE = 'pointer-events-none flex h-full w-full select-none items-center justify-center overflow-hidden bg-base-300';
 const HERE = 'ring-2 ring-primary';
 const THERE = 'group-hover:ring-2 group-hover:ring-base-content/30';
-// A count on a stop's corner.
-const COUNT = 'badge badge-error badge-xs pointer-events-none absolute -right-1 -top-1';
+// The DMs slot has 4 pixels over it in the rail's head, so its rings are
+// drawn inside its face, which nothing of its mark covers, and its outline
+// stands 2 off, clear of them.
+const SLOT_OFF = 'focus-visible:outline-offset-2';
+const SLOT_HERE = 'ring-2 ring-inset ring-primary';
+const SLOT_THERE = 'group-hover:ring-2 group-hover:ring-inset group-hover:ring-base-content/30';
+// A count on a stop's corner. A stop's marks reach past its sides, and
+// never past its top or its bottom: the stop above or under it has marks
+// of its own, eight pixels away.
+const COUNT = 'badge badge-error badge-xs pointer-events-none absolute -right-1 top-0';
 // A line of a tile's tip: it clips to its own box, so marks stacked on a
 // letter can't draw over the line under it, with a pixel of room for the
 // marks a script does stack.
@@ -47,9 +57,10 @@ export function DenGlyph() {
 
 // Tile is a den's tile: its icon, or its name's letters where it has none
 // or the icon doesn't load, in a box that clips; over the box's corners,
-// its channels' mentions or a dot for unread ones, how many are in its
-// calls, and a dot for its state while it isn't connected, its face
-// dimmed. stop holds what makes it one of the rail's stops, and tip the
+// its channels' mentions or a dot for unread ones at the top right, how
+// many are in its calls at the bottom left, where no count of the tile
+// under it reaches, and at the bottom right a dot for its state while it
+// isn't connected, its face dimmed. stop holds what makes it one of the rail's stops, and tip the
 // ID of its tip while that shows.
 function Tile({ den, here, stop, tip, onOver, onFocused }) {
     const [failed, setFailed] = useState('');
@@ -60,16 +71,13 @@ function Tile({ den, here, stop, tip, onOver, onFocused }) {
     const marks = tileMarks(den);
     const state = tileState(den);
     return (
-        <button type="button" ref={stop.at} tabIndex={stop.tabIndex} class={`${STOP} rounded-xl`} aria-label={tileLabel(den)} aria-describedby={tip || undefined}
+        <button type="button" ref={stop.at} class={`${STOP} ${OFF} rounded-xl`} aria-label={tileLabel(den)} aria-describedby={tip || undefined}
             aria-current={here ? 'page' : undefined} data-rail-den={id} data-state={den.state}
             onClick={() => nav().open(`/den/${id}`)}
             onKeyDown={stop.onKeyDown}
             onPointerEnter={(e) => e.pointerType === 'mouse' && onOver(true)}
             onPointerLeave={() => onOver(false)}
-            onFocus={(e) => {
-                stop.onFocus();
-                onFocused(e.currentTarget.matches?.(':focus-visible') ?? false);
-            }}
+            onFocus={(e) => onFocused(e.currentTarget.matches?.(':focus-visible') ?? false)}
             onBlur={() => onFocused(false)}>
             {/* Nothing in the box takes the pointer, so a right click on an
                 icon is the tile's, not a picture's. */}
@@ -83,12 +91,12 @@ function Tile({ den, here, stop, tip, onOver, onFocused }) {
             {marks.mentions > 0 ? <span class={COUNT} data-rail-mentions>{shownCount(marks.mentions)}</span>
                 : marks.unread && <span class="pointer-events-none absolute right-0 top-0 h-2.5 w-2.5 rounded-full bg-base-content ring-2 ring-base-200" data-rail-unread></span>}
             {marks.calls > 0 && (
-                <span class="pointer-events-none absolute -bottom-1 -right-1 flex h-4 items-center gap-0.5 rounded-full bg-success px-1 text-[10px] font-semibold leading-none text-success-content ring-2 ring-base-200"
+                <span class="pointer-events-none absolute -left-1 bottom-0 flex h-4 items-center gap-0.5 rounded-full bg-success px-1 text-[10px] font-semibold leading-none text-success-content ring-2 ring-base-200"
                     data-rail-call>
                     <SpeakerIcon size="h-2.5 w-2.5" />{shownCount(marks.calls)}
                 </span>
             )}
-            {state && <span class={`pointer-events-none absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full ring-2 ring-base-200 ${state.dot}`}></span>}
+            {state && <span class={`pointer-events-none absolute -right-0.5 bottom-0 h-3 w-3 rounded-full ring-2 ring-base-200 ${state.dot}`}></span>}
         </button>
     );
 }
@@ -143,25 +151,17 @@ export function Rail({ dens, shown, dms }) {
     // failed is the den whose menu's pick failed, and why, shown in its
     // tip until the member turns to a tile again.
     const [failed, setFailed] = useState(null);
-    // The rail's one Tab stop is the place shown, until the arrow keys or
-    // the focus move it; it's the place's again once that changes.
-    const [moved, setMoved] = useState(null);
     const buttons = useRef(new Map());
     const stopOf = (id) => `den:${id}`;
     const stops = ['dms', ...dens.map((d) => stopOf(d.den_id)), 'add'];
-    const current = dms ? 'dms' : shown ? stopOf(shown) : '';
-    const at = moved && moved.from === current && stops.includes(moved.to) ? moved.to : stops.includes(current) ? current : 'dms';
     const stop = (key) => ({
         at: (el) => (el ? buttons.current.set(key, el) : buttons.current.delete(key)),
-        tabIndex: key === at ? 0 : -1,
         onKeyDown: (e) => {
             const to = railStep(stops, key, e.key);
             if (!to) return;
             e.preventDefault();
-            setMoved({ to, from: current });
             buttons.current.get(to)?.focus();
         },
-        onFocus: () => key !== at && setMoved({ to: key, from: current }),
     });
     const dmsStop = stop('dms');
     const addStop = stop('add');
@@ -181,17 +181,20 @@ export function Rail({ dens, shown, dms }) {
     const tipID = menu ? '' : failed?.den || over || focused;
     const tipOf = tipID && dens.find((d) => d.den_id === tipID);
     return (
-        <nav aria-label="Dens" class="relative flex w-14 shrink-0 flex-col items-center gap-2 border-r border-base-300 py-2" data-rail
+        <nav aria-label="Dens" class="relative flex w-14 shrink-0 flex-col items-center gap-2 border-r border-base-300 pb-2" data-rail
             onPointerDown={() => setFailed(null)}>
-            <button type="button" ref={dmsStop.at} tabIndex={dmsStop.tabIndex} class={`${STOP} rounded-full`} title="Direct messages"
-                aria-label={waiting > 0 ? `Direct messages, ${waiting} unread` : 'Direct messages'} aria-current={dms ? 'page' : undefined} data-rail-dms
-                onClick={() => nav().home()} onKeyDown={dmsStop.onKeyDown} onFocus={dmsStop.onFocus}>
-                <span class={`${FACE} rounded-full ${dms ? HERE : THERE}`}>
-                    {markURL() ? <Mark size="h-10 w-10" /> : <MenuIcon name="message" size="h-5 w-5" />}
-                </span>
-                {waiting > 0 && <span class={COUNT} data-rail-count>{shownCount(waiting)}</span>}
-            </button>
-            <span class="h-px w-6 shrink-0 bg-base-content/20" aria-hidden="true"></span>
+            {/* The slot's head is as tall as the list's head beside it,
+                so the line under each is one line. */}
+            <div class="rail-head flex w-full shrink-0 items-center justify-center border-b border-base-300" data-rail-head>
+                <button type="button" ref={dmsStop.at} class={`${STOP} ${SLOT_OFF} rounded-full`} title="Direct messages"
+                    aria-label={waiting > 0 ? `Direct messages, ${waiting} unread` : 'Direct messages'} aria-current={dms ? 'page' : undefined} data-rail-dms
+                    onClick={() => nav().home()} onKeyDown={dmsStop.onKeyDown}>
+                    <span class={`${FACE} rounded-full ${dms ? SLOT_HERE : SLOT_THERE}`}>
+                        {markD() ? <MarkGlyph d={markD()} /> : <MenuIcon name="message" size="h-5 w-5" />}
+                    </span>
+                    {waiting > 0 && <span class={COUNT} data-rail-count>{shownCount(waiting)}</span>}
+                </button>
+            </div>
             {/* The tiles scroll where the window is short of them, and the
                 slot and Add a den stay; what opens beside a tile is drawn
                 outside the list, which would clip it. */}
@@ -210,9 +213,9 @@ export function Rail({ dens, shown, dms }) {
                     );
                 })}
             </ul>
-            <button type="button" ref={addStop.at} tabIndex={addStop.tabIndex}
-                class={`${STOP} rounded-full border border-dashed border-base-content/30 text-base-content/70 hover:bg-base-300 hover:text-base-content`}
-                aria-label="Add a den" title="Add a den" data-rail-add onClick={() => openAddDen()} onKeyDown={addStop.onKeyDown} onFocus={addStop.onFocus}>
+            <button type="button" ref={addStop.at}
+                class={`${STOP} ${OFF} rounded-full border border-dashed border-base-content/30 text-base-content/70 hover:bg-base-300 hover:text-base-content`}
+                aria-label="Add a den" title="Add a den" data-rail-add onClick={() => openAddDen()} onKeyDown={addStop.onKeyDown}>
                 <PlusIcon />
             </button>
             {tipOf && <TileTip key={tipOf.den_id} den={tipOf} anchor={buttons.current.get(stopOf(tipOf.den_id))} error={failed?.den === tipOf.den_id ? failed.message : ''} />}

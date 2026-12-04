@@ -29,9 +29,9 @@ export function shows(call, den) {
 // WIDTH is the popup's width, in pixels.
 const WIDTH = 288;
 
-// SoundboardButton opens the soundboard of the den of the page's call from
-// a screen's box, down, and from the phone's bar. where says which, for the
-// checks.
+// SoundboardButton opens the soundboard of the den of the page's call: up
+// from the block's row, down from a screen's box, and from the phone's
+// bar. where says which, for the checks.
 export function SoundboardButton({ call, den, board, sounding, where }) {
     const [open, setOpen] = useState(false);
     const anchor = useRef(null);
@@ -46,14 +46,13 @@ export function SoundboardButton({ call, den, board, sounding, where }) {
 
 // SoundboardKey is the soundboard's button, lit while it's open. With no
 // sounds in the den, staff's opens on adding them, in Manage, and onClick
-// hears of it too. many makes it a finger's size on a touch screen, for
-// one among others.
-export function SoundboardKey({ den, open, where, many, onClick }) {
+// hears of it too.
+export function SoundboardKey({ den, open, where, onClick }) {
     const empty = den.sounds.length === 0;
     const label = empty ? 'Add sounds to the soundboard' : 'Soundboard';
     // The call's pane labels its foot's buttons, as its FootButton does.
     const look = where === 'pane' ? 'btn btn-ghost h-auto min-h-12 min-w-16 flex-col gap-0.5 px-2 py-1 text-xs font-normal'
-        : `${buttonClass('quiet')} btn-square ${many ? 'pointer-coarse:btn-md' : ''}`;
+        : `${buttonClass('quiet')} btn-square`;
     return (
         <button type="button" class={`${look} ${open ? 'text-success' : ''}`} aria-label={label}
             title={label} aria-haspopup="dialog" aria-expanded={!!open} data-soundboard-button={where}

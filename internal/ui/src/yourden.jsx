@@ -373,7 +373,8 @@ function NewCodes({ den, left, onCodes }) {
 
 // Files lists this member's files in a den, largest first, with what uses
 // each, and deletes or swaps them: a member at their limit frees
-// space here. A swap is a new upload that takes the old file's place.
+// space here. A swap is a new upload that takes the old file's place. A
+// file of a DM's message goes with shown, the message as this list has it.
 function Files({ den, navigate }) {
     const [shown, setShown] = useState(null);
     const [confirm, setConfirm] = useState('');
@@ -408,7 +409,7 @@ function Files({ den, navigate }) {
         act.run(async () => {
             if (f.profile) await api.patch(`${base}/me`, { [f.profile]: '' });
             else if (!f.message_id) await api.del(`${base}/uploads/${f.id}`);
-            else await api.post(`${base}/messages/${f.message_id}/files/${f.id}/remove?channel=${f.channel_id}`);
+            else await api.post(`${base}/messages/${f.message_id}/files/${f.id}/remove?channel=${f.channel_id}`, { shown: f.shown });
             setConfirm('');
             await load();
         });
@@ -424,8 +425,6 @@ function Files({ den, navigate }) {
         const file = e.currentTarget.files?.[0];
         const f = swapping.current;
         if (!file || !f) return;
-        const kind = shown.view.channels.find((c) => c.id === f.channel_id)?.kind;
-        const dm = kind === 'dm' || kind === 'notes';
         // The row follows the upload while a video's copy is made.
         const key = progressKey();
         const track = (sent) => setProgress((cur) => ({ ...cur, [f.id]: { ...cur[f.id], sent } }));
@@ -436,9 +435,11 @@ function Files({ den, navigate }) {
                 // A photo or video swapped in goes compressed like any
                 // other, unless the member turned that off.
                 const send = sendSmaller() ? 'smaller' : 'full';
-                let up = await upload(den.den_id, dm ? f.channel_id : '', file, file.name || 'file', track, f.id, send, key, follow).done;
+                // The upload names the file's channel whatever this page
+                // lists: the service knows a DM's, and seals for it.
+                let up = await upload(den.den_id, f.channel_id, file, file.name || 'file', track, f.id, send, key, follow).done;
                 if (needsPreview(up)) up = await addPreview(den.den_id, up);
-                await api.post(`${base}/messages/${f.message_id}/files/${f.id}/swap?channel=${f.channel_id}`, { upload: up.id });
+                await api.post(`${base}/messages/${f.message_id}/files/${f.id}/swap?channel=${f.channel_id}`, { upload: up.id, shown: f.shown });
                 await load();
             } finally {
                 setProgress((cur) => {

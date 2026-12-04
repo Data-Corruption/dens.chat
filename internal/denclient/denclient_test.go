@@ -54,6 +54,8 @@ type store struct {
 	log     *xlog.Logger
 	storage den.Storage
 	cache   *cache.Store
+	// cacheDir is where the cache keeps its database and files.
+	cacheDir string
 }
 
 func newStore(t *testing.T) store {
@@ -83,7 +85,7 @@ func newStore(t *testing.T) store {
 			t.Fatal(err)
 		}
 	}
-	return store{db, v, log, storage, nil}
+	return store{db: db, v: v, log: log, storage: storage, cache: nil}
 }
 
 // newCachedStore is an install whose client keeps a cache, which outlasts
@@ -91,7 +93,8 @@ func newStore(t *testing.T) store {
 func newCachedStore(t *testing.T) store {
 	t.Helper()
 	s := newStore(t)
-	c, err := cache.Open(filepath.Join(t.TempDir(), "cache"), s.v, s.log, 0)
+	s.cacheDir = filepath.Join(t.TempDir(), "cache")
+	c, err := cache.Open(s.cacheDir, s.v, s.log, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,6 +131,16 @@ type denHost struct {
 	// holds now.
 	held    map[string]chan struct{}
 	holding atomic.Int64
+	// front, when set, stands in front of the den's router, as a den that
+	// lies does: it gets each request, and answers it, by the den or not.
+	front func(w http.ResponseWriter, r *http.Request, den http.Handler)
+}
+
+// lie puts front in front of the den's router, or with nil takes it away.
+func (h *denHost) lie(front func(w http.ResponseWriter, r *http.Request, den http.Handler)) {
+	h.upgradeMu.Lock()
+	defer h.upgradeMu.Unlock()
+	h.front = front
 }
 
 // swap has the den answer GETs of file's blob with other's, until restore.
@@ -225,6 +238,13 @@ func (h *denHost) open(lifetime time.Duration, tlsConfig *tls.Config, publicAddr
 			h.upgradeMu.Lock()
 			h.sends = append(h.sends, body)
 			h.upgradeMu.Unlock()
+		}
+		h.upgradeMu.Lock()
+		front := h.front
+		h.upgradeMu.Unlock()
+		if front != nil {
+			front(w, r, routes)
+			return
 		}
 		routes.ServeHTTP(w, r)
 	})
@@ -691,7 +711,7 @@ func chatDen(t *testing.T, setup ...func(*denclient.Manager)) (h *denHost, owner
 
 func send(t *testing.T, m *denclient.Manager, denID, channelID, text string) denproto.Message {
 	t.Helper()
-	msg, err := m.Send(context.Background(), denID, channelID, denproto.SendRequest{Nonce: denproto.Random(16), Text: text})
+	msg, err := m.Send(context.Background(), denID, channelID, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: text}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -772,17 +792,17 @@ func TestChatCatchUp(t *testing.T) {
 func TestChatEditsAndMentions(t *testing.T) {
 	h, owner, member, denID, channelID := chatDen(t)
 	msg := send(t, member, denID, channelID, "first draft")
-	edited, err := member.Edit(context.Background(), denID, channelID, msg.ID, denproto.EditRequest{Revision: 1, Text: "second draft"})
+	edited, err := member.Edit(context.Background(), denID, channelID, msg.ID, denclient.PageEdit{EditRequest: denproto.EditRequest{Revision: 1, Text: "second draft"}})
 	if err != nil || edited.Revision != 2 {
 		t.Fatalf("edit: %+v %v", edited, err)
 	}
-	_, err = member.Edit(context.Background(), denID, channelID, msg.ID, denproto.EditRequest{Revision: 1, Text: "stale"})
+	_, err = member.Edit(context.Background(), denID, channelID, msg.ID, denclient.PageEdit{EditRequest: denproto.EditRequest{Revision: 1, Text: "stale"}})
 	var conflict *denclient.ErrEditConflict
 	if !errors.As(err, &conflict) || conflict.Current.Text != "second draft" {
 		t.Fatalf("stale edit: %v", err)
 	}
 
-	reply, err := owner.Send(context.Background(), denID, channelID, denproto.SendRequest{Nonce: denproto.Random(16), Text: "a reply", ReplyTo: msg.ID})
+	reply, err := owner.Send(context.Background(), denID, channelID, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: "a reply", ReplyTo: msg.ID}})
 	if err != nil || reply.Reply == nil || reply.Reply.Text != "second draft" {
 		t.Fatalf("reply: %+v %v", reply, err)
 	}

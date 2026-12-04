@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/Data-Corruption/dens.chat/internal/build"
 )
 
 func TestAppShellRenders(t *testing.T) {
@@ -97,6 +99,32 @@ func TestLoadRequiresPageAssets(t *testing.T) {
 
 // TestPlaceholderPage keeps a clone building and testing before the page is
 // built, and a binary that requires the page from starting without it.
+// The page's shell carries the mark as its icon, the gradient's reference
+// escaped as a data URL takes it, and the mark's D for the page to draw.
+func TestShellCarriesTheMark(t *testing.T) {
+	u, err := load(nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	if err := u.Execute(&buf, "app.html", u.PageData("Dens", "v0.0.0-dev")); err != nil {
+		t.Fatal(err)
+	}
+	page := buf.String()
+	for _, want := range []string{
+		`data-mark-d="` + build.MarkD + `"`,
+		`fill=&#39;url(%23g)&#39;`,
+		`stop-color=&#39;%23FF4F9A&#39;`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the shell lacks %s", want)
+		}
+	}
+	if strings.Contains(page, "#g") || strings.Contains(page, "#FF4F9A") {
+		t.Error("the mark's data URL holds a bare #, which ends a URL")
+	}
+}
+
 func TestPlaceholderPage(t *testing.T) {
 	if _, err := load(nil, true); err == nil || !strings.Contains(err.Error(), "isn't built") {
 		t.Fatalf("load without a manifest, the page required: %v, want a refusal", err)

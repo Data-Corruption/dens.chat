@@ -1,8 +1,16 @@
 package build
 
-// Mark is Dens's mark, a white D on a magenta tile over a blue bar, as an
-// SVG: the page's icon, and the app's on Linux desktops, where the installer
-// puts it beside the .desktop file the shortcut helper needs. It's the
-// public site's icon too (docs/static/favicon.svg), and the Flatpak's
-// (scripts/flatpak/chat.dens.Dens.svg), which a test keeps the same.
-const Mark = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect x="2" y="2" width="44" height="44" fill="#E5338A"/><path fill="#FFFFFF" d="M8.62 35V9H23.74Q28.57 9 32.09 10.51Q35.6 12.02 37.49 14.93Q39.38 17.84 39.38 22Q39.38 26.16 37.49 29.07Q35.6 31.98 32.09 33.49Q28.57 35 23.74 35ZM17.95 28.54H23.17Q24.72 28.54 25.93 28.08Q27.14 27.63 28.01 26.82Q28.88 26.01 29.33 24.89Q29.78 23.78 29.78 22.42V21.51Q29.78 20.15 29.33 19.05Q28.88 17.96 28.01 17.14Q27.14 16.33 25.93 15.9Q24.72 15.46 23.17 15.46H17.95Z"/><rect x="2" y="39" width="44" height="7" fill="#2B5DEE"/></svg>`
+// MarkD is the D of Dens's mark, a speech bubble, as an SVG path in the
+// mark's 48 by 48 box. The page draws it in the text's colour in the rail's
+// DMs slot. Its counter is wound against its outline, so it fills the same
+// under either fill rule, Android's among them.
+const MarkD = `M17 11h6.5a12.5 12.5 0 0 1 0 25h-3l-6.5 5V14a3 3 0 0 1 3-3zm4 7v11h2.5a5.5 5.5 0 0 0 0-11z`
+
+// Mark is Dens's mark, a white D on a rounded tile that fades from pink
+// through violet to blue, as an SVG: the page's icon, and the app's on Linux
+// desktops, where the installer puts it beside the .desktop file the
+// shortcut helper needs. It's the public site's icon too
+// (docs/static/favicon.svg), and the Flatpak's
+// (scripts/flatpak/chat.dens.Dens.svg), which a test keeps the same, with
+// the D's copies where nothing can draw from this one.
+const Mark = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF4F9A"/><stop offset=".55" stop-color="#8B5CF6"/><stop offset="1" stop-color="#3B6CF6"/></linearGradient></defs><rect width="48" height="48" rx="12" fill="url(#g)"/><path fill="#FFFFFF" d="` + MarkD + `"/></svg>`

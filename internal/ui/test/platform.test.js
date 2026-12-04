@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { browserOf, canCall, canPopOut, canSaveFile, canSeal, canShare, hasKeys, inApp, markURL, systemOf } from '../src/core/platform.js';
+import { browserOf, canCall, canPopOut, canSaveFile, canSeal, canShare, hasKeys, inApp, markD, markURL, systemOf } from '../src/core/platform.js';
 
 const AGENTS = {
     chromeWindows: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36',
@@ -93,4 +93,7 @@ test("the page saves a file it makes but in Dens's app, and draws the mark its s
     assert.equal(canSaveFile(page(null)), true);
     assert.equal(markURL(page({ mark: 'data:image/svg+xml,<svg/>' })), 'data:image/svg+xml,<svg/>');
     assert.equal(markURL(page(null)), '');
+    assert.equal(markD(page({ markD: 'M1 2z' })), 'M1 2z');
+    assert.equal(markD(page({})), '');
+    assert.equal(markD(page(null)), '');
 });

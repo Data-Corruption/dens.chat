@@ -5,12 +5,14 @@ import (
 	"embed"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"hash/crc32"
 	"image"
 	"image/color"
 	"image/gif"
 	"image/jpeg"
 	"image/png"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -472,6 +474,28 @@ func TestDamagedPNG(t *testing.T) {
 	} {
 		if _, err := Strip(&bytes.Buffer{}, bytes.NewReader(in), PNG); !errors.Is(err, ErrMalformed) {
 			t.Errorf("%s: %v, want ErrMalformed", name, err)
+		}
+	}
+}
+
+// A PNG has one header chunk, its first. A den's icon is checked in a
+// client's worker, where nothing stands between a panic and the service.
+func TestPNGWithASecondHeader(t *testing.T) {
+	clean := encodePNG(t, pattern(8, 8))
+	other := binary.BigEndian.AppendUint32(binary.BigEndian.AppendUint32(nil, 64), 64)
+	other = append(other, 8, 6, 0, 0, 0)
+	cases := map[string][]byte{"another size": withChunks(clean, pngChunk("IHDR", other))}
+	for n := range 13 {
+		cases[fmt.Sprintf("%d bytes", n)] = withChunks(clean, pngChunk("IHDR", make([]byte, n)))
+	}
+	// One that states a length and ends, as the checksum comes after.
+	cases["cut short"] = append(append([]byte{}, clean[:8+8+13+4]...), 0, 0, 0, 0, 'I', 'H', 'D', 'R')
+	for name, in := range cases {
+		if _, err := Strip(&bytes.Buffer{}, bytes.NewReader(in), PNG); !errors.Is(err, ErrMalformed) {
+			t.Errorf("Strip, %s: %v, want ErrMalformed", name, err)
+		}
+		if _, err := Verify(io.Discard, bytes.NewReader(in), PNG); !errors.Is(err, ErrMalformed) {
+			t.Errorf("Verify, %s: %v, want ErrMalformed", name, err)
 		}
 	}
 }

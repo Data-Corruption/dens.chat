@@ -267,7 +267,8 @@ func texts(t *testing.T, m *denclient.Manager, denID, channel string) []string {
 
 func send(t *testing.T, m *denclient.Manager, denID, channel, text string, files ...string) {
 	t.Helper()
-	if _, err := m.Send(context.Background(), denID, channel, denproto.SendRequest{Nonce: denproto.Random(16), Text: text, Attachments: files}); err != nil {
+	if _, err := m.Send(context.Background(), denID, channel,
+		denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: text, Attachments: files}}); err != nil {
 		t.Fatal(err)
 	}
 }

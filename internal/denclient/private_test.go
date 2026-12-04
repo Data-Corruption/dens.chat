@@ -90,7 +90,7 @@ func TestADMStaysADM(t *testing.T) {
 	// Refused, both members' Dens come back again and again, where a
 	// snapshot taken would keep each connected after one.
 	eventually(t, "both Dens refusing the snapshot", func() bool { return upgrades() >= before+3 })
-	if _, err := owner.Send(context.Background(), denID, dm, denproto.SendRequest{Nonce: denproto.Random(16), Text: "for bob alone"}); err == nil {
+	if _, err := owner.Send(context.Background(), denID, dm, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: "for bob alone"}}); err == nil {
 		t.Error("a message went to a DM the den deleted")
 	}
 	var plain int
@@ -173,7 +173,7 @@ func TestDensOwnTextInADM(t *testing.T) {
 
 func sendDM(t *testing.T, m *denclient.Manager, denID, dm, text string) denclient.PageMessage {
 	t.Helper()
-	msg, err := m.Send(context.Background(), denID, dm, denproto.SendRequest{Nonce: denproto.Random(16), Text: text})
+	msg, err := m.Send(context.Background(), denID, dm, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: text}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,25 +219,25 @@ func TestDMsStaySealed(t *testing.T) {
 	if len(got) != 1 || got[0].Text != first.Text || got[0].Locked != "" || got[0].Nonce != nil {
 		t.Fatalf("bob's history: %+v", got)
 	}
-	reply, err := member.Send(ctx, denID, dm, denproto.SendRequest{Nonce: denproto.Random(16), Text: "on it", ReplyTo: first.ID})
+	reply, err := member.Send(ctx, denID, dm, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: "on it", ReplyTo: first.ID}, ReplyShown: got[0].Shown})
 	if err != nil || reply.Reply == nil || reply.Reply.Text != first.Text || reply.Reply.Locked || reply.Message.Reply != nil {
 		t.Fatalf("a reply: %+v %v", reply, err)
 	}
 
-	edited, err := owner.Edit(ctx, denID, dm, first.ID, denproto.EditRequest{Revision: 1, Text: "the list:\n[ ] milk\n[ ] eggs"})
+	edited, err := owner.Edit(ctx, denID, dm, first.ID, denclient.PageEdit{EditRequest: denproto.EditRequest{Revision: 1, Text: "the list:\n[ ] milk\n[ ] eggs"}, Shown: first.Shown})
 	if err != nil || edited.Revision != 2 || edited.EditedAt == 0 || edited.Text != "the list:\n[ ] milk\n[ ] eggs" {
 		t.Fatalf("an edit: %+v %v", edited, err)
 	}
-	ticked, err := owner.SetTask(ctx, denID, dm, first.ID, 1, denproto.TaskRequest{Checked: true, Text: "eggs"})
+	ticked, err := owner.SetTask(ctx, denID, dm, first.ID, 1, denclient.PageTask{TaskRequest: denproto.TaskRequest{Checked: true, Text: "eggs"}, Shown: edited.Shown})
 	if err != nil || ticked.Revision != 3 || ticked.Text != "the list:\n[ ] milk\n[x] eggs" || ticked.EditedAt != edited.EditedAt {
 		t.Fatalf("a tick: %+v %v", ticked, err)
 	}
-	_, err = owner.SetTask(ctx, denID, dm, first.ID, 1, denproto.TaskRequest{Checked: true, Text: "bread"})
+	_, err = owner.SetTask(ctx, denID, dm, first.ID, 1, denclient.PageTask{TaskRequest: denproto.TaskRequest{Checked: true, Text: "bread"}, Shown: ticked.Shown})
 	var conflict *denclient.ErrEditConflict
 	if !errors.As(err, &conflict) || conflict.Current.Text != ticked.Text {
 		t.Fatalf("a tick on a line that moved: %v", err)
 	}
-	if _, err := owner.Edit(ctx, denID, dm, first.ID, denproto.EditRequest{Revision: 1, Text: "stale"}); !errors.As(err, &conflict) {
+	if _, err := owner.Edit(ctx, denID, dm, first.ID, denclient.PageEdit{EditRequest: denproto.EditRequest{Revision: 1, Text: "stale"}, Shown: first.Shown}); !errors.As(err, &conflict) {
 		t.Fatalf("a stale edit: %v", err)
 	}
 
@@ -246,7 +246,7 @@ func TestDMsStaySealed(t *testing.T) {
 	if err != nil || !up.Stripped || up.Thumb == nil || up.Width == 0 || up.Type != "image/jpeg" || up.Sealed {
 		t.Fatalf("a DM photo: %+v %v", up, err)
 	}
-	msg, err := owner.Send(ctx, denID, dm, denproto.SendRequest{Nonce: denproto.Random(16), Attachments: []string{up.ID}})
+	msg, err := owner.Send(ctx, denID, dm, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Attachments: []string{up.ID}}})
 	if err != nil || len(msg.Attachments) != 1 || msg.Attachments[0].ID != up.ID {
 		t.Fatalf("sending it: %+v %v", msg, err)
 	}
@@ -315,7 +315,7 @@ func TestDMLinksLoseTheirTracking(t *testing.T) {
 	if got := history(t, member, denID, dm); len(got) != 1 || got[0].Text != "look "+clean {
 		t.Fatalf("bob reads %+v", got)
 	}
-	edited, err := owner.Edit(ctx, denID, dm, sent.ID, denproto.EditRequest{Revision: sent.Revision, Text: "look again " + shared})
+	edited, err := owner.Edit(ctx, denID, dm, sent.ID, denclient.PageEdit{EditRequest: denproto.EditRequest{Revision: sent.Revision, Text: "look again " + shared}, Shown: sent.Shown})
 	if err != nil || edited.Text != "look again "+clean {
 		t.Fatalf("edited %q: %v", edited.Text, err)
 	}
@@ -422,7 +422,7 @@ func TestRecoveredDeviceTypesTheSeal(t *testing.T) {
 	if got := history(t, fresh, denID, dm); len(got) != 1 || got[0].Locked != "no_seal" {
 		t.Fatalf("before the seal: %+v", got)
 	}
-	if _, err := fresh.Send(ctx, denID, dm, denproto.SendRequest{Nonce: denproto.Random(16), Text: "x"}); !isInput(err) {
+	if _, err := fresh.Send(ctx, denID, dm, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: "x"}}); !isInput(err) {
 		t.Fatalf("sending without the seal: %v", err)
 	}
 	if _, err := fresh.Code(ctx, denID, me(t, owner, denID).ID); !isInput(err) {

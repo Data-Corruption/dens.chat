@@ -552,3 +552,59 @@ func TestNewerSets(t *testing.T) {
 		t.Errorf("NewerSets gave %q, not %q", said, want)
 	}
 }
+
+// A message stays under the channel it came in. What the den sends under
+// its ID as another channel's message doesn't take its place, nor become
+// what the replies to it quote, by any way a message comes in. And a row
+// an older Dens let one take goes back to its channel's own with the next
+// copy of that, whatever revision the other left.
+func TestAMessageStaysUnderItsOwnChannel(t *testing.T) {
+	f := newFixture(t)
+	private := denproto.Message{ID: "20", ChannelID: "2", AuthorID: "2", Revision: 1, Sealed: []byte("sealed"), KeyID: "4", Nonce: []byte("n")}
+	reply := denproto.Message{ID: "21", ChannelID: "2", AuthorID: "1", Revision: 1, Sealed: []byte("sealed reply"), KeyID: "4", ReplyTo: "20",
+		Reply: &denproto.Reply{AuthorID: "2", Sealed: []byte("sealed"), KeyID: "4", Nonce: []byte("n"), Revision: 1}}
+	f.addRun(2, 20, 21, false, 1, []denproto.Message{private, reply})
+	forged := msg(20, 1, "the den's words")
+	forged.Revision = 9
+	asItWas := func(after string) {
+		t.Helper()
+		if got := f.held(2, 20); got.ChannelID != "2" || !bytes.Equal(got.Sealed, private.Sealed) || got.Text != "" || got.Revision != 1 {
+			t.Errorf("after %s, the DM's message is %+v", after, got)
+		}
+		if got := f.held(2, 21); got.Reply == nil || got.Reply.Text != "" || !bytes.Equal(got.Reply.Sealed, private.Sealed) {
+			t.Errorf("after %s, the reply to it quotes %+v", after, got.Reply)
+		}
+	}
+	for _, put := range []struct {
+		name string
+		do   func() error
+	}{
+		{"an edit's event", func() error { return f.s.UpdateMessage(denA, forged) }},
+		{"what changed while away", func() error { return f.s.RefreshMessage(denA, forged) }},
+		{"a new message's event", func() error { return f.s.AppendTail(denA, forged, 1) }},
+		{"a page of the other channel", func() error { return f.s.AddRun(denA, 1, 20, 20, false, 1, []denproto.Message{forged}) }},
+	} {
+		if err := put.do(); err != nil {
+			t.Fatal(err)
+		}
+		asItWas(put.name)
+	}
+	if p := f.page(1, Query{Around: 20, Limit: 1}, 1, true); len(p.Messages) != 0 {
+		t.Errorf("the other channel holds %+v", p.Messages)
+	}
+
+	// The row as an older Dens left it: under the DM, the other channel's
+	// message in it, at that one's revision.
+	body, err := f.s.sealMessage(denA, 20, forged)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.db.Exec(`UPDATE messages SET revision = 9, body = ? WHERE id = 20`, body); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.held(2, 20); got.ChannelID != "1" {
+		t.Fatalf("the row as an older Dens left it: %+v", got)
+	}
+	f.addRun(2, 20, 21, false, 1, []denproto.Message{private, reply})
+	asItWas("the DM's own page")
+}

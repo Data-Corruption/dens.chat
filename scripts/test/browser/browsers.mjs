@@ -288,8 +288,28 @@ export function checks() {
     };
 }
 
+// A browser that goes silent fails its driver, where it would hang it
+// until whatever runs the check gives up. SEND_MS is how long it gets to
+// answer a command: past the longest a driver waits inside one, the cache
+// check's seek, three waits of 15 s, and past a page's load, with room for
+// a page busy when asked. CLOSE_MS is for a browser told to close, which
+// waits on nothing. LAUNCH_MS is for one to start and answer its first
+// commands: past the 20 s its own waits take, which say more of what
+// failed.
+const SEND_MS = 120000;
+const CLOSE_MS = 10000;
+const LAUNCH_MS = 60000;
+
+// said names a command for an error: its method, and the start of what it
+// evaluates or the address it loads.
+function said(method, params) {
+    const of = params.expression ?? params.functionDeclaration ?? params.url;
+    return of ? `${method} (${String(of).replace(/\s+/g, ' ').slice(0, 80)})` : method;
+}
+
 class Socket {
-    constructor(url) {
+    constructor(url, name) {
+        this.name = name;
         this.ws = new WebSocket(url);
         this.id = 0;
         this.waiting = new Map();
@@ -300,8 +320,17 @@ class Socket {
             const w = this.waiting.get(m.id);
             if (!w) return;
             this.waiting.delete(m.id);
+            clearTimeout(w.timer);
             if (m.error || m.type === 'error') w.reject(new Error(JSON.stringify(m.error || m.message || m)));
             else w.resolve(m.result);
+        };
+        // A browser gone answers nothing it was asked.
+        this.ws.onclose = () => {
+            for (const w of this.waiting.values()) {
+                clearTimeout(w.timer);
+                w.reject(new Error(`${this.name} closed its socket before it answered ${w.what}`));
+            }
+            this.waiting.clear();
         };
     }
 
@@ -312,10 +341,25 @@ class Socket {
         });
     }
 
-    send(method, params = {}, extra = {}) {
+    // send asks the browser for something and waits ms for its answer. The
+    // timer never keeps a driver running that is otherwise done, so a
+    // socket that closed is refused here: it takes what it's sent and says
+    // nothing, and the timer alone would hold no driver to its end.
+    send(method, params = {}, extra = {}, ms = SEND_MS) {
+        const what = said(method, params);
+        if (this.ws.readyState !== WebSocket.OPEN) {
+            return Promise.reject(new Error(`${this.name} closed its socket before it was asked ${what}`));
+        }
         const id = ++this.id;
         this.ws.send(JSON.stringify({ id, method, params, ...extra }));
-        return new Promise((resolve, reject) => this.waiting.set(id, { resolve, reject }));
+        return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+                this.waiting.delete(id);
+                reject(new Error(`${this.name} did not answer ${what} within ${ms / 1000} s`));
+            }, ms);
+            timer.unref();
+            this.waiting.set(id, { resolve, reject, timer, what });
+        });
     }
 }
 
@@ -339,8 +383,19 @@ class Socket {
 // A launched browser's windows, windowEval, closeWindow and windowShot reach
 // the windows its page opens, as a share's own: how many there are,
 // and the newest.
-export function launch(name, port, opts = {}) {
-    return name === 'chromium' ? chromium(port, opts) : firefox(port, opts);
+// A browser that hasn't started and answered within LAUNCH_MS fails the
+// launch: it is left running, on its port, for the next check's start to
+// kill.
+export async function launch(name, port, opts = {}) {
+    let timer;
+    const late = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${name} on port ${port} did not start and answer within ${LAUNCH_MS / 1000} s`)), LAUNCH_MS);
+    });
+    try {
+        return await Promise.race([name === 'chromium' ? chromium(port, opts) : firefox(port, opts), late]);
+    } finally {
+        clearTimeout(timer);
+    }
 }
 
 const CHROMIUM_KEYS = {
@@ -376,7 +431,7 @@ async function chromium(port, { media, screen, autoplay, preload, size = [1400, 
     spawn('/usr/bin/chromium', [...args, 'about:blank'], { stdio: 'ignore', detached: true }).unref();
     const target = await waitFor(async () => (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page'), 'chromium');
     const version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-    const browser = new Socket(version.webSocketDebuggerUrl);
+    const browser = new Socket(version.webSocketDebuggerUrl, `chromium on port ${port}`);
     await browser.open();
     const { sessionId } = await browser.send('Target.attachToTarget', { targetId: target.id, flatten: true });
     const cdp = (method, params = {}, session = sessionId) => browser.send(method, params, session ? { sessionId: session } : {});
@@ -537,7 +592,7 @@ async function chromium(port, { media, screen, autoplay, preload, size = [1400, 
             fs.writeFileSync(file, Buffer.from(r.data, 'base64'));
         },
         async close() {
-            await cdp('Browser.close', {}, null).catch(() => {});
+            await browser.send('Browser.close', {}, {}, CLOSE_MS).catch(() => {});
             await sleep(1000);
             fs.rmSync(profile, { recursive: true, force: true });
         },
@@ -588,7 +643,7 @@ async function firefox(port, { media, screen, preload, prefs = {}, size = [1400,
     if (!screen) args.unshift('--headless');
     spawn('/usr/bin/firefox-esr', args, { stdio: 'ignore', detached: true, env: { ...process.env, DISPLAY: ':99' } }).unref();
     const bidi = await waitFor(async () => {
-        const s = new Socket(`ws://127.0.0.1:${port}/session`);
+        const s = new Socket(`ws://127.0.0.1:${port}/session`, `firefox on port ${port}`);
         await s.open();
         return s;
     }, 'firefox');
@@ -726,7 +781,7 @@ async function firefox(port, { media, screen, preload, prefs = {}, size = [1400,
             fs.writeFileSync(file, Buffer.from(r.data, 'base64'));
         },
         async close() {
-            await bidi.send('browser.close', {}).catch(() => {});
+            await bidi.send('browser.close', {}, {}, CLOSE_MS).catch(() => {});
             await sleep(1500);
             fs.rmSync(profile, { recursive: true, force: true });
         },

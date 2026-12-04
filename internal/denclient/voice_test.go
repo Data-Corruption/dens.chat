@@ -356,6 +356,15 @@ func TestCallLengthOnEveryClock(t *testing.T) {
 	viewOf(t, member, denID, "the call over", showsCall(lounge))
 	a.join(denID, lounge)
 	viewOf(t, member, denID, "alice back", showsCall(lounge, alice))
+	// Her own install takes the den's word of it a step after his may.
+	viewOf(t, owner, denID, "the next call on the owner's install", func(v denclient.View) bool {
+		for _, c := range v.Calls {
+			if c.ChannelID == lounge && c.StartedAt != 0 && c.RecordMS != 0 {
+				return true
+			}
+		}
+		return false
+	})
 	ownLength, ownRecord = call(owner, time.Now())
 	length, record = call(member, time.Now().Add(-behind))
 	if ownRecord < ownLength || ownRecord < 1000 || record != ownRecord || length > 1000 {

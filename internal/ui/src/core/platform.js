@@ -73,6 +73,13 @@ export function markURL(doc = globalThis.document) {
     return doc?.getElementById?.('app')?.dataset?.mark || '';
 }
 
+// markD is the mark's D as the page's shell carries it, an SVG path in a
+// 48 by 48 box for the page to draw in colours of its own, or '' where it
+// carries none.
+export function markD(doc = globalThis.document) {
+    return doc?.getElementById?.('app')?.dataset?.markD || '';
+}
+
 // canSaveFile says whether a file the page makes, as the recovery codes',
 // saves: Android's app saves only what the service serves.
 export function canSaveFile(doc = globalThis.document) {

@@ -82,6 +82,35 @@ func TestApplyingReactions(t *testing.T) {
 		t.Errorf("a message took %d different emoji", len(full.Reactions))
 	}
 
+	// A clear reaction is a channel's message's, in the channel its event
+	// names. None lands on a sealed message, whose reactions are its
+	// members' sealed sets, nor on a message of another channel: the den
+	// gives an event any message's ID.
+	for _, tc := range []struct {
+		what    string
+		sealed  bool
+		channel string
+	}{
+		{"a sealed message, in its own channel", true, "2"},
+		{"a sealed message, in another", true, "3"},
+		{"another channel's message", false, "3"},
+	} {
+		for typ, d := range map[string]any{
+			denproto.EventReactionAdded:   denproto.ReactionChange{MessageID: "5", ChannelID: tc.channel, MemberID: "4", Emoji: "👍"},
+			denproto.EventReactionRemoved: denproto.ReactionChange{MessageID: "5", ChannelID: tc.channel, MemberID: "3", Emoji: "🎉"},
+			denproto.EventReactionCleared: denproto.ReactionCleared{MessageID: "5", ChannelID: tc.channel, Emoji: "🎉", Members: []string{"3"}},
+		} {
+			held := denproto.Message{ID: "5", ChannelID: "2", AuthorID: "1", Revision: 1, Text: "hi",
+				Reactions: []denproto.Reaction{{Emoji: "🎉", Members: []string{"3"}}}}
+			if tc.sealed {
+				held.Text, held.Sealed, held.KeyID = "", []byte("x"), "1"
+			}
+			if changed := applyReaction(&held, reactionEvent(t, typ, d)); changed || said(held) != "🎉[3]" {
+				t.Errorf("%s of channel %s on %s: changed %v, %q", typ, tc.channel, tc.what, changed, said(held))
+			}
+		}
+	}
+
 	set := func(member string, revision int) denproto.DMReactions {
 		return denproto.DMReactions{MessageID: "8", ChannelID: "3", SealedReactions: denproto.SealedReactions{MemberID: member, KeyID: "1",
 			Revision: revision, Sealed: make([]byte, denproto.SealedReactionsSize)}}

@@ -99,24 +99,14 @@ const q = (s) => JSON.stringify(s);
 const button = (label) => `[...document.querySelectorAll('button')].find((x) => x.textContent.trim() === ${q(label)} || x.getAttribute('aria-label') === ${q(label)})`;
 const click = (s, expr) => s.b.eval(`(() => { const b = ${expr}; if (!b) return 'missing'; if (b.disabled) return 'disabled'; b.click(); return 'clicked'; })()`, true);
 
-// The block's soundboard is among the rest of the call's controls:
-// the arrow opens them, and closes what one of them opened.
-const MORE = `document.querySelector('[data-call-more-button]')`;
-async function openMore(s) {
-    await click(s, MORE);
-    await waitFor(() => s.b.eval(`!!document.querySelector('[data-call-more]')`), `the rest of ${s.name}'s controls`, 5000);
-}
-async function openBoard(s) {
-    await openMore(s);
-    return click(s, `document.querySelector('[data-call-more] [data-soundboard-button=block]')`);
-}
-const closeBoard = (s) => click(s, MORE);
-async function hasBoard(s) {
-    await openMore(s);
-    const has = await s.b.eval(`!!document.querySelector('[data-call-more] [data-soundboard-button=block]')`);
-    await click(s, MORE);
-    return has;
-}
+// The block's soundboard is a button of the call's row, in the list
+// pane's foot, which opens it and closes it again. The block is the
+// frame's, so a soundboard left open stays open as the page changes place.
+const BOARD_KEY = `document.querySelector('[data-pane-foot] [data-soundboard-button=block]')`;
+const boardOpen = (s) => s.b.eval(`!!document.querySelector('[data-soundboard=block]')`);
+const openBoard = async (s) => ((await boardOpen(s)) ? 'clicked' : click(s, BOARD_KEY));
+const closeBoard = async (s) => ((await boardOpen(s)) ? click(s, BOARD_KEY) : 'clicked');
+const hasBoard = (s) => s.b.eval(`!!${BOARD_KEY}`);
 const connected = (s) => waitFor(() => s.b.eval(`[...document.querySelectorAll('[role=status]')].some((e) => e.textContent.includes('Connected'))`), `${s.name} in the call`, 30000);
 const joinLounge = async (s) => {
     await waitFor(() => s.b.eval(`!!document.querySelector('button[title^="Join the call"]')`), `${s.name}'s voice channel`);
@@ -258,9 +248,9 @@ try {
     step("bob plays a sound from the call's block; alice receives it and lights his ring");
     await openBoard(B);
     await waitFor(() => B.b.eval(`!!document.querySelector('[data-soundboard=block] [data-sound-tile]')`), "bob's soundboard");
-    const at = await rect(B, '[data-call-more-button]');
+    const at = await rect(B, '[data-pane-foot] [data-soundboard-button=block]');
     const popup = await rect(B, '[data-soundboard=block]');
-    report(popup.bottom <= at.top && Math.abs(popup.left - at.left) <= 8, `it opens up and to the right of the block's arrow: ${JSON.stringify({ at, popup })}`);
+    report(popup.bottom <= at.top && Math.abs(popup.left - at.left) <= 8 && popup.left >= 0, `it opens up and to the right of its button in the block's row: ${JSON.stringify({ at, popup })}`);
     const tiles = await B.b.eval(`[...document.querySelectorAll('[data-soundboard=block] [data-sound-tile]')].map((t) => t.querySelector('span').textContent).join('|')`);
     report(tiles === 'Chord|late-sound|Long|Tone', `its tiles are the den's sounds by name: ${tiles}`);
     await setValue(B, '[data-soundboard=block] input[type=search]', 'TO');
@@ -329,19 +319,21 @@ try {
     await closeBoard(A);
     await sleep(6000);
 
-    step("in the DMs place, bob plays one from the DMs list's block, up and to the right of its arrow");
+    step("in the DMs place, bob plays one from the foot's block, up and to the right of its button");
     await openDMs(B.b, den);
-    await waitFor(() => B.b.eval(`!!document.querySelector('[data-dms-call] [data-call-more-button]')`), "the DMs list's block");
+    await waitFor(() => B.b.eval(`!!document.querySelector('[data-dms-list]') && !!${BOARD_KEY}`), "the DMs place's block");
+    await closeBoard(B);
+    await waitFor(async () => !(await boardOpen(B)), 'the soundboard closed', 5000);
     await openBoard(B);
     await waitFor(() => B.b.eval(`!!document.querySelector('[data-soundboard=block] [data-sound-tile]')`), "the DMs list's soundboard");
-    const dmsAt = await rect(B, '[data-dms-call] [data-call-more-button]');
-    const dmsPopup = await rect(B, '[data-dms-call] [data-soundboard=block]');
+    const dmsAt = await rect(B, '[data-pane-foot] [data-soundboard-button=block]');
+    const dmsPopup = await rect(B, '[data-pane-foot] [data-soundboard=block]');
     const dmsPath = await B.b.eval(`location.pathname`);
     report(dmsPath === '/' && !!dmsAt && !!dmsPopup && dmsPopup.bottom <= dmsAt.top && Math.abs(dmsPopup.left - dmsAt.left) <= 8,
-        `at ${dmsPath} it opens up and to the right of the block's arrow: ${JSON.stringify({ dmsAt, dmsPopup })}`);
+        `at ${dmsPath} it opens up and to the right of its button in the block's row: ${JSON.stringify({ dmsAt, dmsPopup })}`);
     before = await board(A);
     await tile(B, chordSound.id);
-    report(await received(A, before), "alice receives the sound bob plays from the DMs list's block");
+    report(await received(A, before), "alice receives the sound bob plays from the DMs place's block");
     await B.b.close();
 
     step("at 390 pixels, bob plays one from the phone's bar, as a sheet, beside its mute");

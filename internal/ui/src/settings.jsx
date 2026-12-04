@@ -30,6 +30,7 @@ import { NO_CALLS, canCall, canShare, hasKeys, here, inApp } from './core/platfo
 import { HEIGHTS, RATES, shareAudio } from './voice/share.js';
 import { GROUPS, SOUNDS, checkSound, playSound, soundSettings, uploadSound } from './voice/sounds.js';
 import { cacheSizes, cacheUsage } from './core/storage.js';
+import { hostOf } from './core/tile.js';
 import { SectionsFrame, useSectionPage } from './pages.jsx';
 import { MenuButton } from './ui/menus.jsx';
 import { YOUR_SECTIONS, YourDen, useYourDen, yourSections } from './yourden.jsx';
@@ -64,7 +65,9 @@ export const SECTIONS = [
 // and Escape go from it to the section open before; on a wide window the
 // settings open at Chat, the first section that doesn't. With denID, as on
 // a den's page, it holds that den's sections of the member's own as a
-// group above the app's. status is the local service's, which names an
+// group above the app's, under the den's name and its address's host: a
+// den chooses its name, and what's typed here goes to the den at that
+// address. status is the local service's, which names an
 // update.
 export function SettingsDialog({ section, denID, onSection, onClose, instance, version, pair, navigate, status }) {
     const narrow = useNarrow();
@@ -119,7 +122,7 @@ export function SettingsDialog({ section, denID, onSection, onClose, instance, v
     else if (at === 'system') panel = <><UpdateNotice status={status} /><SystemSettings instance={instance} version={version} pair={pair} /></>;
     else if (full) panel = <AppearancePage guard={guard} />;
     const groups = den
-        ? [[den.name, yours.filter(([, , danger]) => !danger)], ['App', SECTIONS], ['', yours.filter(([, , danger]) => danger)]]
+        ? [[den.name, yours.filter(([, , danger]) => !danger), hostOf(den.url)], ['App', SECTIONS], ['', yours.filter(([, , danger]) => danger)]]
         : [['', SECTIONS]];
     return (
         <SectionsFrame label="Settings" title="Settings" groups={groups} at={at} narrow={narrow} full={full} onPick={pick}

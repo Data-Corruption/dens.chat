@@ -1,5 +1,42 @@
 # Changelog
 
+## [v1.18.0] - 2026-12-04
+
+### Added
+
+- A rail of your dens, down the left edge: a tile for each den you're in, always in view on a computer and beside the list on a phone. A tile counts your mentions in its den's channels, shows a dot for unread messages and how many people are in its calls, and takes you there in a click. Hover over it for the den's name, its address and who's in each call; right click it, or press and hold on a phone, for Mark all as read, Manage and Add device. The + at its foot adds a den.
+- Direct messages, at the top of the rail: your DMs from every den in one list, the most recent first, each under its den's name once you're in more than one, with your notes and your collections above them. Its number counts the messages waiting in all of them. A den that hasn't been updated sends no times, so its DMs sort by the newest message this device kept.
+- Den icons, once the den is updated: the owner adds one in Manage's General from any picture, cropped square, and every member sees it on the den's tile. Without one, a tile shows the first letters of the den's name.
+- Your personal collections from every den in one place: Collections, at the top of Direct messages, lists each den's under its name.
+- A new personal collection asks which den keeps it, where you're in more than one. It holds messages from that den.
+
+### Changed
+
+- Dens opens where you last were: a den, or your direct messages.
+- What waits on this device shows in a line across the top of the page, wherever you are: an update, a new device asking to sign in, a sign-in of yours waiting on another device, and a den you host that's ready to set up. Dismiss hides an update's line until the next update; Settings' System shows it always.
+- A den's list holds its channels and events alone. Its Direct messages tab is gone: DMs and notes open from Direct messages on the rail, and Collections moved there from under Events.
+- Add a den and Add device open over whatever you're doing. Add device is in the den's name's menu and its tile's.
+- Alt+↑ and Alt+↓ in Direct messages step through every den's notes and DMs, in the list's order.
+- Dens has a new mark: a D that is a speech bubble, on a tile that fades from pink through violet to blue. It's the tab's icon, the app's on Linux and Android, and the site's. The Direct messages button wears its D.
+- A call's controls are one row at the bottom left, under the rail too: the call's lock, the soundboard and Away stand beside share, mute, deafen and leave, with no arrow to open them.
+- A den's own settings give its address under its name, so you can tell which den a password or a recovery code typed there goes to.
+
+### Removed
+
+- Home. The rail takes its list of dens, the line across the top its notices, and Direct messages its settings and Do not disturb buttons.
+
+### Fixed
+
+- Since v1.17.0, a collection's count stayed as it was after a message saved in it was deleted or disappeared. The collection you have open counts the messages it holds; the others catch up when Dens next connects to the den.
+- Since v1.17.0, a collection whose messages couldn't be fetched said it had none. It says why, with Retry.
+- Since v1.17.0, a den that signed this device out, or removed you, still listed your collections there.
+- Since v1.16.0, a den that set out to read a DM could list one of its messages in another's place, so that forwarding the message you saw to a channel sent a different one from that DM, or another message's file, where the den could read it. Dens now forwards only the message you were shown, with its own files, and refuses if the den lists another there.
+- Since v1.0.0, a den could turn your edit of a DM's message or a note, your tick in its list, or a file you swapped or removed in Your files, onto another message of that conversation the same way, or onto an older version of the same message. Dens refuses those too, saying the message isn't the one shown.
+- Since v1.0.0, a den could show a reply in a DM or your notes under a message it didn't answer, or make a message look like a reply. A reply now names what it answers inside its encryption, and Dens quotes only that. A reply sent from a Dens that hasn't been updated is still shown where the den says.
+- Since v1.0.0, a den could have words of its own show inside a DM or your notes in place of a message your Dens had kept, and a DM's message or a note show in a channel, where editing or ticking it sent its text to the den unencrypted; and since v1.8.0 it could show a reaction there that nobody gave. Dens now keeps each message with its own conversation, and shows on it only what its members encrypted.
+- Since v1.0.0, a den could get a file or a message meant for a DM unencrypted in two rare cases: a file swapped in Your files after the den had hidden its DM from your list, and anything sent in the moments after Dens started with nothing yet known of that den. The first is encrypted now, and the second is refused until Dens has heard from the den.
+- Since v1.0.0, a PNG damaged in one particular way could stop Dens on your computer as you attached it, or forwarded it from a den that sent it, until Dens started again. Dens refuses the file.
+
 ## [v1.17.0] - 2026-11-27
 
 ### Added

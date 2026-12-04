@@ -19,6 +19,9 @@ export const placeName = (e) => (e.kind === 'text' ? `#${e.name}` : e.name);
 export function Forward({ denID, channelID, m, onClose, onDone }) {
     const [busy, setBusy] = useState('');
     const [error, setError] = useState('');
+    // A DM's message goes as the picker opened on it, which covers the
+    // list: one that changed since, the service refuses.
+    const [base] = useState(m);
     // Each place keeps its nonce, so sending again after a lost answer
     // doesn't post twice.
     const nonces = useRef(new Map());
@@ -28,7 +31,7 @@ export function Forward({ denID, channelID, m, onClose, onDone }) {
         try {
             const place = e.id || (await api.post(`/api/dens/${e.den}/notes`)).id;
             if (!nonces.current.has(e.key)) nonces.current.set(e.key, newNonce());
-            await api.post(`/api/dens/${denID}/messages/${m.id}/forward?channel=${channelID}`, { den: e.den, channel: place, nonce: nonces.current.get(e.key) });
+            await api.post(`/api/dens/${denID}/messages/${m.id}/forward?channel=${channelID}`, { den: e.den, channel: place, nonce: nonces.current.get(e.key), shown: base.shown });
             onDone(e);
         } catch (err) {
             setError(err.message);

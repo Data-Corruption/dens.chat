@@ -104,19 +104,11 @@ const TEXT = `document.body.innerText`;
 const rx = async (s) => s.b.eval(RX);
 const click = (s, selector) => s.b.eval(`(() => { const el = ${selector}; if (!el) return false; el.click(); return true; })()`);
 
-// The block's lock is among the rest of the call's controls, which
-// its arrow opens and closes.
-const MORE = `document.querySelector('[data-call-more-button]')`;
-async function openMore(b) {
-    await b.eval(`${MORE}.click(), true`);
-    await waitFor(() => b.eval(`!!document.querySelector('[data-call-more]')`), "the rest of the call's controls", 5000);
-}
-async function lockOf(b) {
-    await openMore(b);
-    const lock = await b.eval(`document.querySelector('[data-call-more] [data-call-lock]')?.dataset.callLock || ''`);
-    await b.eval(`${MORE}.click(), true`);
-    return lock;
-}
+// The block's lock and Away are buttons of its row, in the list pane's
+// foot.
+const BLOCK_LOCK = `document.querySelector('[data-pane-foot] [data-call-lock]')`;
+const BLOCK_AWAY = `document.querySelector('[data-pane-foot] [data-away-button=block]')`;
+const lockOf = (b) => b.eval(`${BLOCK_LOCK}?.dataset.callLock || ''`);
 const byText = (text) => `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(text)})`;
 const opened = [];
 const c = checks();
@@ -240,11 +232,9 @@ try {
     await click(A, `document.querySelector('[data-call-foot] button[aria-label=Unmute]')`);
     const aliceBack = { bob: await away(B, 'Alice', false), own: await away(A, 'Alice', false) };
     await A.b.shot(`${HOME}/shot-calls-${A.browser}-away.png`).catch((e) => console.log('shot', e.message));
-    await openMore(B.b);
-    await click(B, `document.querySelector('[data-call-more] [data-away-button=block]')`);
+    await click(B, BLOCK_AWAY);
     const bobAway = await away(A, 'Bob', true);
-    await openMore(B.b);
-    await click(B, `document.querySelector('[data-call-more] [data-away-button=block]')`);
+    await click(B, BLOCK_AWAY);
     const bobBack = await away(A, 'Bob', false);
     report(aliceAway.bob && aliceAway.own && aliceAway.muted && aliceAway.pressed && aliceBack.bob && aliceBack.own && bobAway && bobBack,
         `Away on both pages: alice away ${JSON.stringify(aliceAway)}, back on unmuting ${JSON.stringify(aliceBack)}; bob away from the block ${bobAway}, back ${bobBack}`);
@@ -354,9 +344,7 @@ try {
     // The call's lock opens the member's code to read out, and each other
     // member to compare with in place.
     const LOCK_DIALOG = `document.querySelector('[data-call-lock-dialog]')`;
-    await openMore(B.b);
-    await B.b.shot(`${HOME}/shot-calls-${B.browser}-more.png`).catch((e) => console.log('shot', e.message));
-    await B.b.eval(`document.querySelector('[data-call-more] [data-call-lock]').click(), true`);
+    await B.b.eval(`${BLOCK_LOCK}.click(), true`);
     const lockShown = await waitFor(() => B.b.eval(`(() => {
         const d = ${LOCK_DIALOG};
         if (!d || !/[0-9]{4} [0-9]{4} [0-9]{4} [0-9]{4} [0-9]{4}/.test(d.textContent)) return false;
@@ -840,24 +828,54 @@ try {
     await B.b.eval(`(document.querySelector('button[aria-label="Edit your profile"]').parentElement.querySelector('[aria-label="Settings"]').click(), true)`);
     const cog = await waitFor(() => B.b.eval(`${SETTINGS}?.querySelector('nav button[aria-current=page]')?.textContent.trim() || false`), `${B.browser} settings from the panel`, 3000).catch(() => false);
     await closeSettings(B, 'close');
-    // The rail is the list pane's first child, the DMs slot at its top and
-    // this den's tile ringed; the den's header holds its menu and no status
-    // while it's connected; no header above the page.
+    // The rail is the list pane's left edge, the DMs slot at its top and
+    // this den's tile ringed, and the pane's foot runs under it, from the
+    // window's edge: the call's block and the member's panel; the den's
+    // header holds its menu and no status while it's connected; no header
+    // above the page.
     const head = JSON.parse(await B.b.eval(`(() => {
         const aside = document.querySelector('aside');
-        const rail = aside.firstElementChild;
+        const rail = aside.querySelector('[data-rail]');
         const tile = rail.querySelector(${JSON.stringify(`[data-rail-den="${den}"]`)});
         const body = aside.querySelector('[data-pane-body]');
-        return JSON.stringify({ rail: rail.matches('nav[aria-label="Dens"][data-rail]'), dms: rail.querySelector('button')?.matches('[data-rail-dms]') || false,
+        const foot = aside.querySelector('[data-pane-foot]');
+        const box = (e) => e.getBoundingClientRect();
+        const wide = (e) => Math.round(box(e).left) === Math.round(box(aside).left) && Math.round(box(e).right) === Math.round(box(aside).right);
+        return JSON.stringify({ rail: rail.matches('nav[aria-label="Dens"]') && Math.round(box(rail).left) === Math.round(box(aside).left), dms: rail.querySelector('button')?.matches('[data-rail-dms]') || false,
+            foot: !!foot && wide(foot) && Math.round(box(rail).bottom) === Math.round(box(foot).top) && Math.round(box(body).bottom) === Math.round(box(foot).top)
+                && wide(foot.querySelector('.bg-bar')) && wide(foot.querySelector('button[aria-label="Edit your profile"]').parentElement),
             here: tile?.getAttribute('aria-current'), state: tile?.dataset.state, menu: !!body?.querySelector('[data-den-menu]'),
             dot: !!body?.querySelector('.badge-xs.badge-warning, .badge-xs.badge-success'), header: !!document.querySelector('header.navbar') });
     })()`));
     report(outOfCall.panel === outOfCall.bar && inCall.panel === inCall.bar && inCall.avatar === outOfCall.avatar && outOfCall.avatar >= 32
-        && row.labels === "More|Share your screen|Mute|Deafen|Leave the call" && row.even && row.lines === 1 && row.height <= 48 && row.above === 0
+        && row.labels === "The call is end-to-end encrypted: compare codes|Away|Share your screen|Mute|Deafen|Leave the call" && row.even && row.lines === 1 && row.height <= 48 && row.above === 0
         && row.status === lounge && row.said && !row.line && row.shade && row.standsOut >= 15
         && speaker.state === 'connected' && speaker.green && speaker.label === `${loungeName}, connected` && edit === true && cog === 'Chat'
-        && head.rail && head.dms && head.here === 'page' && head.menu && !head.dot && !head.header,
+        && head.rail && head.foot && head.dms && head.here === 'page' && head.menu && !head.dot && !head.header,
         `${B.browser} panel and message box stand level: out of a call ${JSON.stringify(outOfCall)}, in one ${JSON.stringify(inCall)}; the call's row ${JSON.stringify(row)}, the channel's speaker ${JSON.stringify(speaker)}; the picture edits ${edit}, the cog opens ${cog}; the header ${JSON.stringify(head)}`);
+
+    // A tile's marks stand clear of the tiles above and under it: the
+    // mentions' count at its top right and the call's pill at its bottom
+    // left, neither past the tile's top or its bottom. Bob's mention
+    // counts for alice, whose page shows the call.
+    const said = await B.b.eval(`(async () => {
+        const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
+        return (await fetch('/api/dens/${den}/channels/${general}/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ nonce, text: '@alice a count for the tile', attachments: [] }) })).status;
+    })()`);
+    const marks = await waitFor(async () => JSON.parse(await A.b.eval(`(() => {
+        const tile = document.querySelector(${JSON.stringify(`[data-rail-den="${den}"]`)});
+        const count = tile?.querySelector('[data-rail-mentions]'), pill = tile?.querySelector('[data-rail-call]');
+        if (!count || !pill) return 'null';
+        const t = tile.getBoundingClientRect(), n = count.getBoundingClientRect(), p = pill.getBoundingClientRect();
+        const inside = (r) => r.top >= t.top - 0.5 && r.bottom <= t.bottom + 0.5;
+        const at = (r) => [r.left - t.left, r.right - t.left, r.top - t.top, r.bottom - t.top].map(Math.round);
+        return JSON.stringify({ count: count.textContent, pill: pill.textContent, within: inside(n) && inside(p), apart: p.right <= n.left || p.top >= n.bottom,
+            corners: p.left < t.left + t.width / 2 && n.right > t.left + t.width / 2, boxes: { tile: [Math.round(t.width), Math.round(t.height)], count: at(n), pill: at(p) } });
+    })()`)), `${A.browser} tile with a count and a call`, 10000).catch(() => null);
+    await A.b.shot(`${HOME}/shot-calls-${A.browser}-tile.png`).catch((e) => console.log('shot', e.message));
+    report(said === 200 && !!marks && marks.within && marks.apart && marks.corners,
+        `${A.browser} tile's count and its call's pill keep within its top and bottom, apart, the pill at its left and the count at its right (sent ${said}): ${JSON.stringify(marks)}`);
 
     // Every theme, with its colors, in Appearance's list: System,
     // Light and Dark first; a theme chosen shows in the editor, Use wears

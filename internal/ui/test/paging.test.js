@@ -123,6 +123,33 @@ test("a deleted message leaves, and so does the quote of it in its replies", () 
     assert.equal(withUpdate(after, msg(2, { revision: 0 })), after);
 });
 
+test("a DM's reply keeps the quote of the message its seal names, whatever becomes of another row under its reply_to", () => {
+    const sealed = (id, extra = {}) => msg(id, { ref: `ref-${id}`, ...extra });
+    const quote = { author_id: '2', text: 'sealed target', locked: false };
+    // The den lists 5 under each one's reply_to. 6's seal names another
+    // message, 7's names 5, and 8, as an older Dens sealed it, names none.
+    const replies = [sealed(6, { reply_to: '5', reply_ref: 'ref-3', reply: quote }), sealed(7, { reply_to: '5', reply_ref: 'ref-5', reply: quote }), sealed(8, { reply_to: '5', reply: quote })];
+    const list = { messages: [sealed(5), ...replies], hasOlder: false, hasNewer: false, loaded: true };
+    const quotes = (l) => l.messages.filter((m) => m.reply_to).map((m) => m.reply?.text);
+    const edited = sealed(5, { revision: 2, text: 'edited' });
+    assert.deepEqual(quotes(withUpdate(list, edited)), ['sealed target', 'edited', 'edited']);
+    assert.deepEqual(quotes(withDelete(list, { id: '5' })), ['sealed target', undefined, undefined]);
+    assert.deepEqual(quotes(withExpired(list, '5')), ['sealed target', undefined, undefined]);
+    assert.deepEqual(quotes(replayed(list, [{ t: 'message.updated', d: edited }, { t: 'message.deleted', d: { id: '5' } }])), ['sealed target', undefined, undefined]);
+
+    // A run that doesn't hold the row: an update says which message it
+    // is, and a delete or a retention pass only its ID, which goes on
+    // counting as the target's.
+    const far = { ...list, messages: replies };
+    assert.deepEqual(quotes(withUpdate(far, edited)), ['sealed target', 'edited', 'edited']);
+    assert.deepEqual(quotes(withDelete(far, { id: '5' })), [undefined, undefined, undefined]);
+    assert.deepEqual(quotes(withExpired(far, '5')), [undefined, undefined, undefined]);
+
+    // A row that says which message it is in no way isn't the one a seal
+    // names.
+    assert.deepEqual(quotes(withUpdate(far, msg(5, { revision: 2, text: 'edited' }))), ['sealed target', 'sealed target', 'edited']);
+});
+
 test('a page from history asks for about three screens of messages, between 10 and 50', () => {
     // A screen of 600 px: short messages fill pages of 50 as before.
     assert.equal(pageSize(25, 600), PAGE);

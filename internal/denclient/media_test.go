@@ -44,7 +44,7 @@ func assertNoLocation(t *testing.T, data []byte) {
 
 func attach(t *testing.T, m *denclient.Manager, denID, channel string, files ...string) string {
 	t.Helper()
-	msg, err := m.Send(context.Background(), denID, channel, denproto.SendRequest{Nonce: denproto.Random(16), Attachments: files})
+	msg, err := m.Send(context.Background(), denID, channel, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Attachments: files}})
 	if err != nil {
 		t.Fatal(err)
 	}

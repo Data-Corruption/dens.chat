@@ -4,7 +4,10 @@
 // the call's context, as the page does where the service says audio may
 // start without a click. Each hears the other there, at the level chosen
 // for them, 200% too, under the call's volume from the settings,
-// and not at all while deafened. A page Chromium froze plays
+// and not at all while deafened: each level read as what leaves the
+// member's volume over what came into it, in the same samples, so the
+// speech's own rises and falls cancel, and silence read of all the page
+// plays while their voice comes in. A page Chromium froze plays
 // its call again as it thaws, and so does a page that hears resume with
 // its elements paused, in either browser; and the call's notes in the log
 // say what each page sent a second, what its encoder aimed at, and how far
@@ -18,10 +21,15 @@ const [, , aName, bName] = process.argv;
 const { DEN: den } = process.env;
 // What each page asks of the browser, in order, and what each of its audio
 // contexts plays, heard through an analyser as its speakers would hear it.
+// A member's voice enters the call's context as their stream's source and
+// leaves through one gain, their volume times the call's, nothing when
+// deafened, into the destination: an analyser on each side of that gain
+// holds the same samples before it and after.
 const PRELOAD = `() => {
     if (window.__acs) return;
     window.__order = [];
     window.__acs = [];
+    window.__voices = [];
     window.__resumed = 0;
     document.addEventListener('resume', () => window.__resumed++);
     const AC = window.AudioContext;
@@ -36,7 +44,14 @@ const PRELOAD = `() => {
     const connect = AudioNode.prototype.connect;
     AudioNode.prototype.connect = function (to, ...rest) {
         const r = connect.call(this, to, ...rest);
-        if (to === this.context?.destination && this.context.__out) connect.call(this, this.context.__out);
+        if (this instanceof MediaStreamAudioSourceNode && to instanceof GainNode) to.__from = this;
+        if (to === this.context?.destination && this.context.__out) {
+            connect.call(this, this.context.__out);
+            if (this.__from) {
+                const tap = (node) => { const a = this.context.createAnalyser(); a.fftSize = 16384; connect.call(node, a); return a; };
+                window.__voices.push({ stream: this.__from.mediaStream.id, in: tap(this.__from), out: tap(this) });
+            }
+        }
         return r;
     };
     const md = navigator.mediaDevices;
@@ -62,6 +77,55 @@ const LOUDEST = `(async () => {
     }
     return Math.round(most);
 })()`;
+// HEARD reads the other member's voice on a page for two seconds, either
+// side of their volume at once, each read a third of a second of samples:
+// in and out, the loudest of each in dBFS; gain, what went out over what
+// came in, in dB, by their energy summed over the reads; and spread, how
+// far apart the gains of the reads that sounded were. The page plays them
+// afresh as their stream changes, cutting the analysers off the old, so
+// the newest are theirs; the soundboard's track plays the same way, and
+// isn't them. all is the loudest the page's contexts played the while, as
+// LOUDEST reads it: a voice left playing beside the newest sounds there.
+const HEARD = `(async () => {
+    const v = window.__voices.filter((x) => x.stream !== 'soundboard').at(-1);
+    if (!v) return null;
+    const a = new Float32Array(v.in.fftSize);
+    const b = new Float32Array(v.out.fftSize);
+    const energy = (buf) => { let s = 0; for (const x of buf) s += x * x; return s / buf.length; };
+    const db = (x) => 10 * Math.log10(Math.max(x, 1e-12));
+    const hundredth = (x) => Math.round(x * 100) / 100;
+    let came = 0, went = 0, most = [0, 0, 0];
+    const each = [];
+    for (let i = 0; i < 20; i++) {
+        v.in.getFloatTimeDomainData(a);
+        v.out.getFloatTimeDomainData(b);
+        const [x, y] = [energy(a), energy(b)];
+        came += x;
+        went += y;
+        most = [Math.max(most[0], x), Math.max(most[1], y), most[2]];
+        if (x > 1e-7 && y > 1e-11) each.push(db(y) - db(x));
+        for (const c of window.__acs.filter((k) => k.state === 'running')) {
+            const o = new Float32Array(c.__out.fftSize);
+            c.__out.getFloatTimeDomainData(o);
+            most[2] = Math.max(most[2], energy(o));
+        }
+        await new Promise((r) => setTimeout(r, 100));
+    }
+    return { in: Math.round(db(most[0])), out: Math.round(db(most[1])), all: Math.round(db(most[2])), gain: hundredth(db(went) - db(came)),
+        spread: each.length ? hundredth(Math.max(...each) - Math.min(...each)) : null };
+})()`;
+// A gain is read only of a voice that sounds, and silence only under one:
+// with nothing coming in, nothing going out says nothing of the volume.
+// Silence is the whole page's, not their newest volume's alone.
+const sounds = (h) => !!h && h.in > -50;
+const silent = (h) => sounds(h) && h.out < -90 && h.all < -90;
+// BAND is how far, in dB, a gain may stand from the one its volume makes:
+// the volume only multiplies, so a read errs only where the browser
+// renders between its two analysers' reads, by hundredths. TWICE is the
+// gain of a volume doubled.
+const BAND = 0.25;
+const TWICE = 6.02;
+const at = (h, db) => sounds(h) && Math.abs(h.gain - db) <= BAND;
 // The members' elements: the call's soundboard track plays in one
 // of its own, which isn't a member's.
 const ELEMENTS = `JSON.stringify(window.__audios.filter((a) => a.srcObject && a.srcObject.id !== 'soundboard').map((a) => (a.paused ? 'paused' : a.muted ? 'muted' : 'playing')))`;
@@ -114,26 +178,29 @@ try {
             resolve(true);
         }, 200));
     })()`);
+    // Each read waits out the samples from before its change: half a
+    // second, past the third of one a read holds.
+    const heard = async () => {
+        await sleep(500);
+        return B.b.eval(HEARD);
+    };
+    const q = JSON.stringify;
     await slide(0);
-    await sleep(500);
-    const down = await B.b.eval(LOUDEST);
+    const down = await heard();
     await slide(200);
-    await sleep(500);
-    const louder = await B.b.eval(LOUDEST);
+    const louder = await heard();
     await slide(100);
     await B.b.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), true`);
-    await sleep(500);
-    const up = await B.b.eval(LOUDEST);
-    report(louder - up > 3 && louder - up < 9, `${B.browser}'s Alice at 200% plays ${louder} dBFS, ${Math.round((louder - up) * 10) / 10} dB over 100% (6 wanted)`);
+    const up = await heard();
+    const over = louder && up ? Math.round((louder.gain - up.gain) * 100) / 100 : null;
+    report(at(louder, TWICE) && at(up, 0), `${B.browser}'s Alice at 200% plays ${louder?.gain} dB over what came in, ${over} dB over 100% (${TWICE} wanted): ${q({ louder, up })}`);
     await B.b.eval(`${button('Deafen')}.click(), true`);
-    await sleep(500);
-    const deaf = await B.b.eval(LOUDEST);
+    const deaf = await heard();
     await B.b.eval(`${button('Undeafen')}.click(), true`);
     await B.b.eval(`${button('Unmute')}?.click(), true`);
-    await sleep(500);
-    const hearing = await B.b.eval(LOUDEST);
-    report(down < -90 && up > -50 && deaf < -90 && hearing > -50,
-        `${B.browser}'s Alice at 0% plays ${down} dBFS, at 100% ${up}, deafened ${deaf}, and hearing again ${hearing}`);
+    const hearing = await heard();
+    report(silent(down) && at(up, 0) && silent(deaf) && at(hearing, 0),
+        `${B.browser}'s Alice at 0% plays ${down?.all} dBFS of the ${down?.in} that came in, at 100% ${up?.gain} dB over it, deafened ${deaf?.all} dBFS of ${deaf?.in}, and hearing again ${hearing?.gain} dB over it: ${q({ down, deaf, hearing })}`);
 
     // The call's volume in the settings turns everyone down at once, and
     // the browser keeps it.
@@ -145,8 +212,7 @@ try {
             r.dispatchEvent(new Event('input', { bubbles: true }));
             return true;
         })()`);
-        await sleep(300);
-        return B.b.eval(LOUDEST);
+        return heard();
     };
     const whole = await loudness(100);
     const half = await loudness(50);
@@ -154,8 +220,8 @@ try {
     const none = await loudness(0);
     const again = await loudness(100);
     await B.b.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), true`);
-    report(half < whole - 3 && kept === '0.5' && none < -90 && again > -50,
-        `${B.browser}'s call volume plays Alice at ${whole} dBFS at 100%, ${half} at 50% (kept ${kept}), ${none} at 0%, and ${again} at 100% again`);
+    report(at(whole, 0) && at(half, -TWICE) && kept === '0.5' && silent(none) && at(again, 0),
+        `${B.browser}'s call volume plays Alice ${whole?.gain} dB over what came in at 100%, ${half?.gain} at 50% (kept ${kept}, ${-TWICE} wanted), ${none?.all} dBFS of ${none?.in} at 0%, and ${again?.gain} at 100% again: ${q({ whole, half, none, again })}`);
 
     // A page whose elements a freeze paused plays them again as it hears
     // resume; Chromium freezes and thaws a page itself too.

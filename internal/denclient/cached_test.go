@@ -43,7 +43,7 @@ func restartMember(t *testing.T, h *denHost, s store, stop func()) (*denclient.M
 func postFile(t *testing.T, m *denclient.Manager, denID, channelID, name string, data []byte) (denclient.Uploaded, denproto.Message) {
 	t.Helper()
 	up := upload(t, m, denID, name, data)
-	msg, err := m.Send(context.Background(), denID, channelID, denproto.SendRequest{Nonce: denproto.Random(16), Attachments: []string{up.ID}})
+	msg, err := m.Send(context.Background(), denID, channelID, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Attachments: []string{up.ID}}})
 	if err != nil {
 		t.Fatal(err)
 	}

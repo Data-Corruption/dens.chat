@@ -99,8 +99,10 @@ func (s *Store) txLocked(fn func(*sql.Tx) error) error {
 // without changing it. A DM's sets of reactions each have a
 // revision of their own, and the newer of each stays, whichever copy held
 // it. A message deleted lately, one retention reached, or one past its
-// time to disappear stays out. It returns the bytes this added to
-// each channel.
+// time to disappear stays out. A message stays under the channel it came
+// in: one the den sends under its ID as another channel's is left out,
+// which would otherwise be read back as that channel's. It returns the
+// bytes this added to each channel.
 func (s *Store) putLocked(tx *sql.Tx, den int64, denID []byte, g *guards, ms []denproto.Message, fresh bool) (map[int64]int64, error) {
 	added := map[int64]int64{}
 	now := s.now().UnixMilli()
@@ -113,16 +115,29 @@ func (s *Store) putLocked(tx *sql.Tx, den int64, denID []byte, g *guards, ms []d
 		if g.deleted[id] || id <= g.expired || (m.ExpiresAt != 0 && m.ExpiresAt <= now) {
 			continue
 		}
+		var held int64
 		var revision int
 		var old []byte
-		err = tx.QueryRow(`SELECT revision, body FROM messages WHERE den = ? AND id = ?`, den, id).Scan(&revision, &old)
+		err = tx.QueryRow(`SELECT channel, revision, body FROM messages WHERE den = ? AND id = ?`, den, id).Scan(&held, &revision, &old)
 		switch {
-		case err == nil && (revision > m.Revision || revision == m.Revision && !fresh):
-			continue // a page from before an edit keeps the edit
 		case err != nil && !errors.Is(err, sql.ErrNoRows):
 			return nil, err
-		case err == nil && m.Sealed != nil:
-			if was, err := s.openMessage(denID, id, old); err == nil {
+		case err == nil && held != channel:
+			continue
+		case err == nil:
+			stays := revision > m.Revision || revision == m.Revision && !fresh
+			if !stays && m.Sealed == nil {
+				break
+			}
+			was, err := s.openMessage(denID, id, old)
+			// A row that holds another channel's message is one an older
+			// Dens let the den put there: its channel's own takes it
+			// back, whatever revision the other left.
+			astray := err == nil && was.ChannelID != m.ChannelID
+			if stays && !astray {
+				continue // a page from before an edit keeps the edit
+			}
+			if err == nil && !astray && m.Sealed != nil {
 				m.DMReactions = NewerSets(m.DMReactions, was.DMReactions)
 			}
 		}
@@ -427,7 +442,8 @@ func (s *Store) updateMessage(denID []byte, m denproto.Message, fresh bool) erro
 			}
 		}
 		quote := quoteOf(m)
-		more, err := s.requoteLocked(tx, den, denID, id, &quote)
+		channel, _ := denproto.ParseID(m.ChannelID)
+		more, err := s.requoteInLocked(tx, den, denID, id, channel, &quote)
 		for channel, n := range more {
 			added[channel] += n
 		}
@@ -520,7 +536,15 @@ func quoteOf(m denproto.Message) denproto.Reply {
 // requoteLocked has the cached replies to a message quote it, or nothing
 // for a message that's gone, within tx.
 func (s *Store) requoteLocked(tx *sql.Tx, den int64, denID []byte, original int64, quote *denproto.Reply) (map[int64]int64, error) {
-	rows, err := tx.Query(`SELECT id, channel, body FROM messages WHERE den = ? AND reply_to = ?`, den, original)
+	return s.requoteInLocked(tx, den, denID, original, 0, quote)
+}
+
+// requoteInLocked is requoteLocked for the replies kept under channel
+// alone, where a reply to a message of that channel is: what the den
+// sends under a message's ID as another channel's doesn't become what the
+// replies to it quote. Channel 0 is every channel.
+func (s *Store) requoteInLocked(tx *sql.Tx, den int64, denID []byte, original, channel int64, quote *denproto.Reply) (map[int64]int64, error) {
+	rows, err := tx.Query(`SELECT id, channel, body FROM messages WHERE den = ?1 AND reply_to = ?2 AND (?3 = 0 OR channel = ?3)`, den, original, channel)
 	if err != nil {
 		return nil, err
 	}

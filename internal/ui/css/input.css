@@ -72,6 +72,14 @@
     font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", "Android Emoji", sans-serif;
 }
 
+/* The rail's head is as tall as a list's head beside it, so the line
+   under each is one line. A list's head is its padding and its border
+   around its title's line, or its buttons where a theme's field size makes
+   them taller than that line. */
+@utility rail-head {
+    height: calc(max(var(--size-field, 0.25rem) * 8, 2rem) + 1rem + 1px);
+}
+
 /* Room around a small control for a finger: on a coarse pointer
    its target reaches at least 44 pixels each way, centered on it, without
    growing to the eye. The control is positioned, relative or absolute, to

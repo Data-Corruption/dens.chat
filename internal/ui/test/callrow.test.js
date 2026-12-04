@@ -1,14 +1,12 @@
-// The rest of the call's controls: the arrow in the call's block,
-// the grid it opens, with the soundboard where the den has one, Away where
-// it keeps it, and the call's lock, and where a popup stands by its button:
-// up from the block's, and down from a screen's box, which is at the top
-// of its column.
+// The call's row in the list's foot: the lock, the soundboard where the
+// den has one and Away where it keeps it, beside the buttons every call
+// has, and where a popup stands by its button: up from the row's, and down
+// from a screen's box, which is at the top of its column.
 
 import './dom.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { h, render as mount } from 'preact';
-import { CallMore } from '../src/voice/callmore.jsx';
 import { SoundboardButton } from '../src/voice/soundboard.jsx';
 import { CallControls } from '../src/voice/voice.jsx';
 import { popupAt } from '../src/ui/popup.js';
@@ -42,65 +40,61 @@ test('a popup stands up from its button, or down, within the window', () => {
     assert.equal(popupAt({ left: -40, top: 700, bottom: 732 }, false, 1000, 800, 288).left, 8, 'and the left');
 });
 
-test("the arrow opens the lock, and the soundboard where the den has one, and closes on a press elsewhere", async () => {
+const during = { ...call, status: 'connected', muted: false, label: { den: 'Den', channel: 'Lounge' } };
+const buttons = (node, out = []) => {
+    if (node.localName === 'button') out.push(node);
+    for (const child of node.childNodes || []) buttons(child, out);
+    return out;
+};
+const labels = (root) => buttons(root).map((b) => b.attributes['aria-label']);
+
+test("the row holds the lock, and the soundboard where the den has one, with no arrow to open them", async () => {
     const root = document.createElement('div');
-    const show = (c, den) => mount(h(CallMore, { call: c, den, board, sounding: null }), root);
+    const show = (c, den) => mount(h(CallControls, { denID: 'd1', call: c, share: null, den, board, sounding: null }), root);
     try {
-        show({ ...call, sealed: undefined }, quiet);
-        assert.equal(root.find(marked('data-call-more-button')), null, 'no arrow with nothing to open');
+        show({ ...during, sealed: undefined }, quiet);
+        assert.deepEqual(labels(root), ['Mute', 'Deafen', 'Leave the call'], 'what every call has, until the den says more');
+        assert.equal(root.find(marked('data-call-more-button')), null, 'no arrow');
 
-        show(call, quiet);
-        const arrow = root.find(marked('data-call-more-button'));
-        assert.equal(arrow.attributes['aria-expanded'], 'false');
-        assert.equal(root.find(marked('data-call-more')), null, 'closed until pressed');
-        press(arrow);
-        await wait();
-        const grid = root.find(marked('data-call-more'));
-        assert.ok(grid, 'the grid');
-        assert.deepEqual({ ...grid.style }, { left: '12px', bottom: '108px' }, 'up from the arrow');
-        assert.equal(arrow.attributes['aria-expanded'], 'true');
-        assert.equal(grid.find(marked('data-call-lock')).attributes['data-call-lock'], 'sealed');
-        assert.equal(grid.find(marked('data-soundboard-button')), null, 'no soundboard in a den without one');
+        show(during, quiet);
+        assert.deepEqual(labels(root), ['The call is end-to-end encrypted: compare codes', 'Mute', 'Deafen', 'Leave the call']);
+        assert.equal(root.find(marked('data-call-lock')).attributes['data-call-lock'], 'sealed');
+        assert.equal(root.find(marked('data-soundboard-button')), null, 'no soundboard in a den without one');
 
-        heard.pointerdown({ target: grid });
+        show(during, loud);
+        assert.deepEqual(labels(root), ['The call is end-to-end encrypted: compare codes', 'Soundboard', 'Mute', 'Deafen', 'Leave the call']);
+        const key = root.find(marked('data-soundboard-button'));
+        assert.equal(key.attributes['data-soundboard-button'], 'block');
+        assert.equal(!!root.find(marked('data-soundboard')), false, 'closed until pressed');
+        window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+        press(key);
         await wait();
-        assert.ok(root.find(marked('data-call-more')), 'a press in the grid leaves it open');
-        heard.pointerdown({ target: document.createElement('div') });
-        await wait();
-        assert.equal(root.find(marked('data-call-more')), null, 'a press elsewhere closes it');
-
-        show(call, loud);
-        press(root.find(marked('data-call-more-button')));
-        await wait();
-        assert.equal(root.find(marked('data-soundboard-button')).attributes['data-soundboard-button'], 'block');
+        const popup = root.find(marked('data-soundboard'));
+        assert.deepEqual({ ...popup.style }, { left: '12px', bottom: '108px', width: '288px' }, 'up from its button');
         heard.keydown({ key: 'Escape' });
         await wait();
-        assert.equal(root.find(marked('data-call-more')), null, 'Escape closes it');
+        assert.equal(!!root.find(marked('data-soundboard')), false, 'Escape closes it');
 
-        show({ ...call, sealed: false }, quiet);
-        assert.match(root.find(marked('data-call-more-button')).attributes.class, /text-warning/, "a call that isn't sealed marks the arrow");
+        show({ ...during, sealed: false }, quiet);
+        assert.match(root.find(marked('data-call-lock')).attributes.class, /text-warning/, "a call that isn't sealed marks its lock");
     } finally {
         mount(null, root);
+        delete window.matchMedia;
     }
 });
 
-test('the grid holds Away where the den keeps it, lit while the member is away', async () => {
+test('the row holds Away where the den keeps it, lit while the member is away', () => {
     const root = document.createElement('div');
-    const show = (c, den) => mount(h(CallMore, { call: c, den, board, sounding: null }), root);
+    const show = (c, den) => mount(h(CallControls, { denID: 'd1', call: c, share: null, den, board, sounding: null }), root);
     try {
-        show({ ...call, sealed: undefined }, { ...quiet, away: true });
-        press(root.find(marked('data-call-more-button')));
-        await wait();
+        show({ ...during, sealed: undefined }, { ...quiet, away: true });
         const key = root.find(marked('data-away-button'));
-        assert.ok(key, 'an arrow for Away alone');
+        assert.deepEqual(labels(root), ['Away', 'Mute', 'Deafen', 'Leave the call']);
+        assert.equal(key.attributes['data-away-button'], 'block');
         assert.equal(key.attributes['aria-pressed'], 'false');
-        show({ ...call, away: true }, { ...quiet, away: true });
-        await wait();
+        show({ ...during, sealed: undefined, away: true }, { ...quiet, away: true });
         assert.equal(root.find(marked('data-away-button')).attributes['aria-pressed'], 'true');
-        mount(null, root);
-        show(call, quiet);
-        press(root.find(marked('data-call-more-button')));
-        await wait();
+        show(during, quiet);
         assert.equal(root.find(marked('data-away-button')), null, "none where the den doesn't keep it");
     } finally {
         mount(null, root);
@@ -131,11 +125,10 @@ test("the soundboard's button is in a screen's box's row, and opens the soundboa
         assert.match(popup.textContent, /Horn/, "with the den's sounds");
         mount(null, root);
 
-        const during = { ...call, status: 'connected', muted: false, label: { den: 'Den', channel: 'Lounge' } };
         mount(h(CallControls, { call: during, share: null, den: loud, board, sounding: null, labeled: true }), root);
         assert.equal(key()?.attributes['data-soundboard-button'], 'box', "the labeled row, a box's, holds it");
         mount(h(CallControls, { denID: 'd1', call: during, share: null, den: loud, board, sounding: null }), root);
-        assert.equal(!!key(), false, "the block's row keeps it behind the arrow");
+        assert.equal(key()?.attributes['data-soundboard-button'], 'block', "and the block's row, as its own");
     } finally {
         mount(null, root);
         delete window.matchMedia;

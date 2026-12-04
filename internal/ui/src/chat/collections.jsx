@@ -30,7 +30,7 @@ import { Games } from './steam.jsx';
 import { EventCards } from './denevents.jsx';
 import {
     COLLECTIONS, MAX_COLLECTIONS, MAX_COLLECTION_NAME, canRemoveCollectionItem, channelCollections,
-    personalByDen, personalCollections, pickerSections, tabCount,
+    collectionDens, personalByDen, personalCollections, pickerSections, tabCount,
 } from './collections.js';
 
 // wanted is the collection asked for from outside its pane, by the quick
@@ -343,9 +343,9 @@ export function CollectionsPane({ denID, view, channel = null, members, onList, 
                     onIndex={(index) => setViewing((v) => v && { ...v, index })} />
             )}
             {dialog?.kind === 'create' && (
-                <CollectionDialog denID={denID} denName={view.name} channel={channel} onClose={(created) => {
+                <NewCollectionDialog denID={denID} denName={view.name} channel={channel} onClose={(created, kept) => {
                     setDialog(null);
-                    if (created?.id) setSelectedID(created.id);
+                    if (created?.id) pick(kept || denID, created.id);
                 }} />
             )}
             {dialog?.kind === 'edit' && (
@@ -447,13 +447,33 @@ function SavedItem({ denID, item, col, view, members, channelsById, canRemove, r
     );
 }
 
+// NewCollectionDialog is the form for a new collection. A personal one's
+// follows the store for the dens that can keep it, which the pane under it
+// doesn't.
+function NewCollectionDialog({ denID, denName, channel, onClose }) {
+    if (channel) return <CollectionDialog denID={denID} channel={channel} onClose={onClose} />;
+    return <NewPersonalDialog denID={denID} denName={denName} onClose={onClose} />;
+}
+
+function NewPersonalDialog({ denID, denName, onClose }) {
+    const all = useDensList();
+    const states = useDenStates();
+    return <CollectionDialog denID={denID} denName={denName} dens={collectionDens({ den_id: denID, name: denName }, all?.dens, states)} onClose={onClose} />;
+}
+
 // CollectionDialog creates or edits a shared or personal collection. A new
-// personal one is kept at the den whose collections show, denName, which
-// the form names: the member may be in several.
-function CollectionDialog({ denID, denName = '', channel, col = null, onClose }) {
+// personal one is kept at the den the member picks of dens, where they're
+// in several that can keep one, and else at the den whose collections
+// show, denName, which the form names. onClose gets what was made, and
+// the den it was made in.
+function CollectionDialog({ denID, denName = '', channel, col = null, dens = [], onClose }) {
     const shared = !!channel || !!col?.channel_id;
     const [name, setName] = useState(col?.name || '');
     const [whoAdds, setWhoAdds] = useState(col?.who_adds || 'staff');
+    const [picked, setPicked] = useState(denID);
+    // A den picked may stop being one to pick while the form is open.
+    const kept = dens.some((d) => d.den_id === picked) ? picked : denID;
+    const picks = !shared && !col && dens.length > 1;
     const act = useAction();
 
     function submit(e) {
@@ -470,8 +490,8 @@ function CollectionDialog({ denID, denName = '', channel, col = null, onClose })
                 const created = await api.post(`/api/dens/${denID}/channels/${channel.id}/collections`, { name: trimmed, who_adds: whoAdds });
                 onClose(created);
             } else {
-                const created = await api.post(`/api/dens/${denID}/collections`, { name: trimmed });
-                onClose(created);
+                const created = await api.post(`/api/dens/${kept}/collections`, { name: trimmed });
+                onClose(created, kept);
             }
         });
     }
@@ -480,10 +500,17 @@ function CollectionDialog({ denID, denName = '', channel, col = null, onClose })
     return (
         <Dialog title={title} onClose={() => onClose(null)}>
             <form class="flex flex-col gap-3" onSubmit={submit}>
-                <Field label="Name" id="collection-name" hint={!shared && !col && denName ? `Kept in ${denName}.` : undefined}>
+                <Field label="Name" id="collection-name" hint={!shared && !col && !picks && denName ? `Kept in ${denName}.` : undefined}>
                     <TextInput id="collection-name" value={name} onInput={setName} maxLength={MAX_COLLECTION_NAME}
                         placeholder={shared ? 'Guides' : 'Saved'} required autoFocus data-collection-name />
                 </Field>
+                {picks && (
+                    <Field label="Kept in" hint="A collection holds messages from its own den.">
+                        <select class="select w-full" aria-label="Kept in" value={kept} data-collection-den onChange={(e) => setPicked(e.currentTarget.value)}>
+                            {dens.map((d) => <option key={d.den_id} value={d.den_id}>{d.name}</option>)}
+                        </select>
+                    </Field>
+                )}
                 {shared && (
                     <Choices label="Who can add messages" name="who_adds" choice={whoAdds} onPick={setWhoAdds}
                         choices={[['staff', 'Staff only'], ['everyone', 'Everyone']]}

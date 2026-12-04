@@ -1,6 +1,6 @@
 // The rail, drawn from the dens list alone: a tile a den in the list's
 // order, its icon or its name's letters, its marks, the place shown, its
-// one Tab stop and the arrow keys, a tile's tip, and its menu by how its
+// stops for Tab and the arrow keys, a tile's tip, and its menu by how its
 // den stands.
 
 import { answers, asked, browser, click, findAll, has, later, layout, list, settle, status, until, view } from './page.js';
@@ -35,8 +35,8 @@ const part = (id, name) => tile(id).find(has(name));
 const tip = () => root.find(has('data-rail-tip'));
 const items = () => findAll(root, has('data-menu-item')).map((n) => n.textContent.trim());
 const item = (text) => findAll(root, has('data-menu-item')).find((n) => n.textContent.trim() === text);
-// The stops a Tab reaches.
-const tabbed = () => [slot(), ...tiles(), add()].filter((n) => n.attributes.tabIndex === '0')
+// The stops a Tab passes over.
+const untabbed = () => [slot(), ...tiles(), add()].filter((n) => Number(n.attributes.tabIndex ?? 0) < 0)
     .map((n) => n.attributes['data-rail-den'] || ('data-rail-dms' in n.attributes ? 'dms' : 'add'));
 const requests = (key) => asked.filter((k) => k === key).length;
 
@@ -144,44 +144,32 @@ test('the place shown is marked on its stop alone, and a click moves there', asy
     assert.deepEqual(opened.addDen, [{}], 'Add a den at its start');
 });
 
-test('the rail is one Tab stop, the place shown, which the arrow keys, Home and End move', async () => {
+test('every stop of the rail is a Tab stop, and the arrow keys, Home and End move along them', async () => {
     draw({ dms: true });
-    assert.deepEqual(tabbed(), ['dms']);
+    assert.deepEqual(untabbed(), [], 'Tab reaches the slot, each tile and Add a den');
     draw({ shown: 'b' });
-    assert.deepEqual(tabbed(), ['b']);
+    assert.deepEqual(untabbed(), [], 'whichever place shows');
 
     const focused = [];
     for (const n of [slot(), ...tiles(), add()]) n.focus = () => focused.push(n);
-    const stopAt = (id) => until(() => tabbed().join() === id, `the stop at ${id}`);
     assert.equal(key(tile('b'), 'ArrowDown'), true, 'the key is the rail\'s');
     assert.ok(focused.length === 1 && focused[0] === tile('c'), 'the focus on the next tile');
-    await stopAt('c');
     assert.equal(key(tile('c'), 'ArrowUp'), true);
-    await stopAt('b');
-    assert.equal(key(tile('b'), 'ArrowUp'), true);
-    await stopAt('a');
+    assert.ok(focused.at(-1) === tile('b'));
     assert.equal(key(tile('a'), 'ArrowUp'), true);
-    await stopAt('dms');
     assert.ok(focused.at(-1) === slot(), 'up from the first tile is the slot');
     key(slot(), 'ArrowUp');
     assert.ok(focused.at(-1) === slot(), 'and no further');
     key(slot(), 'End');
     assert.ok(focused.at(-1) === add(), 'End is Add a den');
-    await stopAt('add');
     key(add(), 'ArrowDown');
     assert.ok(focused.at(-1) === add(), 'nor past the end');
     key(add(), 'Home');
-    await stopAt('dms');
+    assert.ok(focused.at(-1) === slot(), 'Home is the slot');
     assert.equal(key(slot(), 'ArrowRight'), false, 'another key is left alone');
     assert.equal(key(slot(), 'a'), false);
     await settle(20);
-    assert.deepEqual(tabbed(), ['dms']);
-
-    // The focus coming some other way, as by a click, moves the stop too.
-    tile('d').dispatch('Focus', { currentTarget: tile('d') });
-    await stopAt('d');
-    draw({ shown: 'a' });
-    assert.deepEqual(tabbed(), ['a'], 'another place shown is the stop again');
+    assert.deepEqual(untabbed(), [], 'and the keys take no stop out of Tab\'s order');
     for (const n of [slot(), ...tiles(), add()]) delete n.focus;
 });
 
@@ -368,4 +356,53 @@ test("a den's name of marks stays in its own line of the tip, whose lines still 
     assert.match(call.attributes.class, /(^| )break-words( |$)/);
     tile('a').dispatch('pointerleave');
     await until(() => !tip(), 'no tip');
+});
+
+// The slot's mark is the D the shell carries, alone and in the text's
+// colour: a picture would be the mark's own colours, louder than a tile.
+// Nothing else is drawn over the slot's face, where its rings are, and no
+// style attribute, which the page's policy would refuse.
+test("the DMs slot draws the mark's D alone, in the rail's head, its rings inside its face, and a message's icon where the shell carries no D", async () => {
+    const drawn = () => {
+        const mark = slot().find(has('data-mark'));
+        return {
+            mark: mark?.attributes['data-mark'],
+            inked: mark?.attributes.class.split(' ').includes('fill-current'),
+            drawn: mark ? findAll(mark, (n) => n !== mark).map((n) => `${n.localName} ${n.attributes.d || ''}`.trim()) : [],
+            styled: findAll(slot(), has('style')).length,
+            img: findAll(slot(), (n) => n.localName === 'img').length,
+        };
+    };
+    draw({ dms: true });
+    await settle();
+    assert.deepEqual(drawn(), { mark: undefined, inked: undefined, drawn: [], styled: 0, img: 0 }, 'no D in the shell');
+
+    const was = document.getElementById;
+    document.getElementById = (id) => (id === 'app' ? { dataset: { mark: 'data:image/svg+xml,<svg/>', markD: 'M1 2h3z' } } : null);
+    try {
+        draw({ dms: false });
+        await settle();
+        assert.deepEqual(drawn(), { mark: 'glyph', inked: true, drawn: ['path M1 2h3z'], styled: 0, img: 0 });
+        // The ring of the place shown is inside the face: the head leaves
+        // 4 pixels over the slot, and the keyboard's outline needs them.
+        const face = () => slot().find(has('data-mark')).parentNode.attributes.class.split(' ');
+        assert.ok(!face().includes('ring-primary'), 'another place');
+        draw({ dms: true });
+        await settle();
+        assert.deepEqual(['ring-2', 'ring-inset', 'ring-primary'].filter((c) => !face().includes(c)), [], 'the DMs place');
+    } finally {
+        document.getElementById = was;
+        draw({ dms: false });
+        await settle();
+    }
+
+    // The slot stands in the rail's head, the first thing in the rail,
+    // and each stop's outline stands off it by one measure, never two.
+    const rail = root.find(has('data-rail'));
+    const first = rail.childNodes.find((n) => n.nodeType === 1);
+    assert.equal('data-rail-head' in first.attributes && !!first.find(has('data-rail-dms')), true);
+    assert.equal(first.attributes.class.split(' ').includes('rail-head'), true);
+    const off = (n) => n.attributes.class.split(' ').filter((c) => c.startsWith('focus-visible:outline-offset-')).join();
+    assert.equal(off(slot()), 'focus-visible:outline-offset-2');
+    assert.deepEqual([...new Set([...tiles(), add()].map(off))], ['focus-visible:outline-offset-4']);
 });

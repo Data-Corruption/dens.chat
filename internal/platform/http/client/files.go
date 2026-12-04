@@ -1,6 +1,7 @@
 package client
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"image"
@@ -290,10 +291,28 @@ func (rt *router) handleDropUpload(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]bool{"ok": true})
 }
 
-// handleRemoveFile takes one of this member's files off its message.
+// decodeJSONOrNone decodes a body as decodeJSON does, and takes no body at
+// all as nothing given, as a channel's file comes off.
+func decodeJSONOrNone(w http.ResponseWriter, r *http.Request, v any) bool {
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxJSONBody))
+	if err == nil && len(bytes.TrimSpace(data)) == 0 {
+		return true
+	}
+	r.Body = io.NopCloser(bytes.NewReader(data))
+	return decodeJSON(w, r, v)
+}
+
+// handleRemoveFile takes one of this member's files off its message. In a
+// DM or notes the page gives the token the list of files gave it.
 func (rt *router) handleRemoveFile(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Shown denproto.Bytes `json:"shown"`
+	}
+	if !decodeJSONOrNone(w, r, &body) {
+		return
+	}
 	err := rt.a.Dens.RemoveFile(r.Context(), chi.URLParam(r, "den"), r.URL.Query().Get("channel"), chi.URLParam(r, "message"),
-		chi.URLParam(r, "file"))
+		chi.URLParam(r, "file"), body.Shown)
 	if err != nil {
 		rt.denError(w, r, err)
 		return
@@ -305,13 +324,14 @@ func (rt *router) handleRemoveFile(w http.ResponseWriter, r *http.Request) {
 // in that file's place.
 func (rt *router) handleSwapFile(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Upload string `json:"upload"`
+		Upload string         `json:"upload"`
+		Shown  denproto.Bytes `json:"shown"`
 	}
 	if !decodeJSON(w, r, &body) {
 		return
 	}
 	err := rt.a.Dens.SwapFile(r.Context(), chi.URLParam(r, "den"), r.URL.Query().Get("channel"), chi.URLParam(r, "message"),
-		chi.URLParam(r, "file"), body.Upload)
+		chi.URLParam(r, "file"), body.Upload, body.Shown)
 	if err != nil {
 		rt.denError(w, r, err)
 		return

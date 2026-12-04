@@ -5,8 +5,8 @@
 // the row's label, on the name and heading its menu, since a den's name is
 // its own choosing and can be another's; then a line for each den
 // whose DMs the list may lack, and one for each den whose DM recovery key
-// this device lacks. Its foot holds Do not disturb and the settings' cog,
-// under the page's call where the frame gives one.
+// this device lacks. DMsFoot is its row of the pane's foot: Do not disturb
+// and the settings' cog.
 
 import { useEffect, useState } from 'preact/hooks';
 import { HoverRow } from '../appearance/animations.js';
@@ -16,7 +16,7 @@ import { copyText } from '../core/clipboard.js';
 import { unread } from '../core/ids.js';
 import { chatRoute, nav, pathOf, useNarrow } from '../core/nav.js';
 import { mutedIn, notifying } from '../core/notify.js';
-import { hostOf, tileState } from '../core/tile.js';
+import { hostOf, shownCount, tileState } from '../core/tile.js';
 import { VerifiedMark } from '../private/private.jsx';
 import { Avatar, DenContext } from '../ui/avatar.jsx';
 import { StatusText, Tip, useNotifications } from '../ui/components.jsx';
@@ -64,12 +64,11 @@ function DenLine({ line }) {
     );
 }
 
-// DMsList takes the dens list's dens, open, { den, id } for what the
-// channel pane shows of a den, or null, and call, the page's call as the
-// frame draws it for a list's foot. A closed DM stays out until it has a
+// DMsList takes the dens list's dens, and open, { den, id } for what the
+// channel pane shows of a den, or null. A closed DM stays out until it has a
 // new message, unless it's open. A DM's row has a menu, as a text
 // channel's does, and a ✕ that closes it.
-export function DMsList({ dens, open, call }) {
+export function DMsList({ dens, open }) {
     const states = useDenStates();
     const { rows, notes, collections, keys, lines } = dmRows(dens, states, open);
     const { menu, setMenu, presses, dots } = useRowMenu();
@@ -90,15 +89,19 @@ export function DMsList({ dens, open, call }) {
     }, [collectionsOpen, open?.den]);
     const failed = (err) => setError(err.message);
 
-    // openNotes opens a den's notes, which the den makes the first time.
+    // openNotes opens a den's notes, which the den makes the first time,
+    // and then only where the page still is once the den answered: the
+    // member may have gone elsewhere meanwhile.
     async function openNotes(n) {
         const id = n.den.den_id;
         setError('');
         try {
             let mine = n.channel;
             if (!mine) {
+                const from = pathOf(nav().trail);
                 mine = await api.post(`/api/dens/${id}/notes`);
                 await denStore().reload(id);
+                if (pathOf(nav().trail) !== from) return;
             }
             nav().dm(id, mine.id, 'chan');
         } catch (err) {
@@ -136,7 +139,7 @@ export function DMsList({ dens, open, call }) {
     const empty = rows.length === 0 && lines.every((l) => l.why === 'gone');
     return (
         <div class="flex min-h-0 flex-1 flex-col">
-            <div class="shrink-0 border-b border-base-300 p-3">
+            <div class="shrink-0 border-b border-base-300 p-3" data-list-head>
                 <div class="flex items-center gap-2">
                     <h2 class="min-w-0 flex-1 truncate px-1 font-semibold leading-6">Direct messages</h2>
                     <SwitcherButton class="-my-1" />
@@ -183,7 +186,7 @@ export function DMsList({ dens, open, call }) {
                                             {isUnread && <UnreadPill />}
                                             {isMuted && <Tip id={`muted-${id}`} label="Muted" trigger={<BellIcon off size="h-3.5 w-3.5" />}>{MUTED}</Tip>}
                                             {verified && <VerifiedMark id={`verified-${id}`} name={who} />}
-                                            {mentions > 0 && <span class="badge badge-error badge-xs ml-1" data-dms-mentions>{mentions}</span>}
+                                            {mentions > 0 && <span class="badge badge-error badge-xs ml-1" data-dms-mentions>{shownCount(mentions)}</span>}
                                             {dots(r.key, `Options for ${who}`, 'DM options', 'absolute right-7 top-1/2 -translate-y-1/2')}
                                             {/* Touch screens have no hover, so there the ✕ always shows. */}
                                             <button type="button"
@@ -219,21 +222,23 @@ export function DMsList({ dens, open, call }) {
                     last row clears it. */}
                 {button && <div class="h-11 shrink-0" aria-hidden="true"></div>}
             </div>
-            <div class="shrink-0">
-                {call}
-                {/* As tall as a den's list's foot, so the message box beside
-                    either sits at one height. */}
-                <div class="flex h-[73px] items-center justify-end gap-1 border-t border-base-300 px-2">
-                    <QuietButton />
-                    <a href="/settings" class="btn btn-ghost btn-sm btn-square" aria-label="Settings" title="Settings"
-                        onClick={(e) => {
-                            e.preventDefault();
-                            openSettings();
-                        }}>
-                        <CogIcon />
-                    </a>
-                </div>
-            </div>
+        </div>
+    );
+}
+
+// DMsFoot is as tall as a den's panel, so the message box beside either
+// sits at one height.
+export function DMsFoot() {
+    return (
+        <div class="flex h-[73px] items-center justify-end gap-1 border-t border-base-300 px-2">
+            <QuietButton />
+            <a href="/settings" class="btn btn-ghost btn-sm btn-square" aria-label="Settings" title="Settings"
+                onClick={(e) => {
+                    e.preventDefault();
+                    openSettings();
+                }}>
+                <CogIcon />
+            </a>
         </div>
     );
 }

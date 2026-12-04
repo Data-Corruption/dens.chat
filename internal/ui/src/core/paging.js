@@ -40,6 +40,16 @@ export function mergeIn(messages, incoming) {
     return out;
 }
 
+// repliesTo says whether row is the message m replies to. A DM's reply
+// names it under its seal, as reply_ref; reply_to alone is the den's word.
+export function repliesTo(m, row) {
+    return !!row && m.reply_to === row.id && (!m.reply_ref || m.reply_ref === row.ref);
+}
+
+// unquoted takes a reply's quote out as gone, the row under its reply_to,
+// leaves: unless the run held that row and it wasn't the reply's target.
+const unquoted = (m, gone) => (!gone || repliesTo(m, gone) ? { ...m, reply: undefined } : m);
+
 // withUpdate puts a changed message into the run. A tick's answer can
 // arrive after a newer update, so the higher revision wins. Its reactions
 // change without its revision: a DM's sets each keep the newer,
@@ -51,15 +61,16 @@ export function withUpdate(list, d, response = false) {
     if (held && held.revision > d.revision) return list;
     const next = held ? keptReactions(held, d, response) : d;
     const reply = { author_id: d.author_id, text: d.text, locked: !!d.locked };
-    return { ...list, messages: list.messages.map((m) => (m.id === d.id ? next : m.reply_to === d.id ? { ...m, reply } : m)) };
+    return { ...list, messages: list.messages.map((m) => (m.id === d.id ? next : repliesTo(m, d) ? { ...m, reply } : m)) };
 }
 
 // withDelete takes a deleted message out of the run, and the quote out of
 // any reply to it.
 export function withDelete(list, d) {
+    const gone = list.messages.find((m) => m.id === d.id);
     return {
         ...list,
-        messages: list.messages.filter((m) => m.id !== d.id).map((m) => (m.reply_to === d.id ? { ...m, reply: undefined } : m)),
+        messages: list.messages.filter((m) => m.id !== d.id).map((m) => (m.reply_to === d.id ? unquoted(m, gone) : m)),
     };
 }
 
@@ -68,9 +79,10 @@ export function withDelete(list, d) {
 // replies. Passes delete the oldest first, so a run that lost any
 // holds the oldest message left.
 export function withExpired(list, through) {
+    const held = new Map(list.messages.map((m) => [m.id, m]));
     const messages = list.messages
         .filter((m) => compareIds(m.id, through) > 0)
-        .map((m) => (m.reply_to && compareIds(m.reply_to, through) <= 0 ? { ...m, reply: undefined } : m));
+        .map((m) => (m.reply_to && compareIds(m.reply_to, through) <= 0 ? unquoted(m, held.get(m.reply_to)) : m));
     return { ...list, messages, hasOlder: list.hasOlder && messages.length === list.messages.length };
 }
 

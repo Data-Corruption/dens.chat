@@ -1,0 +1,81 @@
+{
+  "den_id": "LdHiqPTnEpUR7bOKDr_SBmf8pyTfMxjja_Z1lSxDFpk",
+  "channel": "5",
+  "key_id": "9",
+  "key": "Jg8aNihgQ5MqQE4Efawsve9xCvt8L54i6o22qow1Z8U",
+  "messages": [
+    {
+      "what": "a reply",
+      "author": "2",
+      "nonce": "bRv3QzrjAHVYgwybBZ2ekQ",
+      "revision": 1,
+      "sealed": "DjnmVIU1kdZuC7n2Vj7hBA5bMN6BoWBPCBVxGipoPMWM0nUj4_MSJRUY8rLA3NCEW2tZ3m9WjJPx7M0rj-bpYYUCVw2yp1m-ULNQ2XGiIpHADRRUpNzd5eV_rx3gU_Hwrn19px7uHopYpoUgzmUqnSYaaHaJ1SetAeazxsvYJIMB4RDRvxil4GH6Fg",
+      "payload": {
+        "text": "eight works \u003cfor me\u003e \u0026 mine",
+        "reply_ref": {
+          "author": "1",
+          "nonce": "pTTx8oBYFqNPgXvnc1T8iQ"
+        }
+      }
+    },
+    {
+      "what": "a message that replies to nothing",
+      "author": "2",
+      "nonce": "pklH4awTySuX2oIqxBxWOw",
+      "revision": 1,
+      "sealed": "2x9NdiHPOdbUwqxK5KjMmvGPfZUeGC9SpxqVd7WYzlpxOroMcM4EMzeirbnQTBdARuzXLIbYl9Zj9qX_ytVoYjATrGp8xKs4pshKza2G8MNOnyJCcAY",
+      "payload": {
+        "text": "the plan:\n[ ] tent",
+        "reply_ref": {}
+      }
+    },
+    {
+      "what": "a reply with a file, edited",
+      "author": "2",
+      "nonce": "S4iFtIvKx8lfPZllRM6TPg",
+      "revision": 3,
+      "sealed": "cyQKOv2QO-aVsI4VmHXh6lWH0XA8pRafVwhpefTbyIKzbhtAnUi6uTKT2oQVLhGC5SjkIZF7TOffv6E8cPCi0X5d8W9BZTeBOK_Bv7KFcjEcWSneNyNt5j114WAztWjZljMFOj6EDpkNFSEjcjXCvK6PDyTluvxgahtmlpuFVEqCeMa6VwPMsLkc9kuJVO1MKEpVaW_QqGtBCIYgq4yhNpImUPTXFvNSlHt-wvcivCT4tsDJWHW3wibTrnAqFQs1A39Iq5LfBjE4Cof1u8H58ueqNd72P8bpeuZz4VdsA8aw12Kp_Hdlb5R6runRAWwhvJUEfCqh91ZCeuc-w7OuF2DMgxK8H8-lep2ntTCQGd-W5wYfMM37wIacTtmu7GCEselkWYhk3lDE1yj4JbGT6OIDrgrYPl9aMukduS8K9NdRQ_tWfRE",
+      "payload": {
+        "text": "the map",
+        "files": [
+          {
+            "id": "11",
+            "key": "MOrANgMYSmMd_8pgArVk63u3vpXSkj3otTOGSuMZgT4",
+            "name": "map.png",
+            "type": "image/png",
+            "size": 1234,
+            "width": 800,
+            "height": 600,
+            "thumb": {
+              "id": "12",
+              "width": 640,
+              "height": 480
+            },
+            "spoiler": true
+          }
+        ],
+        "reply_ref": {
+          "author": "1",
+          "nonce": "pTTx8oBYFqNPgXvnc1T8iQ"
+        }
+      }
+    },
+    {
+      "what": "a forward, which replies to nothing",
+      "author": "2",
+      "nonce": "VDohh6QOdTYk59rX5FmxdA",
+      "revision": 1,
+      "sealed": "bVzeFxPzK5o9wSTCUZgrgMFpkW7ZgptC6n72f5X15RZ3vc5d_e1fSrHbkCm9omWEkUPppnKYf-gAq11pgOUSK-abngzjG4OxUP7Cq76ZZSjvinUfIlkAY1A1my3pmhoiWEAFQAXuHMcmLFm3-mcm15iD-SH63sco074Xe1bOnvONlg7Rh00pj4aUk9YFZKT4MQPEWltSNlOuR79eFsKuk-RcgtS3UmC00b0l6xQ7GhN6Ox0KSPCgGAQEDryw_Cz-E5gupq8SLl8wHr81aLBXL3jxvCno7QcWMBYrzPxMlwg",
+      "payload": {
+        "text": "the trailhead is past the bridge",
+        "forwarded": true,
+        "forward_source": {
+          "den_id": "qCLbqxBesj8epDR_RroN3_8tpgX1twmmcoA2qLFwMXY",
+          "channel_id": "1",
+          "message_id": "3"
+        },
+        "reply_ref": {}
+      }
+    }
+  ]
+}
