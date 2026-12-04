@@ -46,6 +46,11 @@ func (f *filterState) png(r *bufio.Reader) error {
 		if first && (typ != "IHDR" || n != 13) {
 			return malformed(PNG, "no header chunk")
 		}
+		// The header's reader takes its 13 bytes as given, and the size
+		// a caller checks is the header's.
+		if !first && typ == "IHDR" {
+			return malformed(PNG, "a second header chunk")
+		}
 		first = false
 		if !pngKept[typ] {
 			if typ[0]&0x20 == 0 {
