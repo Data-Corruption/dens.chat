@@ -10,6 +10,13 @@ import (
 	"github.com/Data-Corruption/dens.chat/internal/denproto"
 )
 
+// pageMember is a member as the page gets them: their proof is the
+// reader's, which gives the page its people.
+func pageMember(m denproto.Member) denproto.Member {
+	m.Link = nil
+	return m
+}
+
 // gone reports whether a den no longer accepts this device: it was removed,
 // left, or had its key revoked.
 func gone(c *conn) bool {
@@ -36,7 +43,7 @@ func (m *Manager) Profile(ctx context.Context, denID, memberID string) (denproto
 	if !ok || member.ID != memberID || !cleanBadges(p.Badges, memberID == c.memberID()) {
 		return denproto.MemberProfile{}, errors.New("the den's answer is malformed")
 	}
-	p.Member = member
+	p.Member = pageMember(member)
 	if p.Badges == nil {
 		p.Badges = []denproto.MemberBadge{}
 	}
@@ -111,7 +118,7 @@ func (m *Manager) UpdateProfile(ctx context.Context, denID string, req denproto.
 	if !ok {
 		return denproto.Member{}, errors.New("the den's answer is malformed")
 	}
-	return member, nil
+	return pageMember(member), nil
 }
 
 // SetStatus sets this member's status in a den until its end, or with
@@ -137,7 +144,7 @@ func (m *Manager) SetStatus(ctx context.Context, denID string, req denproto.Stat
 	if !ok {
 		return denproto.Member{}, errors.New("the den's answer is malformed")
 	}
-	return member, nil
+	return pageMember(member), nil
 }
 
 // SetRole makes a member a moderator, or a member again.
@@ -286,7 +293,7 @@ func (m *Manager) Bans(ctx context.Context, denID string) ([]Ban, error) {
 		if !ok || b.BannedAt <= 0 || (b.BannedBy != "" && !validID(b.BannedBy)) {
 			return nil, errors.New("the den's answer is malformed")
 		}
-		b.Member = member
+		b.Member = pageMember(member)
 		ban := Ban{Ban: b}
 		if c.den != nil {
 			ban.BannedByRole = c.den.members[b.BannedBy].Role

@@ -608,17 +608,29 @@ func (c *conn) saveKept() {
 		return
 	}
 	k, members := c.den.kept()
+	k.LinksKept = c.linksKept
 	cursor, withMembers := c.members, c.membersDirty
 	c.stateDirty, c.membersDirty = false, false
 	c.mu.Unlock()
-	state, err := json.Marshal(k)
-	if err == nil {
-		err = c.m.Cache.SaveState(c.j.denID, state)
-	}
-	if err == nil && withMembers && cursor != nil {
+	// The members go first: a state that says their links are kept, over
+	// a list kept without them, would never ask for the list whole. A list
+	// that didn't save is saved again, before any state, at the next save.
+	var err error
+	if withMembers && cursor != nil {
 		var list []byte
 		if list, err = json.Marshal(members); err == nil {
 			err = c.m.Cache.SaveMembers(c.j.denID, cache.Members{List: list, Epoch: cursor.epoch, Version: cursor.version})
+		}
+		if err != nil {
+			c.mu.Lock()
+			c.membersDirty = true
+			c.mu.Unlock()
+		}
+	}
+	if err == nil {
+		var state []byte
+		if state, err = json.Marshal(k); err == nil {
+			err = c.m.Cache.SaveState(c.j.denID, state)
 		}
 	}
 	c.cacheErr(err)
@@ -702,9 +714,13 @@ func (c *conn) restoreKept() {
 	c.mu.Lock()
 	c.den = s
 	c.remarkLocked()
-	if withMembers {
+	// A list an older Dens kept dropped the members' links, so the first
+	// socket asks for it whole, once.
+	if withMembers && k.LinksKept {
 		c.members = &membersCursor{epoch: kept.Epoch, version: kept.Version}
+		c.linksKept = true
 	}
+	c.relinkLocked()
 	c.mu.Unlock()
 }
 

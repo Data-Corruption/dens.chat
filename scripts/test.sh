@@ -82,13 +82,15 @@ run_go_tests() {
   }
 
   # The race detector slows the media module's workers fifty times over and
-  # finds nothing in them, so its long cases run without it.
+  # finds nothing in them, so its long cases run without it. The client's
+  # package takes nine minutes under it here and longer on CI's runners,
+  # past the ten go test gives a package.
   if [[ $# -eq 0 ]]; then
-    go test -race ./...
+    go test -race -timeout 20m ./...
     go test ./internal/media/...
     return
   fi
-  go test -race "$@"
+  go test -race -timeout 20m "$@"
   local media
   mapfile -t media < <(go list "$@" | grep -E '/internal/media(/|$)' || :)
   [[ ${#media[@]} -eq 0 ]] || go test "${media[@]}"
@@ -128,7 +130,7 @@ run_windows_tests() {
     # objects', the protocol's error codes', the mark's copies', the emoji
     # lists' and the page's scripts' read the module's source, which the
     # Windows side doesn't have.
-    if (cd "$(dirname "$test_exe")" && timeout 600 "$test_exe" -test.count=1 \
+    if (cd "$(dirname "$test_exe")" && timeout 1200 "$test_exe" -test.count=1 \
       -test.skip 'TestAllCommandConstructorsAreListed|TestNoticesNameEveryModule|TestCommittedObjects|TestKnownCodes|TestMarkCopiesAreTheMark|TestEmojiListsAgree|TestScriptsNeverBuildHTMLFromStrings' </dev/null >"$test_exe.log" 2>&1); then
       printf 'ok    %s\n' "$(basename "$test_exe" .test.exe)"
     else

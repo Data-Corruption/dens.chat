@@ -45,7 +45,7 @@ function same(before, what) {
 const stateA = later();
 const stateB = later();
 Object.assign(answers, {
-    'GET /api/status': { passwordSet: true, locked: false },
+    'GET /api/status': { passwordSet: true, locked: false, linking: true },
     'GET /api/dens': list(1, status('a'), status('b', { mentions: 2, unread: 1 })),
     'GET /api/dens/a/state': stateA.answer,
     'GET /api/dens/b/state': stateB.answer,

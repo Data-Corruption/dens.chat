@@ -108,21 +108,8 @@ func (m *Manager) StartOver(ctx context.Context, denID, password string) (string
 	}
 	seal := denproto.NewSeal()
 	defer clear(seal)
-	check, err := denproto.SealCheck(seal, c.j.denID)
+	finished, err := c.startOver(ctx, seal, password)
 	if err != nil {
-		return "", err
-	}
-	req := denproto.StartOverRequest{Verifier: denproto.Verifier(password, c.j.denID, c.status().Username), SealCheck: check}
-	var out denproto.StartedOver
-	if err := c.call(ctx, http.MethodPost, "/api/me/seal", req, &out); err != nil {
-		return "", err
-	}
-	c.mu.Lock()
-	if c.den != nil {
-		c.den.sealCheck = check
-	}
-	c.mu.Unlock()
-	if err := c.setSeal(ctx, seal); err != nil {
 		return "", err
 	}
 	// Dens this install joins from now on start with it too.
@@ -130,7 +117,52 @@ func (m *Manager) StartOver(ctx context.Context, denID, password string) (string
 		m.log.Errorf("keep the DM seal for new dens: %v", err)
 	}
 	m.log.Infof("Started over with a new DM seal at a den")
+	// At a den Start over everywhere waited on, this finishes it.
+	if finished {
+		m.resetAfterStartOver(ctx)
+	}
 	return denproto.FormatSeal(seal), nil
+}
+
+// startOver starts the member over at the den with seal, on their den
+// password, which Start over everywhere and a den's own Start over share,
+// and finishes a start over Start over everywhere left waiting here, which
+// it reports.
+func (c *conn) startOver(ctx context.Context, seal []byte, password string) (bool, error) {
+	check, err := denproto.SealCheck(seal, c.j.denID)
+	if err != nil {
+		return false, err
+	}
+	req := denproto.StartOverRequest{Verifier: denproto.Verifier(password, c.j.denID, c.status().Username), SealCheck: check}
+	var out denproto.StartedOver
+	if err := c.call(ctx, http.MethodPost, "/api/me/seal", req, &out); err != nil {
+		return false, err
+	}
+	c.mu.Lock()
+	if c.den != nil {
+		c.den.sealCheck = check
+	}
+	flagged := c.j.link.StartOver
+	c.mu.Unlock()
+	if err := c.setSeal(ctx, seal); err != nil {
+		return false, err
+	}
+	if !flagged {
+		return false, nil
+	}
+	// Cleared only once the new seal is this den's: a link pass between the
+	// den's answer and that would seal the install's key with the old one.
+	// The pass the seal woke may have found the den still waiting, so it
+	// runs again.
+	c.mu.Lock()
+	c.j.link.StartOver = false
+	c.mu.Unlock()
+	if err := c.saveLink(ctx); err != nil {
+		c.m.log.Errorf("keep this member's link at a den: %v", err)
+	}
+	c.wakeLink()
+	c.m.notify()
+	return true, nil
 }
 
 // ShowSeal returns the member's DM seal at a den, to save. The caller has

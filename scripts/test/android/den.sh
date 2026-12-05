@@ -108,7 +108,7 @@ EOF
     api POST /api/pair "{\"token\":\"${link#*#token=}\"}" >/dev/null
   fi
   if api GET /api/status | json 'd["passwordSet"]' | grep -q False; then
-    api POST /api/password '{"password":"local password"}' >/dev/null
+    api POST /api/password '{"password":"local password","linking":true}' >/dev/null
   fi
   if ! den >/dev/null 2>&1; then
     api POST /api/den "{\"name\":\"Android Den\",\"url\":\"$URL\",\"username\":\"desk\",\"display_name\":\"Desk\",\"password\":\"den password\"}" >/dev/null
@@ -178,7 +178,7 @@ case $1 in
         for _ in $(seq 100); do curl -s -o /dev/null "http://127.0.0.1:$RPORT/api/status" && break; sleep 0.1; done
         link=$(./dens-dev -i rden open --print)
         rapi POST /api/pair "{\"token\":\"${link#*#token=}\"}" >/dev/null
-        rapi POST /api/password '{"password":"local password"}' >/dev/null
+        rapi POST /api/password '{"password":"local password","linking":true}' >/dev/null
         ;;
       api) shift 2; rapi "$@" ;;
       sound)

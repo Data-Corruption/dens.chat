@@ -62,7 +62,7 @@ const den = (id) => view(id, {
     ],
 });
 Object.assign(answers, {
-    'GET /api/status': { passwordSet: true, locked: false },
+    'GET /api/status': { passwordSet: true, locked: false, linking: true },
     'GET /api/dens': list(1, status('a'), status('b')),
     'GET /api/dens/a/state': den('a'),
     'GET /api/dens/b/state': den('b'),

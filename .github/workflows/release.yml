@@ -141,9 +141,11 @@ jobs:
         with:
           go-version-file: go.mod
 
+      # The client's package takes seven of the ten minutes go test gives
+      # one.
       - name: Test native Windows build
         shell: pwsh
-        run: go test ./...
+        run: go test -timeout 20m ./...
 
 
       - name: Parse the PowerShell scripts (Windows PowerShell 5.1)

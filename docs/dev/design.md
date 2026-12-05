@@ -12,7 +12,7 @@ The design Dens builds toward, and how it works now. This part is the overview: 
 - [Notifications and sounds](design/notifications.md).
 - [Players and cards](design/embeds.md): link previews, YouTube's players and Steam's cards.
 - [Files](design/files.md), and [the media module](design/media.md), which strips, previews and makes smaller copies of videos.
-- [End-to-end encryption](design/e2ee.md): the DM seal, identities and codes, DM keys, notes to self and sealed calls.
+- [End-to-end encryption](design/e2ee.md): the DM seal, identities and codes, DM keys, notes to self, sealed calls, and the link, which shows a member's accounts in different dens as one person.
 - [Calls](design/calls.md), and [shares, the soundboard and the SFU](design/sfu.md).
 - [The helper and Relay](design/helper.md): global shortcuts, and a member's own devices working together.
 - [Security hardening](design/security.md): the checklist, by area.
@@ -51,6 +51,7 @@ Dens offers living-room privacy: a closed door, not a bunker. The branding pilla
 | History disappearing when a company changes its terms | A targeted investigation or state actor |
 | Casual filesystem scanners and backup snoopers (local encryption) | Traffic analysis: the den sees member IPs |
 | The den owner reading DMs and notes to self and the files in them, or listening to calls and watching shares (all end-to-end encrypted) | Members who compare codes over a channel the den's owner controls, or with someone pretending to be the other member, and a den that hands out keys of its own to members who never compare |
+| A den the member keeps apart holding anything of their link, and a den passing two of its own accounts off as one person | Anyone in two of a member's linked dens, and those dens' owners, telling the accounts are one person, which turning a den off can't make them forget |
 
 The public docs include a short philosophy section: being able to say dumb things, joke, vent and make art without a permanent searchable record is part of being human. They recommend Linux over Windows, Ungoogled Chromium, and not posting identifying details for low-stakes use, and point to Signal, Qubes OS and similar tools for higher-stakes threat models, noting that none of them are bulletproof.
 
@@ -238,8 +239,9 @@ Installed copies hold data that every later version reads, so formats move forwa
   | 23 | Custom roles for channel visibility (`den_roles`, `den_channel_roles`, `den_member_roles`, `den_event_roles`), tables that start empty | v1.17.0 |
   | 24 | A forward's channel source (`forward_den`, `forward_channel`, `forward_message`), three columns on `den_messages` that start empty | v1.17.0 |
   | 25 | Shared channel and personal collections (`den_collections`, `den_collection_items`), tables that start empty | v1.17.0 |
+  | 26 | Links: each member's link row on the den (`den_links`), a table that starts empty, and on the client the install's link key (`vault.link_key`) and what it keeps of the link at each joined den (`joined_dens.link`), columns that start empty | v1.19.0 |
 
-  A test makes each released schema by running its steps alone, v1.6.0's, v1.7.0's, v1.8.0's, v1.9.0's, v1.10.1's, v1.12.0's, v1.14.0's, v1.15.0's and v1.16.0's, puts a row in every table, migrates it, and a backup made of it, and finds every row and table counter as it was, in every column the release had, the new columns at their defaults, but for the group DM's rows and tables, which are gone.
+  A test makes each released schema by running its steps alone, v1.6.0's, v1.7.0's, v1.8.0's, v1.9.0's, v1.10.1's, v1.12.0's, v1.14.0's, v1.15.0's, v1.16.0's and v1.18.0's, puts a row in every table, migrates it, and a backup made of it, and finds every row and table counter as it was, in every column the release had, the new columns at their defaults, but for the group DM's rows and tables, which are gone.
 - `instance.json` and `state.json` decode strictly, so every field a release wrote stays readable, and a change of meaning gets a new field rather than an old one's name. An older binary never meets a newer file, since downgrades are refused.
 - A backup from any release restores, and migrates as the service starts.
 - A change to one of these comes with a test that reads its released form.

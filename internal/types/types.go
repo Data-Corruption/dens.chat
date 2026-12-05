@@ -76,6 +76,10 @@ type Configuration struct {
 	// which its label on every den and in Relay starts with; "" until they
 	// do, for the computer's name or the phone's.
 	DeviceName string `json:"deviceName,omitempty"`
+	// Linking is the member's one answer to linking their accounts across
+	// dens, nil until they give it, while the install reads and writes no
+	// den's link row. Each den's own switch is kept with that den.
+	Linking *bool `json:"linking,omitempty"`
 }
 
 // Notifications are the member's choices for what notifies them:

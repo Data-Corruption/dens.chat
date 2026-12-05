@@ -303,8 +303,10 @@ func sendKey(ctx context.Context, q querier, channel int64, keyID string, member
 // resetSeal gives a member a new seal within tx: the live keys of their
 // DMs retire, and their sealed copies and states go, since nothing opens
 // them now; so do their identity, which came from the old seal, and their
-// record, which it sealed. Their Dens publishes the new identity
-// as it signs in. It returns the keys it retired.
+// record, which it sealed. Their link's proof names that identity and its
+// copy is sealed with that seal, so they go at the row's next revision,
+// which keeps the switch and the count. Their Dens publishes the new
+// identity as it signs in. It returns the keys it retired.
 func resetSeal(ctx context.Context, tx *sql.Tx, member int64, sealCheck []byte, now int64) ([]int64, error) {
 	if _, err := tx.ExecContext(ctx, `UPDATE den_members SET seal_check = ?, identity = NULL WHERE id = ?`, sealCheck, member); err != nil {
 		return nil, err
@@ -313,6 +315,10 @@ func resetSeal(ctx context.Context, tx *sql.Tx, member int64, sealCheck []byte, 
 		if _, err := tx.ExecContext(ctx, stmt, member); err != nil {
 			return nil, err
 		}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE den_links SET revision = revision + 1, link_key = NULL, link_sig = NULL, id_sig = NULL,
+		maker = NULL, sealed = NULL, updated_at = ? WHERE member_id = ? AND link_key IS NOT NULL`, now, member); err != nil {
+		return nil, err
 	}
 	if err := logMember(ctx, tx, member, time.UnixMilli(now)); err != nil {
 		return nil, err

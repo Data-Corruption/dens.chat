@@ -71,6 +71,14 @@ type Status struct {
 	// copy it checked is a still image, which GET
 	// /api/dens/{den}/files/{icon} serves; "" with none, or until then.
 	Icon string `json:"icon,omitempty"`
+	// Link is the member's link here: "on", the row on and opened or
+	// written here; "off"; "key", wanted on without the DM recovery key
+	// here; "taken", the den refused the key as another account's; "old",
+	// a den that keeps no link rows; or "" with no answer given or nothing
+	// known yet. A den away shows what's remembered. StartOver says Start
+	// over everywhere waits to finish here.
+	Link      string `json:"link,omitempty"`
+	StartOver bool   `json:"start_over,omitempty"`
 }
 
 var errDialUnauthorized = errors.New("the den no longer accepts this session")
@@ -185,6 +193,30 @@ type conn struct {
 	// held, for the first snapshot, where no state stands to carry them.
 	keptKinds map[string]string
 
+	// The link. linkMu covers a read of the member's row, the decision and
+	// the write, and is taken before the manager's linkMu; linkSaving
+	// orders the saves of what's remembered; linkDue wakes the pass.
+	// Guarded by mu: linkGen is the generation whose connection the row was
+	// last read in, linkRow that row, and linkOpened the count of its copy
+	// where it was on and opened here; linkWrote the write made in which
+	// connection; linkTaken that the den refused the key as another
+	// account's; linkWaiting that a write waits for a key; linked the key
+	// of each member whose proof checks, and linkVerdicts what each proof
+	// came to; and linksKept that the members held came whole from the den
+	// since this build kept their links.
+	linkMu       sync.Mutex
+	linkSaving   sync.Mutex
+	linkDue      chan struct{}
+	linkGen      int64
+	linkRow      denproto.Link
+	linkOpened   int64
+	linkWrote    linkWritten
+	linkTaken    bool
+	linkWaiting  bool
+	linked       map[string]string
+	linkVerdicts map[string]linkVerdict
+	linksKept    bool
+
 	// Only the run goroutine touches these, and sentMembers, the cursor
 	// this socket's upgrade named.
 	epoch       string
@@ -207,6 +239,7 @@ func (c *conn) status() Status {
 		Username: c.profile.Member.Username, DisplayName: c.profile.Member.DisplayName, Role: c.profile.Member.Role,
 		Own: c.own, State: c.state, Error: c.errMsg, Since: c.since.UnixMilli(),
 		Seal: c.j.seal != nil, Requests: c.requestsLocked(),
+		Link: c.linkStateLocked(), StartOver: c.j.link != nil && c.j.link.StartOver && c.state != StateRemoved && c.state != StateRevoked,
 	}
 	if c.den != nil {
 		s.Retention = c.den.retention
@@ -237,10 +270,16 @@ func (c *conn) remarkLocked() bool {
 func (c *conn) setState(state State, msg string) {
 	c.mu.Lock()
 	changed := c.state != state || c.errMsg != msg
+	out := func(s State) bool { return s == StateRemoved || s == StateRevoked }
+	regroup := out(c.state) != out(state)
 	if changed {
 		c.state, c.errMsg, c.since = state, msg, time.Now()
 	}
 	c.mu.Unlock()
+	// A den this device is out of counts for nothing in the people.
+	if regroup {
+		c.m.regroup()
+	}
 	if changed {
 		c.m.notify()
 	}
@@ -746,15 +785,24 @@ func (c *conn) apply(ctx context.Context, e denproto.Event) (denproto.Event, boo
 		c.den = state
 		c.remarkLocked()
 		c.members = &membersCursor{epoch: r.Sync.Epoch, version: r.Sync.Version}
+		// A list the den sent whole holds the members' links, which a list
+		// an older Dens kept may lack.
+		if r.Sync.MembersSince == nil {
+			c.linksKept = true
+		}
 		c.stateDirty, c.membersDirty = true, true
 		clear(c.dmFiles)
 		c.dmFileN = 0
 		clear(c.verdicts)
 		// The identities the den gives now, against those kept.
 		met := c.meetLocked()
+		relinked := c.relinkLocked()
 		c.mu.Unlock()
 		if met {
 			c.identitiesChanged(ctx)
+		}
+		if relinked {
+			c.m.regroup()
 		}
 		c.wakeIdentities()
 		c.m.keysDue(c.j.denID.String())
@@ -791,7 +839,7 @@ func (c *conn) apply(ctx context.Context, e denproto.Event) (denproto.Event, boo
 			c.den.spoilers, c.den.moveMembers, c.den.eventLimits = d.Spoilers, d.MoveMembers, d.EventLimits
 			c.den.nameStyles, c.den.relay, c.den.away, c.den.readAll = d.NameStyles, d.Relay, d.Away, d.ReadAll
 			c.den.auditLog, c.den.membersSeen, c.den.forward, c.den.forwardLinks, c.den.hasRoles = d.AuditLog, d.MembersSeen, d.Forward, d.ForwardLinks, d.Roles
-			c.den.hasCollections = d.Collections
+			c.den.hasCollections, c.den.links = d.Collections, d.Links
 			shown := c.iconLocked()
 			if icon := denproto.IconID(d); icon != c.den.icon || d.Icons != c.den.icons {
 				replaced = c.den.icon
@@ -858,6 +906,19 @@ func (c *conn) apply(ctx context.Context, e denproto.Event) (denproto.Event, boo
 			c.mu.Unlock()
 			if newer {
 				c.wakeIdentities()
+			}
+		}
+		return e, false, nil
+	case denproto.EventLinkUpdated:
+		// The member's row was written, by another device of theirs or by
+		// this one, whose own write this device already knows.
+		var u denproto.LinkUpdated
+		if json.Unmarshal(e.D, &u) == nil {
+			c.mu.Lock()
+			newer := u.Revision > c.j.link.Revision
+			c.mu.Unlock()
+			if newer {
+				c.wakeLink()
 			}
 		}
 		return e, false, nil
@@ -964,7 +1025,9 @@ func (c *conn) apply(ctx context.Context, e denproto.Event) (denproto.Event, boo
 	// A member's identity the den gives now is checked against the one
 	// kept for them, and a new DM keeps its other member's; this
 	// member's own, if the den holds another, is published again.
-	met, republish := false, false
+	// A member's proof is checked again as their record or their identity
+	// changes, or as they leave.
+	met, republish, relinked := false, false, false
 	if err == nil && ok {
 		switch e.T {
 		case denproto.EventMemberJoined, denproto.EventMemberUpdated:
@@ -973,6 +1036,12 @@ func (c *conn) apply(ctx context.Context, e denproto.Event) (denproto.Event, boo
 				met = c.meetLocked(m.ID)
 				own := c.ownHashLocked()
 				republish = m.ID == me && c.den.identities && own != nil && m.Identity != denproto.Bytes(own).String()
+				relinked = c.relinkLocked(m.ID)
+			}
+		case denproto.EventMemberLeft:
+			var l denproto.MemberLeft
+			if json.Unmarshal(out.D, &l) == nil {
+				relinked = c.relinkLocked(l.ID)
 			}
 		case denproto.EventChannelCreated:
 			met = c.meetLocked()
@@ -996,6 +1065,9 @@ func (c *conn) apply(ctx context.Context, e denproto.Event) (denproto.Event, boo
 	}
 	if met {
 		c.identitiesChanged(ctx)
+	}
+	if relinked {
+		c.m.regroup()
 	}
 	if republish {
 		c.wakeIdentities()
@@ -1214,6 +1286,11 @@ func cleanMember(m denproto.Member) (denproto.Member, bool) {
 	}
 	if denproto.CheckRoleIDs(m.RoleIDs) != nil {
 		return m, false
+	}
+	// A proof whose sizes don't check links nothing, and costs the rest of
+	// the member nothing either.
+	if m.Link != nil && m.Link.Check() != nil {
+		m.Link = nil
 	}
 	if len(m.RoleIDs) == 0 {
 		m.RoleIDs = nil

@@ -252,7 +252,7 @@ func Open(ctx context.Context, db *sql.DB, v *vault.Vault, log *xlog.Logger, sto
 	d.info = &denproto.Den{ID: denproto.ID(pub), Name: name, URL: url, Limits: limits, CallLimits: calls, Retention: retention,
 		SoundLimits: sounds, EmojiLimits: &emoji, EventLimits: &events, SealedCalls: true, Disappearing: true, Spoilers: true, MoveMembers: true, Away: true,
 		NameStyles: true, Relay: true, ReadAll: true, AuditLog: true, MembersSeen: true, Forward: true, ForwardLinks: true, DeviceNames: true, Status: true, Roles: true,
-		Collections: true, Icons: true}
+		Collections: true, Icons: true, Links: true}
 	if err := d.loadIcon(ctx); err != nil {
 		d.key.Close()
 		return nil, fmt.Errorf("load the icon: %w", err)
@@ -408,7 +408,7 @@ func (d *Den) Create(ctx context.Context, name, url string) ([]byte, error) {
 	d.info = &denproto.Den{ID: denproto.ID(pub), Name: name, URL: url, Limits: limits, CallLimits: calls, SoundLimits: sounds,
 		EmojiLimits: &emoji, EventLimits: &events, SealedCalls: true, Disappearing: true, Spoilers: true, MoveMembers: true, Away: true, NameStyles: true,
 		Relay: true, ReadAll: true, AuditLog: true, MembersSeen: true, Forward: true, ForwardLinks: true, DeviceNames: true, Status: true, Roles: true, Collections: true,
-		Icons: true}
+		Icons: true, Links: true}
 	d.log.Infof("Den created")
 	return code, nil
 }
