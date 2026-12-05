@@ -6,7 +6,7 @@ Part of [Dens's design](../design.md): link previews, YouTube's players and Stea
 
 YouTube's players and Steam's cards each show their site the member's IP address, so the browser keeps whether each shows, in the settings' Chat section under Links.
 
-- A browser new to Dens, its storage holding nothing of Dens's as the page loads, asks as it opens Dens: on the first run's local password, or, where that's set, on a screen of its own before any page, a den's too, titled This browser is paired.
+- A browser new to Dens, its storage holding nothing of Dens's as the page loads, asks as it opens Dens: on the first run's local password, or, where that's set, on a screen before any page, a den's too, titled This browser is paired, which holds the link's switch too where the install hasn't answered it (see [The link](e2ee.md#the-link)).
 - One switch, Link previews, starts on, with a line saying YouTube and Steam see the member's IP address; turned off, it opens into a switch for each, both off. The browser keeps the answer, 1 or 0 for each (`DENS_YOUTUBE`, `DENS_STEAM`).
 - A browser that had opened Dens before keeps what it had, nothing being off. `dens open` pairs a browser each time it opens the page, so the question rests on the browser's storage rather than on its pairing.
 
