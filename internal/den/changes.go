@@ -380,7 +380,18 @@ func (d *Den) pruneChanges(ctx context.Context) error {
 		var floor int64
 		switch {
 		case err == nil:
-			floor = keep - 1
+			// The floor is the newest change forgotten. A thing's later
+			// change takes its earlier one's place, which leaves numbers
+			// no change holds below the first kept, and a client that
+			// synced at one of those missed nothing.
+			var last sql.NullInt64
+			if err := tx.QueryRowContext(ctx, `SELECT MAX(id) FROM den_changes WHERE id < ?`, keep).Scan(&last); err != nil {
+				return err
+			}
+			if !last.Valid {
+				return nil
+			}
+			floor = last.Int64
 		case errors.Is(err, sql.ErrNoRows):
 			if floor, err = version(ctx, tx); err != nil {
 				return err
