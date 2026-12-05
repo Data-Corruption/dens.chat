@@ -93,6 +93,109 @@ func TestHistoryComesFromTheCache(t *testing.T) {
 	}
 }
 
+// A den of two, as the den e2e's is: an owner and a member who each said
+// yes to linking, a few messages, and the owner's status. Joining and
+// linking change a member's record more than once, each change taking the
+// last one's place in the den's log, so the log still holds all that
+// changed since the member's client synced. The den forgets nothing as it
+// prunes, and after its restart the member's cache reads whole, with the
+// message that came after.
+func TestTheCacheOutlastsADensRestart(t *testing.T) {
+	ctx := context.Background()
+	h := startDen(t, newStore(t), time.Hour)
+	h.d.RelaxLimits()
+	code, err := h.d.Create(ctx, "Chat Den", "https://example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := h.client(t, h.own())
+	answerOnceStarted(t, owner)
+	var joined denclient.Status
+	for range 100 {
+		joined, err = status(owner.JoinOwn(ctx, code, denclient.JoinRequest{Username: "alice", DisplayName: "Alice", Password: "correct horse"}))
+		if err != denclient.ErrNotStarted {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	denID := joined.DenID
+	waitFor(t, owner, "owner connected", connected)
+	invite, _, err := owner.CreateInvite(ctx, denID, denproto.InviteCreateRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	member, stop := h.clientFrom(t, newCachedStore(t), noOwnDen)
+	defer stop()
+	answerOnceStarted(t, member)
+	join(t, member, invite, "bob")
+	soon(t, "both linked", func() bool {
+		return statusAt(owner, denID).Link == "on" && statusAt(member, denID).Link == "on"
+	})
+	name := "general"
+	if err := owner.Manage(ctx, denID, "channels", http.MethodPost, "", denproto.ChannelRequest{Name: &name}); err != nil {
+		t.Fatal(err)
+	}
+	channelID := ""
+	soon(t, "the channel at both", func() bool {
+		for _, m := range []*denclient.Manager{owner, member} {
+			v, err := m.View(denID)
+			if err != nil || len(v.Channels) != 1 {
+				return false
+			}
+			channelID = v.Channels[0].ID
+		}
+		return true
+	})
+	stream, stopStream := member.Stream()
+	defer stopStream()
+	send(t, member, denID, channelID, "hello from the member")
+	send(t, owner, denID, channelID, "hello back")
+	collect(t, stream, 2)
+	if _, err := owner.SetStatus(ctx, denID, denproto.StatusRequest{Status: "out walking"}); err != nil {
+		t.Fatal(err)
+	}
+	// The den prunes as it starts; here before it stops, so the floor is
+	// where pruning left it by the time a client connects again.
+	h.d.StartPruning()
+	h.d.StopPruning()
+	h.upgradeMu.Lock()
+	sockets := len(h.upgrades)
+	h.upgradeMu.Unlock()
+	h.restart()
+	soon(t, "both sockets open again", func() bool {
+		h.upgradeMu.Lock()
+		defer h.upgradeMu.Unlock()
+		return len(h.upgrades) >= sockets+2
+	})
+	waitFor(t, owner, "the owner connected again", connected)
+	waitFor(t, member, "the member connected again", connected)
+	send(t, owner, denID, channelID, "after the restart")
+	collect(t, stream, 1)
+	page := pageOf(t, member, denID, channelID, denclient.HistoryQuery{Limit: 100})
+	if want := []string{"hello from the member", "hello back", "after the restart"}; !slices.Equal(texts(page), want) {
+		t.Fatalf("the member's history after the restart: %v", texts(page))
+	}
+}
+
+// answerOnceStarted has an install say yes to linking before it's in a
+// den, as an install does at its setup.
+func answerOnceStarted(t *testing.T, m *denclient.Manager) {
+	t.Helper()
+	var err error
+	for range 100 { // Run may not have started yet
+		if err = m.AnswerLinking(context.Background(), true); err != denclient.ErrNotStarted {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 // A client restarted after a day offline downloads only what changed.
 func TestADayAwayDownloadsOnlyWhatChanged(t *testing.T) {
 	h, owner, _, denID, channelID := chatDen(t)
