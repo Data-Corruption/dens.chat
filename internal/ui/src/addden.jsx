@@ -102,8 +102,10 @@ function useForm(initial) {
     return [form, (key, value) => setForm((f) => ({ ...f, [key]: value })), setForm];
 }
 
-// AccountFields asks for the member's name on a den and their password there.
-function AccountFields({ form, set }) {
+// AccountFields asks for the member's name on a den and their password
+// there, and, for an install already in a den, linkable, whether the
+// account links to theirs in the others, starting at the install's answer.
+function AccountFields({ form, set, linkable = false }) {
     return (
         <>
             <Field label="Username" hint="2 to 32 letters, digits and _. It can't change later.">
@@ -114,8 +116,20 @@ function AccountFields({ form, set }) {
             </Field>
             <PasswordFields password={form.password} setPassword={(v) => set('password', v)} confirm={form.confirm}
                 setConfirm={(v) => set('confirm', v)} hint={PASSWORD_HINT} />
+            {linkable && (
+                <label class="label cursor-pointer justify-start gap-2 whitespace-normal">
+                    <input id="link-den" type="checkbox" class="checkbox checkbox-sm" checked={form.link} onChange={(e) => set('link', e.currentTarget.checked)} />
+                    <span class="text-sm text-base-content">Link this account to my other dens</span>
+                </label>
+            )}
         </>
     );
+}
+
+// linkOf is what a new account's form sends of its link: nothing where
+// it asked nothing, so the install's answer stands.
+function linkOf(form, linkable) {
+    return linkable ? { link: form.link } : {};
 }
 
 // hostOf is an address's host, which stands for a den's name until the
@@ -151,8 +165,9 @@ function Or() {
 // too. start is where it opens: {} at its ways in, { den, username, name }
 // to sign in to a den again, with recover by a recovery code, or
 // { pending } at a sign-in the service holds. onSignedIn takes the ID of
-// a den the member signed in to, as they close its last step.
-export function AddDen({ start, signIns, dens, offerHosting, onJoined, onSignedIn, onClose, onPending }) {
+// a den the member signed in to, as they close its last step. linking is
+// the install's answer, which a new account's link starts at.
+export function AddDen({ start, signIns, dens, offerHosting, linking, onJoined, onSignedIn, onClose, onPending }) {
     const again = !!start.den;
     const [step, setStep] = useState(again ? 'signin' : 'paste');
     const [address, setAddress] = useState('');
@@ -163,8 +178,11 @@ export function AddDen({ start, signIns, dens, offerHosting, onJoined, onSignedI
     const [preview, setPreview] = useState(null);
     const [recovering, setRecovering] = useState(!!start.recover);
     const [form, set, setForm] = useForm({
-        username: start.username || start.pending?.username || '', displayName: '', password: '', confirm: '', code: '',
+        username: start.username || start.pending?.username || '', displayName: '', password: '', confirm: '', code: '', link: linking !== false,
     });
+    // A new account asks about its link once the install is in a den; a
+    // first den takes the install's answer, and a sign-in asks nothing.
+    const linkable = dens.length > 0;
     const [done, setDone] = useState(null);
     // problem is what's wrong with the way in at, address or invite.
     const [problem, setProblem] = useState({ at: '', text: '' });
@@ -218,7 +236,9 @@ export function AddDen({ start, signIns, dens, offerHosting, onJoined, onSignedI
         const problem = checkPasswords(form.password, form.confirm);
         if (problem) return act.setError(problem);
         act.run(async () => {
-            onJoined(await api.post('/api/dens/join', { invite: den, username: form.username, display_name: form.displayName, password: form.password }));
+            onJoined(await api.post('/api/dens/join', {
+                invite: den, username: form.username, display_name: form.displayName, password: form.password, ...linkOf(form, linkable),
+            }));
         });
     }
 
@@ -341,7 +361,7 @@ export function AddDen({ start, signIns, dens, offerHosting, onJoined, onSignedI
         body = (
             <form class="flex flex-col gap-2" onSubmit={join}>
                 <Where url={url} />
-                <AccountFields form={form} set={set} />
+                <AccountFields form={form} set={set} linkable={linkable} />
                 <ErrorText message={act.error} />
                 <Actions>
                     <SubmitButton busy={act.busy}>Join</SubmitButton>
@@ -412,10 +432,12 @@ export function AddDen({ start, signIns, dens, offerHosting, onJoined, onSignedI
 
 // HostDen sets up the den this install hosts, once hosting is on: it
 // names the den and gives its address, unless the den exists already, and
-// makes its owner's account. With onClose it's a dialog over the page, and
-// without, a card on the page with no den.
-export function HostDen({ hosting, onJoined, onClose }) {
-    const [form, set] = useForm({ username: '', displayName: '', password: '', confirm: '', name: '', url: 'https://' });
+// makes its owner's account, which, for an install already in a den,
+// linkable, asks about its link, starting at the install's answer,
+// linking. With onClose it's a dialog over the page, and without, a card
+// on the page with no den.
+export function HostDen({ hosting, linkable = false, linking, onJoined, onClose }) {
+    const [form, set] = useForm({ username: '', displayName: '', password: '', confirm: '', name: '', url: 'https://', link: linking !== false });
     const { busy, error, setError, run } = useAction();
 
     function submit(e) {
@@ -424,7 +446,7 @@ export function HostDen({ hosting, onJoined, onClose }) {
         if (problem) return setError(problem);
         run(async () => {
             const result = await api.post('/api/den', {
-                name: form.name, url: form.url, username: form.username, display_name: form.displayName, password: form.password,
+                name: form.name, url: form.url, username: form.username, display_name: form.displayName, password: form.password, ...linkOf(form, linkable),
             });
             onJoined(result);
         });
@@ -452,7 +474,7 @@ export function HostDen({ hosting, onJoined, onClose }) {
                         </Field>
                     </>
                 )}
-                <AccountFields form={form} set={set} />
+                <AccountFields form={form} set={set} linkable={linkable} />
                 <ErrorText message={error} />
                 <Actions>
                     <SubmitButton busy={busy} size={onClose ? 'sm' : 'md'}>{hosting.created ? 'Create owner account' : 'Create den'}</SubmitButton>

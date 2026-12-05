@@ -1,5 +1,6 @@
 // The app: pairing, the first local password, unlocking the Flatpak,
-// link previews in a browser new to Dens, and then Dens itself, chosen
+// link previews in a browser new to Dens, the install's one answer on
+// linking the member's accounts across dens, and then Dens itself, chosen
 // from what /api/status says about this browser: the frame, with its rail
 // of dens, or with no den joined the screen that adds one. Over them it
 // holds what anything on the page opens: Add a den, Add device's code,
@@ -12,7 +13,7 @@ import { watchTab } from './core/tabmark.js';
 import { api } from './core/api.js';
 import { startBackground } from './appearance/background.js';
 import { onConnection, onUnpaired } from './core/events.js';
-import { Card, DocsTip, ErrorText, Field, Lead, Notice, PasswordFields, SubmitButton, TextInput, Waiting, checkPasswords, useAction } from './ui/components.jsx';
+import { Card, DocsTip, ErrorText, Field, Lead, Notice, PasswordFields, SubmitButton, TextInput, Toggle, Waiting, checkPasswords, useAction } from './ui/components.jsx';
 import { onOpenAddDen, onOpenAddDevice, onOpenManage, onOpenShortcuts, onOpenSwitcher } from './ui/dialogs.js';
 import { listenForPageKeys, onPageKey } from './core/keys.js';
 import { ShortcutsDialog } from './ui/shortcuts.jsx';
@@ -21,7 +22,7 @@ import { AddDen, AddDevice, HostDen, NoDens } from './addden.jsx';
 import { asksLinkPreviews, setLinkPreviews } from './chat/links.js';
 import { ALL_PREVIEWS, LinkPreviews, previewsKept } from './chat/linkpreviews.jsx';
 import { ManageDialog } from './manageden.jsx';
-import { Approvals, PendingSignIns, RecoveryCodes } from './private/private.jsx';
+import { Approvals, FinishStartOver, PendingSignIns, RecoveryCodes } from './private/private.jsx';
 import { RelayBar } from './voice/relay.jsx';
 import { SettingsDialog, onOpenSettings } from './settings.jsx';
 import { Frame } from './frame.jsx';
@@ -206,7 +207,7 @@ export function Opened({ status, trail, navigate, start }) {
         <>
             {page}
             {over && adding && (
-                <AddDen start={adding} signIns={list.sign_ins || []} dens={joined} offerHosting={offerHosting} onJoined={onJoined}
+                <AddDen start={adding} signIns={list.sign_ins || []} dens={joined} offerHosting={offerHosting} linking={status?.linking} onJoined={onJoined}
                     onSignedIn={(denID) => {
                         setAdding(null);
                         setLanding(denID || '');
@@ -214,7 +215,7 @@ export function Opened({ status, trail, navigate, start }) {
                     onClose={() => setAdding(null)} onPending={(pending) => setAdding((a) => ({ ...a, pending }))} />
             )}
             {over && adds && <AddDevice key={adds.den_id} den={adds} onClose={() => setDevice('')} />}
-            {over && setup && joined.length > 0 && setupNeeded(hosting) && <HostDen hosting={hosting} onJoined={onJoined} onClose={() => setSetup(false)} />}
+            {over && setup && joined.length > 0 && setupNeeded(hosting) && <HostDen hosting={hosting} linkable linking={status?.linking} onJoined={onJoined} onClose={() => setSetup(false)} />}
         </>
     );
 }
@@ -310,8 +311,11 @@ export function App({ instance, version, pair, pairLink }) {
     const passwordSet = ready && state.status.passwordSet;
     const open = passwordSet && !locked;
     // A browser new to Dens answers about link previews before any page,
-    // a den's too, as a notification's link may open one.
-    const asking = open && !asked && asksLinkPreviews();
+    // a den's too, as a notification's link may open one; and an install
+    // the service holds no answer for answers about linking, once.
+    const askPreviews = open && !asked && asksLinkPreviews();
+    const askLinking = open && !('linking' in state.status);
+    const asking = askPreviews || askLinking;
     const chat = open && !asking ? chatRoute(pathOf(trail)) : null;
     stored.current = open && !asking;
     // The event stream needs a paired browser, so it starts only then, and
@@ -386,11 +390,20 @@ export function App({ instance, version, pair, pairLink }) {
     } else if (state.phase === 'unpaired') {
         page = <Lead><Unpaired pair={pair} pairLink={pairLink} error={state.error} /></Lead>;
     } else if (!passwordSet) {
-        page = <Lead><SetPassword canRemember={'remember' in state.status} onDone={load} /></Lead>;
+        page = <Lead><SetPassword canRemember={'remember' in state.status} asksLinking={!('linking' in state.status)} onDone={load} /></Lead>;
     } else if (locked) {
         page = <Lead><Unlock remembered={!!state.status.remember?.on} onDone={load} /></Lead>;
     } else {
-        page = <Lead><Paired browser={!!(pair || pairLink)} onDone={() => setAsked(true)} /></Lead>;
+        page = (
+            <Lead>
+                <Paired browser={!!(pair || pairLink)} previews={askPreviews} linking={askLinking} onDone={async (linked) => {
+                    // The answer on linking is the service's, which the
+                    // status says once it holds it.
+                    if (linked) await load();
+                    setAsked(true);
+                }} />
+            </Lead>
+        );
     }
 
     return (
@@ -419,8 +432,9 @@ export function App({ instance, version, pair, pairLink }) {
                     onSection={(section) => setManage((m) => ({ ...m, section }))} onClose={() => setManage(null)} />
             )}
             {/* A sign-in waiting for this member's approval opens over all
-                of it. */}
+                of it, as does finishing Start over everywhere at a den. */}
             {open && <Approvals />}
+            {open && <FinishStartOver />}
         </div>
     );
 }
@@ -505,36 +519,79 @@ function Unlock({ remembered, onDone }) {
     );
 }
 
-// Paired asks a browser new to Dens about link previews, once it's paired
-// with a Dens whose local password is set.
-function Paired({ browser, onDone }) {
+// LinkingAsk is the switch that answers, for the install, whether the
+// member's accounts link across dens, on until turned off.
+function LinkingAsk({ on, onChange }) {
+    return (
+        <div data-linking-ask>
+            <Toggle id="linking" label="Link my accounts across dens" checked={on} onChange={onChange} hint={(
+                <>
+                    Anyone in two of your dens sees they're both you.{' '}
+                    <DocsTip id="docs-linking" page="usage/#moving-between-dens">Who can tell, and what stays known if you turn it off.</DocsTip>
+                </>
+            )} />
+        </div>
+    );
+}
+
+// Paired asks before any page what this browser and this install haven't
+// answered: a browser new to Dens, once it's paired with a Dens whose
+// local password is set, about link previews, previews; and an install with
+// no answer on linking, linking, which a card of its own asks where the
+// browser has answered already.
+function Paired({ browser, previews, linking, onDone }) {
     const [choice, setChoice] = useState(ALL_PREVIEWS);
+    const [link, setLink] = useState(true);
+    const { busy, error, run } = useAction();
 
     function submit(e) {
         e.preventDefault();
-        setLinkPreviews(previewsKept(choice));
-        onDone();
+        run(async () => {
+            if (linking) {
+                try {
+                    await api.post('/api/linking', { on: link });
+                } catch (err) {
+                    if (err.status !== 409) throw err;
+                    // Another page answered meanwhile, and its answer
+                    // stands: where it isn't this switch's, the card says
+                    // so and shows it, and the next Continue takes it.
+                    const stands = (await api.get('/api/status')).linking;
+                    if (stands !== link) {
+                        if (typeof stands === 'boolean') setLink(stands);
+                        throw err;
+                    }
+                }
+            }
+            if (previews) setLinkPreviews(previewsKept(choice));
+            await onDone(linking);
+        });
     }
 
+    const title = previews ? (browser ? 'This browser is paired' : 'This page is paired') : 'Link your accounts';
     return (
-        <Card title={browser ? 'This browser is paired' : 'This page is paired'}>
+        <Card title={title} data-linking-card={linking ? '' : undefined}>
+            {!previews && <p>A friend in two of your dens becomes one conversation.</p>}
             <form class="flex flex-col gap-4" onSubmit={submit}>
-                <LinkPreviews choice={choice} onChange={setChoice} />
-                <SubmitButton size="md">Continue</SubmitButton>
+                {previews && <LinkPreviews choice={choice} onChange={setChoice} />}
+                {linking && <LinkingAsk on={link} onChange={setLink} />}
+                <ErrorText message={error} />
+                <SubmitButton busy={busy} size="md">Continue</SubmitButton>
             </form>
         </Card>
     );
 }
 
-// SetPassword sets the first local password, and in a browser new to Dens
-// asks about link previews with it.
-function SetPassword({ canRemember, onDone }) {
+// SetPassword sets the first local password, and with it asks an install
+// with no answer about linking, asksLinking, and a browser new to Dens
+// about link previews.
+function SetPassword({ canRemember, asksLinking, onDone }) {
     // Read once, as the screen opens: keeping the answer ends the asking
     // while the screen still shows.
     const [asks] = useState(asksLinkPreviews);
     const [password, setPassword] = useState('');
     const [confirm, setConfirm] = useState('');
     const [remember, setRemember] = useState(false);
+    const [link, setLink] = useState(true);
     const [previews, setPreviews] = useState(ALL_PREVIEWS);
     const { busy, error, setError, run } = useAction();
 
@@ -543,7 +600,7 @@ function SetPassword({ canRemember, onDone }) {
         const problem = checkPasswords(password, confirm);
         if (problem) return setError(problem);
         run(async () => {
-            await api.post('/api/password', { password, remember });
+            await api.post('/api/password', { password, remember, ...(asksLinking ? { linking: link } : {}) });
             if (asks) setLinkPreviews(previewsKept(previews));
             await onDone();
         });
@@ -556,6 +613,7 @@ function SetPassword({ canRemember, onDone }) {
             <form class="flex flex-col gap-2" onSubmit={submit}>
                 <PasswordFields password={password} setPassword={setPassword} confirm={confirm} setConfirm={setConfirm} />
                 {canRemember && <Remember checked={remember} onChange={setRemember} />}
+                {asksLinking && <div class="py-2"><LinkingAsk on={link} onChange={setLink} /></div>}
                 {asks && <div class="py-2"><LinkPreviews choice={previews} onChange={setPreviews} /></div>}
                 <ErrorText message={error} />
                 <SubmitButton busy={busy} size="md">Set password</SubmitButton>

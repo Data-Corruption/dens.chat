@@ -28,7 +28,7 @@ let copied = '';
 Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'test', clipboard: { async writeText(t) { copied = t; } } }, configurable: true });
 
 Object.assign(answers, {
-    'GET /api/status': { passwordSet: true, locked: false, version: 'v1.17.0', updateVersion: 'v1.18.0', updateCommand: 'sudo dens update' },
+    'GET /api/status': { passwordSet: true, locked: false, linking: true, version: 'v1.17.0', updateVersion: 'v1.18.0', updateCommand: 'sudo dens update' },
     'GET /api/dens': { ...list(1, status('a'), status('b')), hosting },
     'GET /api/dens/a/state': view('a'),
     'GET /api/dens/b/state': view('b'),
@@ -141,7 +141,8 @@ test('hosting ready to set up is a line that opens its setup, whose codes are a 
     await settle(20);
     submit(form);
     await until(() => /Save your recovery codes/.test(root.textContent), 'the codes');
-    assert.deepEqual(sent['POST /api/den'], { name: 'Den c', url: 'https://c.example', username: 'me', display_name: 'Me', password: 'correct horse' });
+    assert.deepEqual(sent['POST /api/den'], { name: 'Den c', url: 'https://c.example', username: 'me', display_name: 'Me', password: 'correct horse', link: true },
+        'the owner\'s account linked, the install being in a den');
     assert.equal(open().length, 0, 'not a dialog, which a tap outside it or Escape would close');
     assert.equal(!!root.find(has('aria-label', 'Close')), false, 'and with no ✕');
     assert.equal(!!root.find(has('data-frame')), false, 'in place of the frame');
@@ -160,4 +161,46 @@ test('hosting ready to set up is a line that opens its setup, whose codes are a 
     assert.doesNotMatch(root.textContent, /AAAA-BBBB/);
     await until(() => kept.get('DENS_LAST_PLACE') === '/den/c', 'the den kept as where they went last');
     assert.equal(!!strip().find(has('data-strip-hosting')), false, 'with nothing left to set up');
+});
+
+test("a den where starting over waits is a line once it's connected, whose Finish asks the den's password", async () => {
+    said(11, {}, { start_over: true, state: 'offline' });
+    await until(() => dens().list()?.version === 11, 'the list');
+    await settle(20);
+    assert.equal(!!strip().find(has('data-strip-start-over')), false, 'none while the den is offline');
+
+    said(12, {}, { start_over: true });
+    await until(() => strip().find(has('data-strip-start-over', 'a')), 'the line');
+    const line = strip().find(has('data-strip-start-over', 'a'));
+    assert.match(line.textContent, /Starting over isn't finished at Den a\./);
+    assert.equal(findAll(strip(), has('data-strip-start-over')).length, 1, 'for that den alone');
+
+    click(line.find(button('Finish')));
+    await until(() => open()[0]?.find(has('data-finish-den')), 'its dialog');
+    const finishing = open()[0];
+    assert.equal(finishing.attributes['aria-label'], 'Finish starting over');
+    assert.match(finishing.find(has('data-finish-den')).textContent, /Den a.*a\.example/);
+    assert.match(finishing.textContent, /Your DMs here from before stop opening for you, and your other devices here are signed out\./);
+    assert.equal(findAll(strip(), (n) => n.attributes?.role === 'dialog').length, 0, 'over the page, not in the strip');
+    answers['POST /api/dens/a/seal/finish'] = {};
+    type(finishing.find((n) => n.localName === 'input' && n.attributes.type === 'password'), 'den password');
+    await settle(20);
+    submit(finishing.find((n) => n.localName === 'form'));
+    await until(() => open().length === 0, 'the dialog closed');
+    assert.deepEqual(sent['POST /api/dens/a/seal/finish'], { password: 'den password' });
+
+    said(13);
+    await until(() => !strip().find(has('data-strip-start-over')), 'the line gone with the flag');
+});
+
+test("a den's name is text in the strip's line, whatever it holds", async () => {
+    const name = `<b onclick=alert(1)>x</b>${'W'.repeat(300)}`;
+    said(14, {}, { start_over: true, name });
+    await until(() => strip().find(has('data-strip-start-over', 'a')), 'the line');
+    const line = strip().find(has('data-strip-start-over', 'a'));
+    assert.ok(line.textContent.includes(`Starting over isn't finished at ${name}.`), 'as typed');
+    assert.equal(findAll(line, (n) => n.localName === 'b').length, 0, 'and no element of it');
+    assert.match(line.find((n) => n.localName === 'p').attributes.class, /break-words/, 'wrapping, not overflowing');
+    said(15);
+    await until(() => !strip().find(has('data-strip-start-over')), 'the line gone');
 });
