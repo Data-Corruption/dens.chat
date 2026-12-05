@@ -1,19 +1,19 @@
-// The DMs place's list, drawn from dmsplace.js's rows: under its header, a
-// row of notes a den, one row for every den's personal collections, and
-// every den's DMs in one list, each row in its own den's context and
-// naming its den where more than one is joined, with its address's host in
-// the row's label, on the name and heading its menu, since a den's name is
-// its own choosing and can be another's; then a line for each den
-// whose DMs the list may lack, and one for each den whose DM recovery key
-// this device lacks. DMsFoot is its row of the pane's foot: Do not disturb
-// and the settings' cog.
+// The DMs place's list, drawn from dmsplace.js's rows: under its header,
+// one row for every den's notes, one for every den's personal collections,
+// and every den's DMs in one list, a row a conversation, each drawn in its
+// newest thread's den's context and naming its dens where more than one
+// is joined, with each address's host in the row's label, on each name and
+// heading its menu, since a den's name is its own choosing and can be
+// another's; then a line for each den whose DMs the list may lack, and one
+// for each den whose DM recovery key this device lacks. DMsFoot is its row
+// of the pane's foot: Do not disturb and the settings' cog.
 
+import { Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { HoverRow } from '../appearance/animations.js';
 import { Name } from '../appearance/names.jsx';
 import { api } from '../core/api.js';
 import { copyText } from '../core/clipboard.js';
-import { unread } from '../core/ids.js';
 import { chatRoute, nav, pathOf, useNarrow } from '../core/nav.js';
 import { mutedIn, notifying } from '../core/notify.js';
 import { hostOf, shownCount, tileState } from '../core/tile.js';
@@ -29,10 +29,10 @@ import { useCallButton } from '../voice/voice.jsx';
 import { MUTED, ROW_BUTTON, UnreadPill, dmMenu, markRead, readStyle, rowLabel, rowShade, useRowMenu } from './chat.jsx';
 import { COLLECTIONS } from './collections.js';
 import { CollectionsRow } from './collections.jsx';
-import { dens as denStore, useDenStates } from './denstore.js';
-import { collectionsDen, dmRows } from './dmsplace.js';
+import { dens as denStore, useDenStates, useDensList } from './denstore.js';
+import { collectionsDen, dmRows, mutedRow } from './dmsplace.js';
 import { channelLinkTo } from './links.js';
-import { NotesRow } from './notes.jsx';
+import { NotesIcon } from './notes.jsx';
 
 // The den whose personal collections showed last, which the Collections
 // row opens again.
@@ -64,13 +64,59 @@ function DenLine({ line }) {
     );
 }
 
-// DMsList takes the dens list's dens, and open, { den, id } for what the
-// channel pane shows of a den, or null. A closed DM stays out until it has a
-// new message, unless it's open. A DM's row has a menu, as a text
-// channel's does, and a ✕ that closes it.
+// What the notes' row says on a click where no den has made them and none
+// that keeps them is connected to make them.
+const NOTES_OFFLINE = 'No den that keeps notes is connected.';
+
+// DenNames names a row's dens under its name, a span a den, joined by ·,
+// each with its address's host as its title. It sits over the button's
+// cover of the row, so the pointer finds the titles. data names each
+// den's span for the checks.
+function DenNames({ dens, data }) {
+    return (
+        <span class="relative z-[1] truncate text-xs text-base-content/60">
+            {dens.map((d, i) => (
+                <Fragment key={d.den_id}>
+                    {i > 0 && ' · '}
+                    <span title={hostOf(d.url) || undefined} {...{ [data]: d.den_id }}>{d.name}</span>
+                </Fragment>
+            ))}
+        </span>
+    );
+}
+
+// denWords are what a row's label says of its dens: each den's name and
+// its address's host.
+const denWords = (dens) => dens.flatMap((d) => [d.name, hostOf(d.url)]);
+
+// NotesRow is the one row of every den's notes at the top of the list,
+// naming the dens that keep them where more than one den is joined.
+function NotesRow({ notes, named, onOpen }) {
+    const { open } = notes;
+    return (
+        <HoverRow as="li" class={`relative flex min-h-8 items-center rounded pointer-coarse:min-h-11 ${open ? 'bg-base-300' : 'hover:bg-base-300/60'}`}
+            data-notes-row={notes.den.den_id}>
+            <button type="button" class={`flex min-w-0 flex-1 items-center gap-2 self-stretch rounded px-2 text-left after:absolute after:inset-0 after:rounded ${named ? 'py-1' : ''}`}
+                aria-label={named ? ['Notes', ...denWords(notes.dens)].filter(Boolean).join(', ') : undefined} onClick={onOpen}>
+                <NotesIcon />
+                <span class={`flex min-w-0 flex-col ${named ? 'leading-tight' : ''}`}>
+                    <span class={`truncate ${open ? '' : 'text-base-content/85'}`}>Notes</span>
+                    {named && <DenNames dens={notes.dens} data="data-notes-den" />}
+                </span>
+            </button>
+        </HoverRow>
+    );
+}
+
+// DMsList takes the dens list's dens, and open, { den, id } of the
+// address, or null. A row is open where the address names any of its
+// threads. A conversation whose every thread is closed stays out until it
+// has a new message, unless it's open. A DM's row has a menu, as a text
+// channel's does, and a ✕ that closes every thread of it.
 export function DMsList({ dens, open }) {
     const states = useDenStates();
-    const { rows, notes, collections, keys, lines } = dmRows(dens, states, open);
+    const people = useDensList()?.people;
+    const { rows, notes, collections, keys, lines } = dmRows(dens, states, open, people, Date.now());
     const { menu, setMenu, presses, dots } = useRowMenu();
     const [error, setError] = useState('');
     const narrow = useNarrow();
@@ -80,57 +126,63 @@ export function DMsList({ dens, open }) {
     // What the member muted, which the rows mark while anything notifies.
     const notifications = useNotifications();
     const bells = notifying(notifications);
-    // A row names its den where there is more than one to tell apart.
+    // A row names its dens where there is more than one to tell apart.
     const named = dens.length > 1;
-    const here = (den, id) => open?.den === den.den_id && open.id === id;
     const collectionsOpen = open?.id === COLLECTIONS;
     useEffect(() => {
         if (collectionsOpen) collectionsShown = open.den;
     }, [collectionsOpen, open?.den]);
     const failed = (err) => setError(err.message);
 
-    // openNotes opens a den's notes, which the den makes the first time,
-    // and then only where the page still is once the den answered: the
-    // member may have gone elsewhere meanwhile.
+    // openNotes opens the newest notes, or where no den made any, has the
+    // first connected den that keeps them make them, and opens them only
+    // where the page still is once the den answered: the member may have
+    // gone elsewhere meanwhile.
     async function openNotes(n) {
-        const id = n.den.den_id;
         setError('');
+        if (n.thread) return nav().dm(n.thread.denID, n.channel.id, 'chan');
+        if (n.offline) return setError(NOTES_OFFLINE);
+        const id = n.den.den_id;
         try {
-            let mine = n.channel;
-            if (!mine) {
-                const from = pathOf(nav().trail);
-                mine = await api.post(`/api/dens/${id}/notes`);
-                await denStore().reload(id);
-                if (pathOf(nav().trail) !== from) return;
-            }
-            nav().dm(id, mine.id, 'chan');
+            const from = pathOf(nav().trail);
+            const mine = await api.post(`/api/dens/${id}/notes`);
+            await denStore().reload(id);
+            if (pathOf(nav().trail) === from) nav().dm(id, mine.id, 'chan');
         } catch (err) {
             failed(err);
         }
+        return undefined;
     }
 
-    // close closes a DM; closing the one open opens no other in its place.
-    // Where the page is once the den answered says whether it's still
-    // open: the member may have gone elsewhere meanwhile.
+    // close closes every thread of a row; closing the one open opens no
+    // other in its place. Where the page is once the dens answered says
+    // whether it's still open: the member may have gone elsewhere
+    // meanwhile.
     async function close(r) {
         setError('');
-        try {
-            await api.post(`/api/dens/${r.den.den_id}/dms/${r.channel.id}/close`);
-            const at = chatRoute(pathOf(nav().trail));
-            if (at?.denID === r.den.den_id && at.channelID === r.channel.id) nav().home();
-        } catch (err) {
-            failed(err);
-        }
+        const done = await Promise.allSettled(r.threads.map((t) => api.post(`/api/dens/${t.denID}/dms/${t.channel.id}/close`)));
+        const refused = done.find((d) => d.status === 'rejected');
+        if (refused) return failed(refused.reason);
+        const at = chatRoute(pathOf(nav().trail));
+        if (at && r.threads.some((t) => t.denID === at.denID && t.channel.id === at.channelID)) nav().home();
+        return undefined;
     }
 
     const menuOf = menu && rows.find((r) => r.key === menu.key);
     const nameOf = (r) => r.partner?.display_name || 'Unknown member';
+    // The menu's head names the newest thread's den beside whose DM it
+    // is, as with one thread, then the rest, each with its host.
     const shown = menuOf && {
         label: `Options for ${menuOf.partner?.display_name || 'this DM'}`,
         title: nameOf(menuOf),
-        heading: named ? <MenuHead name={`${nameOf(menuOf)} · ${menuOf.den.name}`} host={hostOf(menuOf.den.url)} /> : undefined,
-        items: dmMenu({ unread: unread(menuOf.read) }).map((i) => ({ ...i, run: {
-            read: () => markRead(menuOf.den.den_id, menuOf.channel, menuOf.read).catch(failed),
+        heading: named ? (
+            <>
+                <MenuHead name={`${nameOf(menuOf)} · ${menuOf.den.name}`} host={hostOf(menuOf.den.url)} />
+                {menuOf.dens.slice(1).map((d) => <MenuHead key={d.den_id} name={d.name} host={hostOf(d.url)} />)}
+            </>
+        ) : undefined,
+        items: dmMenu({ unread: menuOf.unread }).map((i) => ({ ...i, run: {
+            read: () => Promise.all(menuOf.threads.map((t) => markRead(t.denID, t.channel, t.read))).catch(failed),
             link: () => copyText(channelLinkTo(menuOf.den.url, menuOf.den.den_id, menuOf.channel.id)).catch(failed),
         }[i.key] })),
     };
@@ -147,45 +199,43 @@ export function DMsList({ dens, open }) {
             </div>
             <div class="flex min-h-0 flex-1 flex-col overflow-y-auto" data-list-scroll>
                 <nav aria-label="Direct messages" class="flex flex-col p-2" data-dms-list>
-                    {(notes.length > 0 || collections.length > 0 || rows.length > 0) && (
+                    {(notes || collections.length > 0 || rows.length > 0) && (
                         <ul class="flex flex-col">
-                            {notes.map((n) => (
-                                <NotesRow key={`notes:${n.den.den_id}`} den={n.den.den_id} name={named ? n.den.name : ''} host={named ? hostOf(n.den.url) : ''}
-                                    open={!!n.channel && here(n.den, n.channel.id)} onOpen={() => openNotes(n)} />
-                            ))}
+                            {notes && <NotesRow notes={notes} named={named} onOpen={() => openNotes(notes)} />}
                             {collections.length > 0 && (
                                 <CollectionsRow open={collectionsOpen} onOpen={() => nav().dm(collectionsDen(collections, collectionsShown), COLLECTIONS, 'chan')} />
                             )}
                             {rows.map((r) => {
-                                const { den, channel: c, partner: other, read } = r;
+                                const { den, channel: c, partner: other, thread } = r;
                                 const s = states.get(den.den_id);
-                                const isOpen = here(den, c.id);
-                                const isUnread = unread(read) && !isOpen;
-                                const isMuted = bells && mutedIn(notifications, den.den_id).channels.has(c.id);
-                                const verified = !!(other && s.view.identities?.[other.id]?.verified);
-                                const mentions = isOpen ? 0 : read?.mention_count || 0;
+                                const several = r.threads.length > 1;
+                                const isOpen = r.open;
+                                const isUnread = r.unread && !isOpen;
+                                const isMuted = bells && mutedRow(r, (d, id) => mutedIn(notifications, d).channels.has(id));
+                                const mentions = isOpen ? 0 : r.mentions;
                                 const who = nameOf(r);
-                                const host = named && hostOf(den.url);
                                 const id = `${den.den_id}-${c.id}`;
+                                // The dot is the newest thread's den's word, which
+                                // it can't give while it isn't connected.
+                                const live = thread.view.state === 'connected';
                                 return (
                                     <DenContext.Provider key={r.key} value={den.den_id}>
                                         <HoverRow as="li" class={`group relative flex min-h-8 items-center gap-0.5 rounded pr-14 pointer-coarse:min-h-11 pointer-coarse:pr-8 ${rowShade(isOpen)}`}
-                                            data-dms-item={r.key} {...presses(r.key)}>
-                                            <button type="button" class={`${ROW_BUTTON} ${named ? 'py-1' : ''} ${other?.left_at || r.away ? 'opacity-60' : ''}`} data-dms-row={r.key}
+                                            data-dms-item={thread.key} {...presses(r.key)}>
+                                            <button type="button" class={`${ROW_BUTTON} ${named ? 'py-1' : ''} ${other?.left_at || r.away ? 'opacity-60' : ''}`}
+                                                data-dms-row={thread.key} data-dms-threads={r.threads.map((t) => t.key).join(' ')}
                                                 onClick={() => nav().dm(den.den_id, c.id, 'chan')}
-                                                aria-label={rowLabel(who, named && den.name, host, verified && 'verified', isMuted && 'muted', mentions && `${mentions} mentions`,
-                                                    r.away && 'its den is not connected')}>
-                                                <Avatar member={other} size="sm" online={other && !other.left_at && !r.away ? s.online.has(other.id) : undefined} />
+                                                aria-label={rowLabel(who, ...(named ? denWords(r.dens) : []), r.verified && 'verified', isMuted && 'muted', mentions && `${mentions} mentions`,
+                                                    r.away && (several ? 'its dens are not connected' : 'its den is not connected'))}>
+                                                <Avatar member={other} size="sm" online={other && !other.left_at && live ? s.online.has(other.id) : undefined} />
                                                 <span class={`flex min-w-0 flex-col ${named ? 'leading-tight' : ''}`}>
                                                     <span class="flex min-w-0" data-dms-name><Name member={other} class={`min-w-0 truncate ${readStyle(isUnread, isOpen)}`} /></span>
-                                                    {/* Over the button's cover of the row, so the
-                                                        pointer finds its title. */}
-                                                    {named && <span class="relative z-[1] truncate text-xs text-base-content/60" title={host || undefined} data-dms-den>{den.name}</span>}
+                                                    {named && <DenNames dens={r.dens} data="data-dms-den" />}
                                                 </span>
                                             </button>
                                             {isUnread && <UnreadPill />}
                                             {isMuted && <Tip id={`muted-${id}`} label="Muted" trigger={<BellIcon off size="h-3.5 w-3.5" />}>{MUTED}</Tip>}
-                                            {verified && <VerifiedMark id={`verified-${id}`} name={who} />}
+                                            {r.verified && <VerifiedMark id={`verified-${id}`} name={who} where={several ? 'in each den' : undefined} />}
                                             {mentions > 0 && <span class="badge badge-error badge-xs ml-1" data-dms-mentions>{shownCount(mentions)}</span>}
                                             {dots(r.key, `Options for ${who}`, 'DM options', 'absolute right-7 top-1/2 -translate-y-1/2')}
                                             {/* Touch screens have no hover, so there the ✕ always shows. */}

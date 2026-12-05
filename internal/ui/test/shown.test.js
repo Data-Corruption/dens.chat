@@ -113,10 +113,18 @@ async function open(channel, messages) {
     around = [];
     turns.clear();
     asked.length = 0;
-    mount(h(MessagePane, {
-        denID: D, denURL: 'https://d.example', channel, me, members: new Map([[me.id, me], [bo.id, bo]]), role: 'member',
-        dm: channel.kind === 'dm' ? bo : null, typing: [], limits: {}, retention: 0, offline: false, onProfile() {}, onTyping() {},
-    }), root);
+    const members = new Map([[me.id, me], [bo.id, bo]]);
+    // A text channel mounts as one; a DM as a conversation of its one
+    // thread, as the page mounts it.
+    const props = channel.kind === 'text'
+        ? { denID: D, denURL: 'https://d.example', channel, me, members, role: 'member', dm: null, typing: [], limits: {}, retention: 0, offline: false }
+        : {
+            kind: channel.kind, at: D, threads: [{
+                den: D, name: 'Home', host: 'd.example', url: 'https://d.example', state: 'connected', offline: false, channel, me, members,
+                role: 'member', dm: bo, gate: '', closed: '', limits: {}, retention: 0, typing: [],
+            }],
+        };
+    mount(h(MessagePane, { ...props, onProfile() {}, onTyping() {} }), root);
     await until(() => !!row(messages.at(-1).id), "the channel's messages");
 }
 

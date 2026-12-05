@@ -3,7 +3,7 @@
 // above them, a line for each den whose DMs it may lack, the line for a
 // den whose DM recovery key this device lacks, and its foot.
 
-import { answers, asked, browser, button, click, findAll, has, hear, later, layout, list, settle, spinner, status, until, view } from './page.js';
+import { answers, asked, browser, button, click, findAll, has, hear, later, layout, list, sent, settle, spinner, status, until, view } from './page.js';
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { h, render as mount } from 'preact';
@@ -13,6 +13,7 @@ const { DMsFoot, DMsList } = await import('../src/chat/dmsplace.jsx');
 const { dens, useDensList } = await import('../src/chat/denstore.js');
 const { LONG_PRESS } = await import('../src/core/touch.js');
 const { onOpenSettings } = await import('../src/ui/dialogs.js');
+const { setVerifiedMarks } = await import('../src/core/verified.js');
 
 const root = document.createElement('div');
 after(() => {
@@ -96,7 +97,7 @@ test("every den's DMs sort into one list by their newest message, under the note
     stateB.give(viewB());
     await until(() => rows().length === 2, 'the DMs');
     assert.deepEqual(rows(), ['b:40', 'a:40'], 'the newest first, whichever den it is in; a closed DM stays out');
-    assert.deepEqual(drawn(), ['notes:a', 'notes:b', 'collections', 'b:40', 'a:40'], 'a row of notes a den that keeps them, and one row for collections');
+    assert.deepEqual(drawn(), ['notes:a', 'collections', 'b:40', 'a:40'], "one row for every den's notes, opening the notes a made, and one row for collections");
     assert.deepEqual(lines(), ['c', 'd', 'e']);
 
     assert.equal(row('b:40').localName, 'button');
@@ -108,8 +109,8 @@ test("every den's DMs sort into one list by their newest message, under the note
     assert.equal(root.find(has('data-dms-item', 'a:40')).find(has('data-dms-mentions')).textContent, '2');
     assert.ok(root.find(has('data-dms-item', 'a:40')).find(has('data-unread')));
     assert.ok(!root.find(has('data-dms-item', 'b:40')).find(has('data-unread')));
-    assert.equal(notes('a').find(has('data-notes-den')).textContent, 'Den a');
-    assert.equal(notes('b').find(has('data-notes-den')).textContent, 'Den b');
+    assert.deepEqual(findAll(notes('a'), has('data-notes-den')).map((n) => `${n.attributes['data-notes-den']}:${n.textContent}`), ['a:Den a'],
+        'named for the den that made them');
 
     click(row('b:40'));
     assert.equal(browser.path(), '/den/b/40', "a DM opens at its den's address");
@@ -138,40 +139,46 @@ test("the line for a den whose DM recovery key this device lacks opens that den'
     assert.deepEqual(opened, [{ section: 'password', denID: 'b' }]);
 });
 
-test("the notes open where the den made them, and are made on their first opening; Collections opens a den's that has them", async () => {
+test("the notes open where a den made them, and where none did are made at the first connected den that keeps them; Collections opens a den's that has them", async () => {
     click(notes('a').find((n) => n.localName === 'button'));
     await until(() => browser.path() === '/den/a/70', "the den's notes");
     assert.equal(requests('POST /api/dens/a/notes'), 0);
 
-    const made = { id: '71', kind: 'notes', members: ['1'] };
-    answers['POST /api/dens/b/notes'] = made;
-    answers['GET /api/dens/b/state'] = viewB({ channels: [dm('40', '3'), made], read_states: [read('40', 5000), { channel_id: '71', mention_count: 0 }] });
+    // a keeps no notes now, and b made none yet.
+    answers['GET /api/dens/a/state'] = { ...viewA, has_notes: false, channels: viewA.channels.filter((c) => c.kind !== 'notes') };
+    await dens().reload('a');
+    await until(() => notes('b'), "b's row of notes");
+    assert.equal(findAll(root, has('data-notes-row')).length, 1);
+    const making = later();
+    answers['POST /api/dens/b/notes'] = making.answer;
     click(notes('b').find((n) => n.localName === 'button'));
-    await until(() => browser.path() === '/den/b/71', 'the notes the den just made');
+    await until(() => making.give, 'the notes asked for');
+    // The member opens something else before the den answers.
+    click(row('b:40'));
+    assert.equal(browser.path(), '/den/b/40');
+    const made = { id: '71', kind: 'notes', members: ['1'] };
+    answers['GET /api/dens/b/state'] = viewB({ channels: [dm('40', '3'), made], read_states: [read('40', 5000), { channel_id: '71', mention_count: 0 }] });
+    const states = requests('GET /api/dens/b/state');
+    making.give(made);
+    await until(() => requests('GET /api/dens/b/state') > states, "the den's state read again");
+    await settle(50);
+    assert.equal(browser.path(), '/den/b/40', 'the DM they opened meanwhile, not the notes');
     assert.equal(requests('POST /api/dens/b/notes'), 1);
+    click(notes('b').find((n) => n.localName === 'button'));
+    await until(() => browser.path() === '/den/b/71', 'the notes the den made');
+    assert.equal(requests('POST /api/dens/b/notes'), 1, 'made once');
     assert.deepEqual(rows(), ['b:40', 'a:40', 'c:40'], 'the notes are no DM');
+    delete answers['POST /api/dens/b/notes'];
+
+    // a's notes again: neither has a time, so the row opens the first by its den.
+    answers['GET /api/dens/a/state'] = viewA;
+    await dens().reload('a');
+    await until(() => notes('a'), "the row at a's notes");
+    assert.deepEqual(findAll(notes('a'), has('data-notes-den')).map((n) => n.attributes['data-notes-den']), ['a', 'b']);
 
     click(root.find(has('data-collections-row')).find((n) => n.localName === 'button'));
     assert.equal(browser.path(), '/den/a/collections');
     assert.equal(findAll(root, has('data-collections-row')).length, 1);
-});
-
-test('notes a den makes after the member opened something else leave them where they went', async () => {
-    answers['GET /api/dens/c/state'] = view('c', { has_notes: true, members: people('c'), read_states: [read('40', 1000)] });
-    await dens().reload('c');
-    await until(() => notes('c'), "the den's row of notes");
-    const making = later();
-    answers['POST /api/dens/c/notes'] = making.answer;
-    click(notes('c').find((n) => n.localName === 'button'));
-    await until(() => making.give, 'the notes asked for');
-    click(row('b:40'));
-    assert.equal(browser.path(), '/den/b/40');
-    const states = requests('GET /api/dens/c/state');
-    making.give({ id: '72', kind: 'notes', members: ['1'] });
-    await until(() => requests('GET /api/dens/c/state') > states, "the den's state read again");
-    await settle(50);
-    assert.equal(browser.path(), '/den/b/40', 'the DM they opened meanwhile, not the notes');
-    delete answers['POST /api/dens/c/notes'];
 });
 
 test("a DM's count shows as a tile's does, whatever its den says", async () => {
@@ -315,11 +322,10 @@ test("two dens of one name are told apart by their hosts: in a row's label, on i
     assert.equal(row('b:40').attributes['aria-label'], 'Bo, Twin, b.example');
     assert.equal(row('a:40').find(has('data-dms-den')).attributes.title, 'a.example');
     assert.equal(row('b:40').find(has('data-dms-den')).attributes.title, 'b.example');
-    const notesOf = (id) => notes(id).find((n) => n.localName === 'button');
-    assert.equal(notesOf('a').attributes['aria-label'], 'Notes, Twin, a.example');
-    assert.equal(notesOf('b').attributes['aria-label'], 'Notes, Twin, b.example');
-    assert.equal(notes('a').find(has('data-notes-den')).attributes.title, 'a.example');
-    assert.equal(notes('b').find(has('data-notes-den')).attributes.title, 'b.example');
+    // One row for both dens' notes, which names each with its host.
+    assert.equal(notes('a').find((n) => n.localName === 'button').attributes['aria-label'], 'Notes, Twin, a.example, Twin, b.example');
+    assert.deepEqual(findAll(notes('a'), has('data-notes-den')).map((n) => [n.attributes['data-notes-den'], n.textContent, n.attributes.title]),
+        [['a', 'Twin', 'a.example'], ['b', 'Twin', 'b.example']]);
 
     // The line that leads to entering a den's DM recovery key.
     const keyOf = (id) => root.find(has('data-key-needed', id));
@@ -345,4 +351,134 @@ test("two dens of one name are told apart by their hosts: in a row's label, on i
     } finally {
         layout.wide = true;
     }
+});
+
+// A linked person's DMs in two dens are one row: Bo is member 2 in a and
+// in b, by the dens list's people.
+const BO = [{ den_id: 'a', member_id: '2' }, { den_id: 'b', member_id: '2' }];
+const linked = (id, at, more = {}) => view(id, {
+    has_notes: true, members: people(id), identities: { 2: { verified: true } },
+    channels: [dm('40', '2'), { id: '70', kind: 'notes', members: ['1'] }],
+    read_states: [read('40', at), { channel_id: '70', mention_count: 0, last_message_at: at }],
+    ...more,
+});
+const denNames = (key) => findAll(row(key), has('data-dms-den')).map((n) => [n.attributes['data-dms-den'], n.textContent, n.attributes.title]);
+const marked = (key) => !!root.find(has('data-dms-item', key)).find(has('data-verified-mark'));
+
+test("a linked person's DMs are one row, drawn from the newer, naming each den with its host, the newest first", async () => {
+    setVerifiedMarks('always');
+    answers['GET /api/dens/a/state'] = linked('a', 1000);
+    answers['GET /api/dens/b/state'] = linked('b', 2000);
+    hear({ t: 'dens', d: { ...list(5, status('a'), status('b')), people: [BO] } });
+    await Promise.all([dens().reload('a'), dens().reload('b')]);
+    await until(() => rows().length === 1, 'one row');
+    assert.deepEqual(rows(), ['b:40'], "the newer thread's");
+    assert.equal(root.find(has('data-dms-item')).attributes['data-dms-item'], 'b:40');
+    assert.equal(row('b:40').attributes['data-dms-threads'], 'a:40 b:40', 'every thread, so a check finds the row by either');
+    assert.equal(row('b:40').find(has('data-dms-name')).textContent, 'Bo of b', "the newest thread's account");
+    assert.deepEqual(denNames('b:40'), [['b', 'Den b', 'b.example'], ['a', 'Den a', 'a.example']]);
+    assert.equal(findAll(row('b:40'), (n) => n.localName === 'span' && n.textContent === 'Den b · Den a').length, 1, 'joined by a dot');
+    assert.equal(row('b:40').attributes['aria-label'], 'Bo of b, Den b, b.example, Den a, a.example, verified');
+    assert.ok(marked('b:40'), 'verified in each den');
+    assert.deepEqual(findAll(notes('b'), has('data-notes-den')).map((n) => n.attributes['data-notes-den']), ['b', 'a'],
+        "the notes' row opens b's, the newer, and names both");
+    click(row('b:40'));
+    assert.equal(browser.path(), '/den/b/40');
+    draw({ open: { den: 'a', id: '40' } });
+    assert.match(root.find(has('data-dms-item', 'b:40')).attributes.class, /(^| )bg-base-300( |$)/, "open by the other thread's address");
+    draw();
+});
+
+test("a den whose name is markup, or copies the other's, reads as text beside its own host; the mark shows only where both dens' checks hold", async () => {
+    hear({ t: 'dens', d: { ...list(6, status('a', { name: '<b>Twin</b>' }), status('b', { name: '<b>Twin</b>' })), people: [BO] } });
+    await until(() => denNames('b:40')[0]?.[1] === '<b>Twin</b>', 'the new names');
+    assert.deepEqual(denNames('b:40'), [['b', '<b>Twin</b>', 'b.example'], ['a', '<b>Twin</b>', 'a.example']]);
+    assert.equal(findAll(root, (n) => n.localName === 'b').length, 0, "a den's name is text");
+    assert.equal(row('b:40').attributes['aria-label'], 'Bo of b, <b>Twin</b>, b.example, <b>Twin</b>, a.example, verified');
+
+    answers['GET /api/dens/a/state'] = linked('a', 1000, { identities: { 2: { verified: false } } });
+    await dens().reload('a');
+    await until(() => !marked('b:40'), 'the mark gone');
+    assert.equal(row('b:40').attributes['aria-label'], 'Bo of b, <b>Twin</b>, b.example, <b>Twin</b>, a.example', "b's check says nothing of a's account");
+    hear({ t: 'dens', d: { ...list(7, status('a'), status('b')), people: [BO] } });
+    await until(() => denNames('b:40')[0]?.[1] === 'Den b', 'the names back');
+});
+
+test("a row's menu heads with each den and its host, and marks every thread read; its ✕ closes every thread", async () => {
+    answers['GET /api/dens/a/state'] = linked('a', 1000, { read_states: [read('40', 1000, { last_message_id: '9' }), { channel_id: '70', mention_count: 0 }] });
+    await dens().reload('a');
+    await until(() => root.find(has('data-dms-item', 'b:40')).find(has('data-unread')), "a's thread unread");
+    const dots = root.find(has('data-dms-item', 'b:40')).find(has('aria-label', 'Options for Bo of b'));
+    click(dots);
+    await until(() => root.find(has('data-pointer-menu')), "the row's menu");
+    const head = root.find(has('data-menu-heading'));
+    assert.deepEqual(findAll(head, has('data-menu-name')).map((n) => n.textContent), ['Bo of b · Den b', 'Den a']);
+    assert.deepEqual(findAll(head, has('data-menu-host')).map((n) => n.textContent), ['b.example', 'a.example']);
+    // Each host is drawn whole, wrapping, so a long name can't cut its end.
+    assert.deepEqual(findAll(head, has('data-menu-host')).map((n) => {
+        const c = n.attributes.class || '';
+        return [/(^|\s)break-all(\s|$)/.test(c), /(^|\s)(truncate|text-ellipsis|max-w-\S+)(\s|$)/.test(c)];
+    }), [[true, false], [true, false]]);
+    answers['PUT /api/dens/a/channels/40/read'] = {};
+    answers['PUT /api/dens/b/channels/40/read'] = {};
+    const was = [requests('PUT /api/dens/a/channels/40/read'), requests('PUT /api/dens/b/channels/40/read')];
+    click(root.find(has('data-menu-item', 'read')));
+    await until(() => requests('PUT /api/dens/a/channels/40/read') > was[0] && requests('PUT /api/dens/b/channels/40/read') > was[1], 'both threads marked read');
+    assert.equal(sent['PUT /api/dens/a/channels/40/read'].message_id, '9', "each den its own newest");
+    await until(() => !root.find(has('data-pointer-menu')), 'the menu closed');
+    // On the phone layout the sheet's top names the same.
+    layout.wide = false;
+    try {
+        click(dots);
+        await until(() => root.find(has('data-sheet-top')), 'the sheet');
+        const top = root.find(has('data-sheet-top'));
+        assert.deepEqual(findAll(top, has('data-menu-name')).map((n) => n.textContent), ['Bo of b · Den b', 'Den a']);
+        assert.deepEqual(findAll(top, has('data-menu-host')).map((n) => n.textContent), ['b.example', 'a.example']);
+        click(dots);
+        await until(() => !root.find(has('data-sheet-top')), 'the sheet closed');
+    } finally {
+        layout.wide = true;
+    }
+
+    // One den refuses: the page stays, and says why.
+    click(row('b:40'));
+    assert.equal(browser.path(), '/den/b/40');
+    delete answers['POST /api/dens/b/dms/40/close'];
+    answers['POST /api/dens/a/dms/40/close'] = {};
+    const closes = () => [requests('POST /api/dens/a/dms/40/close'), requests('POST /api/dens/b/dms/40/close')];
+    const before = closes();
+    const close = () => root.find(has('data-dms-item', 'b:40')).find(has('aria-label', 'Close the DM with Bo of b'));
+    click(close());
+    await until(() => root.find(has('role', 'alert')), 'why it failed');
+    assert.deepEqual(closes(), [before[0] + 1, before[1] + 1], 'a close to each den');
+    assert.equal(browser.path(), '/den/b/40');
+    answers['POST /api/dens/b/dms/40/close'] = {};
+    click(close());
+    await until(() => browser.path() === '/', 'the page at /');
+    assert.deepEqual(closes(), [before[0] + 2, before[1] + 2]);
+});
+
+test('the row comes apart as people drops the link', async () => {
+    hear({ t: 'dens', d: list(8, status('a'), status('b')) });
+    await until(() => rows().length === 2, 'two rows');
+    assert.deepEqual(rows(), ['b:40', 'a:40']);
+    assert.equal(row('a:40').attributes['data-dms-threads'], 'a:40');
+    assert.deepEqual(denNames('a:40'), [['a', 'Den a', 'a.example']]);
+});
+
+test("with no notes made and no den that keeps them connected, the notes' row says why", async () => {
+    const away = (id) => view(id, { state: 'offline', has_notes: true, members: people(id), channels: [dm('40', '2')], read_states: [read('40', 1000)] });
+    answers['GET /api/dens/a/state'] = away('a');
+    answers['GET /api/dens/b/state'] = away('b');
+    hear({ t: 'dens', d: list(9, status('a', { state: 'offline' }), status('b', { state: 'offline' })) });
+    await Promise.all([dens().reload('a'), dens().reload('b')]);
+    await until(() => notes('a') && findAll(notes('a'), has('data-notes-den')).length === 1, "the notes' row");
+    const made = requests('POST /api/dens/a/notes') + requests('POST /api/dens/b/notes');
+    const path = browser.path();
+    click(notes('a').find((n) => n.localName === 'button'));
+    await until(() => root.find(has('role', 'alert')), 'why');
+    assert.equal(root.find(has('role', 'alert')).textContent, 'No den that keeps notes is connected.');
+    assert.equal(requests('POST /api/dens/a/notes') + requests('POST /api/dens/b/notes'), made);
+    assert.equal(browser.path(), path);
+    setVerifiedMarks('hover');
 });

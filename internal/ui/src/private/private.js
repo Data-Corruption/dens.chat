@@ -176,10 +176,13 @@ export function shortAfter(seconds) {
 
 // expiryText says who last set a DM's time, when, and to what, as its line
 // in the conversation shows it: you for this member. The day stays said once the messages around the line are gone.
-export function expiryText(after, set, nameOf, me) {
+// den, a den's name, says which den's DM it was, where a conversation
+// holds several.
+export function expiryText(after, set, nameOf, me, den = '') {
     const lead = `On ${when(set.at)}, ${set.by === me ? 'you' : nameOf(set.by)}`;
-    if (!after) return `${lead} turned off disappearing messages.`;
-    return `${lead} set messages to disappear ${afterText(after)} after they're sent.`;
+    const end = den ? ` in ${den}.` : '.';
+    if (!after) return `${lead} turned off disappearing messages${end}`;
+    return `${lead} set messages to disappear ${afterText(after)} after they're sent${end}`;
 }
 
 // dueBy lists the messages whose time to disappear came by now.

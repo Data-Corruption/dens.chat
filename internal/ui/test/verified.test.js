@@ -74,3 +74,16 @@ test("a verified mark shows in its row as the choice says, in a profile on hover
     await until(() => mark(root)?.attributes.class === '', 'the mark always');
     mount(null, root);
 });
+
+test('a verified mark says where the check holds, as one den\'s check is that den\'s alone', () => {
+    const root = document.createElement('div');
+    const label = () => find(root, (n) => n.localName === 'button').attributes['aria-label'];
+    mount(h(VerifiedMark, { id: 'v', name: 'Bob', always: true }), root);
+    assert.equal(label(), 'You verified Bob');
+    mount(h(VerifiedMark, { id: 'v', name: 'Bob', always: true, where: 'in each den' }), root);
+    assert.equal(label(), 'You verified Bob in each den');
+    assert.match(root.textContent, /Verified: you compared codes with Bob in each den\./);
+    mount(h(VerifiedMark, { id: 'v', name: 'Bob', always: true, where: 'in Den b' }), root);
+    assert.equal(label(), 'You verified Bob in Den b');
+    mount(null, root);
+});

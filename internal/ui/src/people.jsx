@@ -267,7 +267,9 @@ export function MemberList({ denID, members, online, card, onProfile }) {
 // long they've been in the den. The bio and the badges come as the den sends them with
 // the card. In a panel the bio runs its full length, which the panel
 // scrolls. Its pictures play while it shows, since the member opened it.
-function Profile({ denID, member, me, online, panel = false, verified = false, roles = null, densList = null, actions, fixed, children }) {
+// where ends the verified mark's words, naming the den its check is of
+// where a pane holds more than one den's accounts.
+function Profile({ denID, member, me, online, panel = false, verified = false, where = '', roles = null, densList = null, actions, fixed, children }) {
     const [fetched, setBio] = useState(null);
     const [badgesFetched, setBadges] = useState([]);
     const [error, setError] = useState('');
@@ -312,7 +314,7 @@ function Profile({ denID, member, me, online, panel = false, verified = false, r
                             <p class="flex max-w-full items-center gap-0.5 text-lg font-semibold">
                                 <Name member={member} class="truncate" />
                                 <RoleMark role={member.role} id={`profile-role-${member.id}${at}`} />
-                                {verified && <VerifiedMark id={`profile-verified-${member.id}${at}`} name={member.display_name} />}
+                                {verified && <VerifiedMark id={`profile-verified-${member.id}${at}`} name={member.display_name} where={where} />}
                             </p>
                             <p class="max-w-full truncate text-sm text-base-content/70">@{member.username}</p>
                             {status && <p class="mt-1 max-w-full break-words text-sm" data-status>{status}</p>}
@@ -368,11 +370,11 @@ function Profile({ denID, member, me, online, panel = false, verified = false, r
 // what this member's Dens kept of their identity, null on a den that keeps
 // none. expiry is the DM, whose time either member sets, where the
 // den keeps one. densList is the dens list, which says what other dens
-// they're in.
-export function ProfilePanel({ denID, member, me, online, kept, roles, densList, onCompare, expiry }) {
+// they're in. where, as Profile takes it, names the den of the check.
+export function ProfilePanel({ denID, member, me, online, kept, roles, densList, onCompare, expiry, where = '' }) {
     return (
         <div class="flex flex-col">
-            <Profile denID={denID} member={member} me={me} online={online} panel verified={!!kept?.verified} roles={roles} densList={densList}>
+            <Profile denID={denID} member={member} me={me} online={online} panel verified={!!kept?.verified} where={where} roles={roles} densList={densList}>
                 <CompareCodes member={member} kept={kept} onCompare={onCompare} />
                 {expiry && <ExpirySetting denID={denID} channel={expiry} />}
             </Profile>
@@ -399,8 +401,9 @@ function CompareCodes({ member, kept, onCompare }) {
 // the den has them for this Dens. The rest is under ⋯. On a wide window it
 // opens beside from, the name or picture clicked, with nothing dimmed;
 // a phone, or a card with nothing to open beside, keeps a dialog.
-// densList is the dens list, which says what other dens they're in.
-export function ProfileCard({ denID, member, me, role, online, kept, roles, hasRoles = false, densList, from, onClose, onMessage, onNotes, onCompare, onEdit, onRemove, onRoles }) {
+// densList is the dens list, which says what other dens they're in, and
+// where, as Profile takes it, names the den of the check.
+export function ProfileCard({ denID, member, me, role, online, kept, roles, hasRoles = false, densList, where = '', from, onClose, onMessage, onNotes, onCompare, onEdit, onRemove, onRoles }) {
     const narrow = useNarrow();
     const act = useAction();
     const self = member.id === me.id;
@@ -437,7 +440,7 @@ export function ProfileCard({ denID, member, me, role, online, kept, roles, hasR
     );
 
     const card = (
-        <Profile denID={denID} member={member} me={me} online={online} verified={!self && !!kept?.verified} roles={roles} densList={densList} actions={actions}>
+        <Profile denID={denID} member={member} me={me} online={online} verified={!self && !!kept?.verified} where={where} roles={roles} densList={densList} actions={actions}>
             <ErrorText message={act.error} />
         </Profile>
     );

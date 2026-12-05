@@ -14,7 +14,9 @@ import { EXPIRY_TIMES, afterText, expiryText, shortAfter } from '../private/priv
 // profile shows; a pick waits on the member's word, since it applies to
 // both of them. A time the list lacks, as a
 // development instance's den takes for the browser checks, shows as it is.
-export function ExpirySetting({ denID, channel }) {
+// den, a den's name, says in its label which den's DM it sets, where a
+// conversation holds several.
+export function ExpirySetting({ denID, channel, den = '' }) {
     const after = channel.expires_after || 0;
     // asking is the time picked, while the member says whether to set it;
     // set, the one set, until the den's word on it comes as the DM's next
@@ -27,7 +29,7 @@ export function ExpirySetting({ denID, channel }) {
     return (
         <>
             <label class="flex flex-col gap-1" data-expiry-setting>
-                <span class="flex items-center gap-1 text-sm font-medium"><TimerIcon /> Disappearing messages</span>
+                <span class="flex items-center gap-1 break-words text-sm font-medium"><TimerIcon /> Disappearing messages{den ? ` in ${den}` : ''}</span>
                 <select class="select select-sm w-full" value={shown}
                     onChange={(e) => {
                         const value = Number(e.currentTarget.value);
@@ -79,13 +81,14 @@ export function ExpiryConfirm({ denID, channel, from, to, onDone, onClose }) {
 }
 
 // ExpiryLine says who last set a DM's time, as a line among its messages,
-// at the time they set it.
-export function ExpiryLine({ channel, nameOf, me }) {
+// at the time they set it; den, a den's name, says which den's DM, where a
+// conversation holds several.
+export function ExpiryLine({ channel, nameOf, me, den = '' }) {
     return (
         <div class="divider my-1 h-auto cursor-default select-none text-xs text-base-content/60" data-expiry-line>
             <span class="flex max-w-[80%] shrink-0 items-center justify-center gap-1 whitespace-normal text-center">
                 <TimerIcon size="h-3 w-3" />
-                {expiryText(channel.expires_after || 0, channel.expires_set, nameOf, me)}
+                {expiryText(channel.expires_after || 0, channel.expires_set, nameOf, me, den)}
             </span>
         </div>
     );

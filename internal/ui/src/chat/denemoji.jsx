@@ -5,7 +5,7 @@
 // while the pointer is over its row.
 
 import { createContext } from 'preact';
-import { useContext, useMemo } from 'preact/hooks';
+import { useContext } from 'preact/hooks';
 import { Picture, usePicture } from '../appearance/animations.js';
 
 // EmojiContext holds the den's emoji for the text a view shows: the den's
@@ -15,17 +15,29 @@ import { Picture, usePicture } from '../appearance/animations.js';
 // text it is.
 export const EmojiContext = createContext(null);
 
-/** useDenEmoji makes the context's value for a den's view, kept while
-    its emoji and their limit stay the same, so a text's parse, which
+// Each den's value, by its ID, with what it was made from: one pane can
+// show several dens' texts, as many as its conversation has threads, so
+// the value is kept here rather than in a hook's fixed order.
+const made = new Map();
+
+/** denEmoji makes the context's value for a den's view, the same object
+    while its emoji and their limit stay the same, so a text's parse, which
     depends on them, holds through the view's other changes */
-export function useDenEmoji(denID, emoji, limits) {
+export function denEmoji(denID, emoji, limits) {
     const on = !!limits && limits.emojis > 0;
     const all = emoji || [];
-    const key = all.map((e) => `${e.id}:${e.name}:${e.image.id}:${e.image.animated ? 1 : 0}`).join(',');
-    return useMemo(() => {
-        const list = on ? all : [];
-        return { denID, list, all, byName: new Map(list.map((e) => [e.name, e])), on, known: !!limits };
-    }, [denID, key, on, !!limits]);
+    const key = `${on ? 1 : 0}${limits ? 1 : 0}|${all.map((e) => `${e.id}:${e.name}:${e.image.id}:${e.image.animated ? 1 : 0}`).join(',')}`;
+    const held = made.get(denID);
+    if (held?.key === key) return held.value;
+    const list = on ? all : [];
+    const value = { denID, list, all, byName: new Map(list.map((e) => [e.name, e])), on, known: !!limits };
+    made.set(denID, { key, value });
+    return value;
+}
+
+/** useDenEmoji is denEmoji, for the den a view shows */
+export function useDenEmoji(denID, emoji, limits) {
+    return denEmoji(denID, emoji, limits);
 }
 
 /** emojiFile is where the page gets an emoji's image, or its preview */
