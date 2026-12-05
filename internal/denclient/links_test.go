@@ -7,10 +7,13 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -1962,4 +1965,121 @@ func TestResetLinkAfterADeviceAwayReachesItsOwnDen(t *testing.T) {
 	approve(t, desk, l.bob, l.den1)
 	approve(t, desk, l.bob, l.den2)
 	resetSettles(t, l, deskStore, []rowAt{own}, theirs, old.Proof.Key)
+}
+
+// A den Start over everywhere left waiting keeps the seal a lost device may
+// hold, so the key the reset made never goes under it: a link pass that
+// reads the den's row as the den is finished, after the den's answer and
+// before the new seal is kept, seals no copy with the old seal.
+func TestFinishingADenSealsNoCopyWithItsOldSeal(t *testing.T) {
+	l := twoDens(t, true)
+	ctx := context.Background()
+	shown, err := l.bob.ShowSeal(l.den2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldSeal, err := denproto.ParseSeal(shown)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldKey := linkRowOf(t, l.h2, l.bob2).Proof.Key
+	down := takeDown(t, l.h2, l.bob, l.den2)
+	if _, err := l.bob.StartOverEverywhere(ctx, map[string]string{l.den1: "correct horse", l.den2: "correct horse"}); err != nil {
+		t.Fatal(err)
+	}
+	down.Store(false)
+	soon(t, "the flagged den connected", func() bool { return statusAt(l.bob, l.den2).State == denclient.StateConnected })
+	soon(t, "the old proof cleared at the flagged den", func() bool {
+		r := linkRowOf(t, l.h2, l.bob2)
+		return r.Linked && r.Proof == nil
+	})
+
+	// The den holds its answer to the start over, and then to the read of
+	// its row that follows, until each is let go.
+	var startedOver atomic.Bool
+	answered, read, reading := make(chan struct{}), make(chan struct{}), make(chan struct{}, 1)
+	var answer, release sync.Once
+	t.Cleanup(func() {
+		answer.Do(func() { close(answered) })
+		release.Do(func() { close(read) })
+	})
+	var writes []denproto.LinkWrite
+	l.h2.lie(func(w http.ResponseWriter, r *http.Request, d http.Handler) {
+		switch {
+		case r.URL.Path == "/api/me/seal" && r.Method == http.MethodPost:
+			rec := httptest.NewRecorder()
+			d.ServeHTTP(rec, r)
+			if rec.Code == http.StatusOK {
+				startedOver.Store(true)
+				<-answered
+			}
+			maps.Copy(w.Header(), rec.Header())
+			w.WriteHeader(rec.Code)
+			_, _ = w.Write(rec.Body.Bytes())
+			return
+		case r.URL.Path == "/api/me/link" && r.Method == http.MethodGet && startedOver.Load():
+			select {
+			case reading <- struct{}{}:
+				<-read
+			default:
+			}
+		case r.URL.Path == "/api/me/link" && r.Method == http.MethodPut:
+			var req denproto.LinkWrite
+			body, _ := io.ReadAll(r.Body)
+			_ = json.Unmarshal(body, &req)
+			l.h2.upgradeMu.Lock()
+			writes = append(writes, req)
+			l.h2.upgradeMu.Unlock()
+			r.Body = io.NopCloser(bytes.NewReader(body))
+		}
+		d.ServeHTTP(w, r)
+	})
+	finished := make(chan error, 1)
+	go func() { finished <- l.bob.FinishStartOver(ctx, l.den2, "correct horse") }()
+	select {
+	case <-reading:
+	case <-time.After(20 * time.Second):
+		t.Fatal("no pass read the den's row as it started over")
+	}
+	// The install's database is held, so whatever the finish keeps next
+	// waits there, the den's answer in hand, while the pass goes on.
+	hold, err := l.bobStore.db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var let sync.Once
+	t.Cleanup(func() { let.Do(func() { _ = hold.Rollback() }) })
+	answer.Do(func() { close(answered) })
+	for deadline := time.Now().Add(time.Second); statusAt(l.bob, l.den2).StartOver && time.Now().Before(deadline); {
+		time.Sleep(10 * time.Millisecond)
+	}
+	release.Do(func() { close(read) })
+	time.Sleep(300 * time.Millisecond)
+	let.Do(func() { _ = hold.Rollback() })
+	if err := <-finished; err != nil {
+		t.Fatal(err)
+	}
+	soon(t, "one key at both dens, proved", func() bool {
+		r1, r2 := linkRowOf(t, l.h1, l.bob1), linkRowOf(t, l.h2, l.bob2)
+		return r1.Proof != nil && r2.Proof != nil && bytes.Equal(r1.Proof.Key, r2.Proof.Key) && provenAt(t, l.h1, l.bob1) && provenAt(t, l.h2, l.bob2)
+	})
+	l.h2.lie(nil)
+	info, _ := l.h2.d.Info()
+	l.h2.upgradeMu.Lock()
+	defer l.h2.upgradeMu.Unlock()
+	for _, w := range writes {
+		if w.Copy == nil {
+			continue
+		}
+		seed, _, err := denproto.OpenLinkCopy(oldSeal, info.ID, l.bob2, w.Revision+1, w.Copy)
+		if err != nil {
+			continue
+		}
+		which := "the key the reset made"
+		if bytes.Equal(denproto.LinkPublic(seed), oldKey) {
+			which = "the key from before"
+		}
+		clear(seed)
+		t.Errorf("a copy of %s, written over revision %d, opens with the seal the den held before it started over", which, w.Revision)
+	}
 }

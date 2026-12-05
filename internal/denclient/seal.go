@@ -142,17 +142,27 @@ func (c *conn) startOver(ctx context.Context, seal []byte, password string) (boo
 	if c.den != nil {
 		c.den.sealCheck = check
 	}
-	// Cleared before the seal arrives, so the link pass the seal wakes
-	// signs with it.
 	flagged := c.j.link.StartOver
+	c.mu.Unlock()
+	if err := c.setSeal(ctx, seal); err != nil {
+		return false, err
+	}
+	if !flagged {
+		return false, nil
+	}
+	// Cleared only once the new seal is this den's: a link pass between the
+	// den's answer and that would seal the install's key with the old one.
+	// The pass the seal woke may have found the den still waiting, so it
+	// runs again.
+	c.mu.Lock()
 	c.j.link.StartOver = false
 	c.mu.Unlock()
-	if flagged {
-		if err := c.saveLink(ctx); err != nil {
-			c.m.log.Errorf("keep this member's link at a den: %v", err)
-		}
+	if err := c.saveLink(ctx); err != nil {
+		c.m.log.Errorf("keep this member's link at a den: %v", err)
 	}
-	return flagged, c.setSeal(ctx, seal)
+	c.wakeLink()
+	c.m.notify()
+	return true, nil
 }
 
 // ShowSeal returns the member's DM seal at a den, to save. The caller has
