@@ -23,25 +23,28 @@ var releasedSchema = []struct {
 }{
 	// v1.0.0 through v1.6.0 shipped the initial step alone.
 	{"v1.6.0", 1, slices.Concat([]string{"sounds", "den_named_files", "den_reactions", "den_dm_reactions", "den_polls", "den_poll_votes"},
-		m16Tables, m17Tables, m19Tables, m23Tables, m25Tables)},
+		m16Tables, m17Tables, m19Tables, m23Tables, m25Tables, m26Tables)},
 	// v1.7.0 added own sounds and the soundboard.
-	{"v1.7.0", 3, slices.Concat([]string{"den_reactions", "den_dm_reactions", "den_polls", "den_poll_votes"}, m16Tables, m17Tables, m19Tables, m23Tables, m25Tables)},
+	{"v1.7.0", 3, slices.Concat([]string{"den_reactions", "den_dm_reactions", "den_polls", "den_poll_votes"}, m16Tables, m17Tables, m19Tables, m23Tables, m25Tables, m26Tables)},
 	// v1.8.0 added emoji, reactions and polls.
-	{"v1.8.0", 6, slices.Concat(m16Tables, m17Tables, m19Tables, m23Tables, m25Tables)},
+	{"v1.8.0", 6, slices.Concat(m16Tables, m17Tables, m19Tables, m23Tables, m25Tables, m26Tables)},
 	// v1.9.0 added identities, group DMs and disappearing messages.
-	{"v1.9.0", 9, slices.Concat(m17Tables, m19Tables, m23Tables, m25Tables)},
+	{"v1.9.0", 9, slices.Concat(m17Tables, m19Tables, m23Tables, m25Tables, m26Tables)},
 	// v1.10.0 added spoilers, notes, events, badges and hidden ones, and
 	// v1.10.1 nothing more.
-	{"v1.10.1", 14, slices.Concat(m19Tables, m23Tables, m25Tables)},
+	{"v1.10.1", 14, slices.Concat(m19Tables, m23Tables, m25Tables, m26Tables)},
 	// v1.11.0 added the chat background and name styles, and v1.12.0
 	// nothing more.
-	{"v1.12.0", 16, slices.Concat(m23Tables, m25Tables)},
+	{"v1.12.0", 16, slices.Concat(m23Tables, m25Tables, m26Tables)},
 	// v1.13.0 added call records, and v1.14.0 nothing more.
-	{"v1.14.0", 17, slices.Concat(m23Tables, m25Tables)},
+	{"v1.14.0", 17, slices.Concat(m23Tables, m25Tables, m26Tables)},
 	// v1.15.0 added the audit log.
-	{"v1.15.0", 18, m25Tables},
+	{"v1.15.0", 18, slices.Concat(m25Tables, m26Tables)},
 	// v1.16.0 added forwards and statuses, and removed group DMs.
-	{"v1.16.0", 22, m25Tables},
+	{"v1.16.0", 22, slices.Concat(m25Tables, m26Tables)},
+	// v1.17.0 added channel roles, forward links and collections, and
+	// v1.18.0 nothing more.
+	{"v1.18.0", 25, m26Tables},
 }
 
 // m16Tables are the tables v1.9.0's steps add that stay: identities and
@@ -83,6 +86,9 @@ var m23Tables = []string{"den_audit"}
 // collections and their links.
 var m25Tables = []string{"den_roles", "den_member_roles", "den_channel_roles", "den_event_roles", "den_collections", "den_collection_items"}
 
+// m26Tables are the tables Links adds: each member's link row.
+var m26Tables = []string{"den_links"}
+
 // retiredKeys are the tables of DM keys, which Identities changes for a
 // release before it: an exchange still running, or checked by one member
 // alone, retires.
@@ -123,7 +129,13 @@ var retiredKeys = []string{"den_dm_keys", "den_dm_key_members"}
 // signature beside a group's name, Forwards a message's forwarded mark,
 // which none has, No group DMs deletes the group DM and drops its
 // tables, the signatures' column among them, keeping every other row, and
-// Statuses adds each member's status and its end, which none has.
+// Statuses adds each member's status and its end, which none has. Channel
+// roles adds roles, who holds them and what each may see, Forward links a
+// forward's link to its source, which none has, and Collections collections
+// and their items; a database v1.18.0 left, with a role, a forward's link
+// and a collection, keeps them. Links adds each member's link row, which
+// starts empty, and a vault's link key and a joined den's link, which none
+// has.
 func TestMigrationFromReleasedSchemasKeepsEveryRow(t *testing.T) {
 	bi := build.BuildInfo{DefaultLogLevel: "warn"}
 	for _, released := range releasedSchema {
@@ -406,36 +418,36 @@ func TestMigrationFromReleasedSchemasKeepsEveryRow(t *testing.T) {
 				}
 				// Roles are unique case-insensitively, link to members,
 				// channels and events, and cascade on delete.
-				if _, err := db.Exec(`INSERT INTO den_roles (id, name, created_at) VALUES (1, 'Raiders', 15)`); err != nil {
+				if _, err := db.Exec(`INSERT INTO den_roles (id, name, created_at) VALUES (9, 'Raiders', 15)`); err != nil {
 					t.Errorf("%s takes no role after the migration: %v", what, err)
 				}
 				if _, err := db.Exec(`INSERT INTO den_roles (name, created_at) VALUES ('raiders', 16)`); err == nil {
 					t.Errorf("%s took a duplicate role name in another case", what)
 				}
 				for _, q := range []string{
-					`INSERT INTO den_member_roles (member_id, role_id) VALUES (1, 1)`,
-					`INSERT INTO den_channel_roles (channel_id, role_id) VALUES (1, 1)`,
-					`INSERT INTO den_event_roles (event_id, role_id) VALUES (` + fmt.Sprint(event) + `, 1)`,
+					`INSERT INTO den_member_roles (member_id, role_id) VALUES (1, 9)`,
+					`INSERT INTO den_channel_roles (channel_id, role_id) VALUES (1, 9)`,
+					`INSERT INTO den_event_roles (event_id, role_id) VALUES (` + fmt.Sprint(event) + `, 9)`,
 				} {
 					if _, err := db.Exec(q); err != nil {
 						t.Errorf("%s failed %s: %v", what, q, err)
 					}
 				}
 				for _, q := range []string{
-					`INSERT INTO den_member_roles (member_id, role_id) VALUES (99, 1)`,
-					`INSERT INTO den_channel_roles (channel_id, role_id) VALUES (99, 1)`,
-					`INSERT INTO den_event_roles (event_id, role_id) VALUES (99999, 1)`,
+					`INSERT INTO den_member_roles (member_id, role_id) VALUES (99, 9)`,
+					`INSERT INTO den_channel_roles (channel_id, role_id) VALUES (99, 9)`,
+					`INSERT INTO den_event_roles (event_id, role_id) VALUES (99999, 9)`,
 					`INSERT INTO den_member_roles (member_id, role_id) VALUES (1, 99)`,
 				} {
 					if _, err := db.Exec(q); err == nil {
 						t.Errorf("%s took %s", what, q)
 					}
 				}
-				if _, err := db.Exec(`DELETE FROM den_roles WHERE id = 1`); err != nil {
+				if _, err := db.Exec(`DELETE FROM den_roles WHERE id = 9`); err != nil {
 					t.Errorf("%s failed deleting role: %v", what, err)
 				}
 				var leftovers int
-				if err := db.QueryRow(`SELECT (SELECT count(*) FROM den_member_roles) + (SELECT count(*) FROM den_channel_roles) + (SELECT count(*) FROM den_event_roles)`).Scan(&leftovers); err != nil || leftovers != 0 {
+				if err := db.QueryRow(`SELECT (SELECT count(*) FROM den_member_roles WHERE role_id = 9) + (SELECT count(*) FROM den_channel_roles WHERE role_id = 9) + (SELECT count(*) FROM den_event_roles WHERE role_id = 9)`).Scan(&leftovers); err != nil || leftovers != 0 {
 					t.Errorf("%s kept %d role links after role delete, %v", what, leftovers, err)
 				}
 				// Forward links start empty on pre-step-24 schemas, accept a
@@ -462,32 +474,84 @@ func TestMigrationFromReleasedSchemasKeepsEveryRow(t *testing.T) {
 				}
 				// Collections belong to either a channel or an owner, never both or neither,
 				// and cascade their items on delete.
-				if _, err := db.Exec(`INSERT INTO den_collections (id, channel_id, name, who_adds, created_by, created_at) VALUES (1, 1, x'c1', 'everyone', 1, 20)`); err != nil {
+				if _, err := db.Exec(`INSERT INTO den_collections (id, channel_id, name, who_adds, created_by, created_at) VALUES (8, 1, x'c1', 'everyone', 1, 20)`); err != nil {
 					t.Errorf("%s takes no shared collection after the migration: %v", what, err)
 				}
-				if _, err := db.Exec(`INSERT INTO den_collections (id, owner_id, name, created_by, created_at) VALUES (2, 1, x'c2', 1, 21)`); err != nil {
+				if _, err := db.Exec(`INSERT INTO den_collections (id, owner_id, name, created_by, created_at) VALUES (9, 1, x'c2', 1, 21)`); err != nil {
 					t.Errorf("%s takes no personal collection after the migration: %v", what, err)
 				}
-				if _, err := db.Exec(`INSERT INTO den_collection_items (collection_id, message_id, added_by, added_at) VALUES (1, 1, 1, 22), (2, 1, 1, 23)`); err != nil {
+				if _, err := db.Exec(`INSERT INTO den_collection_items (collection_id, message_id, added_by, added_at) VALUES (8, 1, 1, 22), (9, 1, 1, 23)`); err != nil {
 					t.Errorf("%s takes no collection items after the migration: %v", what, err)
 				}
 				for _, q := range []string{
 					`INSERT INTO den_collections (name, created_by, created_at) VALUES (x'c3', 1, 24)`,
 					`INSERT INTO den_collections (channel_id, owner_id, name, created_by, created_at) VALUES (1, 1, x'c3', 1, 24)`,
 					`INSERT INTO den_collections (channel_id, name, who_adds, created_by, created_at) VALUES (1, x'c3', 'mods', 1, 24)`,
-					`INSERT INTO den_collection_items (collection_id, message_id, added_by, added_at) VALUES (1, 1, 1, 25)`,
+					`INSERT INTO den_collection_items (collection_id, message_id, added_by, added_at) VALUES (8, 1, 1, 25)`,
 					`INSERT INTO den_collection_items (collection_id, message_id, added_by, added_at) VALUES (99, 1, 1, 25)`,
-					`INSERT INTO den_collection_items (collection_id, message_id, added_by, added_at) VALUES (1, 99, 1, 25)`,
+					`INSERT INTO den_collection_items (collection_id, message_id, added_by, added_at) VALUES (8, 99, 1, 25)`,
 				} {
 					if _, err := db.Exec(q); err == nil {
 						t.Errorf("%s took %s", what, q)
 					}
 				}
-				if _, err := db.Exec(`DELETE FROM den_collections WHERE id IN (1, 2)`); err != nil {
+				if _, err := db.Exec(`DELETE FROM den_collections WHERE id IN (8, 9)`); err != nil {
 					t.Errorf("%s failed deleting collections: %v", what, err)
 				}
-				if err := db.QueryRow(`SELECT count(*) FROM den_collection_items`).Scan(&leftovers); err != nil || leftovers != 0 {
+				if err := db.QueryRow(`SELECT count(*) FROM den_collection_items WHERE collection_id IN (8, 9)`).Scan(&leftovers); err != nil || leftovers != 0 {
 					t.Errorf("%s kept %d collection items after collection delete, %v", what, leftovers, err)
+				}
+				// Nobody is linked until their Dens writes a row, and this
+				// install holds no link key and keeps nothing of a den's link.
+				var linkKeys, keptLinks int
+				if err := db.QueryRow(`SELECT (SELECT count(*) FROM vault WHERE link_key IS NOT NULL),
+					(SELECT count(*) FROM joined_dens WHERE link IS NOT NULL)`).Scan(&linkKeys, &keptLinks); err != nil || linkKeys+keptLinks != 0 {
+					t.Errorf("%s holds %d link keys and %d kept links after the migration, %v", what, linkKeys, keptLinks, err)
+				}
+				// A row is off, with nothing of the key; on with a count
+				// alone; or on with the key, both signatures, their maker and
+				// the copy, each of its size, and one account holds a key.
+				proof := `zeroblob(32), zeroblob(64), zeroblob(64), zeroblob(64), zeroblob(80)`
+				for _, q := range []string{
+					`INSERT INTO den_links (member_id, revision, linked, updated_at) VALUES (1, 1, 0, 30)`,
+					`UPDATE den_links SET revision = 2, linked = 1, key_count = 3 WHERE member_id = 1`,
+					`UPDATE den_links SET revision = 3, (link_key, link_sig, id_sig, maker, sealed) = (` + proof + `) WHERE member_id = 1`,
+					`INSERT INTO den_links (member_id, revision, linked, key_count, updated_at) VALUES (3, 1, 1, 1, 30)`,
+				} {
+					if _, err := db.Exec(q); err != nil {
+						t.Errorf("%s failed %s: %v", what, q, err)
+					}
+				}
+				for _, q := range []string{
+					`UPDATE den_links SET (link_key, link_sig, id_sig, maker, sealed) = (` + proof + `) WHERE member_id = 3`,
+					`UPDATE den_links SET linked = 0 WHERE member_id = 1`,
+					`UPDATE den_links SET linked = 0 WHERE member_id = 3`,
+					`UPDATE den_links SET linked = 0, key_count = 0 WHERE member_id = 1`,
+					`UPDATE den_links SET key_count = 0 WHERE member_id = 3`,
+					`UPDATE den_links SET linked = 2 WHERE member_id = 3`,
+					`UPDATE den_links SET revision = 0 WHERE member_id = 3`,
+					`UPDATE den_links SET sealed = NULL WHERE member_id = 1`,
+					`UPDATE den_links SET link_key = zeroblob(31) WHERE member_id = 1`,
+					`UPDATE den_links SET link_sig = zeroblob(63) WHERE member_id = 1`,
+					`UPDATE den_links SET id_sig = zeroblob(65) WHERE member_id = 1`,
+					`UPDATE den_links SET maker = zeroblob(32) WHERE member_id = 1`,
+					`UPDATE den_links SET sealed = zeroblob(81) WHERE member_id = 1`,
+					`UPDATE den_links SET link_key = x'01' || zeroblob(31) WHERE member_id = 3`,
+					`INSERT INTO den_links (member_id, revision, linked, updated_at) VALUES (1, 1, 0, 30)`,
+					`INSERT INTO den_links (member_id, revision, linked, updated_at) VALUES (99, 1, 0, 30)`,
+				} {
+					if _, err := db.Exec(q); err == nil {
+						t.Errorf("%s took %s", what, q)
+					}
+				}
+				for _, q := range []string{
+					`UPDATE vault SET link_key = x'b1'`,
+					`UPDATE joined_dens SET link = x'b2'`,
+					`DELETE FROM den_links`,
+				} {
+					if _, err := db.Exec(q); err != nil {
+						t.Errorf("%s failed %s: %v", what, q, err)
+					}
 				}
 				var on int
 				if err := db.QueryRow(`PRAGMA foreign_keys`).Scan(&on); err != nil || on != 1 {
@@ -695,6 +759,13 @@ func fillEveryTable(t *testing.T, db *sql.DB, version int) {
 	}
 	if version >= 24 {
 		rows = append(rows, `UPDATE den_messages SET forward_den = zeroblob(32), forward_channel = 1, forward_message = 2 WHERE id = 1`)
+	}
+	if version >= 25 {
+		rows = append(rows,
+			`INSERT INTO den_collections (id, channel_id, name, who_adds, created_by, created_at) VALUES (1, 1, x'b3', 'everyone', 1, 16)`,
+			`INSERT INTO den_collections (id, owner_id, name, created_by, created_at) VALUES (2, 3, x'b4', 3, 17)`,
+			`INSERT INTO den_collection_items (collection_id, message_id, added_by, added_at) VALUES (1, 1, 1, 18), (2, 3, 3, 19)`,
+		)
 	}
 	for _, q := range rows {
 		if _, err := db.Exec(q); err != nil {
