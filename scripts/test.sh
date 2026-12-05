@@ -4,6 +4,7 @@
 #
 # Usage:
 #   ./scripts/test.sh                              # race-enabled Go tests
+#   ./scripts/test.sh ./internal/den/...           # the same, for the packages named
 #   ./scripts/test.sh -lint                        # gofmt, go vet for each OS, shellcheck, the PowerShell's bytes and parse, and the docs' links
 #   ./scripts/test.sh -js                          # the page's tests on the pinned Node
 #   ./scripts/test.sh -docs                        # the site built as the Docs workflow builds it, and its icon checked
@@ -37,7 +38,8 @@ usage() {
   cat <<'EOF'
 Usage: ./scripts/test.sh [mode]
 
-With no argument, run the race-enabled Go test suite.
+With no argument, run the race-enabled Go test suite; with package patterns,
+as ./internal/den/..., run it for those packages alone.
   -lint     Check every Go file is gofmt's, vet for Linux, Windows and Android, run the pinned shellcheck over every script, check the PowerShell is ASCII with CRLF and parses, and check the docs' links
   -js       Run the page's tests on the pinned Node
   -docs     Build the site as the Docs workflow does, failing on any warning, and check its icon is the app's mark
@@ -79,10 +81,17 @@ run_go_tests() {
     exit 1
   }
 
-  go test -race ./...
   # The race detector slows the media module's workers fifty times over and
   # finds nothing in them, so its long cases run without it.
-  go test ./internal/media/...
+  if [[ $# -eq 0 ]]; then
+    go test -race ./...
+    go test ./internal/media/...
+    return
+  fi
+  go test -race "$@"
+  local media
+  mapfile -t media < <(go list "$@" | grep -E '/internal/media(/|$)' || :)
+  [[ ${#media[@]} -eq 0 ]] || go test "${media[@]}"
 }
 
 # run_windows_tests cross-compiles every package's tests and runs them on
@@ -290,7 +299,7 @@ run_suite() {
   local mode=$1
   shift
   case "$mode" in
-    "") run_go_tests ;;
+    "") run_go_tests "$@" ;;
     -lint) run_lint ;;
     -js) run_js_tests ;;
     -docs) run_docs_tests ;;
@@ -304,12 +313,19 @@ run_suite() {
   esac
 }
 
+# some prints a count with its noun, plural but for one.
+some() {
+  local noun=$2
+  [[ "$1" -eq 1 ]] || noun+=s
+  printf '%d %s' "$1" "$noun"
+}
+
 # counted prints what a passing suite's output counts, for the suites whose
 # output counts anything.
 counted() {
-  local name=$1 log=$2
+  local name=$1 log=$2 distros
   case "$name" in
-    go | windows) printf '%d packages' "$(sed -n 's/^ok[[:space:]]\{1,\}\([^[:space:]]\{1,\}\).*/\1/p' "$log" | sort -u | wc -l)" ;;
+    go | windows) some "$(sed -n 's/^ok[[:space:]]\{1,\}\([^[:space:]]\{1,\}\).*/\1/p' "$log" | sort -u | wc -l)" package ;;
     lint)
       sed -n -e 's/^🟢 gofmt passed (\([0-9]\{1,\}\) files)$/\1 Go files/p' \
         -e 's/^🟢 shellcheck passed (\([0-9]\{1,\}\) scripts)$/\1 scripts/p' \
@@ -317,7 +333,10 @@ counted() {
       ;;
     js) sed -n 's/^ℹ tests \([0-9]\{1,\}\)$/\1 tests/p' "$log" ;;
     docs) sed -n 's/^ Pages *│ *\([0-9]\{1,\}\) *$/\1 pages/p' "$log" ;;
-    e2e) sed -n -e 's/^1 passed, 0 failed$/1 distro/p' -e 's/^\([0-9]\{2,\}\|[02-9]\) passed, 0 failed$/\1 distros/p' "$log" ;;
+    e2e)
+      distros=$(sed -n 's/^\([0-9]\{1,\}\) passed, 0 failed$/\1/p' "$log")
+      [[ -z "$distros" ]] || some "$distros" distro
+      ;;
   esac
 }
 
@@ -340,9 +359,10 @@ failure() {
   fi
 }
 
-# suite runs a mode's suite: under -v as it prints, and otherwise in a child
-# of this script with its output kept, printing a line for a pass, with any
-# warning before it, and for a failure what failed. A child, because set -e
+# suite runs a mode's suite, the Go suite's mode the empty one, with the
+# packages after it: under -v as it prints, and otherwise in a child of this
+# script with its output kept, printing a line for a pass, with any warning
+# before it, and for a failure what failed. A child, because set -e
 # stops a suite at its first failing command only where nothing reads the
 # suite's status, as this would have to.
 suite() {
@@ -351,7 +371,10 @@ suite() {
     return
   fi
   local name=${1#-} status=0 started=$SECONDS seconds log count held
-  [[ -n "$name" ]] || name=go
+  if [[ -z "$name" ]]; then
+    name=go
+    shift
+  fi
   # Written as the suite runs, so one that's killed leaves what it printed.
   log=out/test-logs/$name.log
   mkdir -p out/test-logs
@@ -386,12 +409,27 @@ if [[ "${1:-}" == -v ]]; then
 fi
 [[ "${GITHUB_ACTIONS:-}" != true ]] || verbose=true
 
+# Arguments that open with no mode are the Go suite's packages.
 mode=${1:-}
-[[ $# -eq 0 ]] || shift
+if [[ "$mode" == -* ]]; then
+  shift
+else
+  mode=""
+fi
 
 case "$mode" in
-  "" | -lint | -js | -docs | -release | -flatpak-e2e | -android | -windows)
-    require_no_args "${mode:-default}" "$@"
+  "")
+    for each in "$@"; do
+      if [[ "$each" == -* ]]; then
+        printf "error: the Go suite takes package patterns, not '%s'\n" "$each" >&2
+        usage >&2
+        exit 2
+      fi
+    done
+    suite "" "$@"
+    ;;
+  -lint | -js | -docs | -release | -flatpak-e2e | -android | -windows)
+    require_no_args "$mode" "$@"
     suite "$mode"
     ;;
   -e2e | -den-e2e | -android-e2e)
