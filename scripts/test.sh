@@ -4,6 +4,7 @@
 #
 # Usage:
 #   ./scripts/test.sh                              # race-enabled Go tests
+#   ./scripts/test.sh ./internal/den/...           # the same, for the packages named
 #   ./scripts/test.sh -lint                        # gofmt, go vet for each OS, shellcheck, the PowerShell's bytes and parse, and the docs' links
 #   ./scripts/test.sh -js                          # the page's tests on the pinned Node
 #   ./scripts/test.sh -docs                        # the site built as the Docs workflow builds it, and its icon checked
@@ -15,9 +16,16 @@
 #   ./scripts/test.sh -android-e2e [--no-build]    # the Android app, made from this tree, in Android's emulator
 #   ./scripts/test.sh -windows                     # Go tests on the Windows host (WSL only)
 #   ./scripts/test.sh -all                         # every available suite
+#   ./scripts/test.sh -v [mode] [options]          # a mode's suite with all its output, as it comes
 #
 # Lifecycle options are forwarded to test-lifecycle-e2e.sh, for example:
 #   ./scripts/test.sh -e2e --distros "debian arch"
+#
+# A suite that passes prints one line, with what it counted and its seconds.
+# One that fails prints the part of its output that says what failed. Either
+# way all it prints goes to out/test-logs/<suite>.log as it runs, named for
+# the mode, go for the default. With -v first, or under GitHub Actions, a
+# suite prints as it goes instead and keeps nothing.
 
 set -euo pipefail
 
@@ -30,7 +38,8 @@ usage() {
   cat <<'EOF'
 Usage: ./scripts/test.sh [mode]
 
-With no argument, run the race-enabled Go test suite.
+With no argument, run the race-enabled Go test suite; with package patterns,
+as ./internal/den/..., run it for those packages alone.
   -lint     Check every Go file is gofmt's, vet for Linux, Windows and Android, run the pinned shellcheck over every script, check the PowerShell is ASCII with CRLF and parses, and check the docs' links
   -js       Run the page's tests on the pinned Node
   -docs     Build the site as the Docs workflow does, failing on any warning, and check its icon is the app's mark
@@ -44,6 +53,10 @@ EOF
   -android-e2e  Test the Android app, made from this tree, in Android's emulator, joining a den in a container; --no-build uses out/'s builds
   -windows  From WSL, run the Go tests natively on the Windows host
   -all      Run every available suite
+
+A suite prints a line when it passes and what failed when it doesn't, and
+keeps all it printed in out/test-logs/. -v before the mode prints it all as
+it comes.
 EOF
 }
 
@@ -68,10 +81,17 @@ run_go_tests() {
     exit 1
   }
 
-  go test -race ./...
   # The race detector slows the media module's workers fifty times over and
   # finds nothing in them, so its long cases run without it.
-  go test ./internal/media/...
+  if [[ $# -eq 0 ]]; then
+    go test -race ./...
+    go test ./internal/media/...
+    return
+  fi
+  go test -race "$@"
+  local media
+  mapfile -t media < <(go list "$@" | grep -E '/internal/media(/|$)' || :)
+  [[ ${#media[@]} -eq 0 ]] || go test "${media[@]}"
 }
 
 # run_windows_tests cross-compiles every package's tests and runs them on
@@ -274,63 +294,152 @@ run_lifecycle_e2e() {
   bash scripts/test-lifecycle-e2e.sh "$@"
 }
 
+# run_suite runs a mode's suite, printing as it goes.
+run_suite() {
+  local mode=$1
+  shift
+  case "$mode" in
+    "") run_go_tests "$@" ;;
+    -lint) run_lint ;;
+    -js) run_js_tests ;;
+    -docs) run_docs_tests ;;
+    -release) run_release_tests ;;
+    -e2e) run_lifecycle_e2e "$@" ;;
+    -den-e2e) bash scripts/test-den-e2e.sh "$@" ;;
+    -flatpak-e2e) bash scripts/test-flatpak-e2e.sh ;;
+    -android) run_android_build ;;
+    -android-e2e) bash scripts/test-android-e2e.sh "$@" ;;
+    -windows) run_windows_tests ;;
+  esac
+}
+
+# some prints a count with its noun, plural but for one.
+some() {
+  local noun=$2
+  [[ "$1" -eq 1 ]] || noun+=s
+  printf '%d %s' "$1" "$noun"
+}
+
+# counted prints what a passing suite's output counts, for the suites whose
+# output counts anything.
+counted() {
+  local name=$1 log=$2 distros
+  case "$name" in
+    go | windows) some "$(sed -n 's/^ok[[:space:]]\{1,\}\([^[:space:]]\{1,\}\).*/\1/p' "$log" | sort -u | wc -l)" package ;;
+    lint)
+      sed -n -e 's/^🟢 gofmt passed (\([0-9]\{1,\}\) files)$/\1 Go files/p' \
+        -e 's/^🟢 shellcheck passed (\([0-9]\{1,\}\) scripts)$/\1 scripts/p' \
+        -e 's/^🟢 links passed (\([0-9]\{1,\}\) links, .*/\1 links/p' "$log" | paste -sd, - | sed 's/,/, /g'
+      ;;
+    js) sed -n 's/^ℹ tests \([0-9]\{1,\}\)$/\1 tests/p' "$log" ;;
+    docs) sed -n 's/^ Pages *│ *\([0-9]\{1,\}\) *$/\1 pages/p' "$log" ;;
+    e2e)
+      distros=$(sed -n 's/^\([0-9]\{1,\}\) passed, 0 failed$/\1/p' "$log")
+      [[ -z "$distros" ]] || some "$distros" distro
+      ;;
+  esac
+}
+
+# failure prints the part of a failed suite's output that says what failed:
+# Go's without the packages that passed, the page's from its list of failing
+# tests, and a harness's last lines, which name its own logs. The other
+# suites print little but a failure, and a part that comes out empty, as the
+# page's does when its tests never ran, gives way to everything.
+failure() {
+  local name=$1 log=$2 part=""
+  case "$name" in
+    go | windows) part=$(grep -Ev '^(ok|\?) ' "$log" || :) ;;
+    js) part=$(sed -n '/^✖ failing tests:/,$p' "$log") ;;
+    e2e | den-e2e | flatpak-e2e | android-e2e) part=$(tail -n 60 "$log") ;;
+  esac
+  if [[ -n "$part" ]]; then
+    printf '%s\n' "$part"
+  else
+    cat "$log"
+  fi
+}
+
+# suite runs a mode's suite, the Go suite's mode the empty one, with the
+# packages after it: under -v as it prints, and otherwise in a child of this
+# script with its output kept, printing a line for a pass, with any warning
+# before it, and for a failure what failed. A child, because set -e
+# stops a suite at its first failing command only where nothing reads the
+# suite's status, as this would have to.
+suite() {
+  if $verbose; then
+    run_suite "$@"
+    return
+  fi
+  local name=${1#-} status=0 started=$SECONDS seconds log count held
+  if [[ -z "$name" ]]; then
+    name=go
+    shift
+  fi
+  # Written as the suite runs, so one that's killed leaves what it printed.
+  log=out/test-logs/$name.log
+  mkdir -p out/test-logs
+  : >"$log"
+  exec {held}<"$log"
+  bash scripts/test.sh -v "$@" >>"$log" 2>&1 || status=$?
+  seconds=$((SECONDS - started))
+  # The Android e2e's build empties out/, and the log with it: what the
+  # suite went on to write comes back through the descriptor held open.
+  if [[ ! "$log" -ef "/dev/fd/$held" ]]; then
+    mkdir -p out/test-logs
+    cat <&"$held" >"$log"
+  fi
+  exec {held}<&-
+  if [[ "$status" -ne 0 ]]; then
+    failure "$name" "$log"
+    printf '🔴 %s failed (%d s); all it printed: %s\n' "$name" "$seconds" "$log"
+    exit "$status"
+  fi
+  # The release tests' warnings are the publisher's, which they ask for.
+  [[ "$name" == release ]] || grep '^🟡' "$log" || :
+  count=$(counted "$name" "$log")
+  printf '🟢 %s passed (%s%d s)\n' "$name" "${count:+$count, }" "$seconds"
+}
+
+# GitHub Actions gets -v unasked: a job's log is where its failure is read,
+# and a job that meets its time limit has printed how far it got.
+verbose=false
+if [[ "${1:-}" == -v ]]; then
+  verbose=true
+  shift
+fi
+[[ "${GITHUB_ACTIONS:-}" != true ]] || verbose=true
+
+# Arguments that open with no mode are the Go suite's packages.
 mode=${1:-}
-[[ $# -eq 0 ]] || shift
+if [[ "$mode" == -* ]]; then
+  shift
+else
+  mode=""
+fi
 
 case "$mode" in
   "")
-    require_no_args "default" "$@"
-    run_go_tests
+    for each in "$@"; do
+      if [[ "$each" == -* ]]; then
+        printf "error: the Go suite takes package patterns, not '%s'\n" "$each" >&2
+        usage >&2
+        exit 2
+      fi
+    done
+    suite "" "$@"
     ;;
-  -lint)
-    require_no_args "-lint" "$@"
-    run_lint
+  -lint | -js | -docs | -release | -flatpak-e2e | -android | -windows)
+    require_no_args "$mode" "$@"
+    suite "$mode"
     ;;
-  -js)
-    require_no_args "-js" "$@"
-    run_js_tests
-    ;;
-  -docs)
-    require_no_args "-docs" "$@"
-    run_docs_tests
-    ;;
-  -release)
-    require_no_args "-release" "$@"
-    run_release_tests
-    ;;
-  -e2e)
-    run_lifecycle_e2e "$@"
-    ;;
-  -den-e2e)
-    bash scripts/test-den-e2e.sh "$@"
-    ;;
-  -flatpak-e2e)
-    require_no_args "-flatpak-e2e" "$@"
-    bash scripts/test-flatpak-e2e.sh
-    ;;
-  -android)
-    require_no_args "-android" "$@"
-    run_android_build
-    ;;
-  -android-e2e)
-    bash scripts/test-android-e2e.sh "$@"
-    ;;
-  -windows)
-    require_no_args "-windows" "$@"
-    run_windows_tests
+  -e2e | -den-e2e | -android-e2e)
+    suite "$mode" "$@"
     ;;
   -all)
     require_no_args "-all" "$@"
-    run_go_tests
-    run_lint
-    run_js_tests
-    run_docs_tests
-    run_release_tests
-    run_android_build
-    run_lifecycle_e2e
-    bash scripts/test-den-e2e.sh
-    bash scripts/test-flatpak-e2e.sh
-    bash scripts/test-android-e2e.sh
+    for each in "" -lint -js -docs -release -android -e2e -den-e2e -flatpak-e2e -android-e2e; do
+      suite "$each"
+    done
     ;;
   -h|--help)
     require_no_args "$mode" "$@"
