@@ -1667,49 +1667,58 @@ func resetSettles(t *testing.T, l *linkedDens, deskStore store, others []rowAt, 
 // on the first install leaves every install and both rows on a new key,
 // and the lost device's key on no row.
 func TestResetLinkAfterStartOverEverywhereShutsOutALostDevicesKey(t *testing.T) {
-	for _, early := range []bool{true, false} {
-		l := twoDens(t, true)
-		ctx := context.Background()
-		desk, deskStore, stopDesk := secondDevice(t, l)
-		lostStore := newStore(t)
-		lost, stopLost := l.h1.clientFrom(t, lostStore, noOwnDen)
-		approve(t, lost, l.bob, l.den2)
-		answer(t, lost, true)
-		stopLost()
-		old := linkRowOf(t, l.h1, l.bob1)
-		before := linkRowOf(t, l.h2, l.bob2)
+	// A subtest an order, so the first's installs and dens are closed before
+	// the second's start: together they hold more key memory than Windows
+	// lets a process lock.
+	for _, order := range []struct {
+		name  string
+		early bool
+	}{{"signed in before the finish", true}, {"signed in after the finish", false}} {
+		early := order.early
+		t.Run(order.name, func(t *testing.T) {
+			l := twoDens(t, true)
+			ctx := context.Background()
+			desk, deskStore, stopDesk := secondDevice(t, l)
+			lostStore := newStore(t)
+			lost, stopLost := l.h1.clientFrom(t, lostStore, noOwnDen)
+			approve(t, lost, l.bob, l.den2)
+			answer(t, lost, true)
+			stopLost()
+			old := linkRowOf(t, l.h1, l.bob1)
+			before := linkRowOf(t, l.h2, l.bob2)
 
-		down := takeDown(t, l.h2, l.bob, l.den2)
-		if _, err := l.bob.StartOverEverywhere(ctx, map[string]string{l.den1: "correct horse", l.den2: "correct horse"}); err != nil {
-			t.Fatal(err)
-		}
-		soon(t, "the desk signed out of First Den", func() bool { return statusAt(desk, l.den1).State == denclient.StateRevoked })
-		down.Store(false)
-		soon(t, "the reset Second Den owed made", func() bool { return linkRowOf(t, l.h2, l.bob2).Revision > before.Revision })
-		// The lost device writes a key of its own, a long way ahead.
-		seed := denproto.NewLinkSeed()
-		theirs := denproto.LinkPublic(seed)
-		setLinkKey(t, lostStore, seed, old.Count+1<<20)
-		lost, stopLost = l.h1.clientFrom(t, lostStore, noOwnDen)
-		soon(t, "the lost device's key at Second Den", func() bool {
-			r := linkRowOf(t, l.h2, l.bob2)
-			return r.Proof != nil && bytes.Equal(r.Proof.Key, theirs)
+			down := takeDown(t, l.h2, l.bob, l.den2)
+			if _, err := l.bob.StartOverEverywhere(ctx, map[string]string{l.den1: "correct horse", l.den2: "correct horse"}); err != nil {
+				t.Fatal(err)
+			}
+			soon(t, "the desk signed out of First Den", func() bool { return statusAt(desk, l.den1).State == denclient.StateRevoked })
+			down.Store(false)
+			soon(t, "the reset Second Den owed made", func() bool { return linkRowOf(t, l.h2, l.bob2).Revision > before.Revision })
+			// The lost device writes a key of its own, a long way ahead.
+			seed := denproto.NewLinkSeed()
+			theirs := denproto.LinkPublic(seed)
+			setLinkKey(t, lostStore, seed, old.Count+1<<20)
+			lost, stopLost = l.h1.clientFrom(t, lostStore, noOwnDen)
+			soon(t, "the lost device's key at Second Den", func() bool {
+				r := linkRowOf(t, l.h2, l.bob2)
+				return r.Proof != nil && bytes.Equal(r.Proof.Key, theirs)
+			})
+			soon(t, "the desk taking it", func() bool { key, _ := installKey(t, deskStore); return bytes.Equal(key, theirs) })
+			if early {
+				approve(t, desk, l.bob, l.den1)
+			}
+			if err := l.bob.FinishStartOver(ctx, l.den2, "correct horse"); err != nil {
+				t.Fatal(err)
+			}
+			soon(t, "the desk signed out of Second Den", func() bool { return statusAt(desk, l.den2).State == denclient.StateRevoked })
+			if !early {
+				approve(t, desk, l.bob, l.den1)
+			}
+			approve(t, desk, l.bob, l.den2)
+			resetSettles(t, l, deskStore, nil, theirs, old.Proof.Key)
+			stopLost()
+			stopDesk()
 		})
-		soon(t, "the desk taking it", func() bool { key, _ := installKey(t, deskStore); return bytes.Equal(key, theirs) })
-		if early {
-			approve(t, desk, l.bob, l.den1)
-		}
-		if err := l.bob.FinishStartOver(ctx, l.den2, "correct horse"); err != nil {
-			t.Fatal(err)
-		}
-		soon(t, "the desk signed out of Second Den", func() bool { return statusAt(desk, l.den2).State == denclient.StateRevoked })
-		if !early {
-			approve(t, desk, l.bob, l.den1)
-		}
-		approve(t, desk, l.bob, l.den2)
-		resetSettles(t, l, deskStore, nil, theirs, old.Proof.Key)
-		stopLost()
-		stopDesk()
 	}
 }
 
