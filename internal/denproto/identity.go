@@ -22,8 +22,9 @@ import (
 // own. One is for HPKE (RFC 9180) with X-Wing, X25519 and ML-KEM-768
 // together, which keys are sealed to; the other is Ed25519, which signs
 // what the member's Dens makes. Every device holding the seal holds the
-// identity with nothing new to hand over, and no den sees what the member
-// is at another.
+// identity with nothing new to hand over, and an identity at one den says
+// nothing of the member's at another: only their link, where they keep
+// one, ties the two (see linkkey.go).
 //
 // A DM's key is 32 random bytes, sealed with HPKE to each member's
 // identity, and named by a statement its maker signs: the den, the DM,
