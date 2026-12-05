@@ -1602,44 +1602,55 @@ func secondDevice(t *testing.T, l *linkedDens) (*denclient.Manager, store, func(
 	return m, s, stop
 }
 
+// rowAt is a member's row at a den.
+type rowAt struct {
+	h      *denHost
+	member int64
+}
+
 // onOneKey reports the key the first install and the desk hold, where
-// both dens' rows show it too, and nil while they don't.
-func onOneKey(t *testing.T, l *linkedDens, deskStore store) []byte {
+// both shared dens' rows show it too, and any others given, and nil while
+// they don't.
+func onOneKey(t *testing.T, l *linkedDens, deskStore store, others []rowAt) []byte {
 	t.Helper()
 	key, _ := installKey(t, l.bobStore)
 	deskKey, _ := installKey(t, deskStore)
-	r1, r2 := linkRowOf(t, l.h1, l.bob1), linkRowOf(t, l.h2, l.bob2)
-	if key == nil || !bytes.Equal(deskKey, key) || r1.Proof == nil || r2.Proof == nil ||
-		!bytes.Equal(r1.Proof.Key, key) || !bytes.Equal(r2.Proof.Key, key) {
+	if key == nil || !bytes.Equal(deskKey, key) {
 		return nil
+	}
+	for _, at := range append([]rowAt{{l.h1, l.bob1}, {l.h2, l.bob2}}, others...) {
+		if r := linkRowOf(t, at.h, at.member); r.Proof == nil || !bytes.Equal(r.Proof.Key, key) {
+			return nil
+		}
 	}
 	return key
 }
 
 // resetSettles waits for the first install and the desk to settle on one
-// key at both dens, whichever it is, then presses Reset link on the first,
-// and finds every install and both rows on a new key, with none of the
-// lost device's keys on a row.
-func resetSettles(t *testing.T, l *linkedDens, deskStore store, lostKeys ...[]byte) {
+// key at both shared dens, and at the others given, whichever key it is,
+// then presses Reset link on the first, and finds every install and all
+// those rows on a new key, with none of the lost device's keys on a row.
+func resetSettles(t *testing.T, l *linkedDens, deskStore store, others []rowAt, lostKeys ...[]byte) {
 	t.Helper()
 	var settled []byte
-	soon(t, "every install settled on one key at both dens", func() bool {
-		key := onOneKey(t, l, deskStore)
+	soon(t, "every install settled on one key at every den", func() bool {
+		key := onOneKey(t, l, deskStore, others)
 		if key == nil {
 			return false
 		}
 		time.Sleep(300 * time.Millisecond)
-		settled = onOneKey(t, l, deskStore)
+		settled = onOneKey(t, l, deskStore, others)
 		return bytes.Equal(settled, key)
 	})
 	if _, err := l.bob.ResetLink(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	soon(t, "every install and both rows on a new key", func() bool {
-		key := onOneKey(t, l, deskStore)
+	soon(t, "every install and every row on a new key", func() bool {
+		key := onOneKey(t, l, deskStore, others)
 		return key != nil && !bytes.Equal(key, settled)
 	})
-	for _, r := range []denproto.Link{linkRowOf(t, l.h1, l.bob1), linkRowOf(t, l.h2, l.bob2)} {
+	for _, at := range append([]rowAt{{l.h1, l.bob1}, {l.h2, l.bob2}}, others...) {
+		r := linkRowOf(t, at.h, at.member)
 		for _, lost := range lostKeys {
 			if r.Proof == nil || bytes.Equal(r.Proof.Key, lost) {
 				t.Errorf("a row shows a key the lost device holds")
@@ -1696,7 +1707,7 @@ func TestResetLinkAfterStartOverEverywhereShutsOutALostDevicesKey(t *testing.T) 
 			approve(t, desk, l.bob, l.den1)
 		}
 		approve(t, desk, l.bob, l.den2)
-		resetSettles(t, l, deskStore, theirs, old.Proof.Key)
+		resetSettles(t, l, deskStore, nil, theirs, old.Proof.Key)
 		stopLost()
 		stopDesk()
 	}
@@ -1738,7 +1749,7 @@ func TestResetLinkAfterADeviceAwayComesBack(t *testing.T) {
 	})
 	approve(t, desk, l.bob, l.den1)
 	approve(t, desk, l.bob, l.den2)
-	resetSettles(t, l, deskStore, theirs, old.Proof.Key)
+	resetSettles(t, l, deskStore, nil, theirs, old.Proof.Key)
 }
 
 // keptApartByTheLaptop is a den with Bob's desk, which holds its seal, and
@@ -1848,4 +1859,98 @@ func TestAResetOwedLeavesADenKeptApartItCantRead(t *testing.T) {
 		t.Fatalf("the reset owed wrote over the desk's on: %+v", got)
 	}
 	keptOnTheKey(t, h, laptop, s, denID, bobID, seal)
+}
+
+// The desk's own den: a den the desk alone is in, linked, which neither
+// the first install nor the lost device is in.
+func desksOwnDen(t *testing.T, desk *denclient.Manager) rowAt {
+	t.Helper()
+	on := true
+	h, denID := newDenFor(t, desk, "Desk's Den", &on)
+	at := rowAt{h, meAt(t, desk, denID)}
+	soon(t, "the desk linked at its own den", func() bool { return provenAt(t, at.h, at.member) })
+	return at
+}
+
+// The member's sequence where the desk has a den of its own: whoever holds
+// a lost device writes a key of their own at the den Start over everywhere
+// left waiting; the desk takes it, and writes it at its own den. Once the
+// member has finished the waiting den and signed the desk in again at both
+// shared dens, Reset link on the first install leaves every install and
+// all three rows on a new key, the desk's own den's among them, and
+// neither the lost device's key nor the old key on a row.
+func TestResetLinkAfterStartOverEverywhereReachesTheDesksOwnDen(t *testing.T) {
+	l := twoDens(t, true)
+	ctx := context.Background()
+	desk, deskStore, stopDesk := secondDevice(t, l)
+	defer stopDesk()
+	own := desksOwnDen(t, desk)
+	lostStore := newStore(t)
+	lost, stopLost := l.h1.clientFrom(t, lostStore, noOwnDen)
+	approve(t, lost, l.bob, l.den2)
+	answer(t, lost, true)
+	stopLost()
+	old := linkRowOf(t, l.h1, l.bob1)
+	before := linkRowOf(t, l.h2, l.bob2)
+
+	down := takeDown(t, l.h2, l.bob, l.den2)
+	if _, err := l.bob.StartOverEverywhere(ctx, map[string]string{l.den1: "correct horse", l.den2: "correct horse"}); err != nil {
+		t.Fatal(err)
+	}
+	soon(t, "the desk signed out of First Den", func() bool { return statusAt(desk, l.den1).State == denclient.StateRevoked })
+	down.Store(false)
+	soon(t, "the reset Second Den owed made", func() bool { return linkRowOf(t, l.h2, l.bob2).Revision > before.Revision })
+	seed := denproto.NewLinkSeed()
+	theirs := denproto.LinkPublic(seed)
+	setLinkKey(t, lostStore, seed, old.Count+1<<20)
+	lost, stopLost = l.h1.clientFrom(t, lostStore, noOwnDen)
+	defer stopLost()
+	soon(t, "the lost device's key at the desk's own den", func() bool {
+		r := linkRowOf(t, own.h, own.member)
+		return r.Proof != nil && bytes.Equal(r.Proof.Key, theirs)
+	})
+	if err := l.bob.FinishStartOver(ctx, l.den2, "correct horse"); err != nil {
+		t.Fatal(err)
+	}
+	soon(t, "the desk signed out of Second Den", func() bool { return statusAt(desk, l.den2).State == denclient.StateRevoked })
+	approve(t, desk, l.bob, l.den1)
+	approve(t, desk, l.bob, l.den2)
+	resetSettles(t, l, deskStore, []rowAt{own}, theirs, old.Proof.Key)
+}
+
+// The same with the desk away, holding the old key, with a den of its own,
+// while the first install follows a key the lost device wrote half the
+// circle ahead and starts over everywhere.
+func TestResetLinkAfterADeviceAwayReachesItsOwnDen(t *testing.T) {
+	l := twoDens(t, true)
+	ctx := context.Background()
+	desk, deskStore, stopDesk := secondDevice(t, l)
+	own := desksOwnDen(t, desk)
+	lostStore := newStore(t)
+	lost, stopLost := l.h1.clientFrom(t, lostStore, noOwnDen)
+	approve(t, lost, l.bob, l.den1)
+	answer(t, lost, true)
+	stopLost()
+	stopDesk()
+	old := linkRowOf(t, l.h1, l.bob1)
+	seed := denproto.NewLinkSeed()
+	for bytes.Compare(denproto.LinkPublic(seed), old.Proof.Key) <= 0 {
+		seed = denproto.NewLinkSeed()
+	}
+	theirs := denproto.LinkPublic(seed)
+	setLinkKey(t, lostStore, seed, old.Count+denproto.MaxLinkCount/2)
+	lost, stopLost = l.h1.clientFrom(t, lostStore, noOwnDen)
+	defer stopLost()
+	soon(t, "the first device taking the lost device's key", func() bool { key, _ := installKey(t, l.bobStore); return bytes.Equal(key, theirs) })
+	if _, err := l.bob.StartOverEverywhere(ctx, map[string]string{l.den1: "correct horse", l.den2: "correct horse"}); err != nil {
+		t.Fatal(err)
+	}
+	desk, stopDesk = l.h1.clientFrom(t, deskStore, noOwnDen)
+	defer func() { stopDesk() }()
+	soon(t, "a revoked answer at each shared den", func() bool {
+		return statusAt(desk, l.den1).State == denclient.StateRevoked && statusAt(desk, l.den2).State == denclient.StateRevoked
+	})
+	approve(t, desk, l.bob, l.den1)
+	approve(t, desk, l.bob, l.den2)
+	resetSettles(t, l, deskStore, []rowAt{own}, theirs, old.Proof.Key)
 }
