@@ -269,7 +269,8 @@ subset of it under its own name.
 ## Build and test
 
 ```sh
-./scripts/test.sh              # go test -race ./...: a step's gate; while building, go test -race the packages a change touches. 4 to 5 min, seconds for what's cached
+./scripts/test.sh              # go test -race ./...: a step's gate. 4 to 5 min, seconds for what's cached
+./scripts/test.sh ./internal/den/...  # the same for the packages named: what a change runs as it's built, and a commit alone
 ./scripts/test.sh -lint        # gofmt, go vet for Linux, Windows and Android, the pinned shellcheck over every tracked script, the PowerShell parsed, and the docs' links; run before committing. 25 s, 3 min the first time
 ./scripts/test.sh -js          # the page's tests on the pinned Node; run after touching the page's scripts. 30 s
 ./scripts/test.sh -docs        # the site built as the Docs workflow builds it, failing on any warning, and its icon checked; run after touching the site. 2 s
@@ -344,19 +345,20 @@ again until it changes something. As it's built, a change runs what it
 touches: its packages' Go tests, `-js` for the page's scripts, and the browser
 checks whose drivers, selectors or page changed. The step's gate runs once, on
 the tree to commit: what its testing section names, `-lint`, and the Go race
-suite (or `go test -race ./internal/ui/...` and `-js` for changes to the page
-alone); a fix after it runs what it touches. Leave `-android-e2e` for changes
-to `android/`, Android host seams, WebView/shell behavior, or a milestone's
-end, and `-all` with the full browser pass for once, before a milestone's
-manual test or a release. Commit by layer, Go, the page, the shell, the checks
-and the docs, each commit that changes Go passing alone; push, and open the
-pull request with `gh`, its text written for the reviewer. Read CI with `gh`:
-a failure from its job's log (`gh run view RUN --log-failed`), an e2e's logs
-from the run's artifacts (`gh run download RUN -n NAME`). Then leave the
-step's handover under `docs/local/`, its notes for a review and the next
-step's kickoff, and end the session by saying what's done, whether it needs a
-review, and what's open. It merges with a merge commit; after the merge, sync
-main and delete the branch, here and on GitHub.
+suite (or `./scripts/test.sh ./internal/ui/...` and `-js` for changes to the
+page alone); a fix after it runs what it touches. Leave `-android-e2e` for
+changes to `android/`, Android host seams, WebView/shell behavior, or a
+milestone's end, and `-all` with the full browser pass for once, before a
+milestone's manual test or a release. Commit by layer, Go, the page, the
+shell, the checks and the docs, each commit that changes Go passing `-lint`
+and its own packages' tests alone; push, and open the pull request with `gh`,
+its text written for the reviewer. Read CI with `gh`: a failure from its job's
+log (`gh run view RUN --log-failed`), an e2e's logs from the run's artifacts
+(`gh run download RUN -n NAME`). Then leave the step's handover under
+`docs/local/`, its notes for a review and the next step's kickoff, and end the
+session by saying what's done, whether it needs a review, and what's open. It
+merges with a merge commit; after the merge, sync main and delete the branch,
+here and on GitHub.
 
 ## Where to add things
 
