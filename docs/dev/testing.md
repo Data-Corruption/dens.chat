@@ -20,6 +20,18 @@ How to run Dens's harnesses: what each needs, how long it takes, what it leaves 
 - **Network.** A harness that stages fixture releases downloads Dens's first release, v1.0.0, from `releases.dens.chat` once, into `tools/dens-v1.0.0`, whatever `RELEASE_URL` names; containers install packages from their distros' mirrors.
 - **Processes.** Stop a harness's processes by PID or by name. `pkill -f` or `pgrep -f` with a pattern that's also in the caller's own command line, as an `sh -c` or an `incus exec … sh -c` has it, matches the caller, unless a letter of it is bracketed (`[l]ogcat`). Don't edit a script while it runs: bash reads it as it goes.
 
+## What a suite prints
+
+`./scripts/test.sh` writes a suite's output to `out/test-logs/<suite>.log` as it runs, named for the mode, `go` for the race suite, and prints one line for a pass, with what the suite counted and its seconds:
+
+```text
+🟢 go passed (47 packages, 262 s)
+```
+
+A failure prints what failed, then the log's path: Go's output without the packages that passed, the page's from its list of failing tests, a harness's last 60 lines, which name its own logs, and all of any other suite's. A pass prints before its line a warning of the suite's own, a line that starts 🟡, as `-lint`'s for PowerShell it couldn't parse. A run that's killed leaves what its suite had printed, and `tail -f` on the log watches a long harness. The Android e2e's log goes with `out/` as it builds and is back when it ends.
+
+`-v` before the mode, as in `./scripts/test.sh -v -android-e2e`, prints a suite's output as it comes and writes no log. GitHub Actions gets that unasked, since a job's log is where its failure is read.
+
 ## The race suite
 
 `./scripts/test.sh` needs Go and gcc, as the race detector needs cgo. It runs `go test -race ./...`, then the media module's tests again without the race detector, which slows its workers fifty times over: 4 to 5 minutes, seconds for what's cached, and about 8 in CI.

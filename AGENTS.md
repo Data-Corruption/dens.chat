@@ -269,8 +269,8 @@ subset of it under its own name.
 ## Build and test
 
 ```sh
-./scripts/test.sh              # go test -race ./...; run constantly. 4 to 5 min, seconds for what's cached
-./scripts/test.sh -lint        # gofmt, go vet for Linux, Windows and Android, the pinned shellcheck over every tracked script, the PowerShell parsed, and the docs' links; run before each commit. 25 s, 3 min the first time
+./scripts/test.sh              # go test -race ./...: a step's gate; while building, go test -race the packages a change touches. 4 to 5 min, seconds for what's cached
+./scripts/test.sh -lint        # gofmt, go vet for Linux, Windows and Android, the pinned shellcheck over every tracked script, the PowerShell parsed, and the docs' links; run before committing. 25 s, 3 min the first time
 ./scripts/test.sh -js          # the page's tests on the pinned Node; run after touching the page's scripts. 30 s
 ./scripts/test.sh -docs        # the site built as the Docs workflow builds it, failing on any warning, and its icon checked; run after touching the site. 2 s
 ./scripts/test.sh -release     # release state machine against a local rclone backend. 50 s
@@ -280,6 +280,7 @@ subset of it under its own name.
 ./scripts/test.sh -android     # the Android app built, as CI's android-build job: vetted for Android, both APKs, the host tests for the emulator. 30 s with its tools fetched
 ./scripts/test.sh -android-e2e # the Android app, made from this tree, in Android 17's and 12's emulators: paired, joined to a den behind Caddy, chatting, sending and saving a photo, in a call off screen, and updated from fixture releases. 18 min
 ./scripts/test.sh -all         # every suite above, one after another. About an hour
+./scripts/test.sh -v [MODE]    # a suite with all its output, as it comes
 scripts/test/android/phone.sh SERIAL COMMAND  # a phone through the Android container's adb: pair, connect, install, log, pull
 scripts/test/android/bg.sh SERIAL [SECONDS]   # a phone's call with its screen off, ten minutes unless given, watched and summed up
 ./scripts/test.sh -windows     # from WSL: the Go tests, run natively on the Windows host. 5 min
@@ -298,10 +299,13 @@ scripts/test/browser/all.sh    # every browser check in Chromium and Firefox, on
 go test ./internal/build/winres -args -update  # rewrite cmd's Windows resource objects after changing the manifest
 ```
 
-Durations are on 16 cores with Go's caches warm, the e2e harnesses' as CI
-runs them; run one heavy suite at a time. The scripts run go.mod's Go through
-`GOTOOLCHAIN` (`scripts/build/go.sh`), whatever Go is on PATH, as CI does; a
-`go` typed by hand runs PATH's.
+A suite of `test.sh`'s that passes prints one line, with what it counted and
+its seconds, and one that fails prints what failed; all it prints goes to
+`out/test-logs/` as it runs, named for the mode. Durations are on 16 cores
+with Go's caches warm, the e2e harnesses' as CI runs them; run one heavy suite
+at a time. The scripts run go.mod's Go through `GOTOOLCHAIN`
+(`scripts/build/go.sh`), whatever Go is on PATH, as CI does; a `go` typed by
+hand runs PATH's.
 
 The `-release`, `-e2e`, `-den-e2e`, `-flatpak-e2e` and `-android-e2e` harnesses,
 and the browser checks, run on Linux only, the Android e2e on x86_64 with KVM.
@@ -334,19 +338,25 @@ generated Go (`.gitattributes`, `.ignore`), which a bare `grep -r` reads.
 ## Working on a step
 
 A step is a branch from main, named for it, and a pull request into main;
-[docs/dev/workflow.md](docs/dev/workflow.md) has the loop. Run what the step's
-testing section names, `-lint`, the Go race suite (or `go test -race
-./internal/ui/...` and `-js` for changes to the page alone), and each matching
-browser check; leave `-android-e2e` for changes to `android/`, Android host
-seams, WebView/shell behavior, or a milestone's end. Commit by layer, Go, the
-page, the shell, the checks and the docs, each commit that changes Go passing
-alone; push, and open the pull request with `gh`, its text written for the
-reviewer. Read CI with `gh`: a failure from its job's log (`gh run view RUN
---log-failed`), an e2e's logs from the run's artifacts (`gh run download RUN
--n NAME`). Then leave the step's handover under `docs/local/`, its notes for a
-review and the next step's kickoff, and end the session by saying what's
-done, whether it needs a review, and what's open. It merges with a merge
-commit; after the merge, sync main and delete the branch, here and on GitHub.
+[docs/dev/workflow.md](docs/dev/workflow.md) has the loop. A step that starts
+from a handover trusts the checks it lists for the same tree, and runs nothing
+again until it changes something. As it's built, a change runs what it
+touches: its packages' Go tests, `-js` for the page's scripts, and the browser
+checks whose drivers, selectors or page changed. The step's gate runs once, on
+the tree to commit: what its testing section names, `-lint`, and the Go race
+suite (or `go test -race ./internal/ui/...` and `-js` for changes to the page
+alone); a fix after it runs what it touches. Leave `-android-e2e` for changes
+to `android/`, Android host seams, WebView/shell behavior, or a milestone's
+end, and `-all` with the full browser pass for once, before a milestone's
+manual test or a release. Commit by layer, Go, the page, the shell, the checks
+and the docs, each commit that changes Go passing alone; push, and open the
+pull request with `gh`, its text written for the reviewer. Read CI with `gh`:
+a failure from its job's log (`gh run view RUN --log-failed`), an e2e's logs
+from the run's artifacts (`gh run download RUN -n NAME`). Then leave the
+step's handover under `docs/local/`, its notes for a review and the next
+step's kickoff, and end the session by saying what's done, whether it needs a
+review, and what's open. It merges with a merge commit; after the merge, sync
+main and delete the branch, here and on GitHub.
 
 ## Where to add things
 
