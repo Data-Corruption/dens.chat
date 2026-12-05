@@ -209,15 +209,19 @@ func TestPruningMovesTheFloor(t *testing.T) {
 	}
 	oldVersion := f.sync(member).Version
 	f.clock = f.clock.Add(changeLogAge - time.Hour)
-	if _, err := f.d.Edit(ctx, member, young.ID, denproto.EditRequest{Revision: 1, Text: "young, edited"}); err != nil {
-		t.Fatal(err)
+	// The young message's second edit takes its first one's place, which
+	// leaves a number no change holds between the old change and it.
+	for i, text := range []string{"young, edited", "young, edited again"} {
+		if _, err := f.d.Edit(ctx, member, young.ID, denproto.EditRequest{Revision: i + 1, Text: text}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	f.clock = f.clock.Add(2 * time.Hour)
 	if err := f.d.pruneChanges(ctx); err != nil {
 		t.Fatal(err)
 	}
 	s := f.sync(member)
-	if s.Floor != oldVersion || s.Version != oldVersion+1 {
+	if s.Floor != oldVersion || s.Version != oldVersion+2 {
 		t.Fatalf("after pruning a change of %d: %+v", oldVersion, s)
 	}
 	if _, err := f.d.Changes(ctx, member, oldVersion-1, 0); !denproto.IsCode(err, denproto.CodeChangesGone) {
@@ -232,14 +236,46 @@ func TestPruningMovesTheFloor(t *testing.T) {
 	if err := f.d.pruneChanges(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if s := f.sync(member); s.Floor != s.Version || s.Version != oldVersion+1 {
+	if s := f.sync(member); s.Floor != s.Version || s.Version != oldVersion+2 {
 		t.Fatalf("after pruning every change: %+v", s)
 	}
 	if err := f.d.pruneChanges(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if s := f.sync(member); s.Floor != oldVersion+1 {
+	if s := f.sync(member); s.Floor != oldVersion+2 {
 		t.Fatalf("pruning again moved the floor: %+v", s)
+	}
+}
+
+// A thing's later change takes its earlier one's place in the log, which
+// leaves numbers no change holds. Pruning with nothing old enough to
+// forget leaves the floor where it was: a client that synced at one of
+// those numbers missed nothing, and keeps what it cached.
+func TestAChangeReplacedLeavesTheFloor(t *testing.T) {
+	f, owner, member := chatFixture(t)
+	ctx := context.Background()
+	before := f.sync(member)
+	cursor := &membersCursor{epoch: before.Epoch, version: before.Version}
+	// Each member's record changes, and the owner's once more: every
+	// change the log held has given way to a later one.
+	for _, c := range []struct {
+		s      *Session
+		status string
+	}{{owner, "out"}, {member, "in"}, {owner, "back"}} {
+		if _, err := f.d.SetStatus(ctx, c.s, denproto.StatusRequest{Status: c.status}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := f.d.pruneChanges(ctx); err != nil {
+		t.Fatal(err)
+	}
+	s := f.sync(member)
+	if s.Floor != before.Floor || s.Version != before.Version+3 {
+		t.Fatalf("after pruning with nothing old: %+v, from %+v", s, before)
+	}
+	names, since := f.membersSince(member, cursor)
+	if !slices.Equal(names, []string{"alice", "bob"}) || since == nil || *since != before.Version {
+		t.Fatalf("members changed since %d: %v (since %v)", before.Version, names, since)
 	}
 }
 

@@ -48,8 +48,10 @@
 // the list, and the owner's pane, its form as a sheet and Cancel's dialog;
 // and the call timer: Appearance's Call timer, and a call's length
 // at its row's right, the call's lock in its block's row; and before,
-// a new install's first run, its Link previews answered on,
-// and a Steam link shown as a card after it; and Appearance as a
+// a new install's first run, its Link previews answered on and
+// linking with them, a first den's form with no box to link, and a
+// Steam link shown as a card after it, then an install with no answer on
+// linking asking on a card of its own; and Appearance as a
 // page, its Themes, Editor and Preview along its foot, the editor's Theme,
 // Messages and Calls, each shot and audited.
 //
@@ -351,10 +353,13 @@ for (const mode of modes.length ? modes : ['chromium', 'firefox', 'firefox-mouse
     if (want('before')) {
         // Dave's install, new for each browser, joins with an invite of its
         // own, as a member of its own.
-        lib('stop', 'm2d');
-        fs.rmSync(`${HOME}/.local/share/dens-dev/m2d`, { recursive: true, force: true });
-        fs.rmSync(`${HOME}/jar-m2d`, { force: true });
-        lib('start', 'm2d', '--port', '18489');
+        const freshDave = () => {
+            lib('stop', 'm2d');
+            fs.rmSync(`${HOME}/.local/share/dens-dev/m2d`, { recursive: true, force: true });
+            fs.rmSync(`${HOME}/jar-m2d`, { force: true });
+            lib('start', 'm2d', '--port', '18489');
+        };
+        freshDave();
         const invite = lib('invite');
         // The recovery codes save as a file, which lands here.
         const downloads = `${HOME}/downloads-before-${mode}`;
@@ -383,11 +388,19 @@ for (const mode of modes.length ? modes : ['chromium', 'firefox', 'firefox-mouse
                 await h.click(SWITCH('link-previews'));
                 const one = await h.ev(`${SWITCH('link-previews')}.checked && !${SWITCH('link-previews-steam')}`);
                 report(on && each && one, `${mode}: Link previews started on (${on}), off opened a switch for each, both off (${each}), and on again closed them (${one})`);
+                // So is the install, about linking its accounts, on.
+                const linking = await h.ev(`(() => { const ask = document.querySelector('[data-linking-ask]'); const s = document.getElementById('linking');
+                    return JSON.stringify({ asked: !!ask, inside: !!s && !!ask?.contains(s), on: !!s?.checked }); })()`);
+                report(JSON.parse(linking).inside && JSON.parse(linking).on, `${mode}: the first password asks about linking too, its switch on: ${linking}`);
                 await h.ev(`(() => { const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
                     for (const i of document.querySelectorAll('input[type=password]')) { s.call(i, 'local password'); i.dispatchEvent(new Event('input', { bubbles: true })); }
                     return true; })()`);
                 await h.click(h.byText('button', 'Set password'));
                 await h.wait(h.byText('[data-no-dens] button', 'Add a den'), 'the screen with no den', 15000);
+                // The answer went with the password, so nothing asks again.
+                const kept = await h.ev(`fetch('/api/status', { cache: 'no-store' }).then((r) => r.json()).then((s) => JSON.stringify(s.linking ?? null))`);
+                const asks = await h.has(`document.querySelector('[data-linking-ask]')`);
+                report(kept === 'true' && !asks, `${mode}: the install keeps linking on with the password (${kept}), and the page asks nothing more (${!asks})`);
             });
             await h.step('join', async () => {
                 await addDen(h.b, h.click);
@@ -399,9 +412,11 @@ for (const mode of modes.length ? modes : ['chromium', 'firefox', 'firefox-mouse
                 await h.snap('add-choose');
                 await h.click(h.byText('[role=dialog] button', 'Join as someone new'));
                 await h.snap('add-join-form', { scroll: `document.querySelector('[role=dialog] .overflow-y-auto, [role=dialog]')`, max: 3 });
+                // A first den takes the install's answer, so its form asks nothing of linking.
+                report(!(await h.has(`document.getElementById('link-den')`)), `${mode}: a first den's form has no box to link`);
                 await h.ev(`(() => { const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
                     const set = (i, v) => { s.call(i, v); i.dispatchEvent(new Event('input', { bubbles: true })); };
-                    const [user, name] = [...document.querySelectorAll('[role=dialog] input:not([type=password])')];
+                    const [user, name] = [...document.querySelectorAll('[role=dialog] input:not([type=password]):not([type=checkbox])')];
                     set(user, ${JSON.stringify(`dave_${mode.replace('-', '_')}`)}); set(name, 'Dave');
                     for (const i of document.querySelectorAll('[role=dialog] input[type=password]')) set(i, 'dave den password');
                     return true; })()`);
@@ -445,6 +460,26 @@ for (const mode of modes.length ? modes : ['chromium', 'firefox', 'firefox-mouse
                 // it was.
                 lib('api', 'alice', 'DELETE', `/api/dens/${den}/messages/${sent}`);
                 report(shown && kept === '["1","1"]', `${mode}: a Steam link showed as a card (${shown}), the first run's answer kept as ${kept}`);
+            });
+            await h.step('linking-card', async () => {
+                // An install whose password was set with no answer on
+                // linking, as before linking was asked, asks on a card of
+                // its own in a browser that answered link previews already.
+                freshDave();
+                lib('api', 'dave', 'POST', '/api/pair', JSON.stringify({ token: token('m2d') }));
+                lib('api', 'dave', 'POST', '/api/password', JSON.stringify({ password: 'local password' }));
+                await b.go('about:blank');
+                await b.go(`${origin}/#token=${token('m2d')}`);
+                await h.wait(`document.querySelector('[data-linking-card] #linking')`, 'the card asking about linking', 15000);
+                await h.snap('linking-card');
+                const card = await h.ev(`(() => { const c = document.querySelector('[data-linking-card]');
+                    return JSON.stringify({ title: c.querySelector('.card-title')?.textContent.trim() || '', previews: !!c.querySelector('[data-link-previews]'), on: document.getElementById('linking').checked }); })()`);
+                await h.click(`[...document.querySelectorAll('[data-linking-card] button[type=submit]')].find((x) => x.textContent.trim() === 'Continue')`, 'Continue');
+                await h.wait(h.byText('[data-no-dens] button', 'Add a den'), 'the screen with no den', 15000);
+                const kept = await h.ev(`fetch('/api/status', { cache: 'no-store' }).then((r) => r.json()).then((s) => JSON.stringify(s.linking ?? null))`);
+                const c = JSON.parse(card);
+                report(c.title === 'Link your accounts' && !c.previews && c.on && kept === 'true',
+                    `${mode}: an install with no answer asks on a card of its own, its switch on, which Continue keeps (${kept}): ${card}`);
             });
             log.push(...h.log);
         } catch (e) {

@@ -3,17 +3,22 @@
 // or on the phone layout a list of them, each a page. Appearance is a page
 // of its own (see appearance.jsx); Chat holds compressing photos and
 // videos and what happens to links; Notifications what notifies the
-// member and the page's sounds; Voice the microphone and speaker, noise
+// member and the page's sounds; Linking which dens link the member's
+// accounts, Reset link, and Start over everywhere, for a lost device;
+// Voice the microphone and speaker, noise
 // suppression, how the member sends their voice, their shortcuts and their
 // screen share; Relay this install's links with the member's other devices,
 // and the computer's sound shared and listened to; and
 // System hosting a den, the cache, updates, backups, the local
 // password, the logs, signing this browser out, and the version.
 
+import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api } from './core/api.js';
 import { AppearancePage } from './appearance/appearance.jsx';
 import { sendSmaller, setSendSmaller } from './private/compare.jsx';
+import { StartOverEverywhere, StartedOver, useDensView } from './private/private.jsx';
+import { openSettings } from './ui/dialogs.js';
 import {
     Actions, Button, Card, Choices, DOCS, DocsLink, DocsTip, ErrorText, Field, Notice, PasswordFields, Slider, StatusText,
     SubmitButton, TextInput, Tip, Toggle, buttonClass, checkPasswords, useAction, useNotifications,
@@ -30,7 +35,7 @@ import { NO_CALLS, canCall, canShare, hasKeys, here, inApp } from './core/platfo
 import { HEIGHTS, RATES, shareAudio } from './voice/share.js';
 import { GROUPS, SOUNDS, checkSound, playSound, soundSettings, uploadSound } from './voice/sounds.js';
 import { cacheSizes, cacheUsage } from './core/storage.js';
-import { hostOf } from './core/tile.js';
+import { hostOf, isGone } from './core/tile.js';
 import { SectionsFrame, useSectionPage } from './pages.jsx';
 import { MenuButton } from './ui/menus.jsx';
 import { YOUR_SECTIONS, YourDen, useYourDen, yourSections } from './yourden.jsx';
@@ -53,6 +58,7 @@ export const SECTIONS = [
     ['appearance', 'Appearance'],
     ['chat', 'Chat'],
     ['notifications', 'Notifications'],
+    ['linking', 'Linking'],
     ['voice', 'Voice'],
     ['relay', 'Relay'],
     ['system', 'System'],
@@ -95,14 +101,15 @@ export function SettingsDialog({ section, denID, onSection, onClose, instance, v
         return false;
     });
     // One listener reads what Escape does now, so a second press as the
-    // page leaves Appearance isn't taken by the first's.
+    // page leaves Appearance isn't taken by the first's. A dialog open over
+    // a section takes the press first, and the settings stay.
     const escape = useRef(null);
     escape.current = () => {
         if (full || (narrow && section)) !asked(back) && back();
         else close();
     };
     useEffect(() => {
-        const listen = (e) => e.key === 'Escape' && escape.current();
+        const listen = (e) => e.key === 'Escape' && !e.defaultPrevented && escape.current();
         document.addEventListener('keydown', listen);
         return () => document.removeEventListener('keydown', listen);
     }, []);
@@ -115,6 +122,7 @@ export function SettingsDialog({ section, denID, onSection, onClose, instance, v
     else if (YOUR_SECTIONS.includes(at)) panel = <YourDen key={at} den={den} view={view} at={at} onClose={onClose} navigate={navigate} />;
     else if (at === 'chat') panel = <ChatSettings />;
     else if (at === 'notifications') panel = <><NotificationSettings /><SoundSettings /></>;
+    else if (at === 'linking') panel = <LinkingSettings answer={status?.linking} />;
     else if (at === 'voice') panel = <VoiceSettings />;
     else if (at === 'relay') panel = <RelaySettings />;
     // An update's notice shows here whatever the member dismissed in the
@@ -336,6 +344,209 @@ function SoundRow({ name, label, s, volume, busy, onOn, onMove, onVolume, onRepl
                 }} />
             </div>
             {narrow && slider}
+        </div>
+    );
+}
+
+// LinkingSettings links the member's accounts den by den: a row a joined
+// den, with its switch and how its link stands, and Reset link under them;
+// then Start over everywhere, for a lost device, whose new key shows in
+// their place until it's kept. answer is the install's, where a den this
+// device knows nothing of yet shows its switch.
+function LinkingSettings({ answer }) {
+    const view = useDensView();
+    const latest = useRef(view);
+    latest.current = view;
+    // A switch's answer shows until the list that comes after it does.
+    const [said, setSaid] = useState({});
+    const [started, setStarted] = useState(null);
+    if (!view) return <span class="loading loading-spinner"></span>;
+    const joined = view.dens;
+    if (started) {
+        return (
+            <StartedOver result={started} dens={joined} onDone={() => setStarted(null)}>
+                {started.reset_error
+                    ? <StatusText kind="warning" data-reset-error>{started.reset_error}</StatusText>
+                    : started.reset && <ResetResult result={started.reset} dens={joined} />}
+            </StartedOver>
+        );
+    }
+    const linkOf = (d) => {
+        const s = said[d.den_id];
+        return s && s.epoch === view.epoch && s.version === view.version ? s.link : d.link;
+    };
+    const keep = (id, link) => setSaid((s) => ({ ...s, [id]: { link, epoch: latest.current.epoch, version: latest.current.version } }));
+    if (!joined.length) {
+        return (
+            <Card title="Your dens">
+                <p class="text-sm text-base-content/70">You're not in a den yet.</p>
+            </Card>
+        );
+    }
+    return (
+        <>
+            <Card title={<>Your dens <DocsTip id="docs-linking-settings" page="usage/#moving-between-dens" side="right">
+                Who can tell, and what stays known if you turn it off.</DocsTip></>}>
+                <p class="text-sm text-base-content/70">Anyone in two of your linked dens sees they're both you.</p>
+                <ul class="flex flex-col gap-4" aria-label="Your dens">
+                    {joined.map((d) => <LinkRow key={d.den_id} den={d} link={linkOf(d)} answer={answer} onSet={(link) => keep(d.den_id, link)} />)}
+                </ul>
+                <ResetLink dens={joined} />
+            </Card>
+            <Card title="Lost a device?">
+                <StartOverEverywhere dens={joined} onDone={setStarted} />
+            </Card>
+        </>
+    );
+}
+
+// LINK_STATES are what a den's row says of its link, by the dens list's
+// link, as a status's kind and its words; a den with none says nothing.
+const LINK_STATES = {
+    on: ['success', 'Linked'],
+    off: ['', 'Kept apart'],
+    key: ['warning', "Needs this den's DM recovery key"],
+    taken: ['warning', 'Another of your accounts in this den holds the link'],
+    old: ['', "This den can't link accounts yet"],
+};
+
+// LinkRow is a den's switch, under its name and its address's host, and
+// how its link stands. Turning it off asks first, since a den that saw the
+// link can't be made to forget it; on asks nothing. The switch waits while
+// the den isn't connected, can't link, or waits for Start over everywhere
+// to finish there; a den that holds the link on another account can still
+// be kept apart, which only its own switch does.
+function LinkRow({ den, link, answer, onSet }) {
+    const [asking, setAsking] = useState(false);
+    // pending is the switch's place while its write is out.
+    const [pending, setPending] = useState(null);
+    const act = useAction();
+    // A den this device is out of holds nothing to link or to finish, so
+    // its row says nothing of what was remembered of it.
+    const gone = isGone(den);
+    const finishing = !gone && !!den.start_over;
+    const wanted = !gone && !finishing && (link === 'on' || link === 'key' || link === 'taken' || (!link && !!answer));
+    const set = (on) => {
+        setPending(on);
+        act.run(async () => {
+            try {
+                const result = await api.put(`/api/dens/${den.den_id}/link`, { on });
+                setAsking(false);
+                onSet(result.link);
+            } finally {
+                setPending(null);
+            }
+        });
+    };
+    const [kind, words] = gone ? [] : finishing ? ['warning', 'Finish starting over here first'] : LINK_STATES[link] || [];
+    const id = `linking-${den.den_id}`;
+    return (
+        <li class="flex flex-col gap-2" data-link-den={den.den_id}>
+            <Toggle id={id} label={<span class="break-words">{den.name}</span>} hint={<span class="break-all">{hostOf(den.url)}</span>}
+                checked={asking ? false : pending ?? wanted} disabled={act.busy || den.state !== 'connected' || link === 'old' || finishing}
+                onChange={(on) => {
+                    act.setError('');
+                    // Back on while it asks is a Cancel, which writes nothing.
+                    if (on && asking) setAsking(false);
+                    else if (on) set(true);
+                    else setAsking(true);
+                }} />
+            {words && (kind ? (
+                <StatusText kind={kind} class="pl-13" data-link-state>
+                    {words}
+                    {link === 'key' && !finishing && (
+                        <>
+                            .{' '}
+                            <button type="button" class="link link-primary" onClick={() => openSettings('password', den.den_id)}>Enter it</button>
+                        </>
+                    )}
+                </StatusText>
+            ) : <p class="pl-13 text-sm text-base-content/70" data-link-state>{words}</p>)}
+            {asking && (
+                <div class="flex flex-col gap-2 pl-13" data-unlink>
+                    <p class="text-sm">Unlink this den?</p>
+                    <p class="text-sm text-base-content/70">Anyone who already saw the link may remember it.</p>
+                    <Actions>
+                        <Button kind="danger" filled busy={act.busy} onClick={() => set(false)}>Unlink</Button>
+                        <Button kind="quiet" disabled={act.busy} onClick={() => setAsking(false)}>Cancel</Button>
+                    </Actions>
+                </div>
+            )}
+            {act.error && <div class="pl-13"><ErrorText message={act.error} /></div>}
+        </li>
+    );
+}
+
+// ResetLink makes a new link for the member's accounts, once they've read
+// what it's for, and says what it reached.
+function ResetLink({ dens }) {
+    const [asking, setAsking] = useState(false);
+    const [result, setResult] = useState(null);
+    const act = useAction();
+    return (
+        <div class="flex flex-col gap-2">
+            {asking ? (
+                <div class="flex flex-col gap-2" data-reset-link-ask>
+                    <p class="text-sm">Makes a new link for your accounts.</p>
+                    <p class="text-sm text-base-content/70">A den you unlinked can no longer match it to your others.</p>
+                    <ErrorText message={act.error} />
+                    <Actions>
+                        <Button kind="danger" filled busy={act.busy} onClick={() => act.run(async () => {
+                            setResult(await api.post('/api/linking/reset'));
+                            setAsking(false);
+                        })}>Reset link</Button>
+                        <Button kind="quiet" disabled={act.busy} onClick={() => setAsking(false)}>Cancel</Button>
+                    </Actions>
+                </div>
+            ) : (
+                <div>
+                    <Button kind="danger" data-reset-link onClick={() => {
+                        act.setError('');
+                        setResult(null);
+                        setAsking(true);
+                    }}>Reset link</Button>
+                </div>
+            )}
+            {result && <ResetResult result={result} dens={dens} />}
+        </div>
+    );
+}
+
+// ResetResult names, of dens, those a reset of the link reached; those
+// where it cleared the link, wanting the den's DM recovery key to write
+// the new one; those it left alone, kept apart here and unread for want of
+// that key; and those it missed, which it reaches as each connects.
+function ResetResult({ result, dens }) {
+    const named = (ids, attr) => {
+        const known = (ids || []).map((id) => dens.find((d) => d.den_id === id)).filter(Boolean);
+        const shown = known.map((d, i) => (
+            <Fragment key={d.den_id}>
+                {i > 0 && ', '}
+                <span class="font-medium" {...{ [attr]: d.den_id }}>{d.name}</span>
+            </Fragment>
+        ));
+        return { count: known.length, shown };
+    };
+    const reached = named(result.reached, 'data-reset-reached');
+    const cleared = named(result.cleared, 'data-reset-cleared');
+    const needsKey = named(result.needs_key, 'data-reset-needs-key');
+    const missed = named(result.missed, 'data-reset-missed');
+    const any = reached.count + cleared.count + needsKey.count + missed.count > 0;
+    return (
+        <div class="flex flex-col gap-1 break-words" data-reset-link-result>
+            {reached.count > 0 && <StatusText kind="success">Reached {reached.shown}.</StatusText>}
+            {cleared.count > 0 && (
+                <StatusText kind="warning">
+                    Unlinked until this device has {cleared.count > 1 ? 'their DM recovery keys' : 'its DM recovery key'}: {cleared.shown}.
+                </StatusText>
+            )}
+            {needsKey.count > 0 && (
+                <StatusText kind="warning">
+                    Not reset until this device has {needsKey.count > 1 ? 'their DM recovery keys' : 'its DM recovery key'}: {needsKey.shown}.
+                </StatusText>
+            )}
+            {missed.count > 0 && <StatusText kind="warning">Not reached yet, and reset once connected: {missed.shown}.</StatusText>}
+            <p class="text-sm">{any ? "On a device that's in none of these dens, press Reset link there too." : 'None of your dens was linked.'}</p>
         </div>
     );
 }

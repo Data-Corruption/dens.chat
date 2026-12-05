@@ -625,7 +625,7 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
                             </div>
                             {channel?.kind === 'dm' ? (
                                 dm && <ProfilePanel key={`${denID}:${dm.id}`} denID={denID} member={dm} me={view.me} online={online.has(dm.id)}
-                                    kept={view.keeps_identities ? view.identities?.[dm.id] || {} : null} roles={view.roles}
+                                    kept={view.keeps_identities ? view.identities?.[dm.id] || {} : null} roles={view.roles} densList={all}
                                     onCompare={() => setDialog({ kind: 'codes', member: dm })}
                                     expiry={view.disappearing && !dm.left_at && !gone ? channel : null} />
                             ) : (
@@ -660,6 +660,7 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
                         online={online.has(dialog.member.id)}
                         roles={view.roles}
                         hasRoles={!!view.has_roles && !gone}
+                        densList={all}
                         onClose={() => setDialog(null)}
                         onMessage={message}
                         onNotes={view.has_notes && !gone ? openNotes : null}

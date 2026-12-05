@@ -5,7 +5,8 @@ import { h, render as mount } from 'preact';
 import { avatarColor, avatarLetter } from '../src/ui/avatar.jsx';
 import { MessageRow, typingLine } from '../src/chat/messages.jsx';
 import {
-    EditProfile, MARK, MemberList, ProfileCard, STATUS_ENDS, cardAt, cardMenu, memberMenu, rank, roleMark, shownBadges, statusEnd, statusEndText, statusShown,
+    EditProfile, MARK, MemberList, ProfileCard, ProfilePanel, STATUS_ENDS, alsoIn, cardAt, cardMenu, memberMenu, rank, roleMark, shownBadges, statusEnd, statusEndText,
+    statusShown,
 } from '../src/people.jsx';
 import { CallMembers } from '../src/voice/voice.jsx';
 import { setStaffMarks, staffMarks } from '../src/ui/staffmarks.js';
@@ -481,4 +482,72 @@ test('an end a status has reads as its time of day, with its date on another day
     const now = new Date(2026, 10, 25, 14, 0).getTime();
     assert.equal(statusEndText(new Date(2026, 10, 25, 15, 45).getTime(), now, 'en-US'), '3:45 PM');
     assert.equal(statusEndText(new Date(2026, 10, 26, 0, 0).getTime(), now, 'en-US'), 'Nov 26, 2026, 12:00 AM');
+});
+
+// The dens list as the service sends it, with people: each inner list one
+// person's accounts in two or more of the member's dens.
+const denOf = (id, name = `Den ${id}`) => ({ den_id: id, name, state: 'connected' });
+const linked = {
+    dens: [denOf('d'), denOf('e'), denOf('f')],
+    people: [
+        [{ den_id: 'e', member_id: '7' }, { den_id: 'd', member_id: '2' }, { den_id: 'f', member_id: '8' }, { den_id: 'gone', member_id: '9' }],
+        [{ den_id: 'd', member_id: '5' }, { den_id: 'f', member_id: '6' }],
+    ],
+};
+
+test('a member is also in the other dens their group names, in its order, those the list holds alone', () => {
+    assert.deepEqual(alsoIn(linked, 'd', '2'), [{ den_id: 'e', name: 'Den e' }, { den_id: 'f', name: 'Den f' }]);
+    assert.deepEqual(alsoIn(linked, 'f', '6'), [{ den_id: 'd', name: 'Den d' }]);
+    assert.deepEqual(alsoIn(linked, 'd', '3'), [], 'no group, no dens');
+    assert.deepEqual(alsoIn(linked, 'e', '2'), [], 'the same ID in another den is someone else');
+    assert.deepEqual(alsoIn({ dens: linked.dens }, 'd', '2'), [], 'a list with no people');
+    assert.deepEqual(alsoIn(null, 'd', '2'), [], 'no list yet');
+    const twice = { dens: linked.dens, people: [[{ den_id: 'd', member_id: '2' }, { den_id: 'e', member_id: '7' }, { den_id: 'e', member_id: '7' }]] };
+    assert.deepEqual(alsoIn(twice, 'd', '2'), [{ den_id: 'e', name: 'Den e' }], 'each den once');
+});
+
+test("a profile, card and panel, says Also in and the member's other dens, but not on one's own nor where no group holds them", async () => {
+    globalThis.fetch = async () => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => '{}' });
+    const root = document.createElement('div');
+    const alsoInDens = () => findAll(root, byAttr('data-also-in-den')).map((n) => `${n.attributes['data-also-in-den']}:${n.textContent}`);
+    try {
+        mount(card({ member: bob, densList: linked }), root);
+        const line = findAll(root, byAttr('data-also-in'))[0];
+        assert.ok(line, 'on the card');
+        assert.equal(line.textContent, 'Also in Den e, Den f');
+        assert.deepEqual(alsoInDens(), ['e:Den e', 'f:Den f']);
+
+        mount(h(ProfilePanel, { denID: 'd', member: bob, me: alice, online: true, kept: null, roles: null, densList: linked, onCompare() {} }), root);
+        assert.deepEqual(alsoInDens(), ['e:Den e', 'f:Den f'], 'and on the panel beside a DM');
+
+        const mine = { ...linked, people: [[{ den_id: 'd', member_id: alice.id }, { den_id: 'e', member_id: '7' }]] };
+        mount(card({ member: alice, densList: mine }), root);
+        assert.equal(findAll(root, byAttr('data-also-in')).length, 0, "nothing on one's own");
+
+        mount(card({ member: { ...bob, id: '3' }, densList: linked }), root);
+        assert.equal(findAll(root, byAttr('data-also-in')).length, 0, 'nothing where no group holds them');
+
+        mount(card({ member: { ...bob, left_at: 9 }, densList: linked }), root);
+        assert.equal(findAll(root, byAttr('data-also-in')).length, 0, 'nor for one who left');
+
+        mount(card({ member: bob }), root);
+        assert.equal(findAll(root, byAttr('data-also-in')).length, 0, 'nor with no list');
+    } finally {
+        mount(null, root);
+    }
+});
+
+test("a den's name is text in Also in, whatever it holds", () => {
+    const name = `<img src=x onerror=alert(1)>${'W'.repeat(300)}`;
+    const hostile = { dens: [denOf('d'), denOf('e', name)], people: [[{ den_id: 'd', member_id: '2' }, { den_id: 'e', member_id: '7' }]] };
+    const root = document.createElement('div');
+    try {
+        mount(card({ member: bob, densList: hostile }), root);
+        const line = findAll(root, byAttr('data-also-in'))[0];
+        assert.equal(line.textContent, `Also in ${name}`, 'as typed');
+        assert.equal(findAll(line, (n) => n.localName === 'img' || n.localName === 'script').length, 0, 'and no element of it');
+        assert.match(line.attributes.class, /break-words/, 'wrapping, not overflowing');
+    } finally {
+        mount(null, root);
+    }
 });

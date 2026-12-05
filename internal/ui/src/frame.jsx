@@ -17,7 +17,7 @@ import { StripLine } from './ui/strip.jsx';
 import { chatRoute, nav, paneOf, pathOf, useNarrow } from './core/nav.js';
 import { DMS_PLACE, denPlace, keepPlace } from './core/lastplace.js';
 import { setupNeeded } from './core/hosting.js';
-import { HiddenRequests, WaitingSignIns } from './private/private.jsx';
+import { HiddenRequests, StartOverLines, WaitingSignIns } from './private/private.jsx';
 import { UpdateNotice } from './update.jsx';
 import { useDenPanes } from './chat/chat.jsx';
 import { placeOf } from './chat/dmsplace.js';
@@ -111,6 +111,7 @@ export function Frame({ list, trail, navigate, status, onSetUp }) {
                 <UpdateNotice status={status} dismissible />
                 {dens.filter((d) => d.state === 'connected').map((d) => <HiddenRequests key={d.den_id} den={d} />)}
                 <WaitingSignIns list={list.sign_ins} dens={dens} />
+                <StartOverLines dens={dens} />
                 {hosting && (
                     <StripLine data-strip-hosting actions={<Button onClick={onSetUp}>Set up</Button>}>
                         {hosting.created ? `Hosting is on, and ${hosting.name} has no owner account yet.` : 'Hosting is on, and your den is ready to set up.'}

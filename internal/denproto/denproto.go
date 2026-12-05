@@ -98,7 +98,7 @@ var codes = map[string]bool{
 	CodeRateLimited: true, CodeDenNotCreated: true, CodeWrongPassword: true, CodeUnsupportedType: true,
 	CodeQuotaExceeded: true, CodeDenFull: true, CodeKeyExists: true, CodeNoOtherDevice: true, CodeChangesGone: true,
 	CodeSoundNameTaken: true, CodeEmojiNameTaken: true, CodeCallHeld: true, CodeCallFull: true, CodeRoleNameTaken: true,
-	CodeCollectionNameTaken: true,
+	CodeCollectionNameTaken: true, CodeLinkTaken: true,
 }
 
 // KnownCode reports whether code is one of the protocol's error codes. A
@@ -357,6 +357,10 @@ type Den struct {
 	// image among the den's named files, or "" while the den has none.
 	Icons bool   `json:"icons,omitempty"`
 	Icon  string `json:"icon,omitempty"`
+	// Links says the den keeps a link row for each member, at GET and PUT
+	// /api/me/link, and shows a linked member's proof on their record; a
+	// den older than it has neither route, and a client writes it nothing.
+	Links bool `json:"links,omitempty"`
 }
 
 // IconRequest sets the den's icon: an upload of the owner's, waiting to be
@@ -398,6 +402,10 @@ type Member struct {
 	// RoleIDs are the custom roles this member holds that the viewer can
 	// see, sorted by numeric ID.
 	RoleIDs []string `json:"role_ids,omitempty"`
+	// Link is the proof that the member is one person with their accounts
+	// in other dens that show the same public key, while they link this
+	// den; a reader checks it before it counts (see linkkey.go).
+	Link *LinkProof `json:"link,omitempty"`
 }
 
 // MemberProfile is a member as GET /api/members/{id} answers, for their

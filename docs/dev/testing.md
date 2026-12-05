@@ -34,7 +34,7 @@ A failure prints what failed, then the log's path: Go's output without the packa
 
 ## The race suite
 
-`./scripts/test.sh` needs Go and gcc, as the race detector needs cgo. It runs `go test -race ./...`, then the media module's tests again without the race detector, which slows its workers fifty times over: 4 to 5 minutes, seconds for what's cached, and about 8 in CI. Given package patterns, as `./scripts/test.sh ./internal/den/...`, it runs those packages alone, and any of them under `internal/media` again without the race detector.
+`./scripts/test.sh` needs Go and gcc, as the race detector needs cgo. It runs `go test -race ./...`, then the media module's tests again without the race detector, which slows its workers fifty times over: 9 to 10 minutes, nine of them the client's package, seconds for what's cached, and longer in CI, so a package gets twenty minutes where `go test` gives ten. Given package patterns, as `./scripts/test.sh ./internal/den/...`, it runs those packages alone, and any of them under `internal/media` again without the race detector.
 
 A test that fails now and then in CI, and not here, usually loses a race CI's slower runners lose: run it under `-race` with `GOMAXPROCS` at 1 and 2, or `-test.cpu 2`, beside load. For a call's test, also see which path each caller took (`sfutest.Caller.Path`), since a caller's hang-up can be lost over TCP, and give the SFU's `pionLogs` a sink at every level for the run.
 

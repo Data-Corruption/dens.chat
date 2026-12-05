@@ -1,6 +1,7 @@
 // Members: the member list, profile cards, editing your own profile and
 // status, and staff removing someone.
 
+import { Fragment } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { api } from './core/api.js';
 import { HoverRow, Picture, Shown, usePicture } from './appearance/animations.js';
@@ -117,6 +118,20 @@ export function RoleMark({ role, id }) {
     member hid, which their own copy of it alone carries */
 export function shownBadges(badges) {
     return badges.filter((b) => !b.hidden);
+}
+
+/** alsoIn is the other dens, as { den_id, name }, where the dens list's
+    people put a member of denID as the same person, in their group's
+    order: none where no group holds them */
+export function alsoIn(list, denID, memberID) {
+    const group = (list?.people || []).find((g) => Array.isArray(g) && g.some((a) => a?.den_id === denID && a.member_id === memberID));
+    const out = [];
+    for (const a of group || []) {
+        if (!a || a.den_id === denID || out.some((d) => d.den_id === a.den_id)) continue;
+        const den = list.dens?.find((d) => d.den_id === a.den_id);
+        if (den) out.push({ den_id: den.den_id, name: den.name });
+    }
+    return out;
 }
 
 /** cardMenu lists what a profile card's ⋯ offers, each by key,
@@ -247,11 +262,12 @@ export function MemberList({ denID, members, online, card, onProfile }) {
 // so the two read as one, with actions to its right; under it their
 // names, with a crown or a shield for staff, and the badges they show,
 // beside the names on a card wide enough and under them on a narrow one;
-// then their status, and under a thin line, their bio as text and how
+// then their status, and under a thin line, their bio as text, the
+// member's other dens they're in, by the dens list, densList, and how
 // long they've been in the den. The bio and the badges come as the den sends them with
 // the card. In a panel the bio runs its full length, which the panel
 // scrolls. Its pictures play while it shows, since the member opened it.
-function Profile({ denID, member, me, online, panel = false, verified = false, roles = null, actions, fixed, children }) {
+function Profile({ denID, member, me, online, panel = false, verified = false, roles = null, densList = null, actions, fixed, children }) {
     const [fetched, setBio] = useState(null);
     const [badgesFetched, setBadges] = useState([]);
     const [error, setError] = useState('');
@@ -271,6 +287,7 @@ function Profile({ denID, member, me, online, panel = false, verified = false, r
     const left = !!member.left_at;
     const shown = shownBadges(badges);
     const customRoles = roleNames(member.role_ids, roles);
+    const elsewhere = left || member.id === me?.id ? [] : alsoIn(densList, denID, member.id);
     const status = statusShown(member, useStatusClock([member]));
     const ring = panel ? 'bg-base-200' : 'bg-base-100';
     const at = panel ? '-panel' : '';
@@ -321,6 +338,17 @@ function Profile({ denID, member, me, online, panel = false, verified = false, r
                                 <Markdown text={bio} me={me} />
                             </div>
                         )}
+                        {elsewhere.length > 0 && (
+                            <p class="break-words text-xs text-base-content/60" data-also-in>
+                                Also in{' '}
+                                {elsewhere.map((d, i) => (
+                                    <Fragment key={d.den_id}>
+                                        {i > 0 && ', '}
+                                        <span class="font-medium text-base-content/80" data-also-in-den={d.den_id}>{d.name}</span>
+                                    </Fragment>
+                                ))}
+                            </p>
+                        )}
                         <p class="flex cursor-default select-none items-center gap-1.5 text-xs text-base-content/60" data-member-since>
                             <CalendarIcon />
                             {left ? `No longer in this den since ${day(member.left_at)}` : `Member since ${day(member.joined_at)}`}
@@ -339,11 +367,12 @@ function Profile({ denID, member, me, online, panel = false, verified = false, r
 // whether this member verified them, with Compare codes. kept is
 // what this member's Dens kept of their identity, null on a den that keeps
 // none. expiry is the DM, whose time either member sets, where the
-// den keeps one.
-export function ProfilePanel({ denID, member, me, online, kept, roles, onCompare, expiry }) {
+// den keeps one. densList is the dens list, which says what other dens
+// they're in.
+export function ProfilePanel({ denID, member, me, online, kept, roles, densList, onCompare, expiry }) {
     return (
         <div class="flex flex-col">
-            <Profile denID={denID} member={member} me={me} online={online} panel verified={!!kept?.verified} roles={roles}>
+            <Profile denID={denID} member={member} me={me} online={online} panel verified={!!kept?.verified} roles={roles} densList={densList}>
                 <CompareCodes member={member} kept={kept} onCompare={onCompare} />
                 {expiry && <ExpirySetting denID={denID} channel={expiry} />}
             </Profile>
@@ -370,7 +399,8 @@ function CompareCodes({ member, kept, onCompare }) {
 // the den has them for this Dens. The rest is under ⋯. On a wide window it
 // opens beside from, the name or picture clicked, with nothing dimmed;
 // a phone, or a card with nothing to open beside, keeps a dialog.
-export function ProfileCard({ denID, member, me, role, online, kept, roles, hasRoles = false, from, onClose, onMessage, onNotes, onCompare, onEdit, onRemove, onRoles }) {
+// densList is the dens list, which says what other dens they're in.
+export function ProfileCard({ denID, member, me, role, online, kept, roles, hasRoles = false, densList, from, onClose, onMessage, onNotes, onCompare, onEdit, onRemove, onRoles }) {
     const narrow = useNarrow();
     const act = useAction();
     const self = member.id === me.id;
@@ -407,7 +437,7 @@ export function ProfileCard({ denID, member, me, role, online, kept, roles, hasR
     );
 
     const card = (
-        <Profile denID={denID} member={member} me={me} online={online} verified={!self && !!kept?.verified} roles={roles} actions={actions}>
+        <Profile denID={denID} member={member} me={me} online={online} verified={!self && !!kept?.verified} roles={roles} densList={densList} actions={actions}>
             <ErrorText message={act.error} />
         </Profile>
     );

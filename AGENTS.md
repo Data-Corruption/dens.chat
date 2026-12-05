@@ -269,7 +269,7 @@ subset of it under its own name.
 ## Build and test
 
 ```sh
-./scripts/test.sh              # go test -race ./...: a step's gate. 4 to 5 min, seconds for what's cached
+./scripts/test.sh              # go test -race ./...: a step's gate. 9 to 10 min, seconds for what's cached
 ./scripts/test.sh ./internal/den/...  # the same for the packages named: what a change runs as it's built, and a commit alone
 ./scripts/test.sh -lint        # gofmt, go vet for Linux, Windows and Android, the pinned shellcheck over every tracked script, the PowerShell parsed, and the docs' links; run before committing. 25 s, 3 min the first time
 ./scripts/test.sh -js          # the page's tests on the pinned Node; run after touching the page's scripts. 30 s

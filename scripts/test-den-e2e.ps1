@@ -138,7 +138,9 @@ function New-Browser([string]$Instance, [int]$Port) {
     $url = (Invoke-Native -FilePath $Dens -Arguments @("open", "--print", "--instance", $Instance)).Output.Trim()
     $browser = [pscustomobject]@{ Origin = $origin; Session = $session }
     Invoke-Api $browser POST "/api/pair" @{ token = ($url -split "#token=")[-1] } | Out-Null
-    Invoke-Api $browser POST "/api/password" @{ password = "local password" } | Out-Null
+    # The install's answer about linking goes with its first password, as
+    # the page sends it.
+    Invoke-Api $browser POST "/api/password" @{ password = "local password"; linking = $true } | Out-Null
     return $browser
 }
 
@@ -207,6 +209,20 @@ function Wait-Connected($Browser, [long]$After) {
     }
     Write-Host ((Invoke-Api $Browser GET "/api/dens") | ConvertTo-Json -Depth 5)
     Fail "the den didn't connect"
+}
+
+# Wait-Link waits until a den's link reads State on the instance: on, off,
+# or key where it holds no DM seal for the den.
+function Wait-Link($Browser, [string]$DenID, [string]$State) {
+    $link = ""
+    $deadline = (Get-Date).AddSeconds(30)
+    while ((Get-Date) -lt $deadline) {
+        $den = @((Invoke-Api $Browser GET "/api/dens").dens) | Where-Object { $_.den_id -eq $DenID } | Select-Object -First 1
+        $link = if ($den -and $den.PSObject.Properties["link"]) { [string]$den.link } else { "" }
+        if ($link -eq $State) { return }
+        Start-Sleep -Milliseconds 500
+    }
+    Fail "the den's link reads '$link', not '$State'"
 }
 
 # Send-Tick ticks task N of a message, whose text is "item N", and returns
@@ -706,6 +722,10 @@ den.test:$HttpsPort {
     }
     if ($joined.den.role -ne "member") { Fail "joined as $($joined.den.role)" }
     $since = Wait-Connected $member 0
+    # Each install said yes to linking, and writes its row at the den once
+    # its identity is there.
+    Wait-Link $owner $denID "on"
+    Wait-Link $member $denID "on"
 
     Step "chat"
     Invoke-Api $owner POST "/api/dens/$denID/channels" @{ name = "general" } | Out-Null

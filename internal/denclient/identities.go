@@ -336,7 +336,12 @@ func (c *conn) identitiesChanged(ctx context.Context) {
 	c.mu.Lock()
 	clear(c.verdicts)
 	page := c.pageIdentitiesLocked()
+	// Proofs check against the identities kept.
+	relinked := c.relinkLocked()
 	c.mu.Unlock()
+	if relinked {
+		c.m.regroup()
+	}
 	c.keepRevision(ctx)
 	if e, err := denproto.NewEvent(EventIdentities, 0, page); err == nil {
 		c.m.publish(PageEvent{DenID: c.j.denID.String(), Events: []denproto.Event{e}})
@@ -553,12 +558,40 @@ func (c *conn) writeRecord(ctx context.Context) error {
 
 // idWork publishes this member's identity and reads their record as each
 // snapshot comes, or a new seal does, and their other devices' writes as
-// they're made; and writes the record every RecordEvery while connected,
-// from a moment picked at random, so the den learns nothing from when.
+// they're made, then runs the link pass, which a proved write needs the
+// identity published for; runs the pass again as it's woken; and writes
+// the record every RecordEvery while connected, from a moment picked at
+// random, so the den learns nothing from when.
 func (c *conn) idWork(ctx context.Context) {
 	every := c.m.RecordEvery
 	timer := time.NewTimer(jitter(0, every))
 	defer timer.Stop()
+	retry := time.NewTimer(every)
+	retry.Stop()
+	defer retry.Stop()
+	link := func() {
+		err := c.linkPass(ctx)
+		var unread *linkReadError
+		var refused *denproto.Error
+		again := func() {
+			wait := max(c.m.LinkRetry, time.Second)
+			retry.Reset(jitter(wait/2, wait))
+		}
+		switch {
+		case err == nil, errors.Is(err, errLinkIdle), ctx.Err() != nil:
+		case errors.As(err, &unread):
+			// A key's making waits on every connected den's row.
+			c.m.log.Warnf("read this member's link row at a den: %v", logged(err))
+			again()
+		case denproto.IsCode(err, denproto.CodeRateLimited):
+			// A limit passes, where another refusal stands for the connection.
+			again()
+		case errors.As(err, &refused):
+			// The pass logged the den's refusal by its code.
+		default:
+			c.m.log.Warnf("keep this member's link at a den: %v", logged(err))
+		}
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -574,6 +607,15 @@ func (c *conn) idWork(ctx context.Context) {
 				if _, err := c.pullRecord(ctx); err != nil && ctx.Err() == nil {
 					c.m.log.Warnf("read this member's record at a den: %v", logged(err))
 				}
+			}
+			link()
+		case <-c.linkDue:
+			if c.connectedWithIdentities() {
+				link()
+			}
+		case <-retry.C:
+			if c.connectedWithIdentities() {
+				link()
 			}
 		case <-timer.C:
 			timer.Reset(every)

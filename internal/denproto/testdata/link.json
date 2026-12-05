@@ -1,0 +1,19 @@
+{
+  "den_id": "paWCJ3N3GqFJAvn5FwOHhkxt1iq9DldeRFAF4PWdYH0",
+  "member": 1000123,
+  "seal": "hUatufEcMXHPVRy3blzRWTLXTtUX2mdFoNs2kIblQgw",
+  "seed": "APWuIz5iyfnocNEPsbhPuw7iUpstpbkBkGyG2WT_omI",
+  "count": 3,
+  "revision": 2,
+  "identity": "ZH4FwT7seRBN_copJA7JjWuxaOQD82iAA-XuugUW8Is",
+  "proof": {
+    "key": "9Uptx_nw0NnxP7fgpKnyBnvX4ZWwv-d_t2IAvV8Wt68",
+    "link_sig": "K-Ab2Mp3i7uVhFsIfqZ2x-9qaC_u8N4LlHDhoSSRlzpYBtkvG7dsQIBZmvIJVtdKwSW5oZaUy82LeWP_ECBNAA",
+    "id_sig": "6OGObB97KkXUX7FWfEztj7skE8K0oK8KpRdhcTy34LHWxiuge4sCzPYgSIDnh-oD0mqddwqQ-KC4EzzU-kZ4BA",
+    "maker": {
+      "kem_hash": "tYHZFGnN0at6XzRBwN6pX_iAJQZA7V7bL0nn748uZfc",
+      "sig": "3HzUj-BFfTUmHN9I35MjX9T5a_55fJ2ZIdACTzh2egM"
+    }
+  },
+  "copy": "JHpqVrB5cI7BXuYeoLTauQMUh4ZGkyBGVsl0XjHHbTjW7wyFPxSYws2gbfbh2iwaXKFeHvk_yM4eHq3U97_bTelvUZUORqXBSXhWnEa0ryE"
+}
