@@ -104,6 +104,9 @@ type denState struct {
 	// else: the connection checks the file before the page hears of it.
 	icons bool
 	icon  string
+	// links says the den keeps a link row for each member, which the cache
+	// doesn't keep: it matters only while connected.
+	links bool
 }
 
 // View is a joined den as the page sees it.
@@ -268,7 +271,10 @@ func (s *denState) view(status Status, me denproto.Member) View {
 		v.Online = append(v.Online, id)
 	}
 	slices.SortFunc(v.Online, compareIDs)
+	// A member's proof is the reader's, which gives the page its people.
+	v.Me.Link = nil
 	for _, m := range s.members {
+		m.Link = nil
 		v.Members = append(v.Members, m)
 	}
 	for _, g := range s.groups {
@@ -669,6 +675,7 @@ func (s *denState) load(denID []byte, r denproto.Ready, prev map[string]denproto
 	next.deviceNames, next.statuses = r.Den.DeviceNames, r.Den.Status
 	next.hasRoles, next.hasCollections = r.Den.Roles, r.Den.Collections
 	next.icons, next.icon = r.Den.Icons, denproto.IconID(r.Den)
+	next.links = r.Den.Links
 	roles, ok := cleanRoles(r.Roles)
 	if !ok {
 		return errMalformed
@@ -833,6 +840,10 @@ type keptState struct {
 	// This member's personal collections and shared collections in visible
 	// channels.
 	Collections []denproto.Collection `json:"collections,omitempty"`
+	// LinksKept says the members kept with the state came whole from a den
+	// since this Dens kept their links, which an older one dropped: only
+	// then does a socket ask for the changes to them alone.
+	LinksKept bool `json:"links_kept,omitempty"`
 }
 
 // kept returns the state as the cache keeps it, and its members.
@@ -1021,6 +1032,7 @@ func (s *denState) applyEvent(denID []byte, e denproto.Event, me denproto.Member
 			}
 		}
 		s.members[m.ID] = m
+		m.Link = nil
 		data = m
 	case denproto.EventMemberLeft:
 		var l denproto.MemberLeft
@@ -1034,7 +1046,7 @@ func (s *denState) applyEvent(denID []byte, e denproto.Event, me denproto.Member
 					s.gone = append(s.gone, pic.ID)
 				}
 			}
-			m.LeftAt, m.Role, m.Avatar, m.Banner, m.RoleIDs = l.LeftAt, denproto.RoleMember, denproto.Image{}, denproto.Image{}, nil
+			m.LeftAt, m.Role, m.Avatar, m.Banner, m.RoleIDs, m.Link = l.LeftAt, denproto.RoleMember, denproto.Image{}, denproto.Image{}, nil, nil
 			s.members[l.ID] = m
 		}
 		delete(s.online, l.ID)
