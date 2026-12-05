@@ -40,6 +40,8 @@ Ideas and fixes no milestone has taken up yet. A lot of these are still loose, a
 
 ## Small
 
+- On Windows each key held in memory takes a locked page of its own (`host.AllocLocked`), and a process may lock only about as many pages as its minimum working set, a few dozen by default: an install holding enough keys, a seal and a signing key a den beside its own, is refused the next with "Insufficient quota". Raise the service's working set at its start, or keep several keys to a page. One test whose installs ran out on a Windows runner is how it showed.
+- `internal/denclient`'s tests take nine minutes under the race detector, most of it waiting on reconnects and retries, and none run in parallel: shorter waits for a test's client, or tests in parallel where Windows' locked pages allow, would give the suite its minutes back.
 - One member on Fedora KDE with Waterfox leaves and rejoins calls without doing anything: flickering in and out, dropping out for a few seconds every 30 to 60 seconds (the timing may be off). The call's logs say which connection breaks first, once the member and the den's owner set them to debug and send them after the next drop (see [What's logged](design/calls.md#whats-logged)); the fix waits for them.
 - On the Pixel 9 Pro in the spike, a call held with the screen off sent rougher sound through a quiet spell, until the screen came on (android.md's Calls). The page's notes on a call tell a renderer short of CPU from Opus adapting to mobile data; the fix waits for a Pixel's call with the screen off, and its logs.
 - A headset's button as push to talk's key on a phone, through the Android app's shell, which hears it with the screen off: nothing presses the call's button off screen, so a member on push to talk is silent then.
