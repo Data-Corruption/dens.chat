@@ -229,18 +229,29 @@ export async function pair(b, who, previews = false) {
 // the page has its answer about Link previews, off, as they were before it
 // asked, unless previews. The page asks a browser whose storage held
 // nothing of Dens's as it loaded, and keeps the answer there, so the
-// storage says whether it will. It doesn't wait for what the page draws
-// next: whoever clicks there waits for what they click.
+// storage says whether it will. An install that hasn't said whether to
+// link its accounts asks that first too, on the same card or one of its
+// own, and gets the answer the card starts with, yes; lib.sh's pair gives
+// it with the password, so only a check that leaves it out meets the
+// card. It doesn't wait for what the page draws next: whoever clicks
+// there waits for what they click.
 export const PREVIEWS = `document.querySelector('[data-link-previews]')`;
+export const LINKING = `document.querySelector('[data-linking-ask]')`;
 const KEPT = `Object.keys(localStorage).some((k) => k.startsWith('DENS_'))`;
 export async function paired(b, what, previews = false) {
     await waitFor(async () => (await b.eval(`fetch('/api/status', { cache: 'no-store' }).then((r) => r.status)`)) === 200, what);
-    if (!(await b.eval(KEPT))) {
-        await waitFor(() => b.eval(`!!${PREVIEWS}`), `${what}, and asked about link previews`);
-        if (!previews) await b.eval(`document.getElementById('link-previews').click(), true`);
+    const fresh = !(await b.eval(KEPT));
+    const unanswered = await b.eval(`fetch('/api/status', { cache: 'no-store' }).then((r) => r.json()).then((s) => !('linking' in s))`);
+    if (fresh || unanswered) {
+        if (fresh) {
+            await waitFor(() => b.eval(`!!${PREVIEWS}`), `${what}, and asked about link previews`);
+            if (!previews) await b.eval(`document.getElementById('link-previews').click(), true`);
+        } else {
+            await waitFor(() => b.eval(`!!${LINKING}`), `${what}, and asked about linking`);
+        }
         await b.eval(`[...document.querySelectorAll('button[type=submit]')].find((x) => x.textContent.trim() === 'Continue').click(), true`);
     }
-    await waitFor(() => b.eval(`${KEPT} && !${PREVIEWS}`), what);
+    await waitFor(() => b.eval(`${KEPT} && !${PREVIEWS} && !${LINKING}`), what);
 }
 
 // helper stands in for the shortcut helper (dens shortcuts) on an

@@ -2,8 +2,9 @@
 // those reviewScreens and callReview add, in Chromium at a desktop's 1280
 // by 800 with a mouse and at a phone's 390 by 844 by touch, each on Dark
 // and on Light, with each screen's audit beside it. Bob's screens, a call
-// with carol's probe sharing, alice's as the owner, dave's before a den,
-// and bob's laptop signing in while his first device approves. It checks
+// with carol's probe sharing, alice's as the owner, dave's before a den
+// and the card an install with no answer on linking asks on, and bob's
+// laptop signing in while his first device approves. It checks
 // nothing but that each screen was reached; the pictures land in
 // ~/shot-review/<pass>, for the review to read.
 //
@@ -189,6 +190,19 @@ for (const pass of passes.length ? passes : ['desk-dark', 'desk-light', 'phone-d
                 await h.go(`/den/${den}`);
                 await sleep(2000);
                 await h.snap('first-den');
+            });
+            // An install whose password was set with no answer on linking,
+            // as before linking was asked, asks on a card of its own.
+            await h.step('linking-card', async () => {
+                fresh('m2d', 18489);
+                lib('api', 'dave', 'POST', '/api/pair', JSON.stringify({ token: token('m2d') }));
+                lib('api', 'dave', 'POST', '/api/password', JSON.stringify({ password: 'local password' }));
+                await b.go('about:blank');
+                await b.go(`${origin}/#token=${token('m2d')}`);
+                await h.wait(`document.querySelector('[data-linking-card] #linking')`, 'the card asking about linking', 15000);
+                await h.snap('linking-card');
+                await h.click(`[...document.querySelectorAll('[data-linking-card] button[type=submit]')].find((x) => x.textContent.trim() === 'Continue')`, 'Continue');
+                await h.wait(h.byText('[data-no-dens] button', 'Add a den'), 'the screen with no den', 15000);
             });
             log.push(...h.log);
         } catch (e) {

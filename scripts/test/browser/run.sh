@@ -158,7 +158,9 @@
 #                               its row's right, its lock in the call's block's row; and the den's
 #                               own sections from the cog on its page, Manage's pages headed by their names, and
 #                               every button one of the page's kinds, a dialog leading with one primary;
-#                               and before's first run asking about Link previews, and a Steam link's card;
+#                               and before's first run asking about Link previews and linking, a first den's
+#                               form with no box to link, and an install with no answer asking on a card of
+#                               its own, and a Steam link's card;
 #                               and Appearance as a page, each tab along its foot and each of its editor's.
 #                               PART is member, around, touch, pages, call, emoji, reactions, polls, compact,
 #                               notes, events, owner or before; all unless given
@@ -254,11 +256,17 @@
 #                               run, and a second device signing in. It checks only that each was reached; the
 #                               pictures land in ~/shot-review/PASS. PASS is desk-dark, desk-light, phone-dark
 #                               or phone-light; PART is member, more, call, owner, before or signin
-#   link BROWSER                alice and bob in two dens, hers and one carol's install hosts: each
-#                               install connected to both, each den holding them both, and bob, in
-#                               BROWSER, writing to alice in their DM at each, which her install reads,
-#                               and reading her answer there, his DMs list holding both DMs, each under
-#                               its den's name
+#   link BROWSER                alice and bob in two dens, hers and one carol's install hosts: bob's
+#                               install, unanswered, asking his browser about linking beside link
+#                               previews, and yes linking both dens by one key; his DM with alice at
+#                               each, his DMs list holding both under their dens' names; each install
+#                               counting the other's two accounts as one person, Also in on alice's
+#                               profile and card and nothing on his own; Linking listing both dens
+#                               Linked, Second Den unlinked after its ask and linked again; Reset link
+#                               reaching both with a new key; carol joining alice's den with its box to
+#                               link unticked, a sign-in's form having none; and Start over everywhere
+#                               with Second Den offline, finished from the notices strip once it
+#                               connects, the link reset again then
 # BROWSER is chromium or firefox.
 
 set -euo pipefail
