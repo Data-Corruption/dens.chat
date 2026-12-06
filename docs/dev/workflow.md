@@ -4,7 +4,29 @@ How a milestone's step goes, from its branch to its merge. The plan is [mileston
 
 ## The plan
 
-A milestone's plan is written in milestones.md and reviewed before anything is built: its row in the table, its steps, and a testing section naming each step's checks, stating the options and the pick, with a reason each. A design question that needs evidence first gets a spike in `spikes/`. The plan commits first on the first step's branch and rides its pull request, unless something is built before the first step, as a check the steps rely on, when it takes a pull request of its own.
+A milestone's plan is written in milestones.md and reviewed before anything is built: its row in the table, its steps, and a testing section naming each step's checks, stating the options and the pick, with a reason each. A design question that needs evidence first gets a spike in `spikes/`. A feature that coordinates state across devices, dens, offline queues or cryptography passes the state-machine gate below before its plan locks. The plan commits first on the first step's branch and rides its pull request, unless something is built before the first step, as a check the steps rely on, when it takes a pull request of its own.
+
+## State-machine gate
+
+Filled in by the planner and checked by the plan's reviewer before code is written, for any change that coordinates state across devices, dens, offline queues or cryptography. It is prose, not code; the point is to force the cross-product of states and actors into view before a design locks.
+
+1. **Full state table.** Every persistent value the feature reads, writes or relies on, including state outside its own tables:
+   - *Client:* the install's own fields (such as `install_seal`), each den's connection state (`connected`, `offline`, `revoked`, `removed`, locked), local queues and cached rows.
+   - *Den (honest and malicious):* stored rows, active sessions, and every past value a hostile den can keep and replay.
+   - *Attacker:* what a stolen device, a leaked key or recovery file, a live session, or the attacker's own account on a third den gives them.
+   - *Reader:* pinned vs unpinned identities, and what the reader's cache still holds while a den is offline.
+2. **Transition matrix.** Every existing lifecycle move marked either *no-op (why)* or with its exact transition—never only the new feature's moves: join, approve, sign in by recovery code, type a DM recovery key, toggle or reset, single-den and all-den Start over, sign out (before and after an operation), leave, forget (`DELETE /api/dens/{den}`), password change, crash between a remote write and the local commit, client backup restore, den offline, den backup restore, and a malicious den ignoring deletes or replaying older rows.
+3. **Algebra check.** On every rule that compares, merges or tie-breaks values across devices or dens:
+   - *Transitivity:* try to build three valid values with `A < B < C < A`.
+   - *Untrusted inputs:* check whether a single hostile den can pick a value that moves, blocks or overwrites an honest den.
+   - *Termination:* try to build a finite sequence of valid moves that returns to its starting state (a cycle or livelock).
+4. **Six adversarial traces.** Concrete step-by-step sequences walked through by hand:
+   - *Half-done recovery:* the operation runs with one den offline, one already revoked, and one joined only on a second device.
+   - *Second-device lag:* a second device stays offline through recovery, reconnects or is approved back in, then takes a later action (joins a new den, flips a switch).
+   - *Hostile den alone:* one malicious den with no stolen device tries to corrupt, hijack or livelock an honest den.
+   - *Third-den impersonation:* an attacker with a stolen device or leaked key uses their own account on a third den against a reader whose shared den is online, waiting or offline in cache.
+   - *Time travel:* an older backup is restored on the client, and separately on a den.
+   - *Crash at every seam:* the client dies after each remote write succeeds and before its local commit runs.
 
 ## A step
 
