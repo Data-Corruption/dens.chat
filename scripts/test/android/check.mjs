@@ -120,6 +120,11 @@ try {
     }
 } catch (e) {
     console.error(`${command}: ${e.message}`);
+    // What the page showed, for the logs.
+    const shown = await b.eval(`JSON.stringify({ path: location.pathname, box: ${composer}?.value ?? null,
+        alerts: [...document.querySelectorAll('[role=alert]')].map((a) => a.innerText.trim()),
+        text: document.body.innerText.replace(/\\s+/g, ' ').slice(-400) })`).catch(() => '');
+    if (shown) console.error(`${command}: the page showed ${shown}`);
     process.exitCode = 1;
 } finally {
     b.close();
