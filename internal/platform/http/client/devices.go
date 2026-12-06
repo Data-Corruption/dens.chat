@@ -26,6 +26,8 @@ func (rt *router) mountDevices(r chi.Router) {
 	r.Post("/api/dens/{den}/seal", rt.handleTypeSeal)
 	r.Post("/api/dens/{den}/seal/start-over", rt.handleStartOver)
 	r.Post("/api/dens/{den}/seal/show", rt.handleShowSeal)
+	r.Post("/api/dens/start-over", rt.handleStartOverEverywhere)
+	r.Post("/api/dens/{den}/start-over/finish", rt.handleFinishStartOver)
 }
 
 // handleSignIn signs this machine in to a den the member is in already,
@@ -196,6 +198,45 @@ func (rt *router) handleStartOver(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	seal, err := rt.a.Dens.StartOver(r.Context(), chi.URLParam(r, "den"), body.Password)
+	if denproto.IsCode(err, denproto.CodeWrongPassword) {
+		jsonError(w, http.StatusForbidden, "That isn't your den password.")
+		return
+	}
+	if err != nil {
+		rt.denError(w, r, err)
+		return
+	}
+	writeJSON(w, map[string]string{"seal": seal})
+}
+
+// handleStartOverEverywhere starts the member over at every den with one
+// new DM seal, each on its own password, and shows the seal once.
+func (rt *router) handleStartOverEverywhere(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Passwords map[string]string `json:"passwords"`
+	}
+	if !decodeJSON(w, r, &body) {
+		return
+	}
+	out, err := rt.a.Dens.StartOverEverywhere(r.Context(), body.Passwords)
+	if err != nil {
+		rt.denError(w, r, err)
+		return
+	}
+	writeJSON(w, out)
+}
+
+// handleFinishStartOver finishes Start over everywhere at a den that
+// waited for it, on that den's password, and shows the den's new seal
+// once.
+func (rt *router) handleFinishStartOver(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Password string `json:"password"`
+	}
+	if !decodeJSON(w, r, &body) {
+		return
+	}
+	seal, err := rt.a.Dens.FinishStartOver(r.Context(), chi.URLParam(r, "den"), body.Password)
 	if denproto.IsCode(err, denproto.CodeWrongPassword) {
 		jsonError(w, http.StatusForbidden, "That isn't your den password.")
 		return

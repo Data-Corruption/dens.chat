@@ -177,19 +177,14 @@ type Manager struct {
 	LookupHost func(ctx context.Context, host string) ([]netip.Addr, error)
 	LocalAddrs func() ([]netip.Addr, error)
 
-	// The link. linkMu covers taking, making and resetting the install's
-	// link key, linkKey and linkCount, nil and 0 while it holds none; it's
-	// taken after a connection's linkMu, never before. answer is the
-	// install's answer, answerUnset until given. people are the accounts
-	// the reader counts as one person, which peopleMu guards. LinkRetry is
-	// how long a den whose row didn't read waits to read it again.
-	linkMu    sync.Mutex
-	linkKey   *vault.Secret
-	linkCount int64
-	answer    atomic.Int32
-	peopleMu  sync.Mutex
-	people    [][]LinkedAccount
-	LinkRetry time.Duration
+	// startOverMu holds one change of seals at a time: a start over, a
+	// den's own, Start over everywhere or its finish, a seal typed, one an
+	// approval hands over, and a join's reading of the install's. So two
+	// never give a den's seal and the install's from different presses,
+	// and none lands a seal between a press's dens. It's taken after
+	// joinMu. peopleMu holds one change to the person links at a time.
+	startOverMu sync.Mutex
+	peopleMu    sync.Mutex
 
 	// TempDir holds files while they're prepared for sending, sealed with
 	// keys that live only in memory.
@@ -260,7 +255,6 @@ func New(db *sql.DB, v *vault.Vault, log *xlog.Logger, userAgent string, own Own
 		PingInterval:  20 * time.Second,
 		PingTimeout:   10 * time.Second,
 		RecordEvery:   DefaultRecordEvery,
-		LinkRetry:     DefaultLinkRetry,
 		IconTimeout:   requestTimeout,
 		Now:           time.Now,
 		watches:       map[chan struct{}]struct{}{},
@@ -355,22 +349,15 @@ func (m *Manager) Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := m.loadLinking(ctx); err != nil {
-		for _, j := range joined {
-			j.close()
-		}
+	if err := m.dropStrandedLinks(ctx); err != nil {
 		return err
 	}
-	defer m.closeLinkKey()
 	m.mu.Lock()
 	m.ctx = ctx
 	for _, j := range joined {
 		m.startLocked(j, nil, time.Time{})
 	}
 	m.mu.Unlock()
-	// The people the kept states hold, which a connection can't count as
-	// it's made.
-	m.regroup()
 	m.notify()
 	// The cache lets disappearing messages go at their time.
 	if m.Cache != nil {
@@ -405,11 +392,8 @@ func (m *Manager) newConn(j *joined, token denproto.Bytes, expires time.Time) *c
 	if ids == nil {
 		ids = newKept()
 	}
-	if j.link == nil {
-		j.link = &linkKept{}
-	}
 	c := &conn{m: m, j: j, profile: j.profile, state: StateConnecting, since: time.Now(), token: token, expires: expires,
-		done: make(chan struct{}), wake: make(chan struct{}, 1), linkDue: make(chan struct{}, 1),
+		done: make(chan struct{}), wake: make(chan struct{}, 1),
 		ids: ids, verdicts: map[string]string{}, copies: map[string]denproto.Bytes{}, idDue: make(chan struct{}, 1),
 		labelDue: make(chan struct{}, 1), dmFiles: map[string]map[int64]dmFile{},
 		uploads: map[string]dmUpload{}, approvals: map[string]*approval{}, approved: map[string]RequestView{},
@@ -460,8 +444,15 @@ func (m *Manager) runLocked(c *conn) {
 }
 
 // forget stops a den's connection and deletes what this install keeps for
-// it, its device key and profile.
+// it, its device key and profile. The accounts there the member put
+// together with others stay: see forgetForGood.
 func (m *Manager) forget(ctx context.Context, c *conn) error {
+	return m.forgetDen(ctx, c, false)
+}
+
+// forgetDen is forget, which for good deletes the den's person links in
+// the write that deletes the den, so neither is left without the other.
+func (m *Manager) forgetDen(ctx context.Context, c *conn, forGood bool) error {
 	m.mu.Lock()
 	m.conns = slices.DeleteFunc(m.conns, func(x *conn) bool { return x == c })
 	m.mu.Unlock()
@@ -474,12 +465,33 @@ func (m *Manager) forget(ctx context.Context, c *conn) error {
 	if m.Notices != nil {
 		m.Notices.Forgot(c.j.denID.String())
 	}
-	// Its people go, and a den whose key waited on its row's read may go on.
-	m.regroup()
-	m.wakeWaiting(nil)
 	m.notify()
-	if _, err := m.db.ExecContext(ctx, `DELETE FROM joined_dens WHERE den_id = ?`, []byte(c.j.denID)); err != nil {
+	if forGood {
+		m.peopleMu.Lock()
+		defer m.peopleMu.Unlock()
+	}
+	tx, err := m.db.BeginTx(ctx, nil)
+	if err != nil {
 		return fmt.Errorf("forget den: %w", err)
+	}
+	defer tx.Rollback() //nolint:errcheck // no-op after commit
+	if _, err := tx.ExecContext(ctx, `DELETE FROM joined_dens WHERE den_id = ?`, []byte(c.j.denID)); err != nil {
+		return fmt.Errorf("forget den: %w", err)
+	}
+	if forGood {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM person_links WHERE den_id = ?`, []byte(c.j.denID)); err != nil {
+			return fmt.Errorf("forget a den's person links: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, loneGroups); err != nil {
+			return fmt.Errorf("forget a den's person links: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("forget den: %w", err)
+	}
+	if forGood {
+		// The people changed after the list did.
+		m.notify()
 	}
 	m.log.Infof("Forgot a den")
 	return nil
@@ -647,14 +659,11 @@ func preview(ctx context.Context, a *api, denID, code []byte) (denproto.Den, err
 	return resp.Den, nil
 }
 
-// JoinRequest is what a member enters to join a den. Link is the join's
-// box for linking this account to the member's others: on or off for this
-// den, or nil with none shown.
+// JoinRequest is what a member enters to join a den.
 type JoinRequest struct {
 	Username    string
 	DisplayName string
 	Password    string
-	Link        *bool
 }
 
 // Joined is a den this install just joined: its status, and what the
@@ -710,17 +719,15 @@ func (m *Manager) join(ctx context.Context, denID, code []byte, url string, req 
 	// Two joins of one den at once would both pass the check above.
 	m.joinMu.Lock()
 	defer m.joinMu.Unlock()
-	if c, err := m.find(denproto.Bytes(denID).String()); err == nil {
-		if !gone(c) {
-			return Joined{}, ErrAlreadyJoined
-		}
-		// This device is out of the den; joining again replaces it.
-		if err := m.forget(ctx, c); err != nil {
-			return Joined{}, err
-		}
+	if c, err := m.find(denproto.Bytes(denID).String()); err == nil && !gone(c) {
+		return Joined{}, ErrAlreadyJoined
 	}
 	// The member's DM seal here is the one this install's other dens use,
-	// so they have one to keep. The first den makes it.
+	// so they have one to keep. The first den makes it. A start over waits
+	// for the join, or the join for it: one between the read and the den
+	// kept would leave this den on the seal it let go, and not waiting.
+	m.startOverMu.Lock()
+	defer m.startOverMu.Unlock()
 	seal, err := installSeal(ctx, m.db, m.v)
 	if err != nil {
 		return Joined{}, err
@@ -769,21 +776,20 @@ func (m *Manager) join(ctx context.Context, denID, code []byte, url string, req 
 		key.Close()
 		return Joined{}, errors.New("the den's answer to joining is malformed")
 	}
+	// This device was out of the den; joining again replaces what it kept
+	// of it, once the den has let it in.
+	if c, err := m.find(denproto.Bytes(denID).String()); err == nil {
+		if err := m.forget(ctx, c); err != nil {
+			key.Close()
+			return Joined{}, err
+		}
+	}
 	secret, err := vault.NewSecret(seal)
 	if err != nil {
 		key.Close()
 		return Joined{}, err
 	}
-	j := &joined{denID: denID, profile: Profile{URL: url, Name: info.Name, Member: member}, key: key, joinedAt: time.Now(), seal: secret,
-		link: &linkKept{}}
-	// The join's box decides this den, kept before its first pass.
-	if req.Link != nil {
-		if *req.Link {
-			j.link.Answer = answerOn
-		} else {
-			j.link.Answer, j.link.OweOff = answerOff, true
-		}
-	}
+	j := &joined{denID: denID, profile: Profile{URL: url, Name: info.Name, Member: member}, key: key, joinedAt: time.Now(), seal: secret}
 	if err := insertJoined(ctx, m.db, m.v, j); err != nil {
 		j.close()
 		return Joined{}, err

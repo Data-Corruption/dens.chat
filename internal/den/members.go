@@ -27,8 +27,7 @@ func statusAD(id int64) []byte { return []byte("den_members.status:" + strconv.F
 
 // memberColumns selects a member from den_members, with the size of the
 // pictures on their profile, and whether each is animated, their
-// identity's hash, their name's style, their status and their link's
-// proof.
+// identity's hash, their name's style and their status.
 const memberColumns = `id, username, display_name, role, joined_at, left_at,
 	avatar_id, (SELECT width FROM den_files WHERE den_files.id = den_members.avatar_id),
 	(SELECT height FROM den_files WHERE den_files.id = den_members.avatar_id),
@@ -36,29 +35,21 @@ const memberColumns = `id, username, display_name, role, joined_at, left_at,
 	banner_id, (SELECT width FROM den_files WHERE den_files.id = den_members.banner_id),
 	(SELECT height FROM den_files WHERE den_files.id = den_members.banner_id),
 	(SELECT animated FROM den_files WHERE den_files.id = den_members.banner_id),
-	identity, name_style, status, status_until,
-	(SELECT link_key FROM den_links WHERE den_links.member_id = den_members.id),
-	(SELECT link_sig FROM den_links WHERE den_links.member_id = den_members.id),
-	(SELECT id_sig FROM den_links WHERE den_links.member_id = den_members.id),
-	(SELECT maker FROM den_links WHERE den_links.member_id = den_members.id)`
+	identity, name_style, status, status_until`
 
 // scanMember reads a member as memberColumns selects them, with a status
-// whose end has passed left out, and a link's proof only while they're
-// in the den.
+// whose end has passed left out.
 func (d *Den) scanMember(scan func(...any) error, extra ...any) (denproto.Member, error) {
 	var m denproto.Member
 	var id int64
 	var left, avatar, aw, ah, banner, bw, bh, until sql.NullInt64
 	var aa, ba sql.NullBool
-	var identity, status, linkKey, linkSig, idSig, maker []byte
+	var identity, status []byte
 	var style sql.NullString
 	err := scan(append([]any{&id, &m.Username, &m.DisplayName, &m.Role, &m.JoinedAt, &left, &avatar, &aw, &ah, &aa, &banner, &bw, &bh, &ba,
-		&identity, &style, &status, &until, &linkKey, &linkSig, &idSig, &maker}, extra...)...)
+		&identity, &style, &status, &until}, extra...)...)
 	if err != nil {
 		return m, err
-	}
-	if !left.Valid {
-		m.Link = linkProof(linkKey, linkSig, idSig, maker)
 	}
 	if style.Valid {
 		if err = json.Unmarshal([]byte(style.String), &m.NameStyle); err != nil {
@@ -361,9 +352,9 @@ func (d *Den) SetRole(ctx context.Context, s *Session, id string, req denproto.R
 // their messages keep a name and a returning member can reclaim it, but
 // they lose their role, devices and sessions, recovery codes, read state,
 // any invites they made, the pictures on their profile, the uploads they
-// hadn't sent, their identity and record, which they publish again if
-// they come back, and their link, which they write again. The sounds and
-// emoji they added are the den's, and stay. Their notes go, with their files, and their events to come, with
+// hadn't sent, and their identity and record, which they publish
+// again if they come back. The sounds and emoji they added are the den's, and
+// stay. Their notes go, with their files, and their events to come, with
 // their banners, and their marks on the rest; their live events go on to
 // their end, banners and all.
 // It returns what's to be told once tx commits: those files' blobs, to
@@ -374,7 +365,6 @@ func (d *Den) depart(ctx context.Context, tx *sql.Tx, id, now int64) (departure,
 		`UPDATE den_members SET left_at = ?1, role = 'member', identity = NULL, status = NULL, status_until = NULL WHERE id = ?2`,
 		`DELETE FROM den_identities WHERE member_id = ?2`,
 		`DELETE FROM den_records WHERE member_id = ?2`,
-		`DELETE FROM den_links WHERE member_id = ?2`,
 		`DELETE FROM den_devices WHERE member_id = ?2`, // and, through them, sessions
 		`DELETE FROM den_recovery_codes WHERE member_id = ?2`,
 		`DELETE FROM den_read_states WHERE member_id = ?2`,

@@ -93,13 +93,12 @@ func TestHistoryComesFromTheCache(t *testing.T) {
 	}
 }
 
-// A den of two, as the den e2e's is: an owner and a member who each said
-// yes to linking, a few messages, and the owner's status. Joining and
-// linking change a member's record more than once, each change taking the
-// last one's place in the den's log, so the log still holds all that
-// changed since the member's client synced. The den forgets nothing as it
-// prunes, and after its restart the member's cache reads whole, with the
-// message that came after.
+// A den of two, as the den e2e's is: an owner and a member, a few messages,
+// and the owner's status. Joining and a status change a member's record
+// more than once, each change taking the last one's place in the den's
+// log, so the log still holds all that changed since the member's client
+// synced. The den forgets nothing as it prunes, and after its restart the
+// member's cache reads whole, with the message that came after.
 func TestTheCacheOutlastsADensRestart(t *testing.T) {
 	ctx := context.Background()
 	h := startDen(t, newStore(t), time.Hour)
@@ -109,7 +108,6 @@ func TestTheCacheOutlastsADensRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	owner := h.client(t, h.own())
-	answerOnceStarted(t, owner)
 	var joined denclient.Status
 	for range 100 {
 		joined, err = status(owner.JoinOwn(ctx, code, denclient.JoinRequest{Username: "alice", DisplayName: "Alice", Password: "correct horse"}))
@@ -129,10 +127,11 @@ func TestTheCacheOutlastsADensRestart(t *testing.T) {
 	}
 	member, stop := h.clientFrom(t, newCachedStore(t), noOwnDen)
 	defer stop()
-	answerOnceStarted(t, member)
 	join(t, member, invite, "bob")
-	soon(t, "both linked", func() bool {
-		return statusAt(owner, denID).Link == "on" && statusAt(member, denID).Link == "on"
+	// Each publishes an identity, a change of their record after the join's.
+	soon(t, "both identities published", func() bool {
+		v, err := member.View(denID)
+		return err == nil && len(v.Members) == 2 && v.Members[0].Identity != "" && v.Members[1].Identity != ""
 	})
 	name := "general"
 	if err := owner.Manage(ctx, denID, "channels", http.MethodPost, "", denproto.ChannelRequest{Name: &name}); err != nil {
@@ -177,22 +176,6 @@ func TestTheCacheOutlastsADensRestart(t *testing.T) {
 	page := pageOf(t, member, denID, channelID, denclient.HistoryQuery{Limit: 100})
 	if want := []string{"hello from the member", "hello back", "after the restart"}; !slices.Equal(texts(page), want) {
 		t.Fatalf("the member's history after the restart: %v", texts(page))
-	}
-}
-
-// answerOnceStarted has an install say yes to linking before it's in a
-// den, as an install does at its setup.
-func answerOnceStarted(t *testing.T, m *denclient.Manager) {
-	t.Helper()
-	var err error
-	for range 100 { // Run may not have started yet
-		if err = m.AnswerLinking(context.Background(), true); err != denclient.ErrNotStarted {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	if err != nil {
-		t.Fatal(err)
 	}
 }
 

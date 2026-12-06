@@ -135,8 +135,6 @@ func routes(r chi.Router, a *app.App) {
 			r.Get("/identities", h.identities)
 			r.Get("/me/record", h.record)
 			r.Put("/me/record", h.writeRecord)
-			r.Get("/me/link", h.link)
-			r.Put("/me/link", h.writeLink)
 			r.Post("/me/seal", h.startOver)
 			r.Post("/me/device-requests/{id}/answer", h.answerRequest)
 			r.Post("/me/device-requests/{id}/approve", h.approveRequest)

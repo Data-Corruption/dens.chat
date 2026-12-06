@@ -968,41 +968,24 @@ func newMigrator(buildInfo build.BuildInfo) *migrator.Migrator {
 		return nil
 	})
 
-	// Links. On the den, a member's row: whether they show as one person
-	// with their accounts in other dens, at a revision each write moves on.
-	// A linked row holds the count of the member's link key, and with a
-	// proof the key's public half, the link key's signature and the
-	// identity's, that identity as the hash of its X-Wing key and its
-	// signing key, and the member's sealed copy of the key and count; a
-	// start over clears those five and keeps the switch and the count. An
-	// off row holds the switch alone, and one account holds a public key.
-	// On the client, the link key this install holds with its count, and
-	// what the device keeps of its link at each joined den, each sealed
-	// with the data key.
-	m.Add("Links", func(ctx context.Context, tx *sql.Tx) error {
+	// Person links, on the client alone. The accounts the member put
+	// together as one person across dens: a row an account, a group the
+	// rows that share its number, with one account a den in a group. No den
+	// is told of it. And for each joined den, whether Start over everywhere
+	// still waits to finish there.
+	m.Add("Person links", func(ctx context.Context, tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `
-			CREATE TABLE den_links (
-				member_id  INTEGER PRIMARY KEY REFERENCES den_members (id) ON DELETE CASCADE,
-				revision   INTEGER NOT NULL CHECK (revision > 0),
-				linked     INTEGER NOT NULL CHECK (linked IN (0, 1)),
-				key_count  INTEGER NOT NULL DEFAULT 0 CHECK (key_count >= 0),
-				link_key   BLOB CHECK (link_key IS NULL OR length(link_key) = 32),
-				link_sig   BLOB CHECK (link_sig IS NULL OR length(link_sig) = 64),
-				id_sig     BLOB CHECK (id_sig IS NULL OR length(id_sig) = 64),
-				maker      BLOB CHECK (maker IS NULL OR length(maker) = 64),
-				sealed     BLOB CHECK (sealed IS NULL OR length(sealed) = 80),
-				updated_at INTEGER NOT NULL, -- unix milliseconds
-				CHECK ((link_key IS NULL) = (link_sig IS NULL) AND (link_key IS NULL) = (id_sig IS NULL)
-					AND (link_key IS NULL) = (maker IS NULL) AND (link_key IS NULL) = (sealed IS NULL)),
-				CHECK ((linked = 1) = (key_count > 0)),
-				CHECK (linked = 1 OR link_key IS NULL)
+			CREATE TABLE person_links (
+				group_id  INTEGER NOT NULL CHECK (group_id > 0),
+				den_id    BLOB NOT NULL,
+				member_id TEXT NOT NULL,
+				PRIMARY KEY (den_id, member_id),
+				UNIQUE (group_id, den_id)
 			) STRICT;
-			CREATE UNIQUE INDEX den_links_key ON den_links (link_key) WHERE link_key IS NOT NULL;
 
-			ALTER TABLE vault ADD COLUMN link_key BLOB;
-			ALTER TABLE joined_dens ADD COLUMN link BLOB;
+			ALTER TABLE joined_dens ADD COLUMN start_over INTEGER NOT NULL DEFAULT 0 CHECK (start_over IN (0, 1));
 		`); err != nil {
-			return fmt.Errorf("add links: %w", err)
+			return fmt.Errorf("add person links: %w", err)
 		}
 		return nil
 	})

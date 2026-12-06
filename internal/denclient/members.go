@@ -10,13 +10,6 @@ import (
 	"github.com/Data-Corruption/dens.chat/internal/denproto"
 )
 
-// pageMember is a member as the page gets them: their proof is the
-// reader's, which gives the page its people.
-func pageMember(m denproto.Member) denproto.Member {
-	m.Link = nil
-	return m
-}
-
 // gone reports whether a den no longer accepts this device: it was removed,
 // left, or had its key revoked.
 func gone(c *conn) bool {
@@ -43,7 +36,7 @@ func (m *Manager) Profile(ctx context.Context, denID, memberID string) (denproto
 	if !ok || member.ID != memberID || !cleanBadges(p.Badges, memberID == c.memberID()) {
 		return denproto.MemberProfile{}, errors.New("the den's answer is malformed")
 	}
-	p.Member = pageMember(member)
+	p.Member = member
 	if p.Badges == nil {
 		p.Badges = []denproto.MemberBadge{}
 	}
@@ -118,7 +111,7 @@ func (m *Manager) UpdateProfile(ctx context.Context, denID string, req denproto.
 	if !ok {
 		return denproto.Member{}, errors.New("the den's answer is malformed")
 	}
-	return pageMember(member), nil
+	return member, nil
 }
 
 // SetStatus sets this member's status in a den until its end, or with
@@ -144,7 +137,7 @@ func (m *Manager) SetStatus(ctx context.Context, denID string, req denproto.Stat
 	if !ok {
 		return denproto.Member{}, errors.New("the den's answer is malformed")
 	}
-	return pageMember(member), nil
+	return member, nil
 }
 
 // SetRole makes a member a moderator, or a member again.
@@ -293,7 +286,7 @@ func (m *Manager) Bans(ctx context.Context, denID string) ([]Ban, error) {
 		if !ok || b.BannedAt <= 0 || (b.BannedBy != "" && !validID(b.BannedBy)) {
 			return nil, errors.New("the den's answer is malformed")
 		}
-		b.Member = pageMember(member)
+		b.Member = member
 		ban := Ban{Ban: b}
 		if c.den != nil {
 			ban.BannedByRole = c.den.members[b.BannedBy].Role
@@ -389,7 +382,14 @@ func (m *Manager) Leave(ctx context.Context, denID string) error {
 	if err := c.call(ctx, http.MethodPost, "/api/me/leave", nil, nil); err != nil {
 		return err
 	}
-	return m.forget(ctx, c)
+	return m.forgetForGood(ctx, c)
+}
+
+// forgetForGood forgets a den the member left or removed, and with it the
+// accounts there they put together with others. Signing in again forgets
+// a den too, and keeps those: its members are who they were.
+func (m *Manager) forgetForGood(ctx context.Context, c *conn) error {
+	return m.forgetDen(ctx, c, true)
 }
 
 // Forget deletes a den from this install without telling the den: one
@@ -409,7 +409,7 @@ func (m *Manager) Forget(ctx context.Context, denID string) error {
 	case c.status().State == StateConnected:
 		return inputError(errors.New("leave the den first"))
 	}
-	return m.forget(ctx, c)
+	return m.forgetForGood(ctx, c)
 }
 
 // SetFocus records the channel a page shows in a den, "" for none, and

@@ -481,6 +481,10 @@ func (m *Manager) CheckSignIn(ctx context.Context, id, digits string) error {
 func (m *Manager) finishSignIn(ctx context.Context, p *pendingSignIn) {
 	m.joinMu.Lock()
 	defer m.joinMu.Unlock()
+	// The seal handed over is kept, and may become the install's, between
+	// no two dens of a start over.
+	m.startOverMu.Lock()
+	defer m.startOverMu.Unlock()
 	m.mu.Lock()
 	if p.key == nil {
 		m.mu.Unlock()
@@ -488,6 +492,14 @@ func (m *Manager) finishSignIn(ctx context.Context, p *pendingSignIn) {
 	}
 	resp, key, res, handover := *p.session, p.key, *p.result, p.handover
 	m.mu.Unlock()
+	// was is the seal this device kept for the den before, in use or set
+	// aside, which the one handed over takes the place of.
+	var was *vault.Secret
+	defer func() {
+		if was != nil {
+			was.Close()
+		}
+	}()
 	fail := func(msg string) { m.endSignIn(p, SignInFailed, msg) }
 	member, ok := cleanMember(resp.Member)
 	name, nameErr := denproto.CleanName(resp.Den.Name, denproto.MaxNameRunes)
@@ -512,6 +524,7 @@ func (m *Manager) finishSignIn(ctx context.Context, p *pendingSignIn) {
 			fail(ErrAlreadyJoined.Error())
 			return
 		}
+		was = c.heldSeal()
 		if err := m.forget(ctx, c); err != nil {
 			fail("Dens couldn't replace this den's old sign-in.")
 			return
@@ -532,13 +545,7 @@ func (m *Manager) finishSignIn(ctx context.Context, p *pendingSignIn) {
 		fail("Dens couldn't keep the sign-in.")
 		return
 	}
-	if have, err := installSeal(ctx, m.db, m.v); err == nil && have == nil {
-		if err := setInstallSeal(ctx, m.db, m.v, seal); err != nil {
-			m.log.Errorf("keep the DM seal for new dens: %v", err)
-		}
-	} else {
-		clear(have)
-	}
+	m.keepInstallSeal(ctx, seal, was)
 	m.mu.Lock()
 	m.startLocked(j, resp.Token, time.UnixMilli(resp.ExpiresAt))
 	p.view.DenID = p.denID.String()

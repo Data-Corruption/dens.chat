@@ -106,14 +106,12 @@ func (m *Manager) SignIn(ctx context.Context, req SignInRequest) (SignedIn, erro
 	if !a.own {
 		url = a.base
 	}
-	if c, err := m.find(id.String()); err == nil {
-		if !gone(c) {
-			return SignedIn{}, ErrAlreadyJoined
-		}
-		// This device is out of the den; signing in again replaces it.
-		if err := m.forget(ctx, c); err != nil {
-			return SignedIn{}, err
-		}
+	// A den this device is out of stays as it is until the sign-in is done,
+	// which replaces it: a sign-in that fails then loses nothing, and the
+	// seal kept for the den says which one an approval's takes the place
+	// of (see keepInstallSeal).
+	if c, err := m.find(id.String()); err == nil && !gone(c) {
+		return SignedIn{}, ErrAlreadyJoined
 	}
 	key, err := vault.GenerateSigningKey()
 	if err != nil {
@@ -146,6 +144,14 @@ func (m *Manager) SignIn(ctx context.Context, req SignInRequest) (SignedIn, erro
 		resp.SignedOut < 0 || resp.SignedOut > maxDevices || len(resp.SealCheck) != denproto.SealCheckSize {
 		key.Close()
 		return SignedIn{}, errors.New("the den's answer to signing in is malformed")
+	}
+	// A recovery code brings no seal, so the one kept before goes with the
+	// den's old row and nothing takes its place.
+	if c, err := m.find(id.String()); err == nil {
+		if err := m.forget(ctx, c); err != nil {
+			key.Close()
+			return SignedIn{}, err
+		}
 	}
 	j := &joined{denID: id, profile: Profile{URL: url, Name: name, Member: member}, key: key, joinedAt: time.Now()}
 	if err := insertJoined(ctx, m.db, m.v, j); err != nil {
