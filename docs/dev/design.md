@@ -13,6 +13,7 @@ The design Dens builds toward, and how it works now. This part is the overview: 
 - [Players and cards](design/embeds.md): link previews, YouTube's players and Steam's cards.
 - [Files](design/files.md), and [the media module](design/media.md), which strips, previews and makes smaller copies of videos.
 - [End-to-end encryption](design/e2ee.md): the DM seal, identities and codes, DM keys, notes to self, sealed calls, and the link, which shows a member's accounts in different dens as one person.
+- [The link's states](design/states.md): what an install and a den each keep of a member's link, every move on it and what holds after, which a model test plays.
 - [Calls](design/calls.md), and [shares, the soundboard and the SFU](design/sfu.md).
 - [The helper and Relay](design/helper.md): global shortcuts, and a member's own devices working together.
 - [Security hardening](design/security.md): the checklist, by area.

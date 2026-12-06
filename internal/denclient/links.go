@@ -451,6 +451,141 @@ func decideLink(f linkFacts) linkDecision {
 	return d
 }
 
+// maySign reports whether the device may open and sign with a den's seal:
+// it holds one, and Start over everywhere doesn't wait there, where the
+// seal is one a lost device may hold.
+func (k linkKept) maySign(seal bool) bool { return seal && !k.StartOver }
+
+// keptApart reports whether the device keeps the den apart, by an off it
+// owes, by what it remembers or, remembering nothing, by the install's
+// answer: a pass there would write no key.
+func (k linkKept) keptApart(on bool) bool {
+	return k.OweOff || k.Answer == answerOff || (k.Answer == "" && !on)
+}
+
+// settles reports whether the row holds the install's key with a proof
+// that checks, as decided, which a write put off after isn't.
+func (d linkDecision) settles(mode linkMode) bool {
+	return d.class == rowOn && d.write == writeNothing && mode != modeOff
+}
+
+// signedBy is the decision where the den may not hold this device's
+// identity for the member: with another, or none, it would refuse the
+// proof; Reset link still clears the old one.
+func (d linkDecision) signedBy(published bool, mode linkMode) linkDecision {
+	if d.write == writeOwn && !published {
+		d.write = writeNothing
+		if mode == modeReset {
+			d.write = writeCount
+		}
+	}
+	return d
+}
+
+// withKey is the decision by the key the install holds once one was taken
+// or made, with none where holds is false: the count alone needs one, and
+// a row the count alone left on at the install's count holds nothing of
+// the old key to clear, so the reset owed there is made.
+func (d linkDecision) withKey(holds bool, count int64, owed bool, row denproto.Link) linkDecision {
+	if d.write == writeCount && !holds {
+		d.write = writeNothing
+	}
+	if owed && d.write == writeCount && row.Linked && row.Proof == nil && row.Count == count {
+		d.write, d.pays = writeNothing, true
+	}
+	return d
+}
+
+// decided is what a device remembers of a den once it decided on its row,
+// before any write: the row's revision, but for one it leaves; off from an
+// off row, and on from a copy that opened; and a reset owed there as made
+// where the row is settled, off, or pays it.
+func (k linkKept) decided(d linkDecision, row denproto.Link, mode linkMode, settled bool) linkKept {
+	if !d.leave {
+		k.Revision = max(k.Revision, row.Revision)
+	}
+	switch {
+	case d.class == rowOff && d.write == writeNothing && mode != modeOn:
+		k.Answer, k.OweOff = answerOff, false
+	case d.class == rowOn && d.write != writeOff:
+		k.Answer = answerOn
+	}
+	if settled || d.class == rowOff || d.pays {
+		k.OweReset = false
+	}
+	// The settings' switch turning the den on finds it on already.
+	if settled && mode == modeOn {
+		k.OweOff = false
+	}
+	return k
+}
+
+// landed is what a device remembers of a den once its write over row
+// landed. What the den wrote is the revision it was asked to write over,
+// and one more; its answer says no more than that. Any write that lands is
+// the reset owed there.
+func (k linkKept) landed(row denproto.Link, write linkWriteKind) linkKept {
+	k.Revision = max(k.Revision, row.Revision+1)
+	k.Answer, k.OweOff = answerOn, false
+	if write == writeOff {
+		k.Answer = answerOff
+	}
+	k.OweReset = false
+	return k
+}
+
+// linkSeen is a connected den's row as last read, whether that was in this
+// connection, and the count of the copy that opened there, 0 where none
+// did.
+type linkSeen struct {
+	read   bool
+	row    denproto.Link
+	opened int64
+}
+
+// firstKeyFloor returns the highest clear count on the rows read at the
+// connected dens, and false while one of those isn't read in its
+// connection, or holds a copy that opened here and isn't taken yet. A
+// clear count stands where it's 1 to the last, and counts for nothing past
+// it.
+func firstKeyFloor(seen []linkSeen) (int64, bool) {
+	var floor int64
+	for _, s := range seen {
+		if !s.read {
+			return 0, false
+		}
+		// A copy that opened is the member's key, which its den's pass takes.
+		if s.opened > 0 {
+			return 0, false
+		}
+		if s.row.Linked && s.row.Count >= 1 && s.row.Count <= denproto.MaxLinkCount {
+			floor = max(floor, s.row.Count)
+		}
+	}
+	return floor, true
+}
+
+// resetCount is the count Reset link's key takes: the one after that of
+// the key that outranks, of the install's, nil with none, and those on the
+// copies that opened at the dens read. A den alone sets a row's clear
+// count, so it counts only where the install holds no key and no copy
+// opened, as toward a first key's.
+func resetCount(key []byte, count int64, seen []linkSeen) int64 {
+	for _, s := range seen {
+		if s.opened > 0 && s.row.Proof != nil && (key == nil || denproto.LinkOutranks(s.opened, s.row.Proof.Key, count, key)) {
+			key, count = s.row.Proof.Key, s.opened
+		}
+	}
+	if key == nil {
+		for _, s := range seen {
+			if s.row.Linked && s.row.Count >= 1 && s.row.Count <= denproto.MaxLinkCount {
+				count = max(count, s.row.Count)
+			}
+		}
+	}
+	return denproto.NextLinkCount(count)
+}
+
 // linkWritten is a write made to a den's row: in which snapshot's
 // connection, the switch, and the key and identity a proved one carried.
 type linkWritten struct {
@@ -458,6 +593,15 @@ type linkWritten struct {
 	linked   bool
 	key      string
 	identity string
+}
+
+// repeats reports whether a pass would make the write its connection made
+// last. One key and switch a den once a connection, taken or refused, so a
+// den that keeps serving an old row is written once, not in a loop; a
+// refusal for the den's rate limit isn't that write, and the pass tries it
+// again after its wait.
+func (w linkWritten) repeats(mode linkMode, write linkWriteKind, last linkWritten) bool {
+	return mode == modePass && write != writeNothing && last == w
 }
 
 // linkResult is what one decision on a den's row came to: how the row
@@ -637,7 +781,7 @@ func (c *conn) readLink(ctx context.Context, mode linkMode) (linkRead, error) {
 	c.mu.Lock()
 	me, _ := denproto.ParseID(c.meLocked())
 	kept := *c.j.link
-	sealed := c.j.seal != nil && !kept.StartOver
+	sealed := kept.maySign(c.j.seal != nil)
 	own := c.ownHashLocked()
 	published := own != nil && c.profile.Member.Identity == own.String()
 	c.mu.Unlock()
@@ -691,9 +835,7 @@ func (c *conn) linkStep(ctx context.Context, mode linkMode) (linkResult, error) 
 	m.linkMu.Lock()
 	f.key, f.count = m.linkPublicLocked()
 	d := decideLink(f)
-	// settled: the row holds the install's key with a proof that checks,
-	// which a write put off below isn't.
-	settled := d.class == rowOn && d.write == writeNothing && mode != modeOff
+	settled := d.settles(mode)
 	changedKey, waiting := false, false
 	if d.take {
 		if err := m.keepKeyLocked(ctx, r.seed, f.openCount); err != nil {
@@ -703,14 +845,7 @@ func (c *conn) linkStep(ctx context.Context, mode linkMode) (linkResult, error) 
 		changedKey = true
 		c.logf(true, "this install took the member's link key from its row")
 	}
-	if d.write == writeOwn && !r.published {
-		// The den holds another identity for the member, or none, and would
-		// refuse the proof; Reset link still clears the old one.
-		d.write = writeNothing
-		if f.mode == modeReset {
-			d.write = writeCount
-		}
-	}
+	d = d.signedBy(r.published, f.mode)
 	if d.write == writeOwn && m.linkKey == nil {
 		made, unread, err := m.makeKeyLocked(ctx)
 		if err != nil {
@@ -723,14 +858,7 @@ func (c *conn) linkStep(ctx context.Context, mode linkMode) (linkResult, error) 
 			d.write, waiting = writeNothing, unread
 		}
 	}
-	if d.write == writeCount && m.linkKey == nil {
-		d.write = writeNothing
-	}
-	// A row the count alone left on at the install's count holds nothing
-	// of the old key to clear: the reset owed there is made.
-	if owed && d.write == writeCount && row.Linked && row.Proof == nil && row.Count == m.linkCount {
-		d.write, d.pays = writeNothing, true
-	}
+	d = d.withKey(m.linkKey != nil, m.linkCount, owed, row)
 	var w denproto.LinkWrite
 	var what linkWritten
 	switch d.write {
@@ -760,31 +888,12 @@ func (c *conn) linkStep(ctx context.Context, mode linkMode) (linkResult, error) 
 	before := c.linkStateLocked()
 	keptBefore := *c.j.link
 	k := c.j.link
-	if !d.leave {
-		k.Revision = max(k.Revision, row.Revision)
-	}
-	switch {
-	case d.class == rowOff && d.write == writeNothing && mode != modeOn:
-		k.Answer, k.OweOff = answerOff, false
-	case d.class == rowOn && d.write != writeOff:
-		k.Answer = answerOn
-	}
-	if settled || d.class == rowOff || d.pays {
-		k.OweReset = false
-	}
+	*k = k.decided(d, row, mode, settled)
 	if settled {
 		c.linkTaken = false
-		// The settings' switch turning the den on finds it on already.
-		if mode == modeOn {
-			k.OweOff = false
-		}
 	}
 	c.linkWaiting = waiting
-	// One key and switch a den once a connection, taken or refused, so a
-	// den that keeps serving an old row is written once, not in a loop; a
-	// refusal for the den's rate limit isn't that write, and the pass
-	// tries it again after its wait.
-	skip := mode == modePass && d.write != writeNothing && c.linkWrote == what
+	skip := what.repeats(mode, d.write, c.linkWrote)
 	c.mu.Unlock()
 	res := linkResult{class: d.class, settled: settled, shown: d.pays, needsKey: d.leave && !d.pays && f.mode == modeReset}
 	if d.write == writeNothing || skip {
@@ -812,15 +921,7 @@ func (c *conn) linkStep(ctx context.Context, mode linkMode) (linkResult, error) 
 	}
 	switch {
 	case err == nil:
-		// What the den wrote is the revision it was asked to write over,
-		// and one more; its answer says no more than that.
-		k.Revision = max(k.Revision, row.Revision+1)
-		k.Answer, k.OweOff = answerOn, false
-		if d.write == writeOff {
-			k.Answer = answerOff
-		}
-		// Any write that lands is the reset owed there.
-		k.OweReset = false
+		*k = k.landed(row, d.write)
 		c.linkRow = wrote
 		c.linkTaken = false
 	case denproto.IsCode(err, denproto.CodeLinkTaken):
@@ -938,26 +1039,15 @@ func (m *Manager) linkFloor() (int64, bool) {
 	m.mu.Lock()
 	conns := slices.Clone(m.conns)
 	m.mu.Unlock()
-	var floor int64
+	var seen []linkSeen
 	for _, c := range conns {
 		c.mu.Lock()
-		connected, read, row, opened := c.linkConnectedLocked(), c.linkReadLocked(), c.linkRow, c.linkOpened
+		if c.linkConnectedLocked() {
+			seen = append(seen, linkSeen{read: c.linkReadLocked(), row: c.linkRow, opened: c.linkOpened})
+		}
 		c.mu.Unlock()
-		if !connected {
-			continue
-		}
-		if !read {
-			return 0, false
-		}
-		// A copy that opened is the member's key, which its den's pass takes.
-		if opened > 0 {
-			return 0, false
-		}
-		if row.Linked && row.Count >= 1 && row.Count <= denproto.MaxLinkCount {
-			floor = max(floor, row.Count)
-		}
 	}
-	return floor, true
+	return firstKeyFloor(seen)
 }
 
 // holdsKey reports whether the install holds a link key.
@@ -1082,32 +1172,21 @@ func (m *Manager) ResetLink(ctx context.Context) (LinkReset, error) {
 			continue
 		}
 		// A den away is missed where its pass would write the new key.
-		if old || k.OweOff || k.Answer == answerOff || (k.Answer == "" && !on) || gone(c) {
+		if old || k.keptApart(on) || gone(c) {
 			continue
 		}
 		missed = append(missed, c)
 	}
 	m.linkMu.Lock()
 	key, count := m.linkPublicLocked()
-	rows := make([]denproto.Link, 0, len(live))
+	seen := make([]linkSeen, 0, len(live))
 	for _, c := range live {
 		c.mu.Lock()
-		row, opened := c.linkRow, c.linkOpened
+		seen = append(seen, linkSeen{read: true, row: c.linkRow, opened: c.linkOpened})
 		c.mu.Unlock()
-		rows = append(rows, row)
-		if opened > 0 && row.Proof != nil && (key == nil || denproto.LinkOutranks(opened, row.Proof.Key, count, key)) {
-			key, count = row.Proof.Key, opened
-		}
-	}
-	if key == nil {
-		for _, row := range rows {
-			if row.Linked && row.Count >= 1 && row.Count <= denproto.MaxLinkCount {
-				count = max(count, row.Count)
-			}
-		}
 	}
 	seed := denproto.NewLinkSeed()
-	err := m.keepKeyLocked(ctx, seed, denproto.NextLinkCount(count))
+	err := m.keepKeyLocked(ctx, seed, resetCount(key, count, seen))
 	clear(seed)
 	m.linkMu.Unlock()
 	if err != nil {
