@@ -81,8 +81,8 @@ holds.
   pairing, networking, deployment forms, the platform layer and versions; then
   a part per area: keys and sign-in, the page and the phone layout, members,
   messages, sync, notifications, players and cards, files and the media
-  module, end-to-end encryption, the link's states, calls and the SFU, the
-  helper and Relay, and the security checklist.
+  module, end-to-end encryption, calls and the SFU, the helper and Relay, and
+  the security checklist.
 - [docs/dev/installed.md](docs/dev/installed.md): the service under its own
   account on Linux and Windows: install, accounts and sandboxes, updates, paths
   and permissions, maintenance transactions and the installer scripts.
@@ -269,7 +269,7 @@ subset of it under its own name.
 ## Build and test
 
 ```sh
-./scripts/test.sh              # go test -race ./...: a step's gate. 9 to 10 min, seconds for what's cached
+./scripts/test.sh              # go test -race ./...: a step's gate. 7 to 8 min, seconds for what's cached
 ./scripts/test.sh ./internal/den/...  # the same for the packages named: what a change runs as it's built, and a commit alone
 ./scripts/test.sh -lint        # gofmt, go vet for Linux, Windows and Android, the pinned shellcheck over every tracked script, the PowerShell parsed, and the docs' links; run before committing. 25 s, 3 min the first time
 ./scripts/test.sh -js          # the page's tests on the pinned Node; run after touching the page's scripts. 1 min

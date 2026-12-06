@@ -1,6 +1,6 @@
 # Den protocol: end-to-end encryption
 
-Private DMs, identities, DM keys, the member's record, the link, notes to self, and group DMs on an older den. The conventions, versions, errors, keys, objects and rate limits every part follows are in [protocol.md](../protocol.md).
+Private DMs, identities, DM keys, the member's record, notes to self, and group DMs on an older den. The conventions, versions, errors, keys, objects and rate limits every part follows are in [protocol.md](../protocol.md).
 
 ## Private DMs
 
@@ -109,32 +109,9 @@ POST /api/me/seal   {"verifier", "seal_check"}   200 {"signed_out": 1}
 ```
 
 - A member who has lost their seal and every device that held it, or wants to shut out a stolen device that holds it, starts over with a new seal. It takes the password, so a stolen session can't.
-- The live keys of their DMs retire (`"retired": "started_over"`), and their copies of every DM key, and their exchange states, go: nothing opens them any more. What those keys sealed stays unreadable to them, while the other members keep their copies. Their identity and record go too, and their link's proof and copy (see [The link](#the-link)), so others see their identity change as their client publishes the new seal's; each DM gets a new key, sealed to the new identity, with its next message.
+- The live keys of their DMs retire (`"retired": "started_over"`), and their copies of every DM key, and their exchange states, go: nothing opens them any more. What those keys sealed stays unreadable to them, while the other members keep their copies. Their identity and record go too, so others see their identity change as their client publishes the new seal's; each DM gets a new key, sealed to the new identity, with its next message.
 - Every other device of theirs is signed out with 4003 `started over`, since it holds the old seal, and their sign-ins waiting for approval are cancelled.
 - A former member who joins again with another seal than the one they left with starts over the same way.
-
-## The link
-
-```
-link       = {"revision", "linked", "count"?, "proof"?: link_proof, "copy"?}
-link_proof = {"key": "<32 bytes>", "link_sig": "<64 bytes>", "id_sig": "<64 bytes>", "maker": {"kem_hash", "sig"}}
-
-GET /api/me/link                                                                                200 link
-PUT /api/me/link  {"revision", "linked", "count"?, "key"?, "link_sig"?, "id_sig"?, "copy"?}     200 link
-```
-
-A member's row says whether their accounts in other dens show as one person with this one: the public half of their link key (see [Identity and keys](../protocol.md#identity-and-keys)), a proof that the key's holder and the account made it together, and a copy of the key for the member's other clients, which the den can't open. The cryptography is in `internal/denproto/linkkey.go`. Here `member` and `revision` join as 8-byte big-endian numbers.
-
-- `revision` is 0, with `linked` false and nothing else, before the first write. A linked row has `count` and, with a proof, `proof` and `copy`; an off row has none of them.
-- `key` is the link key's Ed25519 public key. `link_sig` is the link key's signature over `"dens-link-v1" ‖ den_id ‖ member ‖ identity`, `identity` being the member's identity's hash, and `id_sig` the identity's Ed25519 signature over `"dens-link-id-v1" ‖ den_id ‖ member ‖ key`. `maker` is the identity as the den held it when the proof was written, as a DM key's is (see [DM keys](#dm-keys)). A reader checks that `maker` hashes to the identity it kept for the member, or the den's where it kept none, then `link_sig` with `key` and `id_sig` with `maker.sig`.
-- `copy` is the link key's seed ‖ its count as 8 bytes big-endian, sealed with XChaCha20-Poly1305 under `HKDF-SHA-256(seal, salt = den_id, info = "dens-link-copy-v1")`, bound to `"dens-link-copy-v1" ‖ den_id ‖ member ‖ revision`, as nonce ‖ ciphertext, 80 bytes. Its `revision` is the one the row is written at, one above the write's. A client takes a key only from a copy that opens at the row's `revision`, to a seed whose public half is `key`, with a count from 1 to 2^32, and takes the copy's count, not the one in the clear. Of two keys the newer count wins: counts go round a circle of 2^32, one ahead of another by less than half of it being the newer, and at one count or straight across it the higher `key` wins.
-- A write is one of three, or `400 invalid_field`: off, `linked` false and nothing more; on, with `count`, `key`, both signatures and `copy`; or on with `count` alone, which clears the proof and the copy and leaves the switch on. `count` is 1 to 2^32.
-- A write names the revision it read, and the den keeps it at the next; one over another gets `409 edit_conflict`, as the record's does. A write with a proof needs the member's published identity and both signatures checking against it, with the maker the den holds, which it keeps, never one sent; otherwise `400 invalid_field`. The den checks the copy's size alone, and compares no counts.
-- A `key` another account in the den holds gets `409 link_taken`.
-- The answer is the row as written. The member's sessions hear of each write as `link.updated {"revision"}`, and nobody else does.
-- A row with a proof shows on the member's record as `link`, a `link_proof`, wherever the record goes: `ready`, `member.updated`, the change log's members and `GET /api/members/{id}`. A change to it reaches everyone who sees the member as `member.updated`, and a member who left carries none.
-- Starting over clears the proof and the copy at the next revision, keeping the switch and the count; leaving, removal and a ban delete the row.
-- A write counts toward the member's other writes. A den with the row says so in its info, `links`, and a client reads and writes none at a den that doesn't. All of it is added, and the protocol's version stays 3.
 
 ## Notes to self
 
