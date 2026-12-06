@@ -272,7 +272,7 @@ subset of it under its own name.
 ./scripts/test.sh              # go test -race ./...: a step's gate. 9 to 10 min, seconds for what's cached
 ./scripts/test.sh ./internal/den/...  # the same for the packages named: what a change runs as it's built, and a commit alone
 ./scripts/test.sh -lint        # gofmt, go vet for Linux, Windows and Android, the pinned shellcheck over every tracked script, the PowerShell parsed, and the docs' links; run before committing. 25 s, 3 min the first time
-./scripts/test.sh -js          # the page's tests on the pinned Node; run after touching the page's scripts. 30 s
+./scripts/test.sh -js          # the page's tests on the pinned Node; run after touching the page's scripts. 1 min
 ./scripts/test.sh -docs        # the site built as the Docs workflow builds it, failing on any warning, and its icon checked; run after touching the site. 2 s
 ./scripts/test.sh -release     # release state machine against a local rclone backend. 50 s
 ./scripts/test.sh -e2e         # lifecycle e2e across the supported distros in Incus containers. 6 to 8 min
@@ -287,7 +287,7 @@ scripts/test/android/bg.sh SERIAL [SECONDS]   # a phone's call with its screen o
 ./scripts/test.sh -windows     # from WSL: the Go tests, run natively on the Windows host. 5 min
 scripts/test/browser/setup.sh  # the browser checks' Incus container, with this tree's build and the site's in it
 scripts/test/browser/run.sh CHECK [ARGS...]  # one check, with the arguments its header lists, mostly browsers. Under a minute for most, 8 for a mode of phone
-scripts/test/browser/all.sh    # every browser check in Chromium and Firefox, one at a time, summed up under out/browser-pass, before a manual test. 1 h 40 min, or 53 min with a second container taking a pass
+scripts/test/browser/all.sh    # every browser check in Chromium and Firefox, one at a time, summed up under out/browser-pass, before a manual test. 1 h 50 min, or 1 h with a second container taking a pass
 ./scripts/build.sh             # dev binary: runs a development instance as you, -dev storage, debug logs. 10 s, 2 s again
 ./scripts/build.sh --prod      # production-mode binary for this architecture, after the Go tests. 1 min with them cached
 ./scripts/build.sh --prod-all  # all release binaries, after the Go tests. 80 s with them cached

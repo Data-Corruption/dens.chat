@@ -94,7 +94,7 @@ CI doesn't run the browser checks: they're run by hand, before a manual test. `s
 
 `scripts/test/browser/all.sh` is the full pass: every check in Chromium and in Firefox, one at a time through `run.sh`, as 93 entries, each a check with one set of its arguments, which `--list` prints. It builds nothing, so `setup.sh` comes first after a change to the page. An entry ends OK, BAD, FAIL, where its prep or its driver broke, or TIMEOUT, at 20 minutes unless `--limit` says otherwise; the pass goes on past each, and exits nonzero unless every entry ended OK. `--only ID...` runs entries again alone, `--from ID` starts again from one, and `--continue DIR` adds to an earlier run's summary. A run leaves `out/browser-pass/<run>/`: `summary.txt`, a line an entry with its result and seconds, and each entry's output as a log beside it. Chromium's pass takes 53 minutes and Firefox's 44.
 
-A second container takes one pass while the first takes the other, each as fast as alone, so both end in 53 minutes. `CONTAINER=dens-browsers-2 scripts/test/browser/setup.sh --no-build` makes it from the build the first `setup.sh` left in `out/`, and after each later build brings it up to date, and then:
+A second container takes one pass while the first takes the other, each as fast as alone, so both end in about an hour. `CONTAINER=dens-browsers-2 scripts/test/browser/setup.sh --no-build` makes it from the build the first `setup.sh` left in `out/`, and after each later build brings it up to date, and then:
 
 ```sh
 CONTAINER=dens-browsers scripts/test/browser/all.sh --pass chromium &
