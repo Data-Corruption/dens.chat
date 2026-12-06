@@ -179,9 +179,13 @@ type Manager struct {
 
 	// startOverMu holds one change of seals at a time: a start over, a
 	// den's own, Start over everywhere or its finish, a seal typed, one an
-	// approval hands over, and a join's reading of the install's. So two
-	// never give a den's seal and the install's from different presses,
-	// and none lands a seal between a press's dens. It's taken after
+	// approval hands over, one a recovery code's sign-in lets go, and a
+	// join's reading of the install's. So two never give a den's seal and
+	// the install's from different presses, none lands a seal between a
+	// press's dens, and a den's wait for a start over is read, carried and
+	// ended under it. A start over holds it through its requests to dens,
+	// so what waits for it holds nothing a den has already taken that
+	// isn't kept yet, or runs off the page's request. It's taken after
 	// joinMu. peopleMu holds one change to the person links at a time.
 	startOverMu sync.Mutex
 	peopleMu    sync.Mutex

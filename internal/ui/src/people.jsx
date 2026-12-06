@@ -406,18 +406,28 @@ function AlsoIn({ dens, onSeparate }) {
     );
 }
 
+// offersLink says whether a profile of member, in the den denID, has Link
+// with another account: with two or more dens on this device, this one
+// among them, for another member still in the den.
+function offersLink(densList, denID, member, me) {
+    const here = densList?.dens?.find((d) => d.den_id === denID);
+    return member.id !== me?.id && !member.left_at && !!here && !isGone(here) && linksAccounts(densList);
+}
+
 // ProfilePanel shows the other member of a DM beside it, in the member
 // list's place, as the profile card shows them, and
 // whether this member verified them, with Compare codes. kept is
 // what this member's Dens kept of their identity, null on a den that keeps
 // none. expiry is the DM, whose time either member sets, where the
 // den keeps one. densList is the dens list, which with states, the dens'
-// states by ID, says what other dens they're in. where, as Profile takes
-// it, names the den of the check.
+// states by ID, says what other dens they're in, each with Separate, and
+// whether Link with another account stands under them, as on the card.
+// where, as Profile takes it, names the den of the check.
 export function ProfilePanel({ denID, member, me, online, kept, roles, densList, states = null, onCompare, expiry, where = '' }) {
     return (
         <div class="flex flex-col">
-            <Profile denID={denID} member={member} me={me} online={online} panel verified={!!kept?.verified} where={where} roles={roles} densList={densList} states={states}>
+            <Profile denID={denID} member={member} me={me} online={online} panel verified={!!kept?.verified} where={where} roles={roles} densList={densList} states={states}
+                onLink={offersLink(densList, denID, member, me) ? () => openLinkPicker({ den_id: denID, member_id: member.id }) : null}>
                 <CompareCodes member={member} kept={kept} onCompare={onCompare} />
                 {expiry && <ExpirySetting denID={denID} channel={expiry} />}
             </Profile>
@@ -454,8 +464,7 @@ export function ProfileCard({ denID, member, me, role, online, kept, roles, hasR
     const act = useAction();
     const self = member.id === me.id;
     const left = !!member.left_at;
-    const here = densList?.dens?.find((d) => d.den_id === denID);
-    const linking = !self && !left && !!here && !isGone(here) && linksAccounts(densList);
+    const linking = offersLink(densList, denID, member, me);
 
     function setRole(next) {
         act.run(() => api.put(`/api/dens/${denID}/members/${member.id}/role`, { role: next }));

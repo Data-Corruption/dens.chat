@@ -2,7 +2,6 @@ package denclient
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"slices"
@@ -115,8 +114,10 @@ func (m *Manager) flagStartOver(ctx context.Context, seal []byte, conns []*conn,
 	if n, _ := res.RowsAffected(); n != 1 {
 		return errors.New("the vault isn't set up")
 	}
-	if err := setStartOver(ctx, tx, waiting, true); err != nil {
-		return err
+	for _, den := range waiting {
+		if _, err := tx.ExecContext(ctx, `UPDATE joined_dens SET start_over = 1 WHERE den_id = ?`, den); err != nil {
+			return fmt.Errorf("keep a den's start over: %w", err)
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return err
@@ -132,33 +133,38 @@ func (m *Manager) flagStartOver(ctx context.Context, seal []byte, conns []*conn,
 	return nil
 }
 
-type execer interface {
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-}
-
-// setStartOver keeps whether Start over everywhere waits at each den.
-func setStartOver(ctx context.Context, db execer, dens [][]byte, waits bool) error {
-	for _, den := range dens {
-		if _, err := db.ExecContext(ctx, `UPDATE joined_dens SET start_over = ? WHERE den_id = ?`, waits, den); err != nil {
-			return fmt.Errorf("keep a den's start over: %w", err)
-		}
-	}
-	return nil
-}
-
-// stopWaiting keeps that Start over everywhere waits at the den no more.
-func (c *conn) stopWaiting(ctx context.Context) {
+// waiting says whether Start over everywhere waits at the den.
+func (c *conn) waiting() bool {
 	c.mu.Lock()
-	waited := c.j.startOver
-	c.j.startOver = false
-	c.mu.Unlock()
-	if !waited {
-		return
+	defer c.mu.Unlock()
+	return c.j.startOver
+}
+
+// waitsStill says whether Start over everywhere, having left the den
+// waiting, waits there still once an approval hands this device seal for
+// it: where seal is the one the device kept for the den, or it kept none.
+// Another seal is a den that started over since, which a device of the
+// member's says by handing it over, never the den alone. The caller holds
+// m.startOverMu.
+func (c *conn) waitsStill(seal []byte) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.j.startOver {
+		return false
 	}
-	if err := setStartOver(ctx, c.m.db, [][]byte{c.j.denID}, false); err != nil {
-		c.m.log.Errorf("keep a den's start over as finished: %v", err)
+	held := c.j.seal
+	if held == nil {
+		held = c.j.parked
 	}
-	c.m.notify()
+	if held == nil {
+		return true
+	}
+	same := true
+	_ = held.Use(func(was []byte) error {
+		same = denproto.Equal(was, seal)
+		return nil
+	})
+	return same
 }
 
 // startOverLine says why a den didn't start over, in the page's words.
@@ -183,6 +189,11 @@ func startOverLine(err error) string {
 // kept would be a seal some den holds already whenever the install's own
 // had moved to it since.
 func (m *Manager) FinishStartOver(ctx context.Context, denID, password string) (string, error) {
+	// The wait is read under the lock a start over holds, so the second
+	// of two finishes finds the den finished, and starts it over no
+	// second time.
+	m.startOverMu.Lock()
+	defer m.startOverMu.Unlock()
 	c, err := m.find(denID)
 	if err != nil {
 		return "", err
@@ -196,5 +207,5 @@ func (m *Manager) FinishStartOver(ctx context.Context, denID, password string) (
 	if !connected {
 		return "", inputError(errors.New("This den is offline. Finish once it's connected."))
 	}
-	return m.StartOver(ctx, denID, password)
+	return m.startOverAt(offRequest(ctx), c, password)
 }

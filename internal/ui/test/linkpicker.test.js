@@ -1,6 +1,7 @@
 // Link with another account: who its picker offers, a group a den, and
-// whom it leaves out, in what order and how many; and the picker over the store, its
-// box, a pick's link, a refusal's line, and every name in it as text.
+// whom it leaves out, in what order and how many; and the picker over the
+// store, its box, the question a pick asks, naming both accounts, Link's
+// link, a refusal's line, and every name in it as text.
 
 import { answers, browser, findAll, has, hear, list, press, sent, settle, status, type, until, view } from './page.js';
 import assert from 'node:assert/strict';
@@ -8,8 +9,8 @@ import { after, test } from 'node:test';
 import { h, render as mount } from 'preact';
 
 browser.open('/');
-const { MOST, linkCandidates, linksAccounts, personOf } = await import('../src/core/linkpicker.js');
-const { LinkPicker } = await import('../src/linkpicker.jsx');
+const { MOST, accountShown, linkCandidates, linksAccounts, personOf } = await import('../src/core/linkpicker.js');
+const { HOLD, LinkPicker } = await import('../src/linkpicker.jsx');
 const { dens } = await import('../src/chat/denstore.js');
 
 const root = document.createElement('div');
@@ -106,17 +107,37 @@ test("an account's person is the group people puts it in, and linking takes two 
     assert.equal(linksAccounts(null), false);
 });
 
+test("an account is named by its den, the den's host and its member, and not where any of them is gone", () => {
+    const listed = list(1, status('a'), status('b'), status('c', { state: 'revoked' }));
+    const bo = accountShown(listed, states, BO);
+    assert.deepEqual([bo.den.den_id, bo.host, bo.member.username], ['a', 'a.example', 'bo']);
+    assert.equal(accountShown(listed, states, { den_id: 'b', member_id: '7' }), null, 'one who left');
+    assert.equal(accountShown(listed, states, { den_id: 'b', member_id: '99' }), null, 'nobody of the den');
+    assert.equal(accountShown(listed, states, { den_id: 'c', member_id: '9' }), null, 'a den this device is out of');
+    assert.equal(accountShown(listed, states, { den_id: 'd', member_id: '10' }), null, "a den the list doesn't hold");
+    assert.equal(accountShown(listed, new Map(), BO), null, "a den whose state isn't in");
+    assert.equal(accountShown(null, states, BO), null, 'no list yet');
+});
+
 // The picker over the store, for Bo in a.
 const picker = () => root.find(has('data-link-picker'));
 const picks = () => findAll(root, has('data-link-pick')).map((n) => n.attributes['data-link-pick']);
+const sides = () => findAll(root, has('data-link-side')).map((n) => n.attributes['data-link-side']);
+const side = (key) => root.find(has('data-link-side', key));
+const link = () => root.find(has('data-link-confirm'));
+const EVIL = '<img src=x onerror=alert(1)>';
 Object.assign(answers, {
-    'GET /api/dens': list(1, status('a'), status('b'), status('c', { name: '<img src=x onerror=alert(1)>' })),
+    'GET /api/dens': list(1, status('a'), status('b'), status('c', { name: EVIL })),
     'GET /api/dens/a/state': view('a', { members: membersOf.a }),
     'GET /api/dens/b/state': view('b', { members: membersOf.b }),
     'GET /api/dens/c/state': view('c', { members: membersOf.c, name: '<img src=x onerror=alert(1)>' }),
 });
 let closed = 0;
-const draw = () => mount(h(LinkPicker, { account: BO, onClose: () => closed++ }), root);
+// draw opens the picker anew, as the app does.
+const draw = () => {
+    mount(null, root);
+    mount(h(LinkPicker, { account: BO, onClose: () => closed++ }), root);
+};
 
 test('the picker is a dialog titled for what it does, a line under it, a box, and each den under its name and host, a button a member', async () => {
     draw();
@@ -162,41 +183,100 @@ test('the box finds members by name, and says where nobody matches', async () =>
     await until(() => picks().length === 5, 'everyone again');
 });
 
-test('a pick links the two accounts and closes; a refusal shows the service\'s line and keeps the picker', async () => {
+test('a pick asks before anything is linked, naming both accounts with their dens and hosts as text, and Back returns to the list as it was', async () => {
+    const box = () => root.find(has('data-link-search'));
+    type(box(), 'ann');
+    await until(() => picks().length === 1, 'Ann alone');
+    delete sent['POST /api/people/link'];
+    root.find(has('data-link-pick', 'c:9')).dispatch('click');
+    await until(() => sides().length === 2, 'the question');
+    assert.deepEqual(sides(), ['a:2', 'c:9'], 'the account it was opened for, then the one picked');
+    const ask = root.find(has('data-link-ask'));
+    assert.match(ask.textContent, /Show these two accounts as one person\?/);
+    assert.match(ask.textContent, /Their DMs become one conversation, and a reply can go to either account\./);
+    assert.match(side('a:2').textContent, /Bo@boDen aa\.example$/, 'their name and username, over the den and its host');
+    assert.ok(side('c:9').textContent.endsWith(`Ann@ann${EVIL}c.example`), "a den's name as typed, over its host");
+    assert.ok(side('a:2').find(has('data-avatar')) && side('c:9').find(has('data-avatar')), 'each with their picture');
+    assert.equal(findAll(root, (n) => n.localName === 'img' || n.localName === 'script').length, 0, 'and no element of a name');
+    assert.equal(picks().length, 0, "in the list's place");
+    assert.equal(link().textContent, 'Link');
+    assert.equal(sent['POST /api/people/link'], undefined, 'nothing linked');
+    root.find(has('data-link-back')).dispatch('click');
+    await until(() => picks().length === 1, 'the list again');
+    assert.equal(box().value ?? box().attributes.value, 'ann', 'with what its box held');
+    assert.equal(sent['POST /api/people/link'], undefined);
+    assert.equal(closed, 0);
+    type(box(), '');
+    await until(() => picks().length === 5, 'everyone again');
+});
+
+test("the question takes no Link at once; then Link links the two and closes, and a refusal shows the service's line and can be tried again", async () => {
     const inner = globalThis.fetch;
+    const now = Date.now;
     const line = 'This person already has an account in that den. Separate it first.';
+    let refuse = true;
     globalThis.fetch = async (path, opts = {}) => {
-        if (path === '/api/people/link' && JSON.parse(opts.body).b.member_id === '9') {
+        if (path === '/api/people/link' && refuse) {
             sent['POST /api/people/link'] = JSON.parse(opts.body);
             return { ok: false, status: 400, headers: { get: () => null }, text: async () => JSON.stringify({ error: line }) };
         }
         return inner(path, opts);
     };
     try {
+        delete sent['POST /api/people/link'];
         root.find(has('data-link-pick', 'c:9')).dispatch('click');
+        await until(() => sides().length === 2, 'the question');
+        // The second click of two lands on what took the list's place.
+        link().dispatch('click');
+        await settle(20);
+        assert.equal(sent['POST /api/people/link'], undefined, 'a click at once links nothing');
+        assert.equal(sides().length, 2);
+        Date.now = () => now() + HOLD;
+        link().dispatch('click');
         await until(() => picker()?.textContent.includes(line), "the service's line");
         assert.deepEqual(sent['POST /api/people/link'], { a: BO, b: { den_id: 'c', member_id: '9' } });
         assert.equal(closed, 0, 'the picker stays');
-        assert.equal(root.find(has('data-link-pick', 'c:9')).attributes.disabled, undefined, 'and can be picked again');
+        assert.deepEqual(sides(), ['a:2', 'c:9'], 'on its question');
+        assert.equal(link().attributes.disabled, undefined, 'and Link can be pressed again');
+        refuse = false;
+        answers['POST /api/people/link'] = {};
+        delete sent['POST /api/people/link'];
+        link().dispatch('click');
+        await until(() => closed === 1, 'closed');
+        assert.deepEqual(sent['POST /api/people/link'], { a: BO, b: { den_id: 'c', member_id: '9' } });
     } finally {
         globalThis.fetch = inner;
+        Date.now = now;
     }
-    answers['POST /api/people/link'] = {};
-    root.find(has('data-link-pick', 'b:5')).dispatch('click');
-    await until(() => closed === 1, 'closed');
-    assert.deepEqual(sent['POST /api/people/link'], { a: BO, b: { den_id: 'b', member_id: '5' } });
+});
+
+test("an account that can't be named any more, its den gone from this device since the pick, isn't linked", async () => {
+    draw();
+    await until(() => picks().length === 5, 'the candidates');
+    root.find(has('data-link-pick', 'c:9')).dispatch('click');
+    await until(() => sides().length === 2, 'the question');
+    hear({ t: 'dens', d: list(2, status('a'), status('b'), status('c', { name: EVIL, state: 'revoked' })) });
+    await until(() => root.find(has('data-link-gone')), 'the line');
+    assert.equal(root.find(has('data-link-gone')).textContent, "One of these accounts isn't in its den any more.");
+    assert.ok(!link(), 'no Link');
+    assert.equal(sides().length, 0);
+    assert.ok(root.find(has('data-link-back')), 'Back alone');
+    hear({ t: 'dens', d: list(3, status('a'), status('b'), status('c', { name: EVIL })) });
+    await until(() => sides().length === 2, 'the question again');
 });
 
 test('Escape closes the picker', async () => {
     const was = closed;
     draw();
     await until(() => picks().length > 0, 'the picker');
+    // Opened anew, it listens once it has drawn.
+    await settle(20);
     assert.equal(press('Escape'), true, 'the key taken');
     assert.equal(closed, was + 1);
 });
 
 test('with nobody to offer, the picker says so', async () => {
-    hear({ t: 'dens', d: { ...list(2, status('a'), status('b'), status('c')), people: [[BO, { den_id: 'b', member_id: '5' }, { den_id: 'c', member_id: '9' }]] } });
+    hear({ t: 'dens', d: { ...list(4, status('a'), status('b'), status('c')), people: [[BO, { den_id: 'b', member_id: '5' }, { den_id: 'c', member_id: '9' }]] } });
     await until(() => picks().length === 0, 'nobody left');
     await settle(20);
     assert.equal(root.find(has('data-link-none')).textContent.trim(), 'Nobody in your other dens to link with.');

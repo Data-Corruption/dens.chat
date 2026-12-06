@@ -536,7 +536,7 @@ test("a profile, card and panel, says Also in and the member's other dens, but n
         assert.deepEqual(alsoInDens(), ['e:Den e', 'f:Den f'], 'and on the panel beside a DM');
         assert.equal(findAll(root, byAttr('data-also-in'))[0].textContent, 'Also inDen ee.exampleSeparateDen ff.exampleSeparate', 'each with its host and Separate there too');
         assert.deepEqual(findAll(root, byAttr('data-separate')).map((n) => n.attributes['data-separate']), ['e', 'f']);
-        assert.equal(findAll(root, byAttr('data-link-account')).length, 0, 'but no Link');
+        assert.equal(findAll(root, byAttr('data-link-account')).length, 1, 'and Link with another account under them');
 
         // A den they left stays listed, marked, so it can be separated.
         const states = new Map([['e', stateOf({ id: '7', left_at: 9 })]]);
@@ -613,7 +613,7 @@ test("Separate beside a den of Also in takes that den's account out, in one clic
     }
 });
 
-test("Link with another account shows on another member's card with two or more dens on this device, and opens its picker in the card's place", () => {
+test("Link with another account shows on another member's card with two or more dens on this device, and opens its picker in the card's place; beside a DM it opens it over the profile", () => {
     const { onOpenLinkPicker } = dialogs;
     globalThis.fetch = async () => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => '{}' });
     const root = document.createElement('div');
@@ -648,6 +648,22 @@ test("Link with another account shows on another member's card with two or more 
         assert.equal(link(), undefined, 'nor on a card in a den this device is out of, whatever the others');
         mount(card({ member: bob, densList: { dens: [denOf('e'), denOf('f')], people: [] } }), root);
         assert.equal(link(), undefined, "nor in a den the list doesn't hold");
+
+        const panel = (member, densList) => h(ProfilePanel, { denID: 'd', member, me: alice, online: true, kept: null, roles: null, densList, onCompare() {} });
+        mount(panel(bob, alone), root);
+        assert.equal(link().textContent, 'Link with another account', 'on the profile beside a DM');
+        link().dispatch('click');
+        assert.deepEqual(opened, [{ den_id: 'd', member_id: '2' }, { den_id: 'd', member_id: '2' }], 'the picker opened for their account here');
+        assert.equal(closed, 1, 'and nothing closed for it');
+        assert.ok(link(), 'the profile still there');
+        mount(panel(bob, one), root);
+        assert.equal(link(), undefined, 'not with one den this device is still in');
+        mount(panel({ ...bob, left_at: 9 }, alone), root);
+        assert.equal(link(), undefined, 'nor for one who left');
+        mount(panel(bob, out), root);
+        assert.equal(link(), undefined, 'nor in a den this device is out of');
+        mount(panel(bob, null), root);
+        assert.equal(link(), undefined, 'nor with no list');
     } finally {
         stop();
         mount(null, root);

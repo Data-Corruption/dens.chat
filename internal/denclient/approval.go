@@ -479,6 +479,9 @@ func (m *Manager) CheckSignIn(ctx context.Context, id, digits string) error {
 // finishSignIn keeps an approved device's key and session, and the seal
 // the approving device handed over, once its member checked the digits.
 func (m *Manager) finishSignIn(ctx context.Context, p *pendingSignIn) {
+	// The den has let the device in: what follows is kept though the page
+	// that typed the digits has gone, as it waits for a start over to end.
+	ctx = offRequest(ctx)
 	m.joinMu.Lock()
 	defer m.joinMu.Unlock()
 	// The seal handed over is kept, and may become the install's, between
@@ -519,12 +522,15 @@ func (m *Manager) finishSignIn(ctx context.Context, p *pendingSignIn) {
 		fail("The other device handed over a DM recovery key that isn't yours for this den.")
 		return
 	}
+	// waits carries the den's wait for a start over across the sign-in,
+	// where the seal handed over is the one this device kept for the den.
+	waits := false
 	if c, err := m.find(p.denID.String()); err == nil {
 		if !gone(c) {
 			fail(ErrAlreadyJoined.Error())
 			return
 		}
-		was = c.heldSeal()
+		was, waits = c.heldSeal(), c.waitsStill(seal)
 		if err := m.forget(ctx, c); err != nil {
 			fail("Dens couldn't replace this den's old sign-in.")
 			return
@@ -539,7 +545,7 @@ func (m *Manager) finishSignIn(ctx context.Context, p *pendingSignIn) {
 	m.mu.Lock()
 	p.key = nil
 	m.mu.Unlock()
-	j := &joined{denID: p.denID, profile: Profile{URL: p.url, Name: name, Member: member}, key: key, joinedAt: time.Now(), seal: secret}
+	j := &joined{denID: p.denID, profile: Profile{URL: p.url, Name: name, Member: member}, key: key, joinedAt: time.Now(), seal: secret, startOver: waits}
 	if err := insertJoined(ctx, m.db, m.v, j); err != nil {
 		j.close()
 		fail("Dens couldn't keep the sign-in.")

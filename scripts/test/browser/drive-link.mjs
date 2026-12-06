@@ -185,15 +185,42 @@ async function listedIn() {
     await sleep(500);
     return offered();
 }
-// linkTo searches the picker for words that should leave key alone, and
-// picks it: it gives what the search left, and whether the picker closed.
-async function linkTo(key, search) {
+// The question a pick asks before anything is linked: the two accounts it
+// names, each as den:member with its words, and its Link.
+const ASK = `document.querySelector('[data-link-picker] [data-link-ask]')`;
+const LINK = `document.querySelector('[data-link-picker] [data-link-confirm]')`;
+const askedOf = () => b.eval(`JSON.stringify([...((${ASK})?.querySelectorAll('[data-link-side]') || [])].map((e) => ({ key: e.dataset.linkSide, text: e.textContent })))`).then(JSON.parse);
+// namesBoth says whether the question names from, then key, each with its
+// member's @name, its den's name and the den's host.
+const namesBoth = (sides, from, key) => sides.length === 2 && [from, key].every((k, i) => {
+    const id = k.split(':')[0];
+    return sides[i].key === k && [`@${names.get(k)}`, denIn('bob', id).name, atOf(id)].every((t) => t && sides[i].text.includes(t));
+});
+// linkTo searches the picker, opened for the account from, for words that
+// should leave key alone, picks it, and answers the question the pick asks
+// with Link. It gives what the search left; what the question named, and
+// whether that was both accounts with their dens and hosts; whether it
+// held, nothing linked, through a click on Link a moment after the pick,
+// where a double click's second lands; and whether Link closed the picker.
+async function linkTo(from, key, search, picture = '') {
     await b.eval(setValue(SEARCH, search));
     let left = [];
     await until(async () => sameSet((left = await offered()), [key]), `the search leaving ${accountSaid(key)}`, 5000);
-    await press(pickOf(key), `${accountSaid(key)} in the picker`);
-    return { left, closed: await until(async () => !(await b.eval(`!!${PICKER}`)), 'the picker closed', 10000) };
+    await waitFor(() => b.eval(`!!${pickOf(key)}`), `${accountSaid(key)} in the picker`);
+    const before = groups('bob');
+    // The second click comes from a task of the page's own, so it lands
+    // within the question's hold whatever this driver's pace.
+    await b.eval(`((${pickOf(key)}).click(), setTimeout(() => ${LINK}?.click(), 150), true)`);
+    let sides = [];
+    await waitFor(async () => (sides = await askedOf()).length === 2, 'the question before the link', 5000);
+    await sleep(800);
+    const held = (await askedOf()).length === 2 && groups('bob') === before;
+    if (picture) await shot(picture);
+    await press(LINK, "the question's Link");
+    return { left, sides: sides.map((x) => x.text), named: namesBoth(sides, from, key), held, closed: await until(async () => !(await b.eval(`!!${PICKER}`)), 'the picker closed', 10000) };
 }
+// SIDE is the profile beside a DM, in the members' place, where it shows.
+const SIDE = `[...document.querySelectorAll('[data-profile]')].find((p) => !p.closest('[role=dialog]') && !p.closest('[inert]') && p.getClientRects().length > 0)`;
 
 // fromDMsRow opens the ⋯ menu of a row of bob's DMs list, row being its
 // button as dmsRowOf gives it, picks an item by its words, and gives the
@@ -376,8 +403,10 @@ try {
         await shot('picker');
         c.report(sameSet(all, [keyOf('alice', VOICE)]),
             `the picker from her card in Second Den offers her account in Voice Den alone, none of Second Den's and none of bob's own: ${offeredSaid(all)}`);
-        const { left, closed } = await linkTo(keyOf('alice', VOICE), 'ali');
-        c.report(sameSet(left, [keyOf('alice', VOICE)]) && closed, `its search box finds her account in Voice Den (${offeredSaid(left)}), and the pick closes the picker (${closed})`);
+        const { left, sides, named, held, closed } = await linkTo(keyOf('alice', SECOND), keyOf('alice', VOICE), 'ali', 'question');
+        c.report(named && held,
+            `a pick asks before it links, naming her account in Second Den and the one in Voice Den, each with its den and the den's host (${q(sides)}), and a click on Link a moment after the pick links nothing (${held})`);
+        c.report(sameSet(left, [keyOf('alice', VOICE)]) && closed, `its search box finds her account in Voice Den (${offeredSaid(left)}), and Link closes the picker (${closed})`);
         const one = await until(() => asOne('bob', ids.alice), "bob's install counting alice as one person", 10000);
         c.report(one && people('bob').length === 1, `bob's install counts her two accounts as one person: ${groups('bob')}`);
         // A link is the install's that made it: no den hears of it.
@@ -429,6 +458,27 @@ try {
         c.report(two, `bob's DMs list holds a row for each of her DMs again: ${(await dmsRows()).length} rows`);
     });
 
+    await stage('Link with another account beside her DM', async () => {
+        // Her profile beside the DM, open or behind its header's button.
+        await b.go(`${BOB_PAGE}/den/${den}/${dm}`);
+        await waitFor(() => b.eval(`!!${COMPOSER}`), "bob's DM with alice at Voice Den");
+        if (!(await until(() => b.eval(`!!${SIDE}`), 'her profile beside the DM', 2500))) {
+            await press(`document.querySelector('button[aria-label="Profile"]')`, "the DM's Profile button");
+        }
+        await waitFor(async () => (await alsoIn(SIDE))?.who === '@alice', 'her profile beside the DM');
+        await until(async () => (await alsoIn(SIDE)).link, 'its Link with another account', 3000);
+        const beside = await alsoIn(SIDE);
+        await press(`${SIDE}?.querySelector('[data-link-account]')`, 'Link with another account beside her DM');
+        const all = await listedIn();
+        await shot('picker-beside-dm');
+        const stays = (await alsoIn(SIDE))?.who === '@alice';
+        c.report(beside.link && sameSet(all, [keyOf('alice', SECOND), keyOf('carol', SECOND)]) && stays,
+            `her profile beside her DM at Voice Den offers Link with another account (${beside.link}), its picker offers her account and carol's in Second Den (${offeredSaid(all)}), and the profile stays under it (${stays})`);
+        await b.eval(`(document.querySelector('[data-link-picker] button[aria-label="Close"]')?.click(), true)`);
+        await waitFor(async () => !(await b.eval(`!!${PICKER}`)), 'the picker closed', 5000);
+        c.report(!people('bob').length, `closed with nobody picked, the picker links nobody: ${groups('bob')}`);
+    });
+
     await stage("bob links them again from her row's menu", async () => {
         // From her row at Voice Den, the picker offers Second Den's accounts
         // but bob's own.
@@ -438,8 +488,9 @@ try {
         const all = await listedIn();
         c.report(!items.some((x) => x.startsWith('Separate')) && sameSet(all, [keyOf('alice', SECOND), keyOf('carol', SECOND)]),
             `her row's menu at Voice Den holds Link with another account and no Separate (${q(items)}), and its picker offers her account and carol's in Second Den, none of Voice Den's and not bob's own: ${offeredSaid(all)}`);
-        const { left, closed } = await linkTo(keyOf('alice', SECOND), 'ali');
-        c.report(sameSet(left, [keyOf('alice', SECOND)]) && closed, `its search box narrows it to her account in Second Den (${offeredSaid(left)}), and the pick closes the picker (${closed})`);
+        const { left, sides, named, held, closed } = await linkTo(keyOf('alice', VOICE), keyOf('alice', SECOND), 'ali');
+        c.report(sameSet(left, [keyOf('alice', SECOND)]) && named && held && closed,
+            `its search box narrows it to her account in Second Den (${offeredSaid(left)}), the pick asks first, naming both (${q(sides)}), and Link closes the picker (${closed})`);
         const one = await until(() => asOne('bob', ids.alice), "bob's install counting alice as one again", 10000);
         const row = await until(async () => oneRow(await dmsRows()), 'one row for alice', 15000);
         c.report(one && row, `bob's install counts her as one person again (${groups('bob')}), and his DMs list holds one row for her (${row})`);

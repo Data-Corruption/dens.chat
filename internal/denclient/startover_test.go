@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"net/http"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -462,6 +463,360 @@ func TestAStartOverOutlastsThePageThatAskedForIt(t *testing.T) {
 	}
 	if shown, err := l.bob.ShowSeal(l.den1); err != nil || shown != next || installSealOf(t, l.bobStore) != next {
 		t.Fatalf("a den's own start over: %v", err)
+	}
+}
+
+// Two finishes of one waiting den start it over once: the second waits
+// for the first, finds the den finished, and asks it nothing.
+func TestTwoFinishesStartADenOverOnce(t *testing.T) {
+	l := newTwoDens(t)
+	ctx := context.Background()
+	if _, err := l.bob.StartOverEverywhere(ctx, map[string]string{l.den1: "correct horse"}); err != nil {
+		t.Fatal(err)
+	}
+	if !statusAt(l.bob, l.den2).StartOver {
+		t.Fatal("the den given no password isn't flagged")
+	}
+	// The den holds the first start over it's asked for until let go.
+	var asked atomic.Int32
+	held, letGo := make(chan struct{}), make(chan struct{})
+	l.h2.lie(func(w http.ResponseWriter, r *http.Request, d http.Handler) {
+		if r.Method == http.MethodPost && r.URL.Path == "/api/me/seal" && asked.Add(1) == 1 {
+			close(held)
+			<-letGo
+		}
+		d.ServeHTTP(w, r)
+	})
+	type finished struct {
+		seal string
+		err  error
+	}
+	done := make(chan finished, 2)
+	finish := func() {
+		seal, err := l.bob.FinishStartOver(ctx, l.den2, "correct horse")
+		done <- finished{seal, err}
+	}
+	go finish()
+	select {
+	case <-held:
+	case <-time.After(30 * time.Second):
+		close(letGo)
+		t.Fatal("the den was never asked to start over")
+	}
+	go finish()
+	// Long enough for the second to have read the den's wait, were it
+	// read before the first is done.
+	time.Sleep(300 * time.Millisecond)
+	close(letGo)
+	var seal string
+	refused := 0
+	for range 2 {
+		f := <-done
+		switch {
+		case f.err == nil:
+			seal = f.seal
+		case isInput(f.err):
+			refused++
+		default:
+			t.Fatalf("a finish: %v", f.err)
+		}
+	}
+	if seal == "" || refused != 1 || asked.Load() != 1 {
+		t.Fatalf("two finishes asked the den %d times, and %d found it finished", asked.Load(), refused)
+	}
+	if shown, err := l.bob.ShowSeal(l.den2); err != nil || shown != seal || !sealCheckAt(t, l.h2, l.den2, seal) || statusAt(l.bob, l.den2).StartOver {
+		t.Fatalf("the den doesn't hold the one seal shown: %v", err)
+	}
+}
+
+// A start over ends a den's wait in the write that keeps its seal. Kept
+// in a write of its own, a stop before it would leave the den, started
+// over, saying it waits, and its Finish starting it over once more.
+func TestAStartOverEndsADensWaitWithTheSealItKeeps(t *testing.T) {
+	l := newTwoDens(t)
+	ctx := context.Background()
+	if _, err := l.bob.StartOverEverywhere(ctx, map[string]string{l.den1: "correct horse"}); err != nil {
+		t.Fatal(err)
+	}
+	if !statusAt(l.bob, l.den2).StartOver {
+		t.Fatal("the den given no password isn't flagged")
+	}
+	// A stop between the two writes: one that ends a wait and keeps no
+	// seal with it fails.
+	if _, err := l.bobStore.db.Exec(`CREATE TRIGGER stop_between BEFORE UPDATE OF start_over ON joined_dens
+		WHEN NEW.start_over = 0 AND NEW.dm_seal IS OLD.dm_seal BEGIN SELECT RAISE(ABORT, 'stopped'); END`); err != nil {
+		t.Fatal(err)
+	}
+	own, err := l.bob.FinishStartOver(ctx, l.den2, "correct horse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.restartBob(t)
+	soon(t, "the den connected again", func() bool { return statusAt(l.bob, l.den2).State == denclient.StateConnected })
+	if statusAt(l.bob, l.den2).StartOver {
+		t.Fatal("a den that started over says it waits, the install started again")
+	}
+	if shown, err := l.bob.ShowSeal(l.den2); err != nil || shown != own {
+		t.Fatalf("the den's seal isn't the one its finish showed: %v", err)
+	}
+}
+
+// laptopIn is a second device of Bob's, approved into both dens by his
+// first, on a store it restarts from.
+type laptopIn struct {
+	m     *denclient.Manager
+	store store
+	stop  func()
+}
+
+func (l *twoDens) laptop(t *testing.T) *laptopIn {
+	t.Helper()
+	d := &laptopIn{store: newStore(t)}
+	d.m, d.stop = l.h1.clientFrom(t, d.store, noOwnDen)
+	t.Cleanup(func() { d.stop() })
+	for _, den := range []string{l.den1, l.den2} {
+		approveBob(t, d.m, l.bob, den)
+	}
+	l.connected(t, d.m)
+	return d
+}
+
+func (d *laptopIn) restart(t *testing.T, l *twoDens) {
+	t.Helper()
+	d.stop()
+	d.m, d.stop = l.h1.clientFrom(t, d.store, noOwnDen)
+}
+
+// connected waits for a device of Bob's to be connected to the dens named,
+// or to both.
+func (l *twoDens) connected(t *testing.T, m *denclient.Manager, dens ...string) {
+	t.Helper()
+	if len(dens) == 0 {
+		dens = []string{l.den1, l.den2}
+	}
+	soon(t, "the device connected", func() bool {
+		for _, den := range dens {
+			if statusAt(m, den).State != denclient.StateConnected {
+				return false
+			}
+		}
+		return true
+	})
+}
+
+// signedOut waits for a den to have signed a device out.
+func signedOut(t *testing.T, m *denclient.Manager, denID string) {
+	t.Helper()
+	soon(t, "the device signed out", func() bool { return statusAt(m, denID).State == denclient.StateRevoked })
+}
+
+// signOutOthers signs a member's other devices out of a den, from m.
+func signOutOthers(t *testing.T, m *denclient.Manager, denID string) {
+	t.Helper()
+	ctx := context.Background()
+	list, err := m.Devices(ctx, denID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range list.Devices {
+		if d.Current {
+			continue
+		}
+		if err := m.RevokeDevice(ctx, denID, d.KeyID.String()); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// A den Start over everywhere left waiting waits still once the device,
+// signed out there, is approved again with the seal the den had, and
+// across a restart: the den never started over. Approved again with
+// another seal, the den having started over from the member's other
+// device, it waits no more.
+func TestAWaitingDenWaitsStillOnceApprovedAgain(t *testing.T) {
+	l := newTwoDens(t)
+	ctx := context.Background()
+	laptop := l.laptop(t)
+	if _, err := laptop.m.StartOverEverywhere(ctx, map[string]string{l.den1: "correct horse"}); err != nil {
+		t.Fatal(err)
+	}
+	if !statusAt(laptop.m, l.den2).StartOver {
+		t.Fatal("the den given no password isn't flagged")
+	}
+	signOutOthers(t, l.bob, l.den2)
+	signedOut(t, laptop.m, l.den2)
+	approveBob(t, laptop.m, l.bob, l.den2)
+	if !statusAt(laptop.m, l.den2).StartOver {
+		t.Fatal("approved again with the seal the den had, the den waits no more")
+	}
+	laptop.restart(t, l)
+	l.connected(t, laptop.m, l.den2)
+	if !statusAt(laptop.m, l.den2).StartOver {
+		t.Fatal("the den's wait didn't outlast a restart")
+	}
+
+	next, err := l.bob.StartOver(ctx, l.den2, "correct horse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	signedOut(t, laptop.m, l.den2)
+	approveBob(t, laptop.m, l.bob, l.den2)
+	if shown, err := laptop.m.ShowSeal(l.den2); err != nil || shown != next {
+		t.Fatalf("the seal handed over: %v", err)
+	}
+	if statusAt(laptop.m, l.den2).StartOver {
+		t.Fatal("approved again with the seal of a start over made since, the den waits still")
+	}
+	laptop.restart(t, l)
+	l.connected(t, laptop.m, l.den2)
+	if statusAt(laptop.m, l.den2).StartOver {
+		t.Fatal("the den waits again, the install started again")
+	}
+}
+
+// A recovery code brings no seal, and only the den's check says whether
+// its seal changed since: the den waits still, whatever its check, through
+// the member typing its key, until it's finished. A den's word ends no
+// wait.
+func TestAWaitingDenWaitsStillAfterARecoveryCode(t *testing.T) {
+	l := newTwoDens(t)
+	ctx := context.Background()
+	laptop := l.laptop(t)
+	codes, err := l.bob.NewRecoveryCodes(ctx, l.den2, "correct horse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := laptop.m.ShowSeal(l.den2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recover := func(m *denclient.Manager, code string) {
+		t.Helper()
+		in, err := signIn(t, m, denclient.SignInRequest{Den: statusAt(l.carol, l.den2).URL, Username: "bob", Password: "correct horse", RecoveryCode: code})
+		if err != nil || in.Den.DenID != l.den2 {
+			t.Fatalf("sign in with a recovery code: %v", err)
+		}
+	}
+	if _, err := laptop.m.StartOverEverywhere(ctx, map[string]string{l.den1: "correct horse"}); err != nil {
+		t.Fatal(err)
+	}
+	if !statusAt(laptop.m, l.den2).StartOver {
+		t.Fatal("the den given no password isn't flagged")
+	}
+	signOutOthers(t, l.bob, l.den2)
+	signedOut(t, laptop.m, l.den2)
+	recover(laptop.m, codes[0])
+	if st := statusAt(laptop.m, l.den2); !st.StartOver || st.Seal {
+		t.Fatalf("signed in again by a code, the den on the seal it had: %+v", st)
+	}
+	laptop.restart(t, l)
+	l.connected(t, laptop.m, l.den2)
+	if !statusAt(laptop.m, l.den2).StartOver {
+		t.Fatal("the den's wait didn't outlast a restart")
+	}
+	// The key typed is the den's as it was, so the den waits still.
+	if err := laptop.m.TypeSeal(ctx, l.den2, before); err != nil {
+		t.Fatal(err)
+	}
+	if st := statusAt(laptop.m, l.den2); !st.StartOver || !st.Seal {
+		t.Fatalf("the key typed: %+v", st)
+	}
+
+	// Bob's first device, signed out by the code, signs in by one too and
+	// starts the den over. The den's check is another seal's now, which a
+	// den that never started over could as well say.
+	signedOut(t, l.bob, l.den2)
+	recover(l.bob, codes[1])
+	signedOut(t, laptop.m, l.den2)
+	l.connected(t, l.bob, l.den2)
+	if _, err := l.bob.StartOver(ctx, l.den2, "correct horse"); err != nil {
+		t.Fatal(err)
+	}
+	recover(laptop.m, codes[2])
+	if st := statusAt(laptop.m, l.den2); !st.StartOver || st.Seal {
+		t.Fatalf("signed in again by a code, the den's check another seal's: %+v", st)
+	}
+	laptop.restart(t, l)
+	l.connected(t, laptop.m, l.den2)
+	if !statusAt(laptop.m, l.den2).StartOver {
+		t.Fatal("the den's wait didn't outlast a restart")
+	}
+	own, err := laptop.m.FinishStartOver(ctx, l.den2, "correct horse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st := statusAt(laptop.m, l.den2); st.StartOver || !st.Seal || !sealCheckAt(t, l.h2, l.den2, own) {
+		t.Fatalf("finished: %+v", st)
+	}
+}
+
+// keptWaiting is whether an install's store keeps a den as waiting for a
+// start over.
+func keptWaiting(t *testing.T, s store, denID string) bool {
+	t.Helper()
+	id, err := denproto.ParseBytes(denID, denproto.IDSize)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kept bool
+	if err := s.db.QueryRow(`SELECT start_over FROM joined_dens WHERE den_id = ?`, []byte(id)).Scan(&kept); err != nil {
+		t.Fatal(err)
+	}
+	return kept
+}
+
+// A recovery code's sign-in waits for a press under way, which took the
+// den's connection before the den signed the device out and flags it once
+// its first den is done. Signed in between, the den would be flagged in
+// the store and not on the page.
+func TestARecoveryCodeSignsInOnceAPressIsDone(t *testing.T) {
+	l := newTwoDens(t)
+	ctx := context.Background()
+	laptop := l.laptop(t)
+	codes, err := l.bob.NewRecoveryCodes(ctx, l.den2, "correct horse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// First Den holds the press's start over until let go.
+	held, letGo := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	l.h1.lie(func(w http.ResponseWriter, r *http.Request, d http.Handler) {
+		if r.Method == http.MethodPost && r.URL.Path == "/api/me/seal" {
+			once.Do(func() { close(held) })
+			<-letGo
+		}
+		d.ServeHTTP(w, r)
+	})
+	pressed := make(chan error, 1)
+	go func() {
+		_, err := laptop.m.StartOverEverywhere(ctx, map[string]string{l.den1: "correct horse"})
+		pressed <- err
+	}()
+	select {
+	case <-held:
+	case <-time.After(30 * time.Second):
+		close(letGo)
+		t.Fatal("the den was never asked to start over")
+	}
+	signOutOthers(t, l.bob, l.den2)
+	signedOut(t, laptop.m, l.den2)
+	signed := make(chan error, 1)
+	go func() {
+		_, err := laptop.m.SignIn(ctx, denclient.SignInRequest{Den: statusAt(l.carol, l.den2).URL, Username: "bob", Password: "correct horse", RecoveryCode: codes[0]})
+		signed <- err
+	}()
+	// Long enough for the sign-in to be done, were it to wait for nothing.
+	time.Sleep(500 * time.Millisecond)
+	close(letGo)
+	if err := <-pressed; err != nil {
+		t.Fatalf("the press: %v", err)
+	}
+	if err := <-signed; err != nil {
+		t.Fatalf("the sign-in: %v", err)
+	}
+	l.connected(t, laptop.m, l.den2)
+	if told, kept := statusAt(laptop.m, l.den2).StartOver, keptWaiting(t, laptop.store, l.den2); !told || !kept {
+		t.Fatalf("the den never started over: the page is told it waits (%v), the store keeps that it does (%v)", told, kept)
 	}
 }
 

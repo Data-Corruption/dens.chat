@@ -257,13 +257,16 @@
 #   link BROWSER                alice and bob in two dens, hers and one carol's install hosts, nobody
 #                               linked: her DM at each den a row of its own in bob's DMs list, her card
 #                               naming no other den; her card's Link with another account, its picker
-#                               offering her account in the other den alone, found by its search, the
-#                               link bob's install's alone, Also in on her card with Separate beside it,
-#                               one row; linked, the picker offering nothing of a den she's in;
-#                               Separate on her card, two rows; linked again from her row's menu, its
-#                               picker offering the other den's accounts but his own; his DM with
-#                               alice at each den, one conversation, written through the den its box
-#                               names, his DMs list holding one row naming both dens and their hosts;
+#                               offering her account in the other den alone, found by its search, a
+#                               pick asking first with both accounts, dens and hosts named, and no
+#                               Link taken a moment after it, the link bob's install's alone, Also in
+#                               on her card with Separate beside it, one row; linked, the picker
+#                               offering nothing of a den she's in; Separate on her card, two rows;
+#                               Link beside her DM, its picker over the profile; linked again from
+#                               her row's menu, its picker offering the other den's accounts but his
+#                               own; his DM with alice at each den, one conversation, written
+#                               through the den its box names, his DMs list holding one row naming
+#                               both dens and their hosts;
 #                               the box starting at the newest message's den, not the address's, and
 #                               the row's click going there with the box's words kept; in it alice's
 #                               messages through each den in order under a line naming the den and

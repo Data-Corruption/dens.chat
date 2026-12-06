@@ -149,21 +149,28 @@ func insertJoined(ctx context.Context, db *sql.DB, v *vault.Vault, j *joined) er
 			return err
 		}
 	}
-	_, err = db.ExecContext(ctx, `INSERT INTO joined_dens (den_id, profile, device_key, joined_at, dm_seal) VALUES (?, ?, ?, ?, ?)`,
-		[]byte(j.denID), sealedProfile, sealedKey, j.joinedAt.UnixMilli(), sealedSeal)
+	_, err = db.ExecContext(ctx, `INSERT INTO joined_dens (den_id, profile, device_key, joined_at, dm_seal, start_over) VALUES (?, ?, ?, ?, ?, ?)`,
+		[]byte(j.denID), sealedProfile, sealedKey, j.joinedAt.UnixMilli(), sealedSeal, j.startOver)
 	if err != nil {
 		return fmt.Errorf("store joined den: %w", err)
 	}
 	return nil
 }
 
-// storeSeal keeps a den's DM seal.
-func storeSeal(ctx context.Context, db *sql.DB, v *vault.Vault, denID, seal []byte) error {
+// storeSeal keeps a den's DM seal. startedOver says a start over gave it,
+// which ends the den's wait in the same write: a stop between two would
+// leave a den that started over saying it waits, and its Finish starting
+// it over once more.
+func storeSeal(ctx context.Context, db *sql.DB, v *vault.Vault, denID, seal []byte, startedOver bool) error {
 	sealed, err := v.Seal(seal, sealAD(denID))
 	if err != nil {
 		return err
 	}
-	if _, err := db.ExecContext(ctx, `UPDATE joined_dens SET dm_seal = ? WHERE den_id = ?`, sealed, denID); err != nil {
+	query := `UPDATE joined_dens SET dm_seal = ? WHERE den_id = ?`
+	if startedOver {
+		query = `UPDATE joined_dens SET dm_seal = ?, start_over = 0 WHERE den_id = ?`
+	}
+	if _, err := db.ExecContext(ctx, query, sealed, denID); err != nil {
 		return fmt.Errorf("store DM seal: %w", err)
 	}
 	return nil

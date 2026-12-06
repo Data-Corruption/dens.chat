@@ -27,6 +27,20 @@ const nameOf = (m) => (typeof m.display_name === 'string' && m.display_name) || 
     den chooses how many it has, and the box over them finds the rest. */
 export const MOST = 50;
 
+/** accountShown is an account, { den_id, member_id }, as the picker names
+    it before it links: { den, host, member }, from the dens list, list,
+    and every den's state by its ID; or null where this device is out of
+    its den, the den's state isn't in, or no member still in the den is
+    it */
+export function accountShown(list, states, account) {
+    const den = (list?.dens || []).find((d) => d.den_id === account?.den_id);
+    if (!den || isGone(den)) return null;
+    const s = states.get(den.den_id);
+    const view = s?.loaded ? s.view : null;
+    const member = (view?.members || []).find((m) => m && m.id === account.member_id && !m.left_at);
+    return member ? { den, host: hostOf(den.url), member } : null;
+}
+
 /** linkCandidates lists who account, { den_id, member_id }, can be linked
     with, from the dens list, list, and every den's state by its ID, as the
     store holds them: { den, host, members } a den, in the list's order, of

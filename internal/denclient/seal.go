@@ -17,17 +17,22 @@ import (
 // another of the member's, or the member started over there.
 
 // setSeal gives this device a den's seal, keeps it, and publishes the
-// identity it makes.
-func (c *conn) setSeal(ctx context.Context, seal []byte) error {
+// identity it makes. startedOver says the den took the seal by a start
+// over, so Start over everywhere waits there no more: a seal the member
+// typed is the den's as it was, and ends no wait.
+func (c *conn) setSeal(ctx context.Context, seal []byte, startedOver bool) error {
 	secret, err := vault.NewSecret(seal)
 	if err != nil {
 		return err
 	}
-	if err := storeSeal(ctx, c.m.db, c.m.v, c.j.denID, seal); err != nil {
+	if err := storeSeal(ctx, c.m.db, c.m.v, c.j.denID, seal, startedOver); err != nil {
 		secret.Close()
 		return err
 	}
 	c.mu.Lock()
+	if startedOver {
+		c.j.startOver = false
+	}
 	// A seal set aside is the one before, as one in use is.
 	if c.j.seal == nil && c.j.parked != nil {
 		c.j.seal, c.j.parked = c.j.parked, nil
@@ -165,6 +170,10 @@ func (c *conn) heldSeal() *vault.Secret {
 // it: after a recovery code, with no other device to hand it over, or
 // where the one this device kept is no longer the den's.
 func (m *Manager) TypeSeal(ctx context.Context, denID, typed string) error {
+	// Not while a start over is giving this den another seal; and the den
+	// is found under the lock, as StartOver finds it.
+	m.startOverMu.Lock()
+	defer m.startOverMu.Unlock()
 	c, err := m.find(denID)
 	if err != nil {
 		return err
@@ -178,9 +187,6 @@ func (m *Manager) TypeSeal(ctx context.Context, denID, typed string) error {
 	if err != nil {
 		return err
 	}
-	// Not while a start over is giving this den another seal.
-	m.startOverMu.Lock()
-	defer m.startOverMu.Unlock()
 	c.mu.Lock()
 	var want []byte
 	if c.den != nil {
@@ -193,7 +199,7 @@ func (m *Manager) TypeSeal(ctx context.Context, denID, typed string) error {
 	if !denproto.Equal(check, want) {
 		return inputError(errors.New("that isn't your DM recovery key for this den. Check it against what you saved; if you can't find it, reset it"))
 	}
-	return c.setSeal(ctx, seal)
+	return c.setSeal(ctx, seal, false)
 }
 
 // StartOver gives the member a new DM seal at a den, for when they've lost
@@ -203,13 +209,20 @@ func (m *Manager) TypeSeal(ctx context.Context, denID, typed string) error {
 // check before anything more is sent in it; their other devices there are
 // signed out. It returns the new seal, which is shown once.
 func (m *Manager) StartOver(ctx context.Context, denID, password string) (string, error) {
+	m.startOverMu.Lock()
+	defer m.startOverMu.Unlock()
+	// Found under the lock: a sign-in that held it may have replaced the
+	// den's connection.
 	c, err := m.find(denID)
 	if err != nil {
 		return "", err
 	}
-	m.startOverMu.Lock()
-	defer m.startOverMu.Unlock()
-	ctx = offRequest(ctx)
+	return m.startOverAt(offRequest(ctx), c, password)
+}
+
+// startOverAt is StartOver at a den found. The caller holds
+// m.startOverMu, and gives a context from offRequest.
+func (m *Manager) startOverAt(ctx context.Context, c *conn, password string) (string, error) {
 	seal := denproto.NewSeal()
 	defer clear(seal)
 	if err := c.startOver(ctx, seal, password); err != nil {
@@ -231,8 +244,9 @@ func offRequest(ctx context.Context) context.Context { return context.WithoutCan
 
 // startOver starts the member over at the den with seal, on their den
 // password, which a den's own Start over and Start over everywhere share.
-// Nothing waits at the den after it. The caller holds m.startOverMu, and
-// gives a context from offRequest.
+// Nothing waits at the den after it, which the write that keeps the seal
+// keeps too. The caller holds m.startOverMu, and gives a context from
+// offRequest.
 func (c *conn) startOver(ctx context.Context, seal []byte, password string) error {
 	check, err := denproto.SealCheck(seal, c.j.denID)
 	if err != nil {
@@ -252,11 +266,7 @@ func (c *conn) startOver(ctx context.Context, seal []byte, password string) erro
 	}
 	c.parkSealLocked()
 	c.mu.Unlock()
-	if err := c.setSeal(ctx, seal); err != nil {
-		return err
-	}
-	c.stopWaiting(ctx)
-	return nil
+	return c.setSeal(ctx, seal, true)
 }
 
 // ShowSeal returns the member's DM seal at a den, to save. The caller has
