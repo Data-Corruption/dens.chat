@@ -1,7 +1,8 @@
 // The notices strip, above the frame's panes: a line each for an update,
 // a sign-in to approve whose dialog the member closed, a sign-in waiting
-// on this device, and hosting ready to set up, each showing while there's
-// something to do about it and leading to where that's done.
+// on this device, hosting ready to set up, and a den where Start over
+// everywhere waits to finish, each showing while there's something to do
+// about it and leading to where that's done.
 
 import { answers, browser, button, click, dialog, findAll, has, hear, kept, list, sent, settle, status, submit, type, until, view } from './page.js';
 import assert from 'node:assert/strict';
@@ -28,7 +29,7 @@ let copied = '';
 Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'test', clipboard: { async writeText(t) { copied = t; } } }, configurable: true });
 
 Object.assign(answers, {
-    'GET /api/status': { passwordSet: true, locked: false, linking: true, version: 'v1.17.0', updateVersion: 'v1.18.0', updateCommand: 'sudo dens update' },
+    'GET /api/status': { passwordSet: true, locked: false, version: 'v1.17.0', updateVersion: 'v1.18.0', updateCommand: 'sudo dens update' },
     'GET /api/dens': { ...list(1, status('a'), status('b')), hosting },
     'GET /api/dens/a/state': view('a'),
     'GET /api/dens/b/state': view('b'),
@@ -141,8 +142,7 @@ test('hosting ready to set up is a line that opens its setup, whose codes are a 
     await settle(20);
     submit(form);
     await until(() => /Save your recovery codes/.test(root.textContent), 'the codes');
-    assert.deepEqual(sent['POST /api/den'], { name: 'Den c', url: 'https://c.example', username: 'me', display_name: 'Me', password: 'correct horse', link: true },
-        'the owner\'s account linked, the install being in a den');
+    assert.deepEqual(sent['POST /api/den'], { name: 'Den c', url: 'https://c.example', username: 'me', display_name: 'Me', password: 'correct horse' });
     assert.equal(open().length, 0, 'not a dialog, which a tap outside it or Escape would close');
     assert.equal(!!root.find(has('aria-label', 'Close')), false, 'and with no ✕');
     assert.equal(!!root.find(has('data-frame')), false, 'in place of the frame');
@@ -163,7 +163,7 @@ test('hosting ready to set up is a line that opens its setup, whose codes are a 
     assert.equal(!!strip().find(has('data-strip-hosting')), false, 'with nothing left to set up');
 });
 
-test("a den where starting over waits is a line once it's connected, whose Finish asks the den's password", async () => {
+test("a den where starting over waits is a line once it's connected, whose Finish asks the den's password and shows the den's new key on a screen only Done closes", async () => {
     said(11, {}, { start_over: true, state: 'offline' });
     await until(() => dens().list()?.version === 11, 'the list');
     await settle(20);
@@ -180,14 +180,31 @@ test("a den where starting over waits is a line once it's connected, whose Finis
     const finishing = open()[0];
     assert.equal(finishing.attributes['aria-label'], 'Finish starting over');
     assert.match(finishing.find(has('data-finish-den')).textContent, /Den a.*a\.example/);
-    assert.match(finishing.textContent, /Your DMs here from before stop opening for you, and your other devices here are signed out\./);
+    assert.match(finishing.textContent.replace(/\s+/g, ' '),
+        /Makes this den a new DM recovery key, shown once\. Your DMs here from before stop opening for you, and your other devices here are signed out\./);
     assert.equal(findAll(strip(), (n) => n.attributes?.role === 'dialog').length, 0, 'over the page, not in the strip');
-    answers['POST /api/dens/a/seal/finish'] = {};
+    answers['POST /api/dens/a/start-over/finish'] = { seal: 'FIN1-KEY2' };
     type(finishing.find((n) => n.localName === 'input' && n.attributes.type === 'password'), 'den password');
     await settle(20);
     submit(finishing.find((n) => n.localName === 'form'));
     await until(() => open().length === 0, 'the dialog closed');
-    assert.deepEqual(sent['POST /api/dens/a/seal/finish'], { password: 'den password' });
+    assert.deepEqual(sent['POST /api/dens/a/start-over/finish'], { password: 'den password' });
+
+    // The key shows in the page's place, as a join's codes do, where no
+    // tap outside, Escape or Back loses it, and Done waits for it kept.
+    await until(() => root.find(has('data-seal')), "the den's new key");
+    assert.equal(root.find(has('data-seal')).textContent, 'FIN1-KEY2');
+    assert.match(root.textContent, /Save your DM recovery key/);
+    assert.match(root.textContent, /Den a · shown only now/);
+    assert.equal(!!root.find(has('data-frame')), false, "in the page's place");
+    const at = browser.path();
+    assert.equal(root.find(button('Done')).attributes.disabled, 'true', 'Done waits');
+    click(root.find(button('Copy')));
+    await until(() => root.find(button('Done')).attributes.disabled === undefined, 'Done let through');
+    assert.match(copied, /FIN1-KEY2/);
+    click(root.find(button('Done')));
+    await until(() => root.find(has('data-frame')) && !root.find(has('data-seal')), 'the page back');
+    assert.equal(browser.path(), at, 'where the member was');
 
     said(13);
     await until(() => !strip().find(has('data-strip-start-over')), 'the line gone with the flag');
@@ -202,5 +219,36 @@ test("a den's name is text in the strip's line, whatever it holds", async () => 
     assert.equal(findAll(line, (n) => n.localName === 'b').length, 0, 'and no element of it');
     assert.match(line.find((n) => n.localName === 'p').attributes.class, /break-words/, 'wrapping, not overflowing');
     said(15);
+    await until(() => !strip().find(has('data-strip-start-over')), 'the line gone');
+});
+
+test("a finish the service refuses shows its line in the dialog, which stays", async () => {
+    said(16, {}, { start_over: true });
+    await until(() => strip().find(has('data-strip-start-over', 'a')), 'the line');
+    click(strip().find(has('data-strip-start-over', 'a')).find(button('Finish')));
+    await until(() => open()[0]?.find(has('data-finish-den')), 'its dialog');
+    const line = "That isn't your den password.";
+    const inner = globalThis.fetch;
+    globalThis.fetch = async (path, opts = {}) => {
+        if (path === '/api/dens/a/start-over/finish') {
+            sent['POST /api/dens/a/start-over/finish'] = JSON.parse(opts.body);
+            return { ok: false, status: 403, headers: { get: () => null }, text: async () => JSON.stringify({ error: line }) };
+        }
+        return inner(path, opts);
+    };
+    try {
+        const finishing = open()[0];
+        type(finishing.find((n) => n.localName === 'input' && n.attributes.type === 'password'), 'den password');
+        await settle(20);
+        submit(finishing.find((n) => n.localName === 'form'));
+        await until(() => open()[0]?.textContent.includes(line), "the service's line");
+        assert.deepEqual(sent['POST /api/dens/a/start-over/finish'], { password: 'den password' });
+        assert.equal(open().length, 1, 'the dialog stays');
+    } finally {
+        globalThis.fetch = inner;
+    }
+    click(open()[0].find(button('Cancel')));
+    await until(() => open().length === 0, 'closed');
+    said(17);
     await until(() => !strip().find(has('data-strip-start-over')), 'the line gone');
 });

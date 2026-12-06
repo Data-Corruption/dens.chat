@@ -29,7 +29,7 @@ const scrolls = () => pane('list').parentNode.attributes.class;
 
 const stateA = later();
 Object.assign(answers, {
-    'GET /api/status': { passwordSet: true, locked: false, linking: true },
+    'GET /api/status': { passwordSet: true, locked: false },
     'GET /api/dens': list(1, status('a'), status('b')),
     'GET /api/dens/a/state': stateA.answer,
     'GET /api/dens/b/state': view('b'),

@@ -5,8 +5,10 @@
 // is joined, with each address's host in the row's label, on each name and
 // heading its menu, since a den's name is its own choosing and can be
 // another's; then a line for each den whose DMs the list may lack, and one
-// for each den whose DM recovery key this device lacks. DMsFoot is its row
-// of the pane's foot: Do not disturb and the settings' cog.
+// for each den whose DM recovery key this device lacks. A row's menu links
+// its member with another account, and takes a row of several threads'
+// accounts apart. DMsFoot is its row of the pane's foot: Do not disturb and
+// the settings' cog.
 
 import { Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
@@ -17,10 +19,11 @@ import { copyText } from '../core/clipboard.js';
 import { chatRoute, nav, pathOf, useNarrow } from '../core/nav.js';
 import { mutedIn, notifying } from '../core/notify.js';
 import { hostOf, shownCount, tileState } from '../core/tile.js';
+import { linksAccounts } from '../core/linkpicker.js';
 import { VerifiedMark } from '../private/private.jsx';
 import { Avatar, DenContext } from '../ui/avatar.jsx';
 import { StatusText, Tip, useNotifications } from '../ui/components.jsx';
-import { openSettings } from '../ui/dialogs.js';
+import { openLinkPicker, openSettings } from '../ui/dialogs.js';
 import { BellIcon, CogIcon } from '../ui/icons.jsx';
 import { MenuHead, RowMenu } from '../ui/menus.jsx';
 import { QuietButton } from '../ui/quiet.jsx';
@@ -30,7 +33,7 @@ import { MUTED, ROW_BUTTON, UnreadPill, dmMenu, markRead, readStyle, rowLabel, r
 import { COLLECTIONS } from './collections.js';
 import { CollectionsRow } from './collections.jsx';
 import { dens as denStore, useDenStates, useDensList } from './denstore.js';
-import { collectionsDen, dmRows, mutedRow } from './dmsplace.js';
+import { accountOf, collectionsDen, dmRows, mutedRow, separable } from './dmsplace.js';
 import { channelLinkTo } from './links.js';
 import { NotesIcon } from './notes.jsx';
 
@@ -112,10 +115,13 @@ function NotesRow({ notes, named, onOpen }) {
 // address, or null. A row is open where the address names any of its
 // threads. A conversation whose every thread is closed stays out until it
 // has a new message, unless it's open. A DM's row has a menu, as a text
-// channel's does, and a ✕ that closes every thread of it.
+// channel's does, which with two or more dens on this device links its
+// newest thread's member, still in that den, with another account, and
+// separates a row of two threads; and a ✕ that closes every thread of it.
 export function DMsList({ dens, open }) {
     const states = useDenStates();
-    const people = useDensList()?.people;
+    const listed = useDensList();
+    const people = listed?.people;
     const { rows, notes, collections, keys, lines } = dmRows(dens, states, open, people, Date.now());
     const { menu, setMenu, presses, dots } = useRowMenu();
     const [error, setError] = useState('');
@@ -168,8 +174,21 @@ export function DMsList({ dens, open }) {
         return undefined;
     }
 
+    // separate takes a thread's account out of the person it's in; the
+    // list changes by itself once the service has.
+    async function separate(t) {
+        setError('');
+        try {
+            await api.post('/api/people/unlink', accountOf(t));
+        } catch (err) {
+            failed(err);
+        }
+    }
+
     const menuOf = menu && rows.find((r) => r.key === menu.key);
     const nameOf = (r) => r.partner?.display_name || 'Unknown member';
+    const apart = menuOf ? separable(menuOf) : null;
+    const person = !!menuOf?.partner && !menuOf.partner.left_at && linksAccounts(listed);
     // The menu's head names the newest thread's den beside whose DM it
     // is, as with one thread, then the rest, each with its host.
     const shown = menuOf && {
@@ -181,10 +200,12 @@ export function DMsList({ dens, open }) {
                 {menuOf.dens.slice(1).map((d) => <MenuHead key={d.den_id} name={d.name} host={hostOf(d.url)} />)}
             </>
         ) : undefined,
-        items: dmMenu({ unread: menuOf.unread }).map((i) => ({ ...i, run: {
-            read: () => Promise.all(menuOf.threads.map((t) => markRead(t.denID, t.channel, t.read))).catch(failed),
-            link: () => copyText(channelLinkTo(menuOf.den.url, menuOf.den.den_id, menuOf.channel.id)).catch(failed),
-        }[i.key] })),
+        items: dmMenu({ unread: menuOf.unread, person, separate: apart?.denID || '' })
+            .map((i) => ({ ...i, run: i.den ? () => separate(apart) : {
+                read: () => Promise.all(menuOf.threads.map((t) => markRead(t.denID, t.channel, t.read))).catch(failed),
+                link: () => copyText(channelLinkTo(menuOf.den.url, menuOf.den.den_id, menuOf.channel.id)).catch(failed),
+                person: () => openLinkPicker(accountOf(menuOf.thread)),
+            }[i.key] })),
     };
     // Lines for a den that let this device go say something else than
     // that its DMs may be missing.

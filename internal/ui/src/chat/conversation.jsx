@@ -5,10 +5,10 @@
 // disappearing time. The frame follows the den shown alone, so what draws a
 // conversation listens to the dens of its threads itself.
 //
-// For someone the member never verified, a link is each den's word, and a
-// den can have put an account of its own into a conversation: nothing here
-// carries one den's check to another, each is named for its den, and a den
-// is named with its address's host wherever it matters.
+// The member put the accounts of a conversation together, and each den
+// vouches only for its own: nothing here carries one den's check to
+// another, each is named for its den, and a den is named with its
+// address's host wherever it matters.
 
 import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -251,7 +251,7 @@ export function ConversationSide({ denID, channelID, live, onCompare }) {
     return (
         <>
             <ProfilePanel key={`${denID}:${dm.id}`} denID={denID} member={dm} me={v.me} online={!!states.get(denID)?.online?.has(dm.id)}
-                kept={!merged && v.keeps_identities ? v.identities?.[dm.id] || {} : null} roles={v.roles} densList={list}
+                kept={!merged && v.keeps_identities ? v.identities?.[dm.id] || {} : null} roles={v.roles} densList={list} states={states}
                 onCompare={() => onCompare(denID, dm)}
                 expiry={!merged && v.disappearing && !dm.left_at && !isGone(v) ? own.channel : null} />
             {merged && <ThreadDens rows={threads.map((t) => threadRow(t, live))} onCompare={onCompare} />}

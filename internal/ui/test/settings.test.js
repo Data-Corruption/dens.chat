@@ -43,15 +43,15 @@ function all(node, match, found = []) {
     return found;
 }
 
-test('the sections are Appearance, Chat, Notifications, Linking, Voice, Relay and System, and openSettings opens each', () => {
-    assert.deepEqual(SECTIONS.map(([, name]) => name), ['Appearance', 'Chat', 'Notifications', 'Linking', 'Voice', 'Relay', 'System']);
+test('the sections are Appearance, Chat, Notifications, Voice, Relay and System, and openSettings opens each', () => {
+    assert.deepEqual(SECTIONS.map(([, name]) => name), ['Appearance', 'Chat', 'Notifications', 'Voice', 'Relay', 'System']);
     const opened = [];
     const off = onOpenSettings(({ section, denID }) => opened.push(denID ? `${section} of ${denID}` : section));
     for (const [id] of SECTIONS) openSettings(id);
     openSettings();
     openSettings('password', 'd1');
     off();
-    assert.deepEqual(opened, ['appearance', 'chat', 'notifications', 'linking', 'voice', 'relay', 'system', '', 'password of d1']);
+    assert.deepEqual(opened, ['appearance', 'chat', 'notifications', 'voice', 'relay', 'system', '', 'password of d1']);
 });
 
 test("a device's row says how its link stands, or what it offers", () => {
@@ -168,11 +168,11 @@ test('the dialog lists the sections down its side, the one shown marked, and ope
         const nav = all(root, (n) => n.localName === 'nav' && n.attributes['aria-label'] === 'Sections')[0];
         assert.ok(nav, 'a list of the sections');
         const items = all(nav, (n) => n.localName === 'button');
-        assert.deepEqual(items.map((b) => b.textContent.trim()), ['Appearance', 'Chat', 'Notifications', 'Linking', 'Voice', 'Relay', 'System']);
-        assert.deepEqual(items.map((b) => b.attributes['aria-current'] || ''), ['', 'page', '', '', '', '', ''], 'Appearance takes the window, so Chat is first open');
+        assert.deepEqual(items.map((b) => b.textContent.trim()), ['Appearance', 'Chat', 'Notifications', 'Voice', 'Relay', 'System']);
+        assert.deepEqual(items.map((b) => b.attributes['aria-current'] || ''), ['', 'page', '', '', '', ''], 'Appearance takes the window, so Chat is first open');
         const titles = all(root, (n) => n.localName === 'h2' && /\bcard-title\b/.test(n.attributes.class || '')).map((t) => t.textContent.trim());
         assert.deepEqual(titles, ['Settings', 'Photos and videos', 'Links']);
-        items[4].dispatch('click');
+        items[3].dispatch('click');
         assert.deepEqual(picked, ['voice']);
     } finally {
         mount(null, root);
@@ -237,7 +237,7 @@ test("on a den's page, the member's own sections of it are a group above the app
         const read = all(nav, (n) => n.localName === 'p' || n.localName === 'button')
             .map((x) => (x.localName === 'p' ? `[${x.textContent.trim()}]` : x.textContent.trim() + (x.attributes['aria-current'] ? '*' : '')));
         assert.deepEqual(read, ['[Voice Den]', '[voice.example:8443]', 'Devices', 'Password and recovery', 'Your code*', 'Your files', '[App]', 'Appearance', 'Chat', 'Notifications',
-            'Linking', 'Voice', 'Relay', 'System', 'Leave den']);
+            'Voice', 'Relay', 'System', 'Leave den']);
         assert.equal(all(root, (n) => n.localName === 'h2' && n.textContent.trim().startsWith('Your code')).length, 1, 'with the section shown');
     } finally {
         mount(null, root);

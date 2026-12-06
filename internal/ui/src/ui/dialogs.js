@@ -1,9 +1,11 @@
 // Opening what the app holds from anywhere on the page: a den's Manage
 // dialog, as from its menu and the alerts that point at what's in it; the
 // settings, which hold a den's sections of the member's own; the quick
-// switcher and the list of keys; and Add a den and Add device's code, as
-// from the rail. The app shows the dialogs; this keeps their openers out
-// of the modules the dialogs themselves use.
+// switcher and the list of keys; Add a den and Add device's code, as from
+// the rail; the picker that links a member's accounts, as from a profile
+// card or a DM's menu; and a den's new DM recovery key, on the screen only
+// Done closes. The app shows the dialogs; this keeps their openers out of
+// the modules the dialogs themselves use.
 
 const openers = new Set();
 const settingsOpeners = new Set();
@@ -79,4 +81,32 @@ export function openAddDevice(denID) {
 export function onOpenAddDevice(fn) {
     addDeviceOpeners.add(fn);
     return () => addDeviceOpeners.delete(fn);
+}
+
+const linkOpeners = new Set();
+
+// openLinkPicker opens Link with another account for an account, as
+// { den_id, member_id }.
+export function openLinkPicker(account) {
+    linkOpeners.forEach((fn) => fn(account));
+}
+
+export function onOpenLinkPicker(fn) {
+    linkOpeners.add(fn);
+    return () => linkOpeners.delete(fn);
+}
+
+const keyShowers = new Set();
+
+// showNewKey shows a den's new DM recovery key once, on the screen the app
+// holds for what a den gives once, as a join's codes: den is the den's
+// status, seal the key. A dialog would lose it to a tap outside, Escape
+// or Back.
+export function showNewKey(den, seal) {
+    keyShowers.forEach((fn) => fn({ den, seal }));
+}
+
+export function onShowNewKey(fn) {
+    keyShowers.add(fn);
+    return () => keyShowers.delete(fn);
 }

@@ -32,7 +32,7 @@ let copied = '';
 Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'test', clipboard: { async writeText(t) { copied = t; } } }, configurable: true });
 
 Object.assign(answers, {
-    'GET /api/status': { passwordSet: true, locked: false, linking: true, version: 'v1.17.0', updateVersion: 'v1.18.0', updateCommand: 'sudo dens update' },
+    'GET /api/status': { passwordSet: true, locked: false, version: 'v1.17.0', updateVersion: 'v1.18.0', updateCommand: 'sudo dens update' },
     'GET /api/dens': none(1, { sign_ins: [pending] }),
     'GET /api/dens/j/state': view('j'),
     'GET /api/dens/j/channels/10/messages': { messages: [] },
@@ -64,7 +64,6 @@ test("hosting's setup shows there once hosting is on, beside Add a den and the c
     assert.ok(cog() && root.find(button('Add a den')));
     assert.equal(!!root.find(button('Host one on this computer')), false);
     assert.equal(!!root.find(has('data-signin-steps')), false, 'the sign-in gone with the list that held it');
-    assert.equal(!!root.find(has('id', 'link-den')), false, 'and no link box for a first den');
     hear({ t: 'dens', d: none(3) });
     await until(() => !root.find(has('data-host-den')), 'the setup gone');
 });
@@ -85,7 +84,6 @@ test("Add a den opens by its opener, and a join's codes close only by Done, whic
     answers['POST /api/dens/join'] = { den: joined, recovery_codes: ['AAAA-BBBB'], seal: 'KEY1', seal_new: true };
     answers['GET /api/dens'] = { ...list(4, joined), hosting: { can_host: true, enabled: false } };
     const form = open()[0].find((n) => n.localName === 'form');
-    assert.equal(inputs(form).length, 4, 'with no link box for a first den');
     const [username, display, password, confirm] = inputs(form);
     type(username, 'me');
     type(display, 'Me');
@@ -95,7 +93,6 @@ test("Add a den opens by its opener, and a join's codes close only by Done, whic
     submit(form);
     await until(() => /Save your recovery codes/.test(root.textContent), 'the codes');
     assert.equal(sent['POST /api/dens/join'].invite, 'dens1:abc');
-    assert.equal('link' in sent['POST /api/dens/join'], false, "the install's answer standing");
     assert.equal(open().length, 0, 'a screen, not a dialog');
     assert.equal(!!root.find(has('aria-label', 'Close')), false);
     assert.equal(!!root.find(has('data-no-dens')), false, 'in place of the page');

@@ -1,11 +1,14 @@
-// Members: the member list, profile cards, editing your own profile and
-// status, and staff removing someone.
+// Members: the member list, profile cards, with the other dens where the
+// member put someone's accounts together and Link and Separate, editing your
+// own profile and status, and staff removing someone.
 
-import { Fragment } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { api } from './core/api.js';
 import { HoverRow, Picture, Shown, usePicture } from './appearance/animations.js';
 import { Avatar } from './ui/avatar.jsx';
+import { openLinkPicker } from './ui/dialogs.js';
+import { linksAccounts } from './core/linkpicker.js';
+import { hostOf, isGone } from './core/tile.js';
 import {
     Actions, Button, Choices, ColorField, ErrorText, Field, HoverTip, LongName, PreviewFrame, StatusText, SubmitButton, TextInput, Tip, buttonClass, clock, day, dayTime,
     useAction, useLater,
@@ -120,16 +123,21 @@ export function shownBadges(badges) {
     return badges.filter((b) => !b.hidden);
 }
 
-/** alsoIn is the other dens, as { den_id, name }, where the dens list's
-    people put a member of denID as the same person, in their group's
-    order: none where no group holds them */
-export function alsoIn(list, denID, memberID) {
+/** alsoIn is the other dens, as { den_id, name, url, member_id, left },
+    where the dens list's people put a member of denID as the same person,
+    with their account there, in their group's order: none where no group
+    holds them. left says the account's member is no longer in that den, by
+    states, every den's state by its ID, where that den's is in: the card
+    still lists it, since its Separate is the one way to take it out */
+export function alsoIn(list, denID, memberID, states = null) {
     const group = (list?.people || []).find((g) => Array.isArray(g) && g.some((a) => a?.den_id === denID && a.member_id === memberID));
     const out = [];
     for (const a of group || []) {
         if (!a || a.den_id === denID || out.some((d) => d.den_id === a.den_id)) continue;
         const den = list.dens?.find((d) => d.den_id === a.den_id);
-        if (den) out.push({ den_id: den.den_id, name: den.name });
+        const view = states?.get(a.den_id)?.view;
+        const left = !!view && !view.members?.some((m) => m.id === a.member_id && !m.left_at);
+        if (den) out.push({ den_id: den.den_id, name: den.name, url: den.url, member_id: a.member_id, left });
     }
     return out;
 }
@@ -263,16 +271,30 @@ export function MemberList({ denID, members, online, card, onProfile }) {
 // names, with a crown or a shield for staff, and the badges they show,
 // beside the names on a card wide enough and under them on a narrow one;
 // then their status, and under a thin line, their bio as text, the
-// member's other dens they're in, by the dens list, densList, and how
-// long they've been in the den. The bio and the badges come as the den sends them with
-// the card. In a panel the bio runs its full length, which the panel
-// scrolls. Its pictures play while it shows, since the member opened it.
+// member's other dens they're in, by the dens list, densList, and every
+// den's state, states, and how long they've been in the den. The bio and
+// the badges come as the den sends them with the card. In a panel the bio
+// runs its full length, which the panel scrolls. Its pictures play while it
+// shows, since the member opened it.
 // where ends the verified mark's words, naming the den its check is of
-// where a pane holds more than one den's accounts.
-function Profile({ denID, member, me, online, panel = false, verified = false, where = '', roles = null, densList = null, actions, fixed, children }) {
+// where a pane holds more than one den's accounts. Beside each other den
+// the member linked them in stands Separate; onLink, where given, puts
+// Link with another account under them.
+function Profile({ denID, member, me, online, panel = false, verified = false, where = '', roles = null, densList = null, states = null, onLink, actions, fixed, children }) {
     const [fetched, setBio] = useState(null);
     const [badgesFetched, setBadges] = useState([]);
     const [error, setError] = useState('');
+    const [apart, setApart] = useState('');
+    // separate takes another den's account out of the person; the dens
+    // list changes by itself once the service has.
+    async function separate(d) {
+        setApart('');
+        try {
+            await api.post('/api/people/unlink', { den_id: d.den_id, member_id: d.member_id });
+        } catch (e) {
+            setApart(e.message);
+        }
+    }
     // fixed, as Edit profile's preview of the card, holds the bio and
     // badges as they're being edited, which nothing fetches.
     const bio = fixed ? fixed.bio : fetched;
@@ -289,7 +311,7 @@ function Profile({ denID, member, me, online, panel = false, verified = false, w
     const left = !!member.left_at;
     const shown = shownBadges(badges);
     const customRoles = roleNames(member.role_ids, roles);
-    const elsewhere = left || member.id === me?.id ? [] : alsoIn(densList, denID, member.id);
+    const elsewhere = left || member.id === me?.id ? [] : alsoIn(densList, denID, member.id, states);
     const status = statusShown(member, useStatusClock([member]));
     const ring = panel ? 'bg-base-200' : 'bg-base-100';
     const at = panel ? '-panel' : '';
@@ -340,16 +362,12 @@ function Profile({ denID, member, me, online, panel = false, verified = false, w
                                 <Markdown text={bio} me={me} />
                             </div>
                         )}
-                        {elsewhere.length > 0 && (
-                            <p class="break-words text-xs text-base-content/60" data-also-in>
-                                Also in{' '}
-                                {elsewhere.map((d, i) => (
-                                    <Fragment key={d.den_id}>
-                                        {i > 0 && ', '}
-                                        <span class="font-medium text-base-content/80" data-also-in-den={d.den_id}>{d.name}</span>
-                                    </Fragment>
-                                ))}
-                            </p>
+                        {elsewhere.length > 0 && <AlsoIn dens={elsewhere} onSeparate={separate} />}
+                        <ErrorText message={apart} />
+                        {onLink && (
+                            <div>
+                                <Button kind="quiet" size="xs" class="-ml-2" data-link-account onClick={onLink}>Link with another account</Button>
+                            </div>
                         )}
                         <p class="flex cursor-default select-none items-center gap-1.5 text-xs text-base-content/60" data-member-since>
                             <CalendarIcon />
@@ -364,17 +382,42 @@ function Profile({ denID, member, me, online, panel = false, verified = false, w
     );
 }
 
+// AlsoIn names the other dens a profile's member is in, by the member's
+// own links, on a card and beside a DM, each under its name and its
+// address's host, since a den chooses its name, with Separate beside it,
+// which takes that den's account out at once. One they've left says so:
+// its Separate is the one way to take that account out.
+function AlsoIn({ dens, onSeparate }) {
+    return (
+        <div class="flex flex-col gap-1 text-xs text-base-content/60" data-also-in>
+            <span>Also in</span>
+            <ul class="flex flex-col gap-1">
+                {dens.map((d) => (
+                    <li key={d.den_id} class="flex items-center gap-2">
+                        <span class="flex min-w-0 flex-1 flex-col">
+                            <span class="break-words font-medium text-base-content/80" data-also-in-den={d.den_id}>{d.name}</span>
+                            <span class="break-all">{hostOf(d.url)}{d.left ? ' · left this den' : ''}</span>
+                        </span>
+                        <Button kind="quiet" size="xs" class="shrink-0" data-separate={d.den_id} onClick={() => onSeparate(d)}>Separate</Button>
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
+}
+
 // ProfilePanel shows the other member of a DM beside it, in the member
 // list's place, as the profile card shows them, and
 // whether this member verified them, with Compare codes. kept is
 // what this member's Dens kept of their identity, null on a den that keeps
 // none. expiry is the DM, whose time either member sets, where the
-// den keeps one. densList is the dens list, which says what other dens
-// they're in. where, as Profile takes it, names the den of the check.
-export function ProfilePanel({ denID, member, me, online, kept, roles, densList, onCompare, expiry, where = '' }) {
+// den keeps one. densList is the dens list, which with states, the dens'
+// states by ID, says what other dens they're in. where, as Profile takes
+// it, names the den of the check.
+export function ProfilePanel({ denID, member, me, online, kept, roles, densList, states = null, onCompare, expiry, where = '' }) {
     return (
         <div class="flex flex-col">
-            <Profile denID={denID} member={member} me={me} online={online} panel verified={!!kept?.verified} where={where} roles={roles} densList={densList}>
+            <Profile denID={denID} member={member} me={me} online={online} panel verified={!!kept?.verified} where={where} roles={roles} densList={densList} states={states}>
                 <CompareCodes member={member} kept={kept} onCompare={onCompare} />
                 {expiry && <ExpirySetting denID={denID} channel={expiry} />}
             </Profile>
@@ -401,13 +444,18 @@ function CompareCodes({ member, kept, onCompare }) {
 // the den has them for this Dens. The rest is under ⋯. On a wide window it
 // opens beside from, the name or picture clicked, with nothing dimmed;
 // a phone, or a card with nothing to open beside, keeps a dialog.
-// densList is the dens list, which says what other dens they're in, and
-// where, as Profile takes it, names the den of the check.
-export function ProfileCard({ denID, member, me, role, online, kept, roles, hasRoles = false, densList, where = '', from, onClose, onMessage, onNotes, onCompare, onEdit, onRemove, onRoles }) {
+// densList is the dens list, which with states, the dens' states by ID,
+// says what other dens they're in, each with Separate; with two or more
+// dens on this device, this one among them, another member still in the
+// den has Link with another account, which opens its picker in the card's
+// place. where, as Profile takes it, names the den of the check.
+export function ProfileCard({ denID, member, me, role, online, kept, roles, hasRoles = false, densList, states = null, where = '', from, onClose, onMessage, onNotes, onCompare, onEdit, onRemove, onRoles }) {
     const narrow = useNarrow();
     const act = useAction();
     const self = member.id === me.id;
     const left = !!member.left_at;
+    const here = densList?.dens?.find((d) => d.den_id === denID);
+    const linking = !self && !left && !!here && !isGone(here) && linksAccounts(densList);
 
     function setRole(next) {
         act.run(() => api.put(`/api/dens/${denID}/members/${member.id}/role`, { role: next }));
@@ -440,7 +488,12 @@ export function ProfileCard({ denID, member, me, role, online, kept, roles, hasR
     );
 
     const card = (
-        <Profile denID={denID} member={member} me={me} online={online} verified={!self && !!kept?.verified} where={where} roles={roles} densList={densList} actions={actions}>
+        <Profile denID={denID} member={member} me={me} online={online} verified={!self && !!kept?.verified} where={where} roles={roles} densList={densList} states={states}
+            actions={actions}
+            onLink={linking ? () => {
+                onClose();
+                openLinkPicker({ den_id: denID, member_id: member.id });
+            } : null}>
             <ErrorText message={act.error} />
         </Profile>
     );

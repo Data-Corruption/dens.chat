@@ -10,6 +10,7 @@ import {
 } from '../src/people.jsx';
 import { CallMembers } from '../src/voice/voice.jsx';
 import { setStaffMarks, staffMarks } from '../src/ui/staffmarks.js';
+import * as dialogs from '../src/ui/dialogs.js';
 
 test("an avatar's color depends only on the member's ID", () => {
     assert.equal(avatarColor('1000123'), avatarColor('1000123'));
@@ -485,8 +486,9 @@ test('an end a status has reads as its time of day, with its date on another day
 });
 
 // The dens list as the service sends it, with people: each inner list one
-// person's accounts in two or more of the member's dens.
-const denOf = (id, name = `Den ${id}`) => ({ den_id: id, name, state: 'connected' });
+// person's accounts in two or more of the member's dens, as the member put
+// them together.
+const denOf = (id, name = `Den ${id}`, more = {}) => ({ den_id: id, name, url: `https://${id}.example`, state: 'connected', ...more });
 const linked = {
     dens: [denOf('d'), denOf('e'), denOf('f')],
     people: [
@@ -494,16 +496,28 @@ const linked = {
         [{ den_id: 'd', member_id: '5' }, { den_id: 'f', member_id: '6' }],
     ],
 };
+const elsewhere = (d, member) => ({ den_id: d, name: `Den ${d}`, url: `https://${d}.example`, member_id: member, left: false });
+// A den's state as the store holds it, with its members.
+const stateOf = (...members) => ({ loaded: true, view: { members } });
 
 test('a member is also in the other dens their group names, in its order, those the list holds alone', () => {
-    assert.deepEqual(alsoIn(linked, 'd', '2'), [{ den_id: 'e', name: 'Den e' }, { den_id: 'f', name: 'Den f' }]);
-    assert.deepEqual(alsoIn(linked, 'f', '6'), [{ den_id: 'd', name: 'Den d' }]);
+    assert.deepEqual(alsoIn(linked, 'd', '2'), [elsewhere('e', '7'), elsewhere('f', '8')]);
+    assert.deepEqual(alsoIn(linked, 'f', '6'), [elsewhere('d', '5')]);
     assert.deepEqual(alsoIn(linked, 'd', '3'), [], 'no group, no dens');
     assert.deepEqual(alsoIn(linked, 'e', '2'), [], 'the same ID in another den is someone else');
     assert.deepEqual(alsoIn({ dens: linked.dens }, 'd', '2'), [], 'a list with no people');
     assert.deepEqual(alsoIn(null, 'd', '2'), [], 'no list yet');
     const twice = { dens: linked.dens, people: [[{ den_id: 'd', member_id: '2' }, { den_id: 'e', member_id: '7' }, { den_id: 'e', member_id: '7' }]] };
-    assert.deepEqual(alsoIn(twice, 'd', '2'), [{ den_id: 'e', name: 'Den e' }], 'each den once');
+    assert.deepEqual(alsoIn(twice, 'd', '2'), [elsewhere('e', '7')], 'each den once');
+});
+
+test('Also in marks an account whose member left its den, where that den\'s state is in, and still lists it', () => {
+    const gone = (den, member) => ({ ...elsewhere(den, member), left: true });
+    const states = new Map([['e', stateOf({ id: '7', left_at: 9 })], ['f', stateOf({ id: '8' })]]);
+    assert.deepEqual(alsoIn(linked, 'd', '2', states), [gone('e', '7'), elsewhere('f', '8')], 'e marked');
+    assert.deepEqual(alsoIn(linked, 'd', '2', new Map([['f', stateOf({ id: '8' })]])), [elsewhere('e', '7'), elsewhere('f', '8')], "e unmarked while its state isn't in");
+    assert.deepEqual(alsoIn(linked, 'd', '2', new Map([['e', { loaded: false, view: null }]])), [elsewhere('e', '7'), elsewhere('f', '8')], 'nor while it loads');
+    assert.deepEqual(alsoIn(linked, 'd', '2', new Map([['e', stateOf({ id: '3' })]])), [gone('e', '7'), elsewhere('f', '8')], 'a member its state holds nothing of is marked too');
 });
 
 test("a profile, card and panel, says Also in and the member's other dens, but not on one's own nor where no group holds them", async () => {
@@ -514,11 +528,25 @@ test("a profile, card and panel, says Also in and the member's other dens, but n
         mount(card({ member: bob, densList: linked }), root);
         const line = findAll(root, byAttr('data-also-in'))[0];
         assert.ok(line, 'on the card');
-        assert.equal(line.textContent, 'Also in Den e, Den f');
+        assert.equal(line.textContent, 'Also inDen ee.exampleSeparateDen ff.exampleSeparate', "each den with its address's host and Separate");
         assert.deepEqual(alsoInDens(), ['e:Den e', 'f:Den f']);
+        assert.deepEqual(findAll(root, byAttr('data-separate')).map((n) => n.attributes['data-separate']), ['e', 'f']);
 
         mount(h(ProfilePanel, { denID: 'd', member: bob, me: alice, online: true, kept: null, roles: null, densList: linked, onCompare() {} }), root);
         assert.deepEqual(alsoInDens(), ['e:Den e', 'f:Den f'], 'and on the panel beside a DM');
+        assert.equal(findAll(root, byAttr('data-also-in'))[0].textContent, 'Also inDen ee.exampleSeparateDen ff.exampleSeparate', 'each with its host and Separate there too');
+        assert.deepEqual(findAll(root, byAttr('data-separate')).map((n) => n.attributes['data-separate']), ['e', 'f']);
+        assert.equal(findAll(root, byAttr('data-link-account')).length, 0, 'but no Link');
+
+        // A den they left stays listed, marked, so it can be separated.
+        const states = new Map([['e', stateOf({ id: '7', left_at: 9 })]]);
+        mount(card({ member: bob, densList: linked, states }), root);
+        assert.deepEqual(alsoInDens(), ['e:Den e', 'f:Den f'], 'a den they left, still listed');
+        assert.equal(findAll(root, byAttr('data-also-in'))[0].textContent, 'Also inDen ee.example · left this denSeparateDen ff.exampleSeparate', 'and marked');
+        assert.deepEqual(findAll(root, byAttr('data-separate')).map((n) => n.attributes['data-separate']), ['e', 'f'], 'with its Separate');
+        mount(h(ProfilePanel, { denID: 'd', member: bob, me: alice, online: true, kept: null, roles: null, densList: linked, states, onCompare() {} }), root);
+        assert.deepEqual(alsoInDens(), ['e:Den e', 'f:Den f'], 'beside a DM too');
+        assert.match(findAll(root, byAttr('data-also-in'))[0].textContent, /e\.example · left this den/);
 
         const mine = { ...linked, people: [[{ den_id: 'd', member_id: alice.id }, { den_id: 'e', member_id: '7' }]] };
         mount(card({ member: alice, densList: mine }), root);
@@ -543,11 +571,85 @@ test("a den's name is text in Also in, whatever it holds", () => {
     const root = document.createElement('div');
     try {
         mount(card({ member: bob, densList: hostile }), root);
-        const line = findAll(root, byAttr('data-also-in'))[0];
-        assert.equal(line.textContent, `Also in ${name}`, 'as typed');
-        assert.equal(findAll(line, (n) => n.localName === 'img' || n.localName === 'script').length, 0, 'and no element of it');
-        assert.match(line.attributes.class, /break-words/, 'wrapping, not overflowing');
+        const shown = findAll(root, byAttr('data-also-in-den', 'e'))[0];
+        assert.equal(shown.textContent, name, 'as typed');
+        assert.equal(findAll(root, (n) => n.localName === 'img' || n.localName === 'script').length, 0, 'and no element of it');
+        assert.match(shown.attributes.class, /break-words/, 'wrapping, not overflowing');
+        assert.ok(findAll(findAll(root, byAttr('data-also-in'))[0], (n) => n.localName === 'span' && n.textContent === 'e.example' && /break-all/.test(n.attributes.class)).length,
+            "with its address's host whole beside it");
     } finally {
+        mount(null, root);
+    }
+});
+
+test("Separate beside a den of Also in takes that den's account out, in one click, on a card and beside a DM, and a refusal shows on the card", async () => {
+    const posts = [];
+    let refuse = '';
+    globalThis.fetch = async (path, opts = {}) => {
+        if (opts.method === 'POST') posts.push([path, JSON.parse(opts.body)]);
+        if (refuse && path === '/api/people/unlink') return { ok: false, status: 400, headers: { get: () => null }, text: async () => JSON.stringify({ error: refuse }) };
+        return { ok: true, status: path === '/api/people/unlink' ? 204 : 200, headers: { get: () => null }, text: async () => (path === '/api/people/unlink' ? '' : '{}') };
+    };
+    const root = document.createElement('div');
+    try {
+        mount(card({ member: bob, densList: linked }), root);
+        findAll(root, byAttr('data-separate', 'f'))[0].dispatch('click');
+        for (let i = 0; i < 50 && !posts.length; i++) await settle();
+        assert.deepEqual(posts, [['/api/people/unlink', { den_id: 'f', member_id: '8' }]], "f's account, asking nothing first");
+
+        refuse = 'That account is gone.';
+        findAll(root, byAttr('data-separate', 'e'))[0].dispatch('click');
+        for (let i = 0; i < 50 && !root.textContent.includes(refuse); i++) await settle();
+        assert.deepEqual(posts.at(-1), ['/api/people/unlink', { den_id: 'e', member_id: '7' }]);
+        assert.ok(root.textContent.includes(refuse), "the service's line on the card");
+
+        refuse = '';
+        mount(h(ProfilePanel, { denID: 'd', member: bob, me: alice, online: true, kept: null, roles: null, densList: linked, onCompare() {} }), root);
+        findAll(root, byAttr('data-separate', 'e'))[0].dispatch('click');
+        for (let i = 0; i < 50 && posts.length < 3; i++) await settle();
+        assert.deepEqual(posts.at(-1), ['/api/people/unlink', { den_id: 'e', member_id: '7' }], 'and from the profile beside a DM');
+    } finally {
+        mount(null, root);
+    }
+});
+
+test("Link with another account shows on another member's card with two or more dens on this device, and opens its picker in the card's place", () => {
+    const { onOpenLinkPicker } = dialogs;
+    globalThis.fetch = async () => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => '{}' });
+    const root = document.createElement('div');
+    const link = () => findAll(root, byAttr('data-link-account'))[0];
+    const opened = [];
+    const stop = onOpenLinkPicker((a) => opened.push(a));
+    let closed = 0;
+    try {
+        const alone = { dens: [denOf('d'), denOf('e')], people: [] };
+        mount(card({ member: bob, densList: alone, onClose: () => closed++ }), root);
+        assert.ok(link(), 'with no Also in');
+        assert.equal(link().textContent, 'Link with another account');
+        assert.match(link().attributes.class, /btn-ghost/, 'quiet');
+        link().dispatch('click');
+        assert.equal(closed, 1, 'the card closed');
+        assert.deepEqual(opened, [{ den_id: 'd', member_id: '2' }], 'the picker opened for their account here');
+
+        mount(card({ member: bob, densList: linked }), root);
+        assert.ok(link(), 'and beside Also in');
+
+        const one = { dens: [denOf('d'), denOf('e', 'Den e', { state: 'revoked' }), denOf('f', 'Den f', { state: 'removed' })], people: [] };
+        mount(card({ member: bob, densList: one }), root);
+        assert.equal(link(), undefined, 'not with one den this device is still in');
+        mount(card({ member: alice, densList: alone }), root);
+        assert.equal(link(), undefined, "nor on one's own card");
+        mount(card({ member: { ...bob, left_at: 9 }, densList: alone }), root);
+        assert.equal(link(), undefined, 'nor for one who left');
+        mount(card({ member: bob }), root);
+        assert.equal(link(), undefined, 'nor with no list');
+        const out = { dens: [denOf('d', 'Den d', { state: 'revoked' }), denOf('e'), denOf('f')], people: [] };
+        mount(card({ member: bob, densList: out }), root);
+        assert.equal(link(), undefined, 'nor on a card in a den this device is out of, whatever the others');
+        mount(card({ member: bob, densList: { dens: [denOf('e'), denOf('f')], people: [] } }), root);
+        assert.equal(link(), undefined, "nor in a den the list doesn't hold");
+    } finally {
+        stop();
         mount(null, root);
     }
 });
