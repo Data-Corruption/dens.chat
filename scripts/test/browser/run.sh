@@ -158,9 +158,7 @@
 #                               its row's right, its lock in the call's block's row; and the den's
 #                               own sections from the cog on its page, Manage's pages headed by their names, and
 #                               every button one of the page's kinds, a dialog leading with one primary;
-#                               and before's first run asking about Link previews and linking, a first den's
-#                               form with no box to link, and an install with no answer asking on a card of
-#                               its own, and a Steam link's card;
+#                               and before's first run asking about Link previews, and a Steam link's card;
 #                               and Appearance as a page, each tab along its foot and each of its editor's.
 #                               PART is member, around, touch, pages, call, emoji, reactions, polls, compact,
 #                               notes, events, owner or before; all unless given
@@ -256,34 +254,34 @@
 #                               run, and a second device signing in. It checks only that each was reached; the
 #                               pictures land in ~/shot-review/PASS. PASS is desk-dark, desk-light, phone-dark
 #                               or phone-light; PART is member, more, call, owner, before or signin
-#   link BROWSER                alice and bob in two dens, hers and one carol's install hosts: bob's
-#                               install, unanswered, asking his browser about linking beside link
-#                               previews, and yes linking both dens by one key; each install
-#                               counting the other's two accounts as one person, Also in on alice's
-#                               profile and card and nothing on his own; his DM with alice at each
-#                               den, one conversation, written through the den its box names, his DMs
-#                               list holding one row naming both dens and their hosts; the box
-#                               starting at the newest message's den, not the address's, and the
-#                               row's click going there with the box's words kept; in it alice's
+#   link BROWSER                alice and bob in two dens, hers and one carol's install hosts, nobody
+#                               linked: her DM at each den a row of its own in bob's DMs list, her card
+#                               naming no other den; her card's Link with another account, its picker
+#                               offering her account in the other den alone, found by its search, the
+#                               link bob's install's alone, Also in on her card with Separate beside it,
+#                               one row; linked, the picker offering nothing of a den she's in;
+#                               Separate on her card, two rows; linked again from her row's menu, its
+#                               picker offering the other den's accounts but his own; his DM with
+#                               alice at each den, one conversation, written through the den its box
+#                               names, his DMs list holding one row naming both dens and their hosts;
+#                               the box starting at the newest message's den, not the address's, and
+#                               the row's click going there with the box's words kept; in it alice's
 #                               messages through each den in order under a line naming the den and
 #                               its host, the empty box following each, holding under typed words
 #                               and after a pick, moved by Reply; one ID made at both dens, and an
 #                               edit, a reaction and a delete on each leaving the other's as it was;
 #                               each den beside it with its Compare codes and time, in its header,
 #                               and a time set at one den in the box there alone; Second Den named
-#                               Voice Den, told apart by its host; alice's link at a den off, two
+#                               Voice Den, told apart by its host; Separate in her row's menu, two
 #                               rows and the pane kept, the box stranded where it was aimed at the
 #                               den that left, and one row again; his notes at both dens one row and
 #                               one conversation at his newest note's den; alice once in the
 #                               switcher, and in Forward on a message of the other den's, through
-#                               the newest's den; Linking listing both dens Linked, Second Den
-#                               unlinked after its ask and linked again; Reset link reaching both
-#                               with a new key; carol joining alice's den with its box to link
-#                               unticked, a sign-in's form having none; Second Den offline in the
-#                               conversation, its kept part shown, Enter at it sending nothing
-#                               elsewhere, the box on it until a pick; and Start over everywhere
-#                               with Second Den offline, finished from the notices strip once it
-#                               connects, the link reset again then
+#                               the newest's den; Second Den offline in the conversation, its kept
+#                               part shown, Enter at it sending nothing elsewhere, the box on it
+#                               until a pick; and Start over everywhere from System with Second Den
+#                               offline, its result naming no link, finished from the notices strip
+#                               once it connects
 # BROWSER is chromium or firefox.
 
 set -euo pipefail

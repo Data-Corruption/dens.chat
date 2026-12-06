@@ -13,7 +13,7 @@
 // channel besides; for first, the invite, the member's username and
 // display name, the passwords, and the phone's name and model. PART is
 // first, the page's first screens: the local password set, with
-// Link previews and linking on, and the den joined through the page's forms,
+// Link previews on, and the den joined through the page's forms,
 // by Android's taps and keyboard, to the recovery codes and the den's
 // list, whose settings list the phone among the member's devices by its
 // name, with its model under it; around, getting around from the rail to
@@ -126,19 +126,11 @@ async function first(h, d, c) {
         // one switch, on, which the member leaves.
         report(await h.ev(`document.getElementById('link-previews')?.checked === true && !document.getElementById('link-previews-steam')`),
             'the first run asks about link previews, one switch, on');
-        // And about linking the member's accounts across dens, on, which
-        // the member leaves too.
-        const linking = await h.ev(`(() => { const ask = document.querySelector('[data-linking-ask]'); const s = document.getElementById('linking');
-            return JSON.stringify({ asked: !!ask, inside: !!s && !!ask?.contains(s), on: !!s?.checked }); })()`);
-        report(JSON.parse(linking).inside && JSON.parse(linking).on, `the first run asks about linking with the password, its switch on: ${linking}`);
         await fill(field('input[type=password]', 0), c.local);
         await fill(field('input[type=password]', 1), c.local);
         await h.snap('set-password-typed');
         await d.tap(button('Set password'));
         report(await reached(ADD, 'the page with no den'), 'the local password, set through its form, opens the page with no den, which offers Add a den');
-        const kept = await h.ev(`fetch('/api/status', { cache: 'no-store' }).then((r) => r.json()).then((s) => JSON.stringify(s.linking ?? null))`);
-        const asks = await h.ev(`!!document.querySelector('[data-linking-ask], [data-linking-card]')`);
-        report(kept === 'true' && !asks, `the install keeps linking on with the password (${kept}), and the page asks nothing more about it (${!asks})`);
     });
     await step('join', async () => {
         await h.snap('no-dens');
@@ -159,9 +151,6 @@ async function first(h, d, c) {
         await fill(field('[role=dialog] input[type=password]', 0), c.password);
         await fill(field('[role=dialog] input[type=password]', 1), c.password);
         await h.ev('document.activeElement?.blur(), true');
-        // A first den takes the install's answer, so its form asks nothing
-        // of linking.
-        report(!(await h.ev(`!!document.getElementById('link-den')`)), "a first den's form has no box to link");
         await h.snap('add-den-join', { scroll: `document.querySelector('[role=dialog]')`, max: 3 });
         await d.tap(`[...document.querySelectorAll('[role=dialog] button[type=submit]')].find((e) => e.textContent.trim() === 'Join')`);
         if (!(await reached(`[...document.querySelectorAll('h3')].find((e) => e.textContent.includes('Save your'))`, 'the recovery codes', 30000))) {

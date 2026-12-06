@@ -66,15 +66,12 @@ start() {
 start_den() { start m2a --port 18484 --den-port 18485 --media-udp-port 17881 --media-tcp-port 17882; }
 
 # pair WHO pairs WHO's instance with a cookie jar, as a browser, and sets
-# the local password, with the install's answer about linking as the page
-# sends it: yes, or LINKING's false, or none where LINKING is empty or
-# UNANSWERED names WHO, which leaves the page to ask.
+# the local password.
 pair() {
-    local url linking=${LINKING-true}
-    [[ " ${UNANSWERED-} " == *" $1 "* ]] && linking=
+    local url
     url=$("${DENS:-./dens-dev}" -i "${INSTANCE[$1]}" open --print)
     api "$1" POST /api/pair "{\"token\":\"${url#*#token=}\"}" >/dev/null
-    api "$1" POST /api/password "{\"password\":\"local password\"${linking:+,\"linking\":$linking}}" >/dev/null
+    api "$1" POST /api/password '{"password":"local password"}' >/dev/null
 }
 
 # invite prints a one-use invite to the den, from alice.

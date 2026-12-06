@@ -83,8 +83,8 @@ run_go_tests() {
 
   # The race detector slows the media module's workers fifty times over and
   # finds nothing in them, so its long cases run without it. The client's
-  # package takes nine minutes under it here and longer on CI's runners,
-  # past the ten go test gives a package.
+  # package takes seven minutes under it here and longer on CI's runners,
+  # where it has passed the ten go test gives a package.
   if [[ $# -eq 0 ]]; then
     go test -race -timeout 20m ./...
     go test ./internal/media/...
