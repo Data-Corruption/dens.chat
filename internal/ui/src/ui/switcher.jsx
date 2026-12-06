@@ -3,8 +3,9 @@
 // Enter opens what's marked, a voice channel's joining its call as a
 // click on its row does, and a click or a tap opens a row. Ctrl+K opens
 // it, and so does the magnifier atop a den's list and the DMs list, since
-// a touch screen has no Ctrl. Every name in it is a den's, shown as text.
-// Forward picks its place in the same box.
+// a touch screen has no Ctrl. Every name in it is a den's, shown as text,
+// and a den named beside a place has its address's host beside its name,
+// each in an element of its own. Forward picks its place in the same box.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../core/api.js';
@@ -67,11 +68,24 @@ export function Switcher({ onClose }) {
     );
 }
 
+// DenName is a den an entry names: its name, and its address's host under
+// it, in an element of its own, so no name can write a host beside itself.
+// Only the name truncates: the host wraps whole, since its end is what
+// tells a copied name from the den it copies.
+function DenName({ den }) {
+    return (
+        <span class="flex min-w-0 flex-col text-xs leading-tight text-base-content/50">
+            <span class="max-w-32 truncate" data-switch-den={den.id}>{den.name}</span>
+            <span class="break-all text-[10px]" data-switch-host={den.id}>{den.host}</span>
+        </span>
+    );
+}
+
 // PlacePicker is the switcher's box over what list lists for what's typed,
-// as switcherList does; empty says why it lists nothing, and onPick takes
-// the row picked. busy is the key of the row being sent, which holds the
-// box, and error why the last pick failed. data names the dialog for the
-// checks.
+// as switcherList does, from the dens list's dens and people; empty says
+// why it lists nothing, and onPick takes the row picked. busy is the key
+// of the row being sent, which holds the box, and error why the last pick
+// failed. data names the dialog for the checks.
 export function PlacePicker({ label, placeholder, list: listed, empty, onPick, onClose, data, busy = '', error = '' }) {
     useLayer(onClose);
     const backdrop = useBackdrop(onClose);
@@ -79,6 +93,7 @@ export function PlacePicker({ label, placeholder, list: listed, empty, onPick, o
     const drag = useDragDown(onClose, (e) => narrow && !!e.target.closest('[data-sheet-top]'));
     const [query, setQuery] = useState('');
     const [dens, setDens] = useState(null);
+    const [people, setPeople] = useState([]);
     const [views, setViews] = useState(() => new Map());
     const [index, setIndex] = useState(0);
     const box = useRef(null);
@@ -92,6 +107,7 @@ export function PlacePicker({ label, placeholder, list: listed, empty, onPick, o
         api.get('/api/dens').then((v) => {
             if (!live) return;
             setDens(v.dens);
+            setPeople(v.people || []);
             for (const d of v.dens) {
                 if (d.den_id === here.den && here.view) keep(d.den_id, here.view);
                 else api.get(`/api/dens/${d.den_id}/state`).then((view) => keep(d.den_id, view), () => keep(d.den_id, null));
@@ -102,7 +118,7 @@ export function PlacePicker({ label, placeholder, list: listed, empty, onPick, o
             if (opener?.isConnected) opener.focus({ preventScroll: true });
         };
     }, []);
-    const entries = listed(dens || [], views, here.den, query);
+    const entries = listed(dens || [], views, here.den, query, people, Date.now());
     const at = Math.min(index, Math.max(0, entries.length - 1));
     useLayoutEffect(() => {
         list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' });
@@ -150,11 +166,16 @@ export function PlacePicker({ label, placeholder, list: listed, empty, onPick, o
                             onPointerDown={(ev) => ev.preventDefault()} onMouseDown={(ev) => ev.preventDefault()}
                             onClick={() => open(e)}>
                             <span class="text-base-content/50"><EntryIcon e={e} /></span>
-                            <span class={`truncate ${e.unread ? 'font-semibold' : ''}`}>{e.name}</span>
+                            <span class={`truncate ${e.unread ? 'font-semibold' : ''}`} data-switch-den={e.kind === 'den' ? e.den : undefined}>{e.name}</span>
+                            {e.host && <span class="break-all text-xs text-base-content/50" data-switch-host={e.den}>{e.host}</span>}
                             {e.detail && <span class="truncate text-sm text-base-content/50">{e.detail}</span>}
-                            <span class="ml-auto flex shrink-0 items-center gap-2">
+                            {e.dens?.length > 0 && (
+                                <span class="ml-auto flex min-w-0 shrink items-center gap-2">
+                                    {e.dens.map((d) => <DenName key={d.id} den={d} />)}
+                                </span>
+                            )}
+                            <span class={`flex shrink-0 items-center gap-2 ${e.dens?.length > 0 ? '' : 'ml-auto'}`}>
                                 {busy === e.key && <span class="loading loading-spinner loading-xs" aria-label="Sending"></span>}
-                                {e.kind !== 'den' && e.den !== here.den && <span class="max-w-32 truncate text-xs text-base-content/50">{e.denName}</span>}
                                 {e.mentions > 0 ? <span class="badge badge-error badge-xs">{e.mentions}</span>
                                     : e.unread && <span class="h-2 w-2 rounded-full bg-base-content" aria-label="unread"></span>}
                             </span>

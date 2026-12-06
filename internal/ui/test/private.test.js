@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { h, render as mount } from 'preact';
 import { LOCKED, dividerText, dmGate, keyChanges, keysChangedAt, recoveryFileName, recoveryText, sameDigits } from '../src/private/private.js';
-import { Codes, DMGate, KeysChanged, RecoveryCodes } from '../src/private/private.jsx';
+import { Codes, DMGate, KeyDivider, KeysChanged, RecoveryCodes } from '../src/private/private.jsx';
 import { keysChanged } from '../src/voice/calllock.jsx';
 
 const names = (id) => ({ 1: 'Alice', 2: 'Bob' })[id] || 'Unknown member';
@@ -223,6 +223,19 @@ test('a DM held since the other\'s keys changed offers Compare and Send anyway',
     assert.match(root.textContent, /^Bob's keys changed on .+\.Compare$/);
     click(find(root, button('Compare')));
     assert.equal(compared, 2);
+    // In a conversation of several dens, the line names its den, whose
+    // name is text.
+    mount(h(KeysChanged, { name: 'Bob', at: day, den: '<b>Den b</b>', onCompare: () => compared++ }), root);
+    assert.match(root.textContent, /^Bob's keys changed in <b>Den b<\/b> on .+\.Compare$/);
+    assert.equal(find(root, byTag('b')) === null, true, 'no element of its making');
+    mount(h(KeysChanged, { name: 'Bob', den: 'Den b', onCompare: () => compared++ }), root);
+    assert.equal(root.textContent, "Bob's keys changed in Den b.Compare");
+    // A legacy key's line likewise, and as today without its den.
+    mount(h(KeyDivider, { text: 'The keys changed.' }), root);
+    assert.equal(root.textContent, 'The keys changed.');
+    mount(h(KeyDivider, { text: 'The keys changed.', den: '<b>Den b</b>' }), root);
+    assert.equal(root.textContent, 'The keys changed in <b>Den b</b>.');
+    assert.equal(find(root, byTag('b')) === null, true, 'no element of its making');
     mount(null, root);
 });
 

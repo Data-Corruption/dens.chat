@@ -1,13 +1,13 @@
-// Notes to self: what they are, their row at the top of the DM
-// list, what stands in their composer's place, and how a file in them and
-// a link to one of them read.
+// Notes to self: what they are, apart from the DMs and the den's channels,
+// what stands in their composer's place, how a file in them and a link to
+// one of them read, and the member's own card, which opens them. The DMs
+// list's row of them is dmslist.test.js's.
 
 import './dom.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { h, render as mount } from 'preact';
 import { isNotes, isPrivate, notesGate, ownNotes } from '../src/private/private.js';
-import { NotesRow } from '../src/chat/notes.jsx';
 import { DMGate } from '../src/private/private.jsx';
 import { recentDMs } from '../src/chat/chat.jsx';
 import { listed } from '../src/chat/lists.js';
@@ -62,21 +62,6 @@ test('the notes take notes once this device holds the DM recovery key, which the
     mount(h(DMGate, { denID: 'D', gate: 'no_seal', dm: null, notes: true }), root);
     assert.match(root.textContent, /can't read or write your notes here/);
     assert.ok(find(root, button('Enter it')));
-    mount(null, root);
-});
-
-test('the notes row opens the notes, and shows them open', () => {
-    const root = document.createElement('div');
-    let opened = 0;
-    mount(h('ul', null, h(NotesRow, { open: false, onOpen: () => opened++ })), root);
-    const row = find(root, (n) => n.attributes?.['data-notes-row'] !== undefined);
-    assert.ok(row, 'the row is there');
-    assert.match(row.attributes.class, /hover:bg-base-300/);
-    const open = find(root, button('Notes'));
-    open.dispatch('click', { target: open });
-    assert.equal(opened, 1);
-    mount(h('ul', null, h(NotesRow, { open: true, onOpen: () => opened++ })), root);
-    assert.match(find(root, (n) => n.attributes?.['data-notes-row'] !== undefined).attributes.class, /bg-base-300/);
     mount(null, root);
 });
 

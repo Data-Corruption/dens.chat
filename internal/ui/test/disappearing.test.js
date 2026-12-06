@@ -44,6 +44,10 @@ test("a time's line says who set it, when, and to what, at the time they set it"
     const root = document.createElement('div');
     mount(h(ExpiryLine, { channel: { id: '7', kind: 'dm', expires_after: 604800, expires_set: { by: '2', at } }, nameOf, me: '1' }), root);
     assert.equal(root.textContent, `${on}, Bob set messages to disappear 1 week after they're sent.`);
+    // In a conversation of several dens, the line ends with its den.
+    mount(h(ExpiryLine, { channel: { id: '7', kind: 'dm', expires_after: 604800, expires_set: { by: '2', at } }, nameOf, me: '1', den: 'Den b' }), root);
+    assert.equal(root.textContent, `${on}, Bob set messages to disappear 1 week after they're sent in Den b.`);
+    assert.equal(expiryText(0, { by: '1', at }, nameOf, '1', 'Den b'), `${on}, you turned off disappearing messages in Den b.`);
     mount(null, root);
 });
 
@@ -150,6 +154,12 @@ test("a DM's time is set beside it, once the member confirms it, and the header 
     await settle();
     assert.equal(dialog()?.attributes['aria-label'], 'Change disappearing messages?');
     button('Cancel').dispatch('click', {});
+    mount(null, root);
+
+    // Beside a conversation of several dens, each den's setting names its
+    // den in its label.
+    mount(h(ExpirySetting, { denID: 'd', channel: { id: '7', kind: 'dm' }, den: 'Den b' }), root);
+    assert.equal(findAll(root, (n) => n.localName === 'span')[0].textContent.trim(), 'Disappearing messages in Den b');
     mount(null, root);
 
     mount(h(ExpiryBadge, { after: 2419200, onClick() {} }), root);

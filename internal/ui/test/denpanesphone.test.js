@@ -156,9 +156,10 @@ test("a link into another den's DM goes to the DMs place, and one into its chann
     assert.deepEqual(trail(), ['home', 'list', 'chan']);
 });
 
-test("in the DMs place Alt+↑ and Alt+↓ step through its list, the notes and then every den's DMs, with no wrap at either end", async () => {
-    // The notes of a and of b, then the DMs by their newest message: a's
-    // with Bo, b's, a's with Cy.
+test("in the DMs place Alt+↑ and Alt+↓ step through its list a row at a time, the notes and then every den's DMs, with no wrap at either end", async () => {
+    // The notes, one row of a's and b's, which opens a's, the first by
+    // den ID with no time to go by; then the DMs by their newest message:
+    // a's with Bo, b's, a's with Cy.
     const read = (id, at) => ({ channel_id: id, mention_count: 0, last_message_id: '9', message_id: '9', last_message_at: at });
     answers['GET /api/dens/a/state'] = mine({
         channels: [...channels, { id: '41', kind: 'dm', members: ['1', '3'] }, { id: '50', kind: 'notes', members: ['1'] }],
@@ -169,9 +170,14 @@ test("in the DMs place Alt+↑ and Alt+↓ step through its list, the notes and 
         read_states: [{ channel_id: '10', mention_count: 0 }, { channel_id: '11', mention_count: 0 }, read('40', 200), { channel_id: '60', mention_count: 0 }],
     });
     await Promise.all([dens().reload('a'), dens().reload('b')]);
-    const down = ['/den/a/50', '/den/b/60', '/den/a/40', '/den/b/40', '/den/a/41'];
+    // The notes' row is found by either den's notes.
+    nav().dm('b', '60', 'chan');
+    await at('/den/b/60', "the other den's notes");
+    press('ArrowDown', { altKey: true });
+    await at('/den/a/40', 'the row below the notes');
+    const down = ['/den/a/50', '/den/a/40', '/den/b/40', '/den/a/41'];
     nav().dm('a', '50', 'chan');
-    await at(down[0], "the first den's notes, the list's top");
+    await at(down[0], "the notes, the list's top");
     press('ArrowUp', { altKey: true });
     await settle(30);
     assert.equal(browser.path(), down[0], 'no wrap at the top');

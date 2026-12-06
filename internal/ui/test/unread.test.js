@@ -108,24 +108,20 @@ async function openAndMeasureRead({ channel, readPosition, lastMessage, history 
     const me = { id: '1', username: 'alice', display_name: 'Alice' };
     const bob = { id: '2', username: 'bob', display_name: 'Bob' };
     const members = new Map([[me.id, me], [bob.id, bob]]);
+    // A DM mounts as a conversation of its one thread, as the page mounts it.
+    const props = channel.kind === 'dm'
+        ? {
+            kind: 'dm', at: 'den1', threads: [{
+                den: 'den1', name: 'Den', host: 'den.example', url: 'https://den.example', state: 'connected', offline: false, channel, me, members,
+                role: 'member', dm: bob, gate: '', closed: '', limits: { file_size: 1024 }, retention: 0, readPosition, lastMessage, typing: [],
+            }],
+        }
+        : {
+            denID: 'den1', denURL: 'https://den.example', channel, me, members, readPosition, lastMessage, role: 'member', dm: null, typing: [],
+            limits: { file_size: 1024 }, retention: 0, offline: false,
+        };
     try {
-        mount(h(MessagePane, {
-            denID: 'den1',
-            denURL: 'https://den.example',
-            channel,
-            me,
-            members,
-            readPosition,
-            lastMessage,
-            role: 'member',
-            dm: channel.kind === 'dm' ? bob : null,
-            typing: [],
-            limits: { file_size: 1024 },
-            retention: 0,
-            offline: false,
-            onProfile: () => {},
-            onTyping: () => {},
-        }), root);
+        mount(h(MessagePane, { ...props, onProfile: () => {}, onTyping: () => {} }), root);
         // Wait for Preact effects + history fetch + layout effect (checkEdges -> markRead).
         await new Promise((r) => setTimeout(r, 200));
         mount(null, root);

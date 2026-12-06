@@ -44,16 +44,18 @@ function DigitsInput({ value, onInput, label, placeholder = '0000 0000 0000 0000
 // by comparing codes, which says so in its tip. Beside a name it
 // shows as Appearance's Verified marks says: always, while the pointer is
 // over its row, or never, and on a touch screen, shown or not;
-// always shows it regardless, as where comparing is the subject.
-export function VerifiedMark({ id, name, always = false }) {
+// always shows it regardless, as where comparing is the subject. where,
+// as "in each den", ends its words, since a check is one den's.
+export function VerifiedMark({ id, name, always = false, where = '' }) {
     const marks = useVerifiedMarks();
     const over = useOver();
     if (!always && marks === MARKS_NEVER) return null;
     const hidden = !always && marks === MARKS_HOVER && !over;
+    const at = where ? ` ${where}` : '';
     return (
         <span class={hidden ? 'invisible' : ''} data-verified-mark>
-            <Tip id={id} label={`You verified ${name}`} trigger={<CheckIcon />}>
-                Verified: you compared codes with {name}.
+            <Tip id={id} label={`You verified ${name}${at}`} trigger={<CheckIcon />}>
+                Verified: you compared codes with {name}{at}.
             </Tip>
         </span>
     );
@@ -135,12 +137,13 @@ export function Codes({ denID, member }) {
 }
 
 // KeysChanged is the line in a DM where the other member's keys changed,
-// with Compare.
-export function KeysChanged({ name, at, onCompare }) {
+// with Compare. den, a den's name, says which den's keys, where a
+// conversation holds several.
+export function KeysChanged({ name, at, den = '', onCompare }) {
     return (
         <div class="divider divider-warning my-1 h-auto cursor-default select-none text-xs" data-keys-changed>
             <span class="flex max-w-[80%] shrink-0 flex-wrap items-center justify-center gap-x-2 whitespace-normal text-center">
-                <span>{name}'s keys changed{at ? ` on ${day(at)}` : ''}.</span>
+                <span>{name}'s keys changed{den ? ` in ${den}` : ''}{at ? ` on ${day(at)}` : ''}.</span>
                 <Button kind="quiet" size="xs" onClick={onCompare}>Compare</Button>
             </span>
         </div>
@@ -1005,14 +1008,15 @@ export function StartedOver({ result, dens, onDone, children }) {
     );
 }
 
-// keyDivider draws where a DM's keys changed.
+// keyDivider draws where a DM's keys changed; den, a den's name, says
+// which den's, where a conversation holds several.
 // DaisyUI's divider keeps its words on one line, which a key's change has
 // too many of for a phone, so they wrap, within most of the width, and the
 // lines beside them take the rest.
-export function KeyDivider({ text }) {
+export function KeyDivider({ text, den = '' }) {
     return (
         <div class="divider divider-warning my-1 h-auto cursor-default select-none text-xs">
-            <span class="max-w-[80%] shrink-0 whitespace-normal text-center">{text}</span>
+            <span class="max-w-[80%] shrink-0 whitespace-normal text-center">{den ? `${text.replace(/\.$/, '')} in ${den}.` : text}</span>
         </div>
     );
 }

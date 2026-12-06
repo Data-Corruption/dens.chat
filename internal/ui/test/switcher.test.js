@@ -1,11 +1,18 @@
 // The quick switcher's list across two dens: what it matches, by a name's
 // start or a word's, and in what order, the unread first and the open
 // den's before the other's; and before anything is typed, the unread
-// alone.
+// alone. A linked person is listed once, and a den named beside a place
+// has its host beside it, in the switcher's box and in Forward's.
 
+import { answers, browser, click, findAll, has, list, sent, status, type, until } from './page.js';
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
+import { h, render as mount } from 'preact';
 import { inDMs, switcherList } from '../src/core/switcher.js';
+
+browser.open('/');
+const { Forward } = await import('../src/chat/forward.jsx');
+const { Switcher } = await import('../src/ui/switcher.jsx');
 
 const HOME = 'home';
 const OTHER = 'other';
@@ -115,8 +122,112 @@ test('a den that let this device go is listed by its name alone, whatever state 
     ], 'a den that is only offline lists what this device kept of it');
 });
 
+// Bob in home is Gabe in other, by the dens list's people.
+const NOW = 100_000;
+const LINK = [{ den_id: HOME, member_id: '2' }, { den_id: OTHER, member_id: '8' }];
+const hosted = dens.map((d) => ({ ...d, url: `https://${d.den_id}.example` }));
+const timed = (v, id, when, mentions = 0) => ({ ...v, read_states: v.read_states.map((r) => (r.channel_id === id ? { ...r, last_message_at: when, mention_count: mentions } : r)) });
+const linked = (homeAt, otherAt) => new Map([[HOME, timed(home, '90', homeAt, 1)], [OTHER, timed(other, '30', otherAt, 2)]]);
+
+test('a linked person is listed once, at the den of their newest thread, which it opens, unread where any thread is', () => {
+    const views = linked(2000, 1000);
+    assert.deepEqual(names(switcherList(hosted, views, HOME, '', [LINK], NOW)), ['home:text:game night', 'home:dm:Bob Stone', 'other:text:general'],
+        "before anything is typed: other's thread waits, and the row is home's, the newer");
+    const [bob] = switcherList(hosted, views, OTHER, 'bob', [LINK], NOW);
+    assert.deepEqual([bob.den, bob.id, bob.key, bob.name, bob.detail, bob.unread, bob.mentions], [HOME, '90', 'home:dm:90', 'Bob Stone', '@bob', true, 3]);
+    assert.deepEqual(bob.dens, [{ id: HOME, name: 'Home Den', host: 'home.example' }, { id: OTHER, name: 'Game Club', host: 'other.example' }],
+        'its dens, the newest first, each with its host');
+    for (const q of ['gabe', 'stone', 'bo']) assert.deepEqual(names(switcherList(hosted, views, HOME, q, [LINK], NOW)), ['home:dm:Bob Stone'], `${q}: once`);
+    assert.deepEqual(names(switcherList(hosted, linked(1000, 2000), HOME, 'stone', [LINK], NOW)), ['other:dm:Gabe'], 'the newer in other');
+    assert.deepEqual(names(switcherList(hosted, linked(1000, NOW + 3600_000), HOME, 'stone', [LINK], NOW)), ['home:dm:Bob Stone'],
+        "a den far ahead of this device's clock doesn't become the one it opens");
+    assert.deepEqual(names(switcherList(hosted, views, HOME, 'ga', [], NOW)).filter((n) => n.includes(':dm:')), ['other:dm:Gabe'], 'with no link, each its own');
+});
+
+test("an entry of another den's names it with its host, and a den's own entry has its host", () => {
+    const views = new Map([[HOME, home], [OTHER, other]]);
+    const [gabe] = switcherList(hosted, views, HOME, 'gabe', [], NOW);
+    assert.deepEqual(gabe.dens, [{ id: OTHER, name: 'Game Club', host: 'other.example' }]);
+    assert.deepEqual(switcherList(hosted, views, OTHER, 'gabe', [], NOW)[0].dens, [], 'none for the den shown');
+    const [general] = switcherList(hosted, views, HOME, 'gal', [], NOW);
+    assert.deepEqual([general.kind, general.dens.map((d) => d.host)], ['text', ['other.example']]);
+    const [club] = switcherList(hosted, views, HOME, 'club', [], NOW);
+    assert.deepEqual([club.kind, club.host, club.dens], ['den', 'other.example', []]);
+});
+
 test('a DM, the notes and a personal collection open in the DMs place, and the rest in their den', () => {
     const kinds = (list) => Object.fromEntries(list.map((kind) => [kind, inDMs({ kind })]));
     assert.deepEqual(kinds(['dm', 'notes', 'collection', 'channel_collection', 'text', 'voice', 'den']),
         { dm: true, notes: true, collection: true, channel_collection: false, text: false, voice: false, den: false });
+});
+
+// The boxes as the page opens them, over the service's answers.
+const box = document.createElement('div');
+after(() => mount(null, box));
+const placeRows = () => findAll(box, has('data-switch')).map((n) => n.attributes['data-switch']);
+const named = (key, attr) => findAll(box.find(has('data-switch', key)), has(attr)).map((n) => [n.attributes[attr], n.textContent]);
+// A host is drawn whole, wrapping, so a long name can't cut its end or push
+// it out of sight: the classes on it and on what holds it, up to its row,
+// as one string a host each.
+function hostClasses(key) {
+    return findAll(box.find(has('data-switch', key)), has('data-switch-host')).map((n) => {
+        const out = [];
+        for (let at = n; at && !('data-switch' in at.attributes); at = at.parentNode) out.push(at.attributes.class || '');
+        return out.join(' | ');
+    });
+}
+const clipped = (classes) => /(^|\s)(truncate|overflow-hidden|text-ellipsis|max-w-\S+)(\s|$)/.test(classes);
+const serve = (otherState) => {
+    answers['GET /api/dens'] = { ...list(1, status(HOME, { name: 'Home Den' }), status(OTHER, { name: 'Game Club', state: otherState })), people: [LINK] };
+    answers[`GET /api/dens/${HOME}/state`] = { ...timed(home, '90', 1000), state: 'connected', seal: true, forward: true, has_notes: true };
+    answers[`GET /api/dens/${OTHER}/state`] = { ...timed(other, '30', 2000, 1), state: otherState, seal: true, forward: true };
+};
+
+test("Forward's row for a person names the den it goes through, with its host, and the forward goes to that den's DM", async () => {
+    serve('offline');
+    answers[`POST /api/dens/${HOME}/messages/77/forward`] = {};
+    let done = null;
+    mount(h(Forward, { denID: HOME, channelID: '10', m: { id: '77', shown: 1 }, onClose() {}, onDone: (e) => (done = e) }), box);
+    await until(() => placeRows().includes('home:dm:90'), "Bob's row");
+    assert.deepEqual(placeRows().filter((k) => k.includes(':dm:')), ['home:dm:90'], 'once, through home, since other is offline');
+    assert.deepEqual(named('home:dm:90', 'data-switch-den'), [[HOME, 'Home Den']]);
+    assert.deepEqual(named('home:dm:90', 'data-switch-host'), [[HOME, 'home.example']]);
+    for (const c of hostClasses('home:dm:90')) {
+        assert.match(c.split(' | ')[0], /(^|\s)break-all(\s|$)/, `the host wraps: ${c}`);
+        assert.equal(clipped(c), false, `nothing cuts the host: ${c}`);
+    }
+    assert.deepEqual(placeRows().filter((k) => k.includes(':notes:')), ['home:notes:95'], 'the notes once');
+    click(box.find(has('data-switch', 'home:dm:90')));
+    await until(() => done, 'the forward sent');
+    const body = sent[`POST /api/dens/${HOME}/messages/77/forward`];
+    assert.deepEqual([body.den, body.channel], [HOME, '90'], 'to the den and the DM its row named');
+    mount(null, box);
+});
+
+test("the switcher lists a person once, naming each of their dens with its host, and opens the newest thread", async () => {
+    serve('connected');
+    mount(h(Switcher, { onClose() {} }), box);
+    await until(() => placeRows().includes('other:dm:30'), "the person's row");
+    type(box.find((n) => n.localName === 'input'), 'stone');
+    await until(() => placeRows().length === 1, 'the match');
+    assert.deepEqual(placeRows(), ['other:dm:30'], "other's thread, the newer");
+    assert.deepEqual(named('other:dm:30', 'data-switch-den'), [[OTHER, 'Game Club'], [HOME, 'Home Den']]);
+    assert.deepEqual(named('other:dm:30', 'data-switch-host'), [[OTHER, 'other.example'], [HOME, 'home.example']]);
+    assert.deepEqual(hostClasses('other:dm:30').map((c) => [/(^|\s)break-all(\s|$)/.test(c.split(' | ')[0]), clipped(c)]), [[true, false], [true, false]],
+        "each den's host whole");
+    type(box.find((n) => n.localName === 'input'), 'club');
+    await until(() => placeRows()[0] === 'other:den:', "the den's row");
+    assert.deepEqual(named('other:den:', 'data-switch-den'), [[OTHER, 'Game Club']]);
+    assert.deepEqual(named('other:den:', 'data-switch-host'), [[OTHER, 'other.example']]);
+    for (const key of ['other:den:']) {
+        for (const c of hostClasses(key)) {
+            assert.match(c.split(' | ')[0], /(^|\s)break-all(\s|$)/, `the den's host wraps: ${c}`);
+            assert.equal(clipped(c), false, `nothing cuts the den's host: ${c}`);
+        }
+    }
+    type(box.find((n) => n.localName === 'input'), 'gabe');
+    await until(() => placeRows()[0] === 'other:dm:30', 'the match');
+    click(box.find(has('data-switch', 'other:dm:30')));
+    assert.equal(browser.path(), `/den/${OTHER}/30`);
+    mount(null, box);
 });

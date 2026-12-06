@@ -24,7 +24,7 @@ import { nav, useNarrow } from '../core/nav.js';
 import { levelMenu, levelOf, mutedIn, notifying, setLevel, withdraw } from '../core/notify.js';
 import { showsOffline } from '../core/offline.js';
 import { ChannelDialog, GroupDialog } from '../manage.jsx';
-import { EditProfile, MemberList, ProfileCard, ProfilePanel, RemoveMember, isStaff } from '../people.jsx';
+import { EditProfile, MemberList, ProfileCard, RemoveMember, isStaff } from '../people.jsx';
 import { MemberRolesDialog } from '../roles.jsx';
 import { roleTipText } from '../core/roles.js';
 import { NO_CALLS, canCall } from '../core/platform.js';
@@ -53,9 +53,13 @@ import { showDen } from '../core/switcher.js';
 import { SwitcherButton } from '../ui/switcher.jsx';
 import { QuietButton } from '../ui/quiet.jsx';
 import { ownRowNote } from '../core/hosting.js';
-import { isGone, slotCount } from '../core/tile.js';
+import { isGone } from '../core/tile.js';
 import { stepInDMs } from './dmsplace.js';
 import { dens as denStore, useDen, useDensList } from './denstore.js';
+import { threadKey } from './threads.js';
+import {
+    ConversationSide, DenScope, HeaderDens, candidates, conversationNow, dmsElsewhere, headerLabel, useConversation, usePaneThreads,
+} from './conversation.jsx';
 
 export { applyReads } from './denstore.js';
 
@@ -86,6 +90,36 @@ function store(key, value) {
 }
 
 const hasMessages = (c) => c && (c.kind === 'text' || isPrivate(c));
+
+// inDMsOf says whether what a den's address names shows in the DMs place, a
+// DM, the notes or the member's own collections, by the den's state v.
+const inDMsOf = (id, v) => id === COLLECTIONS || isPrivate(v?.channels.find((c) => c.id === id));
+
+// denLinks is a den's LinkContext value. A link to a message opens it here,
+// or in the den it points into, and a link to an event opens it in its
+// den's events. A link into a DM goes to the DMs place where its den's
+// state says it's one, and otherwise to its address, which the frame
+// places once it knows.
+function denLinks(denID, view, dens, navigate) {
+    return {
+        denID, view, dens,
+        open: (den, channelID, messageID) => {
+            openAt(den, channelID, messageID);
+            if (inDMsOf(channelID, denStore().den(den).view)) nav().dm(den, channelID, 'chan');
+            else navigate(`/den/${den}/${channelID}`);
+        },
+        openEvent: (den, eventID) => {
+            showEvent(den, eventID);
+            navigate(`/den/${den}/${EVENTS}`);
+        },
+    };
+}
+
+// muteIn mutes a den's notifications, or a channel's there, or unmutes
+// them; the service's status says so to every page.
+function muteIn(den, channel, on) {
+    api.post(`/api/dens/${den}/notifications`, { channel, muted: on }).catch(() => {});
+}
 
 // denChannel is the text channel a den opens: the one last open in it,
 // unless it's gone or out of sight, else the list's first.
@@ -171,11 +205,13 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
     // the store ends.
     const shared = denStore();
     const { view, error, online, typing, newDevice } = useDen(denID);
+    // A dialog is its den's: this one's, or from a conversation another
+    // thread's, by den, whose members and IDs are its own.
     const [dialog, setDialog] = useKeyed(denID, () => null);
     // openProfile opens a member's card beside from, what was clicked, or
     // closes it on a second click there.
-    const openProfile = (m, from) => setDialog((d) => (d?.kind === 'profile' && from && d.from === from && d.member.id === m.id
-        ? null : { kind: 'profile', member: m, from }));
+    const openProfile = (m, from, den = denID) => setDialog((d) => (d?.kind === 'profile' && from && d.from === from && d.member.id === m.id
+        && (d.den || denID) === den ? null : { kind: 'profile', member: m, from, den }));
     const narrow = useNarrow();
     // In a wider window the member list starts open where it fits beside
     // the channel, until the member closes it; on the phone layout
@@ -200,7 +236,6 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
     const all = useDensList();
     const dens = all?.dens || [];
     useEffect(() => onConnection(setLive), []);
-    const load = () => shared.reload(denID);
 
     useEffect(() => {
         // The store asks for a den's state once, as the den joins the
@@ -233,12 +268,47 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
     // The den sends typing only where this member is looking, and the
     // service notifies them of nothing there; this page takes back
     // its own notification of what it shows, which the service may have
-    // lost track of, as when the page's stream reconnected.
+    // lost track of, as when the page's stream reconnected. A DM or the
+    // notes are looked at in every den of their conversation, whose threads
+    // change as dens land and as people says: the store is watched here,
+    // since another den's change draws nothing of this again, and the
+    // service is told only from here, so no order of effects undoes it.
     const shown = visible && channel ? channel.id : '';
+    const privateShown = isPrivate(channel);
     useEffect(() => {
-        showChannel(denID, shown);
-        if (shown) withdraw([`${denID}/${shown}`]);
-    }, [denID, shown]);
+        if (!shown || !privateShown) {
+            showChannel(denID, shown);
+            if (shown) withdraw([`${denID}/${shown}`]);
+            return undefined;
+        }
+        const held = new Map();
+        let near = new Set();
+        const sync = () => {
+            const own = shared.den(denID).view;
+            near = new Set(candidates(shared.list(), denID, own?.channels.find((c) => c.id === shown), own?.me?.id));
+            const now = new Map(conversationNow(shared, denID, shown).map((t) => [t.denID, t.channel.id]));
+            for (const den of [...held.keys()]) {
+                if (now.has(den)) continue;
+                showChannel(den, '');
+                held.delete(den);
+            }
+            const fresh = [];
+            for (const [den, id] of now) {
+                showChannel(den, id);
+                if (held.get(den) !== id) fresh.push(`${den}/${id}`);
+                held.set(den, id);
+            }
+            if (fresh.length) withdraw(fresh);
+        };
+        sync();
+        const stop = shared.watch((id) => (!id || near.has(id)) && sync());
+        return () => {
+            stop();
+            // This den's is let go of above, as its ID changes or the page
+            // goes.
+            for (const den of held.keys()) if (den !== denID) showChannel(den, '');
+        };
+    }, [denID, shown, privateShown]);
     // shownID is what the channel's place shows, for the page's history:
     // a channel's ID, the call's voice channel's, EVENTS, collections, or
     // '' for none; and until the den's state is in, what the address
@@ -261,7 +331,7 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
     // whose list is the history's root; a den's own list is beneath
     // anything else of the den's. v is the den's state, this one's unless
     // given.
-    const inDMs = (id, v = view) => id === COLLECTIONS || isPrivate(v?.channels.find((c) => c.id === id));
+    const inDMs = (id, v = view) => inDMsOf(id, v);
     const go = (id, next, call) => (inDMs(id) ? nav().dm(denID, id, next) : nav().den(denID, id, next, call));
     const toPane = (next) => denID && go(shownID, next, !!callChannel);
     // The den's emoji, for every text the den's page shows.
@@ -285,22 +355,20 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
         return () => stops.forEach((stop) => stop());
     }, []);
 
-    // A link to a message opens it here, or in the den it points into,
-    // and a link to an event opens it in its den's events. A link into a
-    // DM goes to the DMs place where its den's state says it's one, and
-    // otherwise to its address, which the frame places once it knows.
-    const links = {
-        denID, view, dens,
-        open: (den, channelID, messageID) => {
-            openAt(den, channelID, messageID);
-            if (inDMs(channelID, shared.den(den).view)) nav().dm(den, channelID, 'chan');
-            else navigate(`/den/${den}/${channelID}`);
-        },
-        openEvent: (den, eventID) => {
-            showEvent(den, eventID);
-            navigate(`/den/${den}/${EVENTS}`);
-        },
+    // Each den's links, this one's and those of a conversation's other
+    // threads, the same value while its state and the dens are, as a
+    // thread's must be for the pane to tell what changed.
+    const navigated = useRef(navigate);
+    navigated.current = navigate;
+    const madeLinks = useRef(new Map());
+    const linksOf = (den, v) => {
+        const held = madeLinks.current.get(den);
+        if (held && held.view === v && held.dens === dens) return held.value;
+        const value = denLinks(den, v, dens, (to) => navigated.current(to));
+        madeLinks.current.set(den, { view: v, dens, value });
+        return value;
     };
+    const links = linksOf(denID, view);
     // The same three around the panes whether the den is in or not, so
     // the frame's panes stay as its state lands.
     const wrap = (children) => (
@@ -330,23 +398,12 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
     // Whether anything in the den waits, for Mark all as read.
     const waiting = view.channels.some((c) => hasMessages(c) && unread(reads.get(c.id)));
     // What the channel's pane leads back to on the phone layout, and what
-    // waits there: the den's other channels, or, from what shows in the
-    // DMs place, every den's DMs but the one open, as the rail's DMs slot
-    // counts them: a den that let this device go lists none, and counts
-    // for none.
+    // waits there: the den's other channels. A DM's or the notes' pane
+    // counts the DMs list's itself (dmsElsewhere), from the dens of its
+    // conversation, which this doesn't follow.
     const fromDMs = inDMs(shownID);
     const elsewhere = { mentions: 0, unread: false };
-    if (fromDMs) {
-        elsewhere.mentions = slotCount(dens);
-        let unreadDMs = dens.reduce((n, d) => n + (isGone(d) ? 0 : d.dm_unread || 0), 0);
-        // The DM open is among its den's, unless the member closed it.
-        const here = channel?.kind === 'dm' && !gone ? reads.get(channel.id) : null;
-        if (here && !here.closed) {
-            elsewhere.mentions = Math.max(0, elsewhere.mentions - (here.mention_count || 0));
-            if (unread(here)) unreadDMs--;
-        }
-        elsewhere.unread = unreadDMs > 0;
-    } else {
+    if (!fromDMs) {
         for (const c of view.channels) {
             const r = reads.get(c.id);
             if (c.kind !== 'text' || c.id === channel?.id || !r) continue;
@@ -369,7 +426,7 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
         if (fromDMs) {
             const every = shared.list()?.dens || [];
             const states = new Map(every.map((d) => [d.den_id, shared.den(d.den_id)]));
-            const to = stepInDMs(every, states, { den: denID, id: shownID }, by);
+            const to = stepInDMs(every, states, { den: denID, id: shownID }, by, shared.list()?.people);
             if (to) nav().dm(to.den, to.id, 'chan');
             return;
         }
@@ -381,10 +438,15 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
         }
     }
 
-    // readHere marks the channel shown read and goes to its newest message.
+    // readHere marks the channel shown read and goes to its newest message:
+    // a DM or the notes every thread of their conversation, each to its own
+    // den, read from the store as the key goes down.
     function readHere() {
         if (!channel) return;
-        if (unread(reads.get(channel.id))) markRead(denID, channel, reads.get(channel.id)).catch(() => {});
+        const threads = isPrivate(channel) ? conversationNow(shared, denID, channel.id) : [{ denID, channel, read: reads.get(channel.id) }];
+        for (const t of threads) {
+            if (unread(t.read)) markRead(t.denID, t.channel, t.read).catch(() => {});
+        }
         openAt(denID, channel.id, '');
     }
     keyed.current = { step, readHere };
@@ -395,26 +457,35 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
         setMembersOpen(!membersOpen);
     }
 
-    // message opens the DM with a member, which the den makes the first
-    // time. The state this render holds is from before it, so the DM goes
-    // to the DMs place by what it is, not by looking it up.
-    async function message(member) {
-        const opened = await api.post(`/api/dens/${denID}/dms`, { member_id: member.id });
-        await load();
-        setDialog(null);
-        nav().dm(denID, opened.id, 'chan');
+    // openSide opens the profile's place, where each den of a conversation
+    // has its own Compare codes; it never closes it, and the notes have none.
+    function openSide() {
+        if (!hasSide) return undefined;
+        if (narrow) return toPane('side');
+        if (!membersOpen) toggleMembers();
+        return undefined;
     }
 
-    // openNotes opens the member's notes, which the den makes the first
-    // time.
-    async function openNotes() {
-        let mine = ownNotes(view);
+    // message opens the DM with a member of a den, which the den makes the
+    // first time. The state this render holds is from before it, so the DM
+    // goes to the DMs place by what it is, not by looking it up.
+    async function message(den, member) {
+        const opened = await api.post(`/api/dens/${den}/dms`, { member_id: member.id });
+        await shared.reload(den);
+        setDialog(null);
+        nav().dm(den, opened.id, 'chan');
+    }
+
+    // openNotes opens the member's notes in a den, which the den makes the
+    // first time; their address shows every den's notes as one.
+    async function openNotes(den) {
+        let mine = ownNotes(shared.den(den).view);
         if (!mine) {
-            mine = await api.post(`/api/dens/${denID}/notes`);
-            await load();
+            mine = await api.post(`/api/dens/${den}/notes`);
+            await shared.reload(den);
         }
         setDialog(null);
-        nav().dm(denID, mine.id, 'chan');
+        nav().dm(den, mine.id, 'chan');
     }
 
     // forget takes the den off this device; the list comes over plain
@@ -425,11 +496,7 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
         navigate('/');
     }
 
-    // mute mutes the den's notifications, or a channel's, or unmutes them;
-    // the service's status says so to every page.
-    function mute(channel, on) {
-        api.post(`/api/dens/${denID}/notifications`, { channel, muted: on }).catch(() => {});
-    }
+    const mute = (channel, on) => muteIn(denID, channel, on);
 
     // On the phone layout the call shows across the top of the channel's
     // pane, under its header, with the shares the member watches docked
@@ -543,6 +610,11 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
                                     lead={<ChannelsButton label={listName} elsewhere={elsewhere} onChannels={() => toPane('list')} />} onProfile={openProfile}
                                     moving={staff && !gone && view.move_members ? { targets: (member) => moveTargets(view, member, callChannel.id) } : null} />
                             </>
+                        ) : isPrivate(channel) ? (
+                            <ConversationChan denID={denID} channelID={channel.id} live={live} top={callTop} bells={bells} notifications={notifications}
+                                listName={listName} membersOpen={!at && membersOpen} linksOf={linksOf}
+                                onProfile={(den, m, from) => openProfile(m, from, den)} onCompare={(den, m) => setDialog({ kind: 'codes', den, member: m })}
+                                onSide={openSide} onMembers={toggleMembers} onChannels={() => toPane('list')} />
                         ) : channel ? (
                             <>
                                 <ChannelHeader key={`${denID}:${channel.id}`} channel={channel} dm={dm} me={view.me} roles={view.roles} listName={listName} elsewhere={elsewhere}
@@ -615,7 +687,7 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
         </>
     );
     // Beside a DM, the member list's place shows the other member's
-    // profile.
+    // profile, and with a conversation of several dens each den's part.
     const side = hasSide && (at || membersOpen) && (
         <>
                             <div class="flex items-center justify-between border-b border-base-300 p-3">
@@ -624,10 +696,7 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
                                     aria-label={channel?.kind === 'dm' ? 'Close the profile' : 'Close the member list'}>✕</button>
                             </div>
                             {channel?.kind === 'dm' ? (
-                                dm && <ProfilePanel key={`${denID}:${dm.id}`} denID={denID} member={dm} me={view.me} online={online.has(dm.id)}
-                                    kept={view.keeps_identities ? view.identities?.[dm.id] || {} : null} roles={view.roles} densList={all}
-                                    onCompare={() => setDialog({ kind: 'codes', member: dm })}
-                                    expiry={view.disappearing && !dm.left_at && !gone ? channel : null} />
+                                <ConversationSide denID={denID} channelID={channel.id} live={live} onCompare={(den, m) => setDialog({ kind: 'codes', den, member: m })} />
                             ) : (
                                 <MemberList key={denID} denID={denID} members={view.members} online={online} onProfile={openProfile}
                                     card={{
@@ -635,8 +704,8 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
                                         role: gone ? 'member' : view.role,
                                         identities: view.keeps_identities ? view.identities || {} : null,
                                         hasRoles: !!view.has_roles && !gone,
-                                        onMessage: message,
-                                        onNotes: view.has_notes && !gone ? openNotes : null,
+                                        onMessage: (m) => message(denID, m),
+                                        onNotes: view.has_notes && !gone ? () => openNotes(denID) : null,
                                         onCompare: (m) => setDialog({ kind: 'codes', member: m }),
                                         onRoles: (m) => setDialog({ kind: 'roles', member: m }),
                                         onEdit: () => setDialog({ kind: 'edit' }),
@@ -645,42 +714,113 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
                             )}
         </>
     );
-    const over = (
-        <>
-                {dialog?.kind === 'channel' && <ChannelDialog denID={denID} view={view} channel={dialog.channel} group={dialog.group} onClose={() => setDialog(null)} />}
-                {dialog?.kind === 'group' && <GroupDialog denID={denID} view={view} group={dialog.group} onClose={() => setDialog(null)} />}
-                {dialog?.kind === 'profile' && (
+    // dialogs draws the dialog open in den's terms, v its state and present
+    // who is online there: everything a card opens goes to its den.
+    const dialogs = (den, v, present) => {
+        const ms = new Map(v.members.map((m) => [m.id, m]));
+        const out = isGone(v);
+        const member = dialog.member && (ms.get(dialog.member.id) || dialog.member);
+        const open = (d) => setDialog({ ...d, den });
+        const close = () => setDialog(null);
+        // A card opened from a conversation of several dens names the den
+        // its check is of, since no check crosses a link. The conversation
+        // is read from the store, as this follows one den alone.
+        const where = dialog.kind === 'profile' && isPrivate(channel) && conversationNow(shared, denID, channel.id).length > 1 ? `in ${v.name}` : undefined;
+        return (
+            <>
+                {dialog.kind === 'channel' && <ChannelDialog denID={den} view={v} channel={dialog.channel} group={dialog.group} onClose={close} />}
+                {dialog.kind === 'group' && <GroupDialog denID={den} view={v} group={dialog.group} onClose={close} />}
+                {dialog.kind === 'profile' && (
                     <ProfileCard
-                        key={dialog.member.id}
-                        denID={denID}
-                        member={members.get(dialog.member.id) || dialog.member}
+                        key={`${den}:${dialog.member.id}`}
+                        denID={den}
+                        member={member}
                         from={dialog.from}
-                        me={view.me}
-                        role={gone ? 'member' : view.role}
-                        online={online.has(dialog.member.id)}
-                        roles={view.roles}
-                        hasRoles={!!view.has_roles && !gone}
+                        me={v.me}
+                        role={out ? 'member' : v.role}
+                        online={present.has(dialog.member.id)}
+                        roles={v.roles}
+                        hasRoles={!!v.has_roles && !out}
                         densList={all}
-                        onClose={() => setDialog(null)}
-                        onMessage={message}
-                        onNotes={view.has_notes && !gone ? openNotes : null}
-                        kept={view.keeps_identities ? view.identities?.[dialog.member.id] || {} : null}
-                        onCompare={(m) => setDialog({ kind: 'codes', member: m })}
-                        onRoles={(m) => setDialog({ kind: 'roles', member: m })}
-                        onEdit={() => setDialog({ kind: 'edit' })}
-                        onRemove={(m) => setDialog({ kind: 'remove', member: m })}
+                        onClose={close}
+                        onMessage={(m) => message(den, m)}
+                        onNotes={v.has_notes && !out ? () => openNotes(den) : null}
+                        kept={v.keeps_identities ? v.identities?.[dialog.member.id] || {} : null}
+                        where={where}
+                        onCompare={(m) => open({ kind: 'codes', member: m })}
+                        onRoles={(m) => open({ kind: 'roles', member: m })}
+                        onEdit={() => open({ kind: 'edit' })}
+                        onRemove={(m) => open({ kind: 'remove', member: m })}
                     />
                 )}
-                {dialog?.kind === 'roles' && (
-                    <MemberRolesDialog denID={denID} member={members.get(dialog.member.id) || dialog.member} roles={view.roles || []} onClose={() => setDialog(null)} />
-                )}
-                {dialog?.kind === 'codes' && <CodesDialog denID={denID} member={members.get(dialog.member.id) || dialog.member} onClose={() => setDialog(null)} />}
-                {dialog?.kind === 'edit' && <EditProfile denID={denID} me={members.get(view.me.id) || view.me} limits={view.limits} nameStyles={!!view.name_styles} statuses={!!view.statuses}
-                    onClose={() => setDialog(null)} />}
-                {dialog?.kind === 'remove' && <RemoveMember denID={denID} member={dialog.member} onClose={() => setDialog(null)} />}
+                {dialog.kind === 'roles' && <MemberRolesDialog denID={den} member={member} roles={v.roles || []} onClose={close} />}
+                {dialog.kind === 'codes' && <CodesDialog denID={den} member={member} onClose={close} />}
+                {dialog.kind === 'edit' && <EditProfile denID={den} me={ms.get(v.me.id) || v.me} limits={v.limits} nameStyles={!!v.name_styles} statuses={!!v.statuses}
+                    onClose={close} />}
+                {dialog.kind === 'remove' && <RemoveMember denID={den} member={dialog.member} onClose={close} />}
+            </>
+        );
+    };
+    // Another den's dialog draws in that den's own terms and state, which
+    // this doesn't follow.
+    const dialogDen = dialog?.den || denID;
+    const over = dialog && (dialogDen === denID ? dialogs(denID, view, online) : (
+        <DenScope key={dialogDen} den={dialogDen} links={linksOf}>{(v, present) => dialogs(dialogDen, v, present)}</DenScope>
+    ));
+    return { ready: true, error: '', at, toPane, wrap, list, foot, chan, side: side || false, over };
+}
+
+// ConversationChan is a DM's or the notes' pane: the conversation the
+// address's thread is part of, under its header, drawn again for the
+// changes of the dens of its threads, which the frame doesn't follow. The
+// handlers take the den a thread is of, whose IDs are its own:
+// onProfile(den, member, from) and onCompare(den, member); onSide opens the
+// profile's place. top is what shows between the header and the messages.
+function ConversationChan({ denID, channelID, live, top, bells, notifications, listName, membersOpen, linksOf, onProfile, onCompare, onSide, onMembers, onChannels }) {
+    const { list, states, threads } = useConversation(denID, channelID);
+    const shown = usePaneThreads(threads, states, live, linksOf);
+    // A row, the switcher, a link or a notification can move the address
+    // to another thread of the conversation shown; the pane stays, so what
+    // its box holds and a jump it took stay too. An address that wasn't a
+    // thread here as it last drew mounts a new pane.
+    const mountedAs = useRef(null);
+    const address = threadKey(denID, channelID);
+    if (!mountedAs.current?.keys.has(address)) mountedAs.current = { n: (mountedAs.current?.n || 0) + 1, keys: null };
+    mountedAs.current.keys = new Set(threads.map((t) => t.key));
+    const paneKey = `conversation-${mountedAs.current.n}`;
+    const here = shown.find((t) => t.den === denID);
+    if (!here) return null;
+    const merged = shown.length > 1;
+    // With more than one den joined, the header names the dens the
+    // conversation goes through, each with its host.
+    const dens = merged || (list?.dens.length || 0) > 1 ? shown.map((t) => ({ id: t.den, name: t.name, host: t.host })) : null;
+    const typeIn = (den) => {
+        const t = shown.find((x) => x.den === den);
+        if (t?.channel.kind === 'dm') sendTyping(den, t.channel.id);
+    };
+    return (
+        <>
+            <ChannelHeader key={paneKey} channel={here.channel} dm={here.dm} me={here.me} listName={listName}
+                elsewhere={dmsElsewhere(list?.dens || [], threads)} dens={dens}
+                verified={shown.every((t) => t.verified)} where={merged ? 'in each den' : ''} badge={!merged}
+                onCompare={merged ? onSide : () => here.dm && onCompare(denID, here.dm)}
+                online={here.dm && !!states.get(denID)?.online?.has(here.dm.id)} membersOpen={membersOpen}
+                muted={bells ? shown.every((t) => mutedIn(notifications, t.den).channels.has(t.channel.id)) : null}
+                onMute={(on) => shown.forEach((t) => muteIn(t.den, t.channel.id, on))}
+                level={null} onChannels={onChannels} onMembers={onMembers} onProfile={(m, from) => onProfile(denID, m, from)} />
+            {top}
+            <MessagePane
+                key={paneKey}
+                kind={here.channel.kind === 'notes' ? 'notes' : 'dm'}
+                threads={shown}
+                at={denID}
+                onProfile={onProfile}
+                onCompare={onCompare}
+                onTyping={typeIn}
+                onSide={onSide}
+            />
         </>
     );
-    return { ready: true, error: '', at, toPane, wrap, list, foot, chan, side: side || false, over };
 }
 
 /** denMenu lists what the den's name opens: Mark all as read, where the
@@ -1204,9 +1344,12 @@ function ChannelsButton({ label = 'Channels', elsewhere, onChannels }) {
 // more than fits. While anything notifies, a text channel's bell opens its
 // levels, level the one it's at, and a DM's mutes it: level and muted are
 // null otherwise. listName names the list the phone layout's button leads
-// back to.
+// back to. A DM's or the notes' conversation names its dens after the name,
+// each with its host, where dens, { id, name, host }, are given; where
+// ends the verified mark's words, as one den's check is that den's alone;
+// and badge says whether the DM's disappearing time shows here.
 export function ChannelHeader({ channel, dm, me, roles, listName, elsewhere, verified, onCompare, online, membersOpen, muted, onMute, level, onLevel,
-    onCollections, onChannels, onMembers, onProfile }) {
+    onCollections, onChannels, onMembers, onProfile, dens = null, where = '', badge = true }) {
     const [expanded, setExpanded] = useState(false);
     const line = useRef(null);
     const clipped = useClipped(line, channel.description);
@@ -1221,12 +1364,14 @@ export function ChannelHeader({ channel, dm, me, roles, listName, elsewhere, ver
                         {/* The member and their verified mark are one row, which
                             the mark shows on hover over. */}
                         <HoverRow as="span" class="flex min-w-0 items-center gap-1">
-                            <button type="button" class="flex min-w-0 items-center gap-2 rounded text-left hover:bg-base-200" onClick={(e) => dm && onProfile(dm, e.currentTarget)}>
+                            <button type="button" class="flex min-w-0 items-center gap-2 rounded text-left hover:bg-base-200" onClick={(e) => dm && onProfile(dm, e.currentTarget)}
+                                aria-label={dm && dens ? headerLabel(dm, dens) : undefined}>
                                 <Avatar member={dm} size="sm" online={dm && !dm.left_at ? online : undefined} />
                                 <Name member={dm} class="truncate font-semibold" />
                                 {dm && <span class="hidden truncate text-sm text-base-content/60 sm:inline">@{dm.username}</span>}
+                                {dens && <HeaderDens dens={dens} />}
                             </button>
-                            {verified && <VerifiedMark id={`header-verified-${channel.id}`} name={dm.display_name} />}
+                            {verified && dm && <VerifiedMark id={`header-verified-${channel.id}`} name={dm.display_name} where={where} />}
                         </HoverRow>
                         {/* The lock says the DM is end-to-end encrypted, and
                             opens comparing codes. */}
@@ -1236,13 +1381,14 @@ export function ChannelHeader({ channel, dm, me, roles, listName, elsewhere, ver
                             <LockIcon size="h-3 w-3" />
                             Encrypted
                         </button>
-                        {channel.expires_after > 0 && <ExpiryBadge after={channel.expires_after} onClick={onMembers} />}
+                        {badge && channel.expires_after > 0 && <ExpiryBadge after={channel.expires_after} onClick={onMembers} />}
                     </>
                 ) : channel.kind === 'notes' ? (
                     <>
                         <span class="flex min-w-0 items-center gap-2" data-notes-header>
                             <NotesIcon />
                             <span class="truncate font-semibold">Notes</span>
+                            {dens && <HeaderDens dens={dens} />}
                         </span>
                         {/* Only the member's devices open them. */}
                         <Tip id={`header-notes-${channel.id}`} label="Encrypted" trigger={

@@ -551,3 +551,33 @@ test("a den's name is text in Also in, whatever it holds", () => {
         mount(null, root);
     }
 });
+
+test("a profile's verified check names its den where it's given one, as text, and reads as before where it isn't", () => {
+    globalThis.fetch = async () => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => '{}' });
+    const root = document.createElement('div');
+    // What the mark says: its button's label and its tip's words.
+    const said = () => findAll(root, byAttr('data-verified-mark')).map((m) => [
+        findAll(m, (n) => n.localName === 'button')[0]?.attributes['aria-label'],
+        findAll(m, byAttr('role', 'tooltip'))[0]?.textContent,
+    ]);
+    const kept = { verified: true };
+    try {
+        mount(card({ member: bob, kept, where: 'in Den b' }), root);
+        assert.deepEqual(said(), [['You verified Bob in Den b', 'Verified: you compared codes with Bob in Den b.']]);
+        mount(card({ member: bob, kept }), root);
+        assert.deepEqual(said(), [['You verified Bob', 'Verified: you compared codes with Bob.']]);
+
+        const panel = (where) => h(ProfilePanel, { denID: 'd', member: bob, me: alice, online: true, kept, roles: null, densList: null, onCompare() {}, where });
+        mount(panel('in Den b'), root);
+        assert.deepEqual(said(), [['You verified Bob in Den b', 'Verified: you compared codes with Bob in Den b.']], 'and on the panel beside a DM');
+        mount(panel(undefined), root);
+        assert.deepEqual(said(), [['You verified Bob', 'Verified: you compared codes with Bob.']]);
+
+        const name = '<b>Den</b>';
+        mount(card({ member: bob, kept, where: `in ${name}` }), root);
+        assert.deepEqual(said(), [[`You verified Bob in ${name}`, `Verified: you compared codes with Bob in ${name}.`]], "a den's name as typed");
+        assert.equal(findAll(root, (n) => n.localName === 'b').length, 0, 'and no element of it');
+    } finally {
+        mount(null, root);
+    }
+});

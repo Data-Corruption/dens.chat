@@ -35,6 +35,8 @@
 //   settings, link           the settings' Linking
 //   link, phone              the card asking about linking, beside link previews and
 //                            on its own
+//   link                     one conversation of two dens' DMs: the line naming each
+//                            den, the box's den and its menu, each den beside it
 //   phone                    the call's bar, the call's button muted, its role, held,
 //                            a member's sheet, a share docked and full screen
 //   emoji, reactions         the emoji picker's sheet, completion; a message's sheet
@@ -392,11 +394,14 @@ export async function openDMs(b, den, by) {
     await press(b, by, DMS_SLOT, "the rail's DMs slot");
 }
 
-// openNotes opens the member's notes at a den, by their row atop the DMs
-// list, which it shows first unless the row is there.
+// openNotes opens the member's notes, by their one row atop the DMs list,
+// which it shows first unless the row is there. The row is every den's
+// notes as one, and opens the newest, or makes them at the first connected
+// den that keeps them, which with one den joined is den.
+const NOTES_ONE = `document.querySelector('[data-notes-row] button')`;
 export async function openNotes(b, den, by) {
-    if (!(await b.eval(`!!${NOTES_ROW(den)}`))) await openDMs(b, den, by);
-    await press(b, by, NOTES_ROW(den), "the notes' row");
+    if (!(await b.eval(`!!${NOTES_ONE}`))) await openDMs(b, den, by);
+    await press(b, by, NOTES_ONE, "the notes' row");
 }
 
 // addDevice opens Add device's code for a den, from its menu, leaving the
@@ -409,6 +414,64 @@ export async function addDevice(b, den, by) {
 // joined from the button on the screen that shows then.
 export async function addDen(b, by) {
     await press(b, by, `(document.querySelector('[data-rail-add]') || ${BUTTON_OF("document.querySelector('[data-no-dens]')", 'Add a den')})`, 'Add a den');
+}
+
+// One conversation: one person's DMs in several dens, or every den's
+// notes, in one pane. Two dens can give one ID, so a row is found by its
+// den and ID together, and the DMs list's row by any of its threads, each
+// a den's ID and its channel's. IDs go into selectors as the dens list and
+// the dens give them, never a name.
+export const dmsRowOf = (den, channel) => `document.querySelector(${JSON.stringify(`[data-dms-list] [data-dms-threads~="${den}:${channel}"]`)})`;
+export const rowOf = (den, id) => `document.querySelector(${JSON.stringify(`[data-scroller] [data-uid="${den}/${id}"]`)})`;
+// VIA_ROW is the box's row over the composer, naming the den the next
+// message goes through, with two or more threads or while stranded.
+export const VIA_ROW = `document.querySelector('[data-via-row]')`;
+
+// viaOf reads the box's row, or null without one: its den, the name and
+// host it shows, whether its menu is disabled, the den it's stranded at
+// and what that line says, and its line where messages disappear.
+export const viaOf = (b) => b.eval(`JSON.stringify((() => { const r = ${VIA_ROW}; if (!r) return null;
+    const v = r.querySelector('[data-via]'), s = r.querySelector('[data-via-stranded]');
+    return { den: v?.dataset.via || '', name: v?.querySelector('[data-via-name]')?.textContent.trim() || '', host: v?.querySelector('[data-via-host]')?.textContent.trim() || '',
+        disabled: !!v?.disabled, stranded: s?.dataset.viaStranded || '', said: s?.textContent.replace(/\\s+/g, ' ').trim() || '',
+        expiry: r.querySelector('[data-via-expiry]')?.textContent.trim() || '' }; })())`).then(JSON.parse);
+
+// viaOptions opens the box's menu, unless it's open, and reads its dens:
+// each one's ID, its role, whether it's the one in use, and its words,
+// the den's name, its host, and Offline or Verified where they hold.
+const VIA_OPTIONS = `document.querySelectorAll('[data-via-option]')`;
+export async function viaOptions(b, by) {
+    if (!(await b.eval(`${VIA_OPTIONS}.length > 0`))) await press(b, by, `document.querySelector('[data-via-row] [data-via]')`, "the box's den");
+    await waitFor(() => b.eval(`${VIA_OPTIONS}.length > 0`), "the box's menu", 5000);
+    return b.eval(`JSON.stringify([...${VIA_OPTIONS}].map((o) => ({ den: o.dataset.viaOption, role: o.getAttribute('role'), on: o.getAttribute('aria-checked') === 'true',
+        words: o.textContent.replace(/\\s+/g, ' ').trim() })))`).then(JSON.parse);
+}
+
+// pickVia picks a den in the box's menu, opening it first unless it's
+// open. The pick gives the focus back to the menu's button, so whoever
+// types next focuses the composer.
+export async function pickVia(b, den, by) {
+    const option = `document.querySelector(${JSON.stringify(`[data-via-option="${den}"]`)})`;
+    if (!(await b.eval(`!!${option}`))) await press(b, by, `document.querySelector('[data-via-row] [data-via]')`, "the box's den");
+    await press(b, by, option, "the den in the box's menu");
+}
+
+// runOf reads a conversation's pane in order: each line naming a den, its
+// den, name and host; each row, its uid and den; and each of a den's own
+// lines, where keys changed or its disappearing time was set, which stand
+// under their den's line.
+export const runOf = (b) => b.eval(`JSON.stringify([...document.querySelectorAll(
+    '[data-scroller] [data-den-line], [data-scroller] [data-uid], [data-scroller] [data-keys-changed], [data-scroller] [data-expiry-line]')]
+    .map((e) => (e.hasAttribute('data-den-line') ? { line: e.dataset.denLine, name: e.querySelector('[data-den-name]')?.textContent.trim() || '',
+        host: e.querySelector('[data-den-host]')?.textContent.trim() || '' } : e.hasAttribute('data-uid') ? { uid: e.dataset.uid, den: e.dataset.den || '' }
+        : { own: e.hasAttribute('data-keys-changed') ? 'keys' : 'expiry' })))`).then(JSON.parse);
+
+// fromRowMenu picks an item of a message's ⋯ menu, by its words; row is
+// the message's row, as an expression.
+export async function fromRowMenu(b, row, item, by) {
+    await press(b, by, `(${row})?.querySelector('button[aria-label="Message actions"]')`, "the message's ⋯");
+    await press(b, by, `[...document.querySelectorAll('[role=menu][aria-label="Message actions"] [role=menuitem]')].find((x) => x.textContent.trim() === ${JSON.stringify(item)})`,
+        `${item} in the message's menu`);
 }
 
 async function openSettings(h) {
