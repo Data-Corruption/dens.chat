@@ -1,5 +1,5 @@
 // A den's thread as the local service pages it, for the merged run's
-// tests: the den's History (internal/den/chat.go) while it's reachable,
+// tests: the den's History (internal/den/messages.go) while it's reachable,
 // and the cache's Page (internal/cache/messages.go) while it isn't, each
 // written out again here, with a count of what was asked. A test can hold
 // its answers, as of a den still connecting, and release or fail them.

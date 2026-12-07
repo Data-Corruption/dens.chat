@@ -1,5 +1,5 @@
 // The loads of one conversation over several dens' threads: what
-// MessagePane's loadNewest, loadOlder, loadNewer, jumpTo and handleEvent
+// ChannelPane's loadNewest, loadOlder, loadNewer, jumpTo and handleEvent
 // do for one channel, done for a merged run (see core/merged.js), with the
 // threads changing under it. It holds the run and asks each den for its
 // own pages, through get, so the page's tests drive it against dens of
