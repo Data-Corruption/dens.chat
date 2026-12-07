@@ -20,10 +20,10 @@
 // is the den's word. A channel's message has none.
 //
 // The pane is in parts: channelpane.jsx and conversationpane.jsx, each
-// with its own way through; messagerow.jsx, a message in the list;
-// composer.jsx, the box; and messagelist.js and messageparts.jsx, what
-// they share. What the rest of the page and its tests take of them, they
-// take from here.
+// with its own way through, and pane.jsx, what the two are both made of;
+// messagerow.jsx, a message in the list; composer.jsx, the box; and
+// messagelist.js and messageparts.jsx, what those share. What the rest of
+// the page and its tests take of them, they take from here.
 
 import { ChannelPane } from './channelpane.jsx';
 import { ConversationPane } from './conversationpane.jsx';

@@ -667,7 +667,7 @@ export function readCap(run, den, after) {
 
 // readTargets is what marking read sends once the newest end is on screen:
 // for each den with something past its own read position (readUpTo), its
-// own newest ID, as messages.jsx's readTarget finds it for one den. No den
+// own newest ID, as messagelist.js's readTarget finds it for one den. No den
 // is sent another's, nor anything at or past its readCap: where one holds,
 // it's sent the newest of its rows shown below it, if any. Rows the run
 // doesn't hold are as for one den: not known, and not counted.

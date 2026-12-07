@@ -1,42 +1,41 @@
 // A text channel's pane: its message list, paged as messages.jsx says,
-// and its composer. One den's DM or notes given as a channel go through
-// it too, as Appearance's preview and the tests give them.
+// and its composer. It takes one den's DM or notes given as a channel
+// too, which the page gives to the conversation's pane.
 
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../core/api.js';
 import { onEvent } from '../core/events.js';
 import { backgroundStyle } from '../appearance/background.js';
 import { Notice, useBackground } from '../ui/components.jsx';
-import { Compare, comparable, mayGoSmaller, progressKey, sendSmaller } from '../private/compare.jsx';
+import { Compare, comparable } from '../private/compare.jsx';
 import { EmojiContext } from './denemoji.jsx';
 import { DENSITY_COMPACT, useDensity } from '../appearance/density.js';
 import { useStaffMarks } from '../ui/staffmarks.js';
-import { denKey, keyOf, loadEmoji, noteUses } from './emoji.js';
-import { MAX_ATTACHMENTS, Viewer, addPreview, formatSize, needsPreview, upload } from './files.jsx';
+import { Viewer } from './files.jsx';
 import { compareIds, newNonce } from '../core/ids.js';
 import { channelLinkTo, linkTo } from './links.js';
 import { canSeeChannel } from '../core/roles.js';
 import { OFFLINE_NOTE } from '../core/offline.js';
 import { PAGE, REACTIONS, WINDOW, atTail, fromPage, mergeIn, repliesTo, replayed, withDelete, withExpired, withNewer, withOlder, withUpdate } from '../core/paging.js';
-import { room, withReaction } from './reactions.js';
+import { withReaction } from './reactions.js';
 import { RemoveReactions } from './reactions.jsx';
 import { keptFor } from '../core/retention.js';
 import { useNarrow } from '../core/nav.js';
 import { isStaff, rank } from '../people.jsx';
 import { POLLS, withPoll } from './polls.js';
-import { dueBy, isPrivate, keyChanges, nextDue, placeAt } from '../private/private.js';
+import { isPrivate, keyChanges, placeAt } from '../private/private.js';
 import { DMGate, KeyDivider, KeysChanged } from '../private/private.jsx';
 import { ExpiryLine } from './disappearing.jsx';
 import { useCoarse } from '../core/touch.js';
-import { setFoot } from '../voice/voice.jsx';
-import { Forward, placeName } from './forward.jsx';
+import { Forward } from './forward.jsx';
 import { SavePicker } from './collections.jsx';
-import {
-    DUE_WAIT, EDGE, NOT_THERE, READ_EVERY, continues, dividerAt, editable, farRows, fileKey, jumpers, pageFor, placeAnchor, readTarget, takeJump, topRow, viewed,
-} from './messagelist.js';
+import { NOT_THERE, READ_EVERY, continues, dividerAt, editable, jumpers, readTarget, takeJump, viewed } from './messagelist.js';
 import { name } from './messageparts.jsx';
 import { DayDivider, DeleteDialog, EditorsDialog, MessageRow, PendingRow, ReactingPicker } from './messagerow.jsx';
 import { Composer } from './composer.jsx';
+import {
+    NO_ROOM, attachments, edges, noteReaction, postMessage, roomFor, useAnchor, useDrop, useDue, useEndPinned, useFoot, useOverlays, useScroll,
+} from './pane.jsx';
 
 // ChannelPane shows a text channel, or one den's DM given as a channel. dm
 // is the other member of a DM, and keys the DM's keys; typing lists who is
@@ -48,29 +47,17 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
     typing, closed, limits, retention, offline, spoilers, hasCollections = false, collections = [], channels = null, onProfile, onCompare, onTyping }) {
     const [list, setList] = useState({ messages: [], hasOlder: false, hasNewer: false, loaded: false });
     const [pending, setPending] = useState([]);
-    // highlight is the message a jump marks, by its ID and, in a DM, its
-    // ref: another the den puts under the ID meanwhile doesn't wear the mark.
-    const [highlight, setHighlight] = useState(null);
     const [newCount, setNewCount] = useState(0);
     const [replyTo, setReplyTo] = useState(null);
-    // menu is the message whose ⋯ menu is open, with where a right click
-    // opened it, if one did, and deleting the one whose delete
-    // waits on the member's word.
-    const [menu, setMenu] = useState(null);
-    const [deleting, setDeleting] = useState(null);
-    // forwarding is the message Forward opened on, as it was then, and
-    // forwarded the one just sent, by ID and ref, with where to, which its
-    // row says for a moment.
-    const [forwarding, setForwarding] = useState(null);
-    const [forwarded, setForwarded] = useState(null);
-    const forwardedTimer = useRef(null);
-    useEffect(() => () => clearTimeout(forwardedTimer.current), []);
-    // reacting is the message whose picker is open to react to it, with
-    // what opened it, and removing the one whose reactions staff take off.
-    const [reacting, setReacting] = useState(null);
+    // What's open over the rows names its message by its ID and, in a DM,
+    // its ref.
+    const overlays = useOverlays();
+    const {
+        highlight, menu, setMenu, deleting, setDeleting, forwarding, setForwarding, forwarded, reacting, setReacting, saving, setSaving,
+        editing, setEditing, sharing, setSharing, viewing, setViewing, comparing, setComparing, dropHeld,
+    } = overlays;
+    // removing is the message whose reactions staff take off.
     const [removing, setRemoving] = useState(null);
-    // saving is the message whose Save to collection picker is open.
-    const [saving, setSaving] = useState(null);
     // A den older than reactions, which came with its emoji, takes none,
     // nor polls nor @everyone, which came with them. Polls go in
     // channels, and staff send @everyone there.
@@ -92,39 +79,26 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
     const canSpoil = !notes && (sealed || !!spoilers);
     // editors may edit the message being written, besides its author.
     const [editors, setEditors] = useState([]);
-    const [editing, setEditing] = useState(null);
-    // sharing is the member's own message whose other editors they're
-    // picking, from its ⋯, as it was when they started.
-    const [sharing, setSharing] = useState(null);
-    // dropHeld closes Forward and Let others edit as the list they opened
-    // over is replaced: what the new one holds isn't what the member picked.
-    function dropHeld() {
-        setForwarding(null);
-        setSharing(null);
-    }
     const [error, setError] = useState('');
-    // files are the attachments the member is getting ready to send.
+    // files are the attachments the member is getting ready to send, each
+    // this channel's.
     const [files, setFiles] = useState([]);
     const filesRef = useRef(files);
     filesRef.current = files;
-    const [viewing, setViewing] = useState(null);
-    // comparing is the key of the file whose two versions the member
-    // compares.
-    const [comparing, setComparing] = useState(null);
-    const [dragging, setDragging] = useState(false);
+    const uploads = attachments(filesRef, setFiles, setError);
+    const addFiles = (picked) => uploads.add(picked, denID, channel.id, limits);
+    // Files dragged over the pane attach to the message being written.
+    const drop = useDrop(() => !closed, addFiles);
     const [divider] = useState(() => dividerAt(readPosition, lastMessage));
     // A finger works the messages by long presses, and on the phone
     // layout their actions open as a sheet.
     const narrow = useNarrow();
     const touch = useCoarse();
-    // The call's button floats above the pane's foot, where the composer is.
-    const foot = useRef(null);
-    const scroller = useRef(null);
-    const content = useRef(null);
-    const anchor = useRef(null);
+    // A channel's rows are named by their IDs alone, as their uids, so the
+    // rows far from the view are IDs.
+    const scroll = useScroll();
+    const { scroller, content, anchor, atBottom, far, nextPage } = scroll;
     const loading = useRef({ older: false, newer: false });
-    const atBottom = useRef(true);
-    const lastTop = useRef(0);
     const listRef = useRef(list);
     listRef.current = list;
     // While the den is offline, the note over the messages says why
@@ -137,7 +111,6 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
     if (compareIds(readPosition, readUpTo.current) > 0) readUpTo.current = readPosition;
     const readTimer = useRef(null);
     const unsentRead = useRef('');
-    const highlightTimer = useRef(null);
     // loads counts the loads that replace the run, so a page that lands
     // after the run it was for was replaced is dropped. caught holds, for
     // each load out, the events that came while it was.
@@ -153,19 +126,20 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
     // captureAnchor remembers where the topmost visible message sits, so
     // content added or trimmed around it doesn't move what's being read.
     function captureAnchor() {
-        const a = scroller.current && topRow(scroller.current);
+        const a = scroll.top();
         if (a) anchor.current = a;
     }
 
-    useLayoutEffect(() => {
-        const box = scroller.current;
-        const a = anchor.current;
-        anchor.current = null;
-        if (!box || !list.loaded) return;
-        if (a) placeAnchor(box, a);
-        // A list too short to scroll gets no scroll events.
-        checkEdges();
-    }, [list]);
+    const { checkEdges, toggled } = edges(scroll, listRef, {
+        older: loadOlder,
+        newer: loadNewer,
+        end: () => {
+            setNewCount(0);
+            markRead();
+        },
+    });
+    // A list too short to scroll gets no scroll events, so each draw looks.
+    useAnchor(scroll, list, () => checkEdges());
 
     // fetchPage fetches a page, keeping the events that come while it's out
     // for replayed. A page that replaces the run counts as a new load; any
@@ -180,15 +154,6 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
         } finally {
             caught.current.delete(since);
         }
-    }
-
-    // A channel's rows are named by their IDs alone, as their uids.
-    function far() {
-        return scroller.current ? farRows(scroller.current) : { above: null, below: null };
-    }
-
-    function nextPage(end) {
-        return scroller.current ? pageFor(scroller.current, end) : PAGE;
     }
 
     async function loadNewest() {
@@ -273,9 +238,7 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
         } else {
             setList((l) => ({ ...l }));
         }
-        setHighlight({ id, ref: row?.ref });
-        clearTimeout(highlightTimer.current);
-        highlightTimer.current = setTimeout(() => setHighlight(null), 2500);
+        overlays.mark({ id, ref: row?.ref });
     }
 
     // markRead moves the read position to the newest message once it's on
@@ -301,60 +264,9 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
         if (lastMessage) markRead();
     }, [lastMessage]);
 
-    // toggled hears that a folded message opened or folded back. The member
-    // is reading it, so the list stops following the newest until it next
-    // sees where the view is: otherwise it would follow the message's change
-    // of size to the end.
-    function toggled() {
-        atBottom.current = false;
-        requestAnimationFrame(checkEdges);
-    }
-
-    function checkEdges() {
-        const box = scroller.current;
-        if (!box) return;
-        const fromBottom = box.scrollHeight - box.scrollTop - box.clientHeight;
-        // A resize can fire a scroll event without moving anything, before
-        // the resize observer pins the list; only a move lets go of the end.
-        if (box.scrollTop !== lastTop.current || fromBottom < 80) atBottom.current = fromBottom < 80;
-        lastTop.current = box.scrollTop;
-        if (box.scrollTop < EDGE) loadOlder();
-        if (fromBottom < EDGE) loadNewer();
-        if (atBottom.current && !listRef.current.hasNewer) {
-            setNewCount(0);
-            markRead();
-        }
-    }
-
-    // Keep the newest message in view when the list or its box changes
-    // size: a growing composer, a rotated phone, text rewrapping.
-    useEffect(() => {
-        const box = scroller.current;
-        if (!box || typeof ResizeObserver === 'undefined') return;
-        const observer = new ResizeObserver(() => {
-            if (!atBottom.current || listRef.current.hasNewer) return;
-            box.scrollTop = box.scrollHeight;
-            // The scroll event this causes can arrive after more layout
-            // changes; it isn't the member moving away from the end.
-            lastTop.current = box.scrollTop;
-        });
-        observer.observe(box);
-        observer.observe(content.current);
-        return () => observer.disconnect();
-    }, []);
-
-    // The pane's foot says how tall it is, for the call's button above it.
-    useLayoutEffect(() => {
-        const el = foot.current;
-        if (!el || typeof ResizeObserver === 'undefined') return undefined;
-        const observer = new ResizeObserver(() => setFoot(el.offsetHeight));
-        observer.observe(el);
-        setFoot(el.offsetHeight);
-        return () => {
-            observer.disconnect();
-            setFoot(0);
-        };
-    }, []);
+    useEndPinned(scroll, listRef);
+    // The call's button floats above the pane's foot, where the composer is.
+    const foot = useFoot();
 
     useEffect(() => {
         const asked = takeJump();
@@ -380,7 +292,7 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
             // Leaving the channel sends what was read without waiting.
             clearTimeout(readTimer.current);
             sendRead();
-            clearTimeout(highlightTimer.current);
+            clearTimeout(overlays.highlightTimer.current);
             filesRef.current.forEach((f) => f.abort?.());
         };
     }, []);
@@ -454,23 +366,7 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
         setList((cur) => ids.reduce((l, id) => withDelete(l, { id, channel_id: channel.id }), cur));
     }
 
-    // A message that disappears leaves the list as its time comes, by this
-    // computer's clock, as the den and the local service take it too:
-    // a page doesn't wait on them to stop showing it, as while
-    // the den is offline.
-    const [looked, setLooked] = useState(0);
-    useEffect(() => {
-        const now = Date.now();
-        const due = dueBy(list.messages, now);
-        const next = nextDue(list.messages, now);
-        if (!due.length && !next) return undefined;
-        const timer = setTimeout(() => {
-            const ids = dueBy(listRef.current.messages, Date.now()).map((m) => m.id);
-            if (ids.length) gone(ids);
-            else setLooked((n) => n + 1);
-        }, due.length ? 0 : Math.min(next - now, DUE_WAIT));
-        return () => clearTimeout(timer);
-    }, [list.messages, looked]);
+    useDue(list, listRef, (out) => gone(out.map((m) => m.id)));
 
     // holdView keeps what the member reads where it is as a message above
     // it changes size, as a reaction's row comes or goes, or wraps.
@@ -493,12 +389,7 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
             setError(e.message);
             return;
         }
-        if (!on) return;
-        loadEmoji().then((l) => {
-            const den = item.emoji_id || (item.name && emoji?.byName.get(item.name)?.id);
-            const key = den ? denKey(denID, den) : item.emoji ? keyOf({ unicode: item.emoji }, denID, null, l) : null;
-            if (key) noteUses([key]);
-        }, () => {});
+        if (on) noteReaction(denID, emoji, item);
     }
 
     // pickReaction reacts with what the picker picked, where the message
@@ -506,10 +397,8 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
     function pickReaction(id, item, chips) {
         const m = listRef.current.messages.find((x) => x.id === id);
         if (!m) return;
-        const key = item.emoji ? `u:${item.emoji}` : `d:${item.emoji_id}`;
-        const name = item.emoji_id && emoji?.all.find((e) => e.id === item.emoji_id)?.name;
-        if (!room(chips, key) && !chips.some((c) => c.name && c.name === name)) {
-            setError('A message holds at most 20 different emoji.');
+        if (!roomFor(chips, item, emoji)) {
+            setError(NO_ROOM);
             return;
         }
         react(m, item, true);
@@ -535,78 +424,6 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
         if (l.hasNewer && l.messages.length && l.messages.every((m) => gone(m.id))) loadNewest();
     }
 
-    // addFiles starts uploading files the member picked, dropped or pasted,
-    // up to what a message holds. Uploads go ahead while they write. A
-    // photo or video goes as a smaller copy unless the member turned copies
-    // off, and one over the den's limit may still go as its copy. Each
-    // upload has a key the chip follows it by while a video's copy is made.
-    function addFiles(list) {
-        const picked = [...list];
-        const room = MAX_ATTACHMENTS - filesRef.current.length;
-        if (picked.length > room) setError(`A message holds at most ${MAX_ATTACHMENTS} files.`);
-        const added = picked.slice(0, Math.max(0, room)).map((file) => {
-            const entry = {
-                key: fileKey(), file, name: file.name || 'pasted image.png', size: file.size, progress: 0, progressKey: progressKey(),
-            };
-            if (limits?.file_size && file.size > limits.file_size && !mayGoSmaller(file)) {
-                entry.error = `This file is larger than this den allows (${formatSize(limits.file_size)}).`;
-            }
-            return entry;
-        });
-        setFiles((cur) => [...cur, ...added]);
-        const send = sendSmaller() ? 'smaller' : 'full';
-        for (const entry of added) {
-            if (entry.error) continue;
-            const up = upload(denID, channel.id, entry.file, entry.name, (progress) => updateFile(entry.key, { progress }), '', send,
-                entry.progressKey, (following) => updateFile(entry.key, { following }));
-            entry.abort = up.abort;
-            up.done.then(
-                async (result) => {
-                    // The message waits for the preview, which the den takes
-                    // only while the upload waits to be sent.
-                    if (needsPreview(result)) result = await addPreview(denID, result);
-                    updateFile(entry.key, { result, progress: 1 });
-                },
-                (e) => updateFile(entry.key, { error: e.message }),
-            );
-        }
-    }
-
-    function updateFile(key, changes) {
-        setFiles((cur) => cur.map((f) => (f.key === key ? { ...f, ...changes } : f)));
-    }
-
-    // switchVersions sends photos on the message being written as the
-    // other version, to, which the local service uploads, dropping the one
-    // waiting. The message waits for it, as for an upload. A photo
-    // taken off meanwhile drops what it switched to.
-    function switchVersions(entries, to) {
-        for (const f of entries) {
-            const from = f.result;
-            updateFile(f.key, { switching: true, switchError: '' });
-            api.post(`/api/dens/${denID}/uploads/${from.id}/switch`, { to }).then(
-                (result) => {
-                    if (!filesRef.current.some((x) => x.key === f.key)) {
-                        api.del(`/api/dens/${denID}/uploads/${result.id}`).catch(() => {});
-                        return;
-                    }
-                    updateFile(f.key, { result, switching: false });
-                },
-                (e) => updateFile(f.key, { switching: false, switchError: e.message }),
-            );
-        }
-    }
-
-    // removeFile takes a file off the message being written: an upload in
-    // progress stops, and one already up is dropped, so its space is free at
-    // once.
-    function removeFile(key) {
-        const f = filesRef.current.find((x) => x.key === key);
-        f?.abort?.();
-        if (f?.result) api.del(`/api/dens/${denID}/uploads/${f.result.id}`).catch(() => {});
-        setFiles((cur) => cur.filter((x) => x.key !== key));
-    }
-
     async function send(text, poll, pendingEntry) {
         if (listRef.current.hasNewer) loadNewest();
         // reply_shown is the target as the member chose it, which a retry
@@ -624,13 +441,7 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
         }
         anchor.current = { bottom: true };
         try {
-            const m = await api.post(base, {
-                nonce: entry.nonce, text: entry.text, reply_to: entry.reply_to || undefined, reply_shown: entry.reply_shown,
-                attachments: entry.attachments.length ? entry.attachments.map((f) => f.id) : undefined,
-                editors: entry.editors.length ? entry.editors : undefined,
-                poll: entry.poll || undefined,
-                spoilers: entry.spoilers?.length ? entry.spoilers : undefined,
-            });
+            const m = await postMessage(denID, channel.id, entry);
             setPending((p) => p.filter((x) => x.nonce !== entry.nonce));
             if (compareIds(m.id, readUpTo.current) > 0) readUpTo.current = m.id;
             if (!listRef.current.hasNewer) {
@@ -751,30 +562,9 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
     rows.push(...changed.after.map(changeLine));
     rows.push(...expiry.after.map(expiryLine));
 
-    // Files dragged over the pane attach to the message being written.
-    const withFiles = (e) => !closed && [...(e.dataTransfer?.types || [])].includes('Files');
     return (
-        <div
-            class="relative flex min-h-0 flex-1 flex-col"
-            data-message-pane
-            onDragOver={(e) => {
-                if (!withFiles(e)) return;
-                e.preventDefault();
-                setDragging(true);
-            }}
-            onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget) && setDragging(false)}
-            onDrop={(e) => {
-                if (!withFiles(e)) return;
-                e.preventDefault();
-                setDragging(false);
-                addFiles(e.dataTransfer.files);
-            }}
-        >
-            {dragging && (
-                <div class="pointer-events-none absolute inset-2 z-10 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-base-100/80 text-lg font-semibold">
-                    Drop to attach
-                </div>
-            )}
+        <div class="relative flex min-h-0 flex-1 flex-col" data-message-pane {...drop.on}>
+            {drop.veil}
             {offline && (
                 <div role="status" class="cursor-default select-none border-b border-warning/40 bg-warning/10 px-4 py-1 text-sm">
                     {OFFLINE_NOTE}
@@ -847,9 +637,9 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
                         typing={typing}
                         files={files}
                         onAddFiles={addFiles}
-                        onRemoveFile={removeFile}
+                        onRemoveFile={uploads.remove}
                         canSpoil={canSpoil}
-                        onSpoiler={(key, on) => updateFile(key, { spoiler: on })}
+                        onSpoiler={(key, on) => uploads.update(key, { spoiler: on })}
                         onCompare={setComparing}
                         onCancelReply={() => setReplyTo(null)}
                         candidates={candidates}
@@ -881,12 +671,7 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
             )}
             {still(forwarding) && (
                 <Forward denID={denID} channelID={channel.id} m={forwarding} onClose={() => setForwarding(null)}
-                    onDone={(e) => {
-                        setForwarding(null);
-                        setForwarded({ id: forwarding.id, ref: forwarding.ref, text: `Forwarded to ${placeName(e)}` });
-                        clearTimeout(forwardedTimer.current);
-                        forwardedTimer.current = setTimeout(() => setForwarded(null), 2500);
-                    }} />
+                    onDone={(e) => overlays.noteForward({ id: forwarding.id, ref: forwarding.ref }, e)} />
             )}
             {reacting && byId.has(reacting.id) && (
                 <ReactingPicker m={byId.get(reacting.id)} me={me} anchor={reacting.anchor} sheet={narrow}
@@ -902,7 +687,7 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
             )}
             {comparing !== null && comparable(files).some((f) => f.key === comparing) && (
                 <Compare denID={denID} files={comparable(files)} index={comparable(files).findIndex((f) => f.key === comparing)} limits={limits}
-                    onIndex={(i) => setComparing(comparable(filesRef.current)[i]?.key ?? null)} onSwitch={switchVersions}
+                    onIndex={(i) => setComparing(comparable(filesRef.current)[i]?.key ?? null)} onSwitch={uploads.switchVersions}
                     onClose={() => setComparing(null)} />
             )}
         </div>

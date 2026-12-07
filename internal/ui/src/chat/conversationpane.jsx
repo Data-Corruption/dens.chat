@@ -9,43 +9,41 @@ import { onEvent } from '../core/events.js';
 import { DenContext } from '../ui/avatar.jsx';
 import { backgroundStyle } from '../appearance/background.js';
 import { Notice, useBackground } from '../ui/components.jsx';
-import { Compare, comparable, mayGoSmaller, progressKey, sendSmaller } from '../private/compare.jsx';
+import { Compare, comparable } from '../private/compare.jsx';
 import { EmojiContext } from './denemoji.jsx';
 import { DENSITY_COMPACT, useDensity } from '../appearance/density.js';
 import { useStaffMarks } from '../ui/staffmarks.js';
-import { denKey, keyOf, loadEmoji, noteUses } from './emoji.js';
-import { MAX_ATTACHMENTS, Viewer, addPreview, formatSize, needsPreview, upload } from './files.jsx';
+import { Viewer } from './files.jsx';
 import { compareIds, newNonce } from '../core/ids.js';
 import { channelLinkTo, linkTo } from './links.js';
 import { OFFLINE_NOTE } from '../core/offline.js';
-import { PAGE, REACTIONS, WINDOW, repliesTo, withDelete, withUpdate } from '../core/paging.js';
+import { REACTIONS, WINDOW, repliesTo, withDelete, withUpdate } from '../core/paging.js';
 import { newLine, placeLines, readCap, readTargets, tag, uidOf } from '../core/merged.js';
 import { conversation } from './conversation.js';
 import { threadKey } from './threads.js';
 import { mayReply, viaArrived, viaEmptied, viaJoined, viaPicked, viaReplied, viaSends, viaStart, viaThreads } from './via.js';
-import { room, withReaction } from './reactions.js';
+import { withReaction } from './reactions.js';
 import { keptFor } from '../core/retention.js';
 import { MENU, menuKeys } from '../ui/menus.jsx';
 import { useNarrow } from '../core/nav.js';
 import { isStaff } from '../people.jsx';
 import { POLLS, withPoll } from './polls.js';
-import { afterText, dueBy, keyChanges, nextDue } from '../private/private.js';
+import { afterText, keyChanges } from '../private/private.js';
 import { DMGate, KeyDivider, KeysChanged } from '../private/private.jsx';
 import { ExpiryLine } from './disappearing.jsx';
 import { Sheet } from '../ui/sheet.jsx';
 import { useCoarse } from '../core/touch.js';
 import { ChevronIcon, MenuIcon, TimerIcon } from '../ui/icons.jsx';
-import { setFoot } from '../voice/voice.jsx';
-import { Forward, placeName } from './forward.jsx';
+import { Forward } from './forward.jsx';
 import { LinkContext } from './msglinks.jsx';
 import { SavePicker } from './collections.jsx';
-import {
-    DUE_WAIT, EDGE, NOT_SHOWN, NOT_THERE, READ_EVERY, continues, dividerAt, editable, farRows, fileKey, jumpers, pageFor, placeAnchor, rowsIn, takeJump, topRow,
-    viewed,
-} from './messagelist.js';
+import { NOT_SHOWN, NOT_THERE, READ_EVERY, continues, dividerAt, editable, jumpers, rowsIn, takeJump, viewed } from './messagelist.js';
 import { name } from './messageparts.jsx';
 import { DayDivider, DeleteDialog, EditorsDialog, MessageRow, PendingRow, ReactingPicker } from './messagerow.jsx';
 import { Composer } from './composer.jsx';
+import {
+    NO_ROOM, attachments, edges, noteReaction, postMessage, roomFor, useAnchor, useDrop, useDue, useEndPinned, useFoot, useOverlays, useScroll,
+} from './pane.jsx';
 
 const EMPTY_VIEW = {
     messages: [], times: [], dens: [], hasOlder: false, hasNewer: false, loaded: false, stuck: { older: [], newer: [] }, why: { older: {}, newer: {} }, waiting: [], failed: {},
@@ -99,29 +97,20 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
 
     const [list, setList] = useState(EMPTY_VIEW);
     const [pending, setPending] = useState([]);
-    // highlight, menu, editing, reacting, saving, viewing and forwarded name
-    // their row by its uid, beside the ref a sealed row carries.
-    const [highlight, setHighlight] = useState(null);
     const [newCount, setNewCount] = useState(0);
-    const [menu, setMenu] = useState(null);
-    const [deleting, setDeleting] = useState(null);
-    const [forwarding, setForwarding] = useState(null);
-    const [forwarded, setForwarded] = useState(null);
-    const forwardedTimer = useRef(null);
-    useEffect(() => () => clearTimeout(forwardedTimer.current), []);
-    const [reacting, setReacting] = useState(null);
-    const [saving, setSaving] = useState(null);
-    const [editing, setEditing] = useState(null);
-    const [sharing, setSharing] = useState(null);
+    // What's open over the rows names its row by its uid, beside the ref a
+    // sealed row carries.
+    const overlays = useOverlays();
+    const {
+        highlight, setHighlight, menu, setMenu, deleting, setDeleting, forwarding, setForwarding, forwarded, reacting, setReacting, saving, setSaving,
+        editing, setEditing, sharing, setSharing, viewing, setViewing, comparing, setComparing, dropHeld,
+    } = overlays;
     // error is what the pane says went wrong, with the den it's of where it
     // is one's: a den's reload clears its own, never another's.
     const [errorOf, setErrorOf] = useState({ text: '', den: '' });
     const error = errorOf.text;
     const setError = (text, den = '') => setErrorOf({ text, den });
     const clearErrorOf = (den) => setErrorOf((e) => (e.den === den ? { text: '', den: '' } : e));
-    const [viewing, setViewing] = useState(null);
-    const [comparing, setComparing] = useState(null);
-    const [dragging, setDragging] = useState(false);
     // What the box holds: its text, its files, the reply, the other editors
     // picked and whether they're being picked. The stream's handler decides
     // where the box goes, maybe before the next draw, so each is read from
@@ -133,25 +122,25 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
     const [picking, setPicking, pickingRef] = useHeld(false);
     const holding = () => textRef.current !== '' || filesRef.current.length > 0 || !!replyRef.current || editorsRef.current.length > 0 || pickingRef.current;
     const [via, setVia, viaRef] = useHeld(() => viaStart(threads, at));
+    const uploads = attachments(filesRef, setFiles, setError);
+    // Files dragged over the pane attach to the message being written,
+    // while the box is its thread's to write in.
+    const drop = useDrop(() => !stranded && !vt.closed && vt.gate === '', addFiles);
 
     const line = useDensity() === DENSITY_COMPACT;
     const marks = useStaffMarks();
     const background = useBackground();
     const narrow = useNarrow();
     const touch = useCoarse();
-    const foot = useRef(null);
-    const scroller = useRef(null);
-    const content = useRef(null);
-    const anchor = useRef(null);
+    const scroll = useScroll();
+    const { scroller, content, anchor, atBottom, far, nextPage } = scroll;
+    const topAnchor = scroll.top;
     const loading = useRef({ older: false, newer: false });
-    const atBottom = useRef(true);
-    const lastTop = useRef(0);
     const listRef = useRef(list);
     listRef.current = list;
     const mounted = useRef(true);
     const readTimer = useRef(null);
     const unsent = useRef(Object.create(null));
-    const highlightTimer = useRef(null);
     // Each thread keeps its own read position, by den and channel, and each
     // den its own New line, set once as its thread first shows.
     const readUpTo = useRef(Object.create(null));
@@ -188,12 +177,9 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
         if (next.den !== was.den || next.channel !== was.channel) setEditors([]);
     }
 
-    const topAnchor = (skip) => (scroller.current ? topRow(scroller.current, skip) : null);
     // kept is the anchor that holds what the member reads where it is as
     // rows above it change; at the newest, the list stays there by itself.
     const kept = () => (!atBottom.current || listRef.current.hasNewer ? topAnchor() : undefined);
-    const far = () => (scroller.current ? farRows(scroller.current) : { above: null, below: null });
-    const nextPage = (end) => (scroller.current ? pageFor(scroller.current, end) : PAGE);
 
     // draw shows the run as it now stands, at the anchor to where given, and
     // does nothing where the run didn't change: the list looks at its ends
@@ -218,25 +204,21 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
         draw(atBottom.current && !listRef.current.hasNewer ? { bottom: true } : staying());
     };
 
-    useLayoutEffect(() => {
-        const box = scroller.current;
-        const a = anchor.current;
-        anchor.current = null;
-        if (!box || !list.loaded) return;
-        if (a) placeAnchor(box, a);
+    const { checkEdges, toggled } = edges(scroll, listRef, {
+        older: loadOlder,
+        newer: loadNewer,
+        end: () => {
+            setNewCount(0);
+            markRead();
+        },
+    });
+    useAnchor(scroll, list, (a) => {
         // The jump's own landing keeps its pin; any other draw may let it go.
         if (a?.jump) landed.current = a.jump;
         else leavePin();
         // A list too short to scroll gets no scroll events.
         checkEdges();
-    }, [list]);
-
-    // dropHeld closes Forward and Let others edit as the list they opened
-    // over is replaced: what the new one holds isn't what the member picked.
-    function dropHeld() {
-        setForwarding(null);
-        setSharing(null);
-    }
+    });
 
     // failedAlone is why a conversation of one thread shows nothing, as a
     // DM's pane says it: its den gave no first page.
@@ -408,9 +390,7 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
 
     // mark marks a row for a moment, as a jump does.
     function mark(uid, ref) {
-        setHighlight({ uid, ref });
-        clearTimeout(highlightTimer.current);
-        highlightTimer.current = setTimeout(() => setHighlight(null), 2500);
+        overlays.mark({ uid, ref });
     }
 
     // markRead sends each den its own newest ID, to its own channel, once
@@ -477,14 +457,6 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
         markRead();
     }, [newestKey]);
 
-    // toggled hears that a folded message opened or folded back: the
-    // member is reading it, so the list stops following the newest until it
-    // next sees where the view is.
-    function toggled() {
-        atBottom.current = false;
-        requestAnimationFrame(checkEdges);
-    }
-
     function scrolled() {
         leavePin();
         checkEdges();
@@ -515,22 +487,6 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
         conv.current.unpin();
         drawn.current = null;
         draw(to || undefined);
-    }
-
-    function checkEdges() {
-        const box = scroller.current;
-        if (!box) return;
-        const fromBottom = box.scrollHeight - box.scrollTop - box.clientHeight;
-        // A resize can fire a scroll event without moving anything, before
-        // the resize observer pins the list; only a move lets go of the end.
-        if (box.scrollTop !== lastTop.current || fromBottom < 80) atBottom.current = fromBottom < 80;
-        lastTop.current = box.scrollTop;
-        if (box.scrollTop < EDGE) loadOlder();
-        if (fromBottom < EDGE) loadNewer();
-        if (atBottom.current && !listRef.current.hasNewer) {
-            setNewCount(0);
-            markRead();
-        }
     }
 
     // unseen are messages that arrived from others while the list followed
@@ -628,32 +584,8 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
         });
     }
 
-    // Keep the newest message in view when the list or its box changes size.
-    useEffect(() => {
-        const box = scroller.current;
-        if (!box || typeof ResizeObserver === 'undefined') return undefined;
-        const observer = new ResizeObserver(() => {
-            if (!atBottom.current || listRef.current.hasNewer) return;
-            box.scrollTop = box.scrollHeight;
-            lastTop.current = box.scrollTop;
-        });
-        observer.observe(box);
-        observer.observe(content.current);
-        return () => observer.disconnect();
-    }, []);
-
-    // The pane's foot says how tall it is, for the call's button above it.
-    useLayoutEffect(() => {
-        const el = foot.current;
-        if (!el || typeof ResizeObserver === 'undefined') return undefined;
-        const observer = new ResizeObserver(() => setFoot(el.offsetHeight));
-        observer.observe(el);
-        setFoot(el.offsetHeight);
-        return () => {
-            observer.disconnect();
-            setFoot(0);
-        };
-    }, []);
+    useEndPinned(scroll, listRef);
+    const foot = useFoot();
 
     useEffect(() => {
         // A jump names a den's channel and its message: any of the
@@ -689,7 +621,7 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
             // Leaving sends what was read without waiting.
             clearTimeout(readTimer.current);
             sendRead();
-            clearTimeout(highlightTimer.current);
+            clearTimeout(overlays.highlightTimer.current);
             filesRef.current.forEach((f) => f.abort?.());
         };
     }, []);
@@ -867,31 +799,17 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
         draw(to);
     }
 
-    // A message that disappears leaves the list as its time comes, by this
-    // computer's clock, each den's from its own part.
-    const [looked, setLooked] = useState(0);
-    useEffect(() => {
-        const now = Date.now();
-        const due = dueBy(list.messages, now);
-        const next = nextDue(list.messages, now);
-        if (!due.length && !next) return undefined;
-        const timer = setTimeout(() => {
-            const gone = dueBy(listRef.current.messages, Date.now());
-            if (!gone.length) {
-                setLooked((n) => n + 1);
-                return;
-            }
-            const out = new Set(gone.map((m) => m.uid));
-            closeRows((uid) => out.has(uid));
-            dropUnseen((u) => out.has(u.uid));
-            for (const den of new Set(gone.map((m) => m.den))) {
-                const ids = gone.filter((m) => m.den === den).map((m) => m.id);
-                conv.current.change(den, (p) => ids.reduce((l, id) => withDelete(l, { id }), p));
-            }
-            draw();
-        }, due.length ? 0 : Math.min(next - now, DUE_WAIT));
-        return () => clearTimeout(timer);
-    }, [list.messages, looked]);
+    // A message whose time to disappear came leaves its own den's part.
+    useDue(list, listRef, (gone) => {
+        const out = new Set(gone.map((m) => m.uid));
+        closeRows((uid) => out.has(uid));
+        dropUnseen((u) => out.has(u.uid));
+        for (const den of new Set(gone.map((m) => m.den))) {
+            const ids = gone.filter((m) => m.den === den).map((m) => m.id);
+            conv.current.change(den, (p) => ids.reduce((l, id) => withDelete(l, { id }), p));
+        }
+        draw();
+    });
 
     // seen is what the viewer shows from a row, with its den.
     function seen(t, m, file, covered) {
@@ -914,22 +832,15 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
             setError(e.message, t.den);
             return;
         }
-        if (!on) return;
-        loadEmoji().then((l) => {
-            const own = item.emoji_id || (item.name && t.emoji?.byName.get(item.name)?.id);
-            const key = own ? denKey(t.den, own) : item.emoji ? keyOf({ unicode: item.emoji }, t.den, null, l) : null;
-            if (key) noteUses([key]);
-        }, () => {});
+        if (on) noteReaction(t.den, t.emoji, item);
     }
 
     function pickReaction(uid, item, chips) {
         const m = listRef.current.messages.find((x) => x.uid === uid);
         const t = m && threadOf(m.den);
         if (!t) return;
-        const key = item.emoji ? `u:${item.emoji}` : `d:${item.emoji_id}`;
-        const named = item.emoji_id && t.emoji?.all.find((e) => e.id === item.emoji_id)?.name;
-        if (!room(chips, key) && !chips.some((c) => c.name && c.name === named)) {
-            setError('A message holds at most 20 different emoji.', t.den);
+        if (!roomFor(chips, item, t.emoji)) {
+            setError(NO_ROOM, t.den);
             return;
         }
         react(m, item, true);
@@ -946,7 +857,7 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
             const theirs = (d, c) => d === next.den && c === next.channel;
             if (replyRef.current && !theirs(replyRef.current.den, replyRef.current.channel_id)) setReplyTo(null);
             const off = filesRef.current.filter((f) => !theirs(f.den, f.channel));
-            off.forEach(dropUpload);
+            off.forEach((f) => uploads.drop(f));
             if (off.length) setFiles((cur) => cur.filter((f) => !off.includes(f)));
         }
         moveVia(() => next);
@@ -983,68 +894,7 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
     function addFiles(picked) {
         const t = boxThread();
         if (!t || t.closed || t.gate !== '') return;
-        const all = [...picked];
-        const space = MAX_ATTACHMENTS - filesRef.current.length;
-        if (all.length > space) setError(`A message holds at most ${MAX_ATTACHMENTS} files.`);
-        const added = all.slice(0, Math.max(0, space)).map((file) => {
-            const entry = {
-                key: fileKey(), den: t.den, channel: t.channel.id, file, name: file.name || 'pasted image.png', size: file.size, progress: 0,
-                progressKey: progressKey(),
-            };
-            if (t.limits?.file_size && file.size > t.limits.file_size && !mayGoSmaller(file)) {
-                entry.error = `This file is larger than this den allows (${formatSize(t.limits.file_size)}).`;
-            }
-            return entry;
-        });
-        setFiles((cur) => [...cur, ...added]);
-        const send = sendSmaller() ? 'smaller' : 'full';
-        for (const entry of added) {
-            if (entry.error) continue;
-            const up = upload(entry.den, entry.channel, entry.file, entry.name, (progress) => updateFile(entry.key, { progress }), '', send,
-                entry.progressKey, (following) => updateFile(entry.key, { following }));
-            entry.abort = up.abort;
-            up.done.then(
-                async (result) => {
-                    if (needsPreview(result)) result = await addPreview(entry.den, result);
-                    updateFile(entry.key, { result, progress: 1 });
-                },
-                (e) => updateFile(entry.key, { error: e.message }),
-            );
-        }
-    }
-
-    function updateFile(key, changes) {
-        setFiles((cur) => cur.map((f) => (f.key === key ? { ...f, ...changes } : f)));
-    }
-
-    // switchVersions sends photos as the other version, at their den.
-    function switchVersions(entries, to) {
-        for (const f of entries) {
-            const from = f.result;
-            updateFile(f.key, { switching: true, switchError: '' });
-            api.post(`/api/dens/${f.den}/uploads/${from.id}/switch`, { to }).then(
-                (result) => {
-                    if (!filesRef.current.some((x) => x.key === f.key)) {
-                        api.del(`/api/dens/${f.den}/uploads/${result.id}`).catch(() => {});
-                        return;
-                    }
-                    updateFile(f.key, { result, switching: false });
-                },
-                (e) => updateFile(f.key, { switching: false, switchError: e.message }),
-            );
-        }
-    }
-
-    // dropUpload stops a file's upload, or frees what it took at its den.
-    function dropUpload(f) {
-        f.abort?.();
-        if (f.result) api.del(`/api/dens/${f.den}/uploads/${f.result.id}`).catch(() => {});
-    }
-
-    function removeFile(key) {
-        const f = filesRef.current.find((x) => x.key === key);
-        if (f) dropUpload(f);
-        setFiles((cur) => cur.filter((x) => x.key !== key));
+        uploads.add(picked, t.den, t.channel.id, t.limits);
     }
 
     // trySend sends what the box holds through its den, or says false,
@@ -1077,13 +927,7 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
         setPending((p) => [...p.filter((x) => x.nonce !== entry.nonce), { ...entry, failed: false }]);
         anchor.current = { bottom: true };
         try {
-            const m = await api.post(`/api/dens/${entry.den}/channels/${entry.channel}/messages`, {
-                nonce: entry.nonce, text: entry.text, reply_to: entry.reply_to || undefined, reply_shown: entry.reply_shown,
-                attachments: entry.attachments.length ? entry.attachments.map((f) => f.id) : undefined,
-                editors: entry.editors.length ? entry.editors : undefined,
-                poll: entry.poll || undefined,
-                spoilers: entry.spoilers?.length ? entry.spoilers : undefined,
-            });
+            const m = await postMessage(entry.den, entry.channel, entry);
             setPending((p) => p.filter((x) => x.nonce !== entry.nonce));
             const key = threadKey(entry.den, entry.channel);
             if (compareIds(m.id, readUpTo.current[key] || '') > 0) readUpTo.current[key] = m.id;
@@ -1303,30 +1147,10 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
     const stuckNewer = (list.stuck?.newer || []).filter((den) => byDen.has(den) && !keptPast(den, 'newer') && !list.failed?.[den]);
     const home = byDen.get(at) || threads[0];
     const one = threads.length === 1 ? threads[0] : null;
-    const withFiles = (e) => !stranded && !vt.closed && vt.gate === '' && [...(e.dataTransfer?.types || [])].includes('Files');
     const comparingFiles = comparable(files);
     return (
-        <div
-            class="relative flex min-h-0 flex-1 flex-col"
-            data-message-pane
-            onDragOver={(e) => {
-                if (!withFiles(e)) return;
-                e.preventDefault();
-                setDragging(true);
-            }}
-            onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget) && setDragging(false)}
-            onDrop={(e) => {
-                if (!withFiles(e)) return;
-                e.preventDefault();
-                setDragging(false);
-                addFiles(e.dataTransfer.files);
-            }}
-        >
-            {dragging && (
-                <div class="pointer-events-none absolute inset-2 z-10 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-base-100/80 text-lg font-semibold">
-                    Drop to attach
-                </div>
-            )}
+        <div class="relative flex min-h-0 flex-1 flex-col" data-message-pane {...drop.on}>
+            {drop.veil}
             {threads.filter((t) => t.offline).map((t) => (
                 <div key={t.den} role="status" class="cursor-default select-none border-b border-warning/40 bg-warning/10 px-4 py-1 text-sm" data-den-offline={t.den}>
                     {several ? <>{t.name} is offline. You're reading what this device kept of it.</> : OFFLINE_NOTE}
@@ -1432,9 +1256,9 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
                             typing={typers}
                             files={files}
                             onAddFiles={addFiles}
-                            onRemoveFile={removeFile}
+                            onRemoveFile={uploads.remove}
                             canSpoil={!notes}
-                            onSpoiler={(key, on) => updateFile(key, { spoiler: on })}
+                            onSpoiler={(key, on) => uploads.update(key, { spoiler: on })}
                             onCompare={setComparing}
                             onCancelReply={() => setReplyTo(null)}
                             candidates={candidatesOf(vt)}
@@ -1471,12 +1295,7 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
             ))}
             {still(forwarding) && inDen(forwarding.den, (t) => (
                 <Forward denID={t.den} channelID={t.channel.id} m={forwarding} onClose={() => setForwarding(null)}
-                    onDone={(e) => {
-                        setForwarding(null);
-                        setForwarded({ uid: forwarding.uid, ref: forwarding.ref, text: `Forwarded to ${placeName(e)}` });
-                        clearTimeout(forwardedTimer.current);
-                        forwardedTimer.current = setTimeout(() => setForwarded(null), 2500);
-                    }} />
+                    onDone={(e) => overlays.noteForward({ uid: forwarding.uid, ref: forwarding.ref }, e)} />
             ))}
             {reacting && byUid.has(reacting.uid) && inDen(byUid.get(reacting.uid).den, (t) => (
                 <ReactingPicker m={byUid.get(reacting.uid)} me={t.me} anchor={reacting.anchor} sheet={narrow}
@@ -1488,7 +1307,7 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
             ))}
             {comparing !== null && comparingFiles.some((f) => f.key === comparing) && inDen(comparingFiles[0].den, (t) => (
                 <Compare denID={t.den} files={comparingFiles} index={comparingFiles.findIndex((f) => f.key === comparing)} limits={t.limits}
-                    onIndex={(i) => setComparing(comparable(filesRef.current)[i]?.key ?? null)} onSwitch={switchVersions}
+                    onIndex={(i) => setComparing(comparable(filesRef.current)[i]?.key ?? null)} onSwitch={uploads.switchVersions}
                     onClose={() => setComparing(null)} />
             ))}
         </div>

@@ -14,13 +14,6 @@ const GROUP_GAP = 5 * 60 * 1000;
 // time to disappear came, well within what a timer holds.
 export const DUE_WAIT = 24 * 60 * 60 * 1000;
 
-// fileKey names a file the member is getting ready to send, among every
-// pane's.
-let nextKey = 1;
-export function fileKey() {
-    return nextKey++;
-}
-
 // pendingJump is a message to show once its channel opens, which the list
 // of a member's files asks for, and a link to a message: the
 // pane that opens on its channel jumps there rather than to the newest.
