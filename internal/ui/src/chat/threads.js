@@ -5,11 +5,13 @@
 // list, the pane, the switcher and Forward all read it from here, so they
 // agree on who is one person.
 //
-// The page holds no proof of a link and asks for none: a person is
-// whatever the dens list's people says, which changes under the page as a
-// den's members or the identities this device kept change. So nothing here
-// is kept: it's worked out again from the list and the store at each draw,
-// and a conversation that was one comes apart as people says.
+// A person is whatever the dens list's people says, the accounts the member
+// put together on this device. A thread whose other member has left its den
+// merges with nothing and is a conversation of its own; one whose keys
+// changed stays merged, the hold its own thread's. So nothing here is kept:
+// it's worked out again from the list and the store at each draw, and a
+// conversation that was one comes apart as people says, or as a member
+// leaves.
 
 import { isGone } from '../core/tile.js';
 import { isNotes } from '../private/private.js';
@@ -78,7 +80,8 @@ const byDen = (a, b) => (a.denID < b.denID ? -1 : a.denID > b.denID ? 1 : 0);
 //
 // A den whose state isn't in adds nothing, and its threads join as it
 // lands; one that let this device go adds nothing either, and people
-// counts it for nothing.
+// counts it for nothing. A thread whose other member isn't in its den's
+// members, or has left, is its own conversation.
 export function conversationsOf(dens, people, states) {
     const person = personOf(people);
     const dms = [];
@@ -102,7 +105,7 @@ export function conversationsOf(dens, people, states) {
             }
             const other = (c.members || []).find((id) => id !== view.me?.id);
             t.partner = members.get(other) || null;
-            const p = person.get(`${d.den_id}:${other}`);
+            const p = t.partner && !t.partner.left_at ? person.get(`${d.den_id}:${other}`) : undefined;
             const held = p === undefined ? null : merged.get(p);
             // A den has one DM with a member, so a second there is nothing
             // to merge on.

@@ -1,5 +1,6 @@
 // One conversation across dens: which DMs are one person's, by the dens
-// list's people alone, and which thread is the newest.
+// list's people, the accounts the member put together, and the members
+// still in each den, and which thread is the newest.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -23,7 +24,7 @@ const b = den('b');
 const c = den('c');
 const viewA = view(a, [dm('40', '2'), dm('41', '3')], [read('40', 1000), read('41', 3000)]);
 const viewB = view(b, [dm('40', '2'), dm('51', '3')], [read('40', 2000), read('51', 4000)]);
-// Bo is member 2 in a and in b, by the service's word.
+// Bo is member 2 in a and in b, as the member linked them.
 const BO = [acct('a', '2'), acct('b', '2')];
 
 test("one person's DMs in two dens are one conversation, and everyone else's are their own", () => {
@@ -82,6 +83,28 @@ test('a den that let this device go is in no conversation, and an offline one st
     const found = conversationsOf([a, away], [BO], store(viewA, { ...viewB, state: 'offline' }));
     assert.deepEqual(keys(found), ['a:40+b:40', 'a:41', 'b:51']);
     assert.equal(conversationAt(found, 'b', '40').threads[1].den.state, 'offline');
+});
+
+test("a thread whose other member left its den merges with nothing, and the rest of the person's stay one", () => {
+    const gone = (v, id) => ({ ...v, members: v.members.map((m) => (m.id === id ? { ...m, left_at: 5 } : m)) });
+    assert.deepEqual(keys(conversationsOf([a, b], [BO], store(viewA, gone(viewB, '2')))), ['a:40', 'a:41', 'b:40', 'b:51'], 'Bo left b');
+    assert.deepEqual(keys(conversationsOf([a, b], [BO], store(gone(viewA, '2'), viewB))), ['a:40', 'a:41', 'b:40', 'b:51'], 'or a');
+    const viewC = view(c, [dm('60', '2')], [read('60', 500)]);
+    const three = [[...BO, acct('c', '2')]];
+    assert.deepEqual(keys(conversationsOf([a, b, c], three, store(viewA, gone(viewB, '2'), viewC))), ['a:40+c:60', 'a:41', 'b:40', 'b:51'],
+        "Bo left the middle den, and a's and c's stay one");
+    const left = conversationAt(conversationsOf([a, b], [BO], store(viewA, gone(viewB, '2'))), 'b', '40');
+    assert.equal(left.threads[0].partner.left_at, 5, 'its partner still the record of who left');
+    // A member the den's state holds nothing of is no one to merge.
+    const unknown = { ...viewB, members: viewB.members.filter((m) => m.id !== '2') };
+    assert.deepEqual(keys(conversationsOf([a, b], [BO], store(viewA, unknown))), ['a:40', 'a:41', 'b:40', 'b:51']);
+});
+
+test('a thread whose keys changed stays merged, the hold its own', () => {
+    const held = { ...viewB, identities: { 2: { verified: true, held: true } } };
+    const found = conversationsOf([a, b], [BO], store(viewA, held));
+    assert.deepEqual(keys(found), ['a:40+b:40', 'a:41', 'b:51']);
+    assert.deepEqual(conversationAt(found, 'a', '40').threads.map((t) => !!t.view.identities?.['2']?.held), [false, true]);
 });
 
 test('what the service would never write merges nothing', () => {

@@ -177,8 +177,8 @@ func Tables(ctx context.Context, q Querier) ([]string, error) {
 // The den's tables stay as they are, and so do the data key sealed
 // under the local password and its check value; every other table empties,
 // the joined dens with their device keys and DM seals and the paired
-// browsers among them, the vault forgets the DM seal new dens start with
-// and the member's link key, and the settings start as a new install's. Those rows go with
+// browsers among them, the vault forgets the DM seal new dens start with,
+// and the settings start as a new install's. Those rows go with
 // secure_delete on, and the copy is vacuumed, so no free page keeps them.
 func SnapshotDen(ctx context.Context, db *sql.DB, path string, buildInfo build.BuildInfo) error {
 	if err := Snapshot(ctx, db, path); err != nil {
@@ -223,7 +223,7 @@ func SnapshotDen(ctx context.Context, db *sql.DB, path string, buildInfo build.B
 		query string
 		args  []any
 	}{
-		{`UPDATE vault SET dm_seal = NULL, link_key = NULL`, nil},
+		{`UPDATE vault SET dm_seal = NULL`, nil},
 		{`DELETE FROM config WHERE key != ?`, []any{ConfigDataKey}},
 		{`UPDATE config SET value = ? WHERE key = ?`, []any{string(settings), ConfigDataKey}},
 	} {

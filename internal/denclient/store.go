@@ -32,9 +32,12 @@ type joined struct {
 	// identities are those the member's Dens kept at this den, as this
 	// device holds them.
 	identities *keptIdentities
-	// link is what this device remembers of the member's link at this
-	// den, which the connection's mu guards.
-	link *linkKept
+	// parked is a seal this device keeps for the den that the den's check
+	// isn't for, set aside and used for nothing (see checkSealLocked).
+	parked *vault.Secret
+	// startOver says Start over everywhere still waits to finish here.
+	// The connection's mu guards seal, parked and startOver.
+	startOver bool
 }
 
 // close releases the keys in locked memory.
@@ -42,6 +45,9 @@ func (j *joined) close() {
 	j.key.Close()
 	if j.seal != nil {
 		j.seal.Close()
+	}
+	if j.parked != nil {
+		j.parked.Close()
 	}
 }
 
@@ -52,7 +58,7 @@ func sealAD(denID []byte) []byte    { return append([]byte("joined_dens.dm_seal:
 var installSealAD = []byte("vault.dm_seal")
 
 func loadJoined(ctx context.Context, db *sql.DB, v *vault.Vault) ([]*joined, error) {
-	rows, err := db.QueryContext(ctx, `SELECT den_id, profile, device_key, joined_at, dm_seal, identities, link FROM joined_dens ORDER BY joined_at`)
+	rows, err := db.QueryContext(ctx, `SELECT den_id, profile, device_key, joined_at, dm_seal, identities, start_over FROM joined_dens ORDER BY joined_at`)
 	if err != nil {
 		return nil, fmt.Errorf("load joined dens: %w", err)
 	}
@@ -65,9 +71,10 @@ func loadJoined(ctx context.Context, db *sql.DB, v *vault.Vault) ([]*joined, err
 		return nil, err
 	}
 	for rows.Next() {
-		var id, sealedProfile, sealedKey, sealedSeal, sealedIdentities, sealedLink []byte
+		var id, sealedProfile, sealedKey, sealedSeal, sealedIdentities []byte
 		var at int64
-		if err := rows.Scan(&id, &sealedProfile, &sealedKey, &at, &sealedSeal, &sealedIdentities, &sealedLink); err != nil {
+		var startOver bool
+		if err := rows.Scan(&id, &sealedProfile, &sealedKey, &at, &sealedSeal, &sealedIdentities, &startOver); err != nil {
 			return fail(err)
 		}
 		plain, err := v.Open(sealedProfile, profileAD(id))
@@ -87,12 +94,9 @@ func loadJoined(ctx context.Context, db *sql.DB, v *vault.Vault) ([]*joined, err
 		if err != nil {
 			return fail(err)
 		}
-		j := &joined{denID: id, profile: p, key: key, joinedAt: time.UnixMilli(at)}
+		j := &joined{denID: id, profile: p, key: key, joinedAt: time.UnixMilli(at), startOver: startOver}
 		out = append(out, j)
 		if j.identities, err = loadIdentities(v, id, sealedIdentities); err != nil {
-			return fail(err)
-		}
-		if j.link, err = loadLink(v, id, sealedLink); err != nil {
 			return fail(err)
 		}
 		// An empty blob is a seal the device never held, as a release kept
@@ -116,9 +120,6 @@ func loadJoined(ctx context.Context, db *sql.DB, v *vault.Vault) ([]*joined, err
 }
 
 func sealProfile(v *vault.Vault, denID []byte, p Profile) ([]byte, error) {
-	// The member's own proof is the den's to show, and nothing this device
-	// reads back.
-	p.Member.Link = nil
 	plain, err := json.Marshal(p)
 	if err != nil {
 		return nil, err
@@ -137,10 +138,9 @@ func insertJoined(ctx context.Context, db *sql.DB, v *vault.Vault, j *joined) er
 	if err != nil {
 		return err
 	}
-	// NULL itself for a seal this device doesn't hold, or a link it
-	// remembers nothing of: a nil slice is stored as an empty blob, which
-	// no key opens.
-	var sealedSeal, sealedLink any
+	// NULL itself for a seal this device doesn't hold: a nil slice is
+	// stored as an empty blob, which no key opens.
+	var sealedSeal any
 	if j.seal != nil {
 		seal := j.seal.Copy()
 		sealedSeal, err = v.Seal(seal, sealAD(j.denID))
@@ -149,26 +149,28 @@ func insertJoined(ctx context.Context, db *sql.DB, v *vault.Vault, j *joined) er
 			return err
 		}
 	}
-	if j.link != nil && *j.link != (linkKept{}) {
-		if sealedLink, err = sealLink(v, j.denID, *j.link); err != nil {
-			return err
-		}
-	}
-	_, err = db.ExecContext(ctx, `INSERT INTO joined_dens (den_id, profile, device_key, joined_at, dm_seal, link) VALUES (?, ?, ?, ?, ?, ?)`,
-		[]byte(j.denID), sealedProfile, sealedKey, j.joinedAt.UnixMilli(), sealedSeal, sealedLink)
+	_, err = db.ExecContext(ctx, `INSERT INTO joined_dens (den_id, profile, device_key, joined_at, dm_seal, start_over) VALUES (?, ?, ?, ?, ?, ?)`,
+		[]byte(j.denID), sealedProfile, sealedKey, j.joinedAt.UnixMilli(), sealedSeal, j.startOver)
 	if err != nil {
 		return fmt.Errorf("store joined den: %w", err)
 	}
 	return nil
 }
 
-// storeSeal keeps a den's DM seal.
-func storeSeal(ctx context.Context, db *sql.DB, v *vault.Vault, denID, seal []byte) error {
+// storeSeal keeps a den's DM seal. startedOver says a start over gave it,
+// which ends the den's wait in the same write: a stop between two would
+// leave a den that started over saying it waits, and its Finish starting
+// it over once more.
+func storeSeal(ctx context.Context, db *sql.DB, v *vault.Vault, denID, seal []byte, startedOver bool) error {
 	sealed, err := v.Seal(seal, sealAD(denID))
 	if err != nil {
 		return err
 	}
-	if _, err := db.ExecContext(ctx, `UPDATE joined_dens SET dm_seal = ? WHERE den_id = ?`, sealed, denID); err != nil {
+	query := `UPDATE joined_dens SET dm_seal = ? WHERE den_id = ?`
+	if startedOver {
+		query = `UPDATE joined_dens SET dm_seal = ?, start_over = 0 WHERE den_id = ?`
+	}
+	if _, err := db.ExecContext(ctx, query, sealed, denID); err != nil {
 		return fmt.Errorf("store DM seal: %w", err)
 	}
 	return nil

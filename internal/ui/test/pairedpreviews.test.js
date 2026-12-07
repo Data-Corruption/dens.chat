@@ -1,6 +1,6 @@
-// A browser new to Dens, paired with an install that holds its answer on
-// linking already: asked about link previews alone, whose Continue keeps
-// them in the browser, asks the service nothing, and opens the page.
+// A browser new to Dens, paired with an install whose local password is
+// set: asked about link previews alone, whose Continue keeps them in the
+// browser, asks the service nothing, and opens the page.
 
 import { answers, asked, has, kept, list, sent, submit, until } from './page.js';
 import assert from 'node:assert/strict';
@@ -19,17 +19,17 @@ after(() => {
     dens().stop();
 });
 
-answers['GET /api/status'] = { passwordSet: true, locked: false, linking: true };
+answers['GET /api/status'] = { passwordSet: true, locked: false };
 answers['GET /api/dens'] = list(1);
 
 test("link previews' Continue keeps them in the browser and opens the page, asking the service nothing", async () => {
     mount(h(App, { instance: 'test', version: 'v0' }), root);
     await until(() => root.find(has('data-link-previews')), 'link previews');
-    assert.equal(!!root.find(has('data-linking-ask')), false, 'no switch');
+    assert.match(root.textContent, /This page is paired/);
     const statuses = asked.filter((k) => k === 'GET /api/status').length;
     submit(root.find((n) => n.localName === 'form'));
     await until(() => root.find(has('data-no-dens')), 'the page');
     assert.deepEqual([kept.get('DENS_YOUTUBE'), kept.get('DENS_STEAM')], ['1', '1']);
-    assert.equal(sent['POST /api/linking'], undefined, 'no answer sent');
+    assert.deepEqual(Object.keys(sent).filter((k) => k.startsWith('POST ')), [], 'nothing sent');
     assert.equal(asked.filter((k) => k === 'GET /api/status').length, statuses, 'nor the status asked again');
 });

@@ -55,7 +55,7 @@ func (rt *router) mountDens(r chi.Router) {
 	rt.mountEmoji(r)
 	rt.mountIcon(r)
 	rt.mountEvents(r)
-	rt.mountLinks(r)
+	rt.mountPeople(r)
 	// A development build's browser checks deny a page a member's keys for
 	// calls, to show it then hears nothing of them; no other form
 	// offers it.
@@ -111,7 +111,7 @@ type densView struct {
 	Version uint64                 `json:"version"`
 	Dens    []denclient.Status     `json:"dens"`
 	SignIns []denclient.SignInView `json:"sign_ins"`
-	// People are the accounts the member's Dens counts as one person, each
+	// People are the accounts the member put together as one person, each
 	// list one person's accounts in two or more dens.
 	People     [][]denclient.LinkedAccount `json:"people"`
 	Hosting    hosting                     `json:"hosting"`
@@ -125,7 +125,11 @@ func (rt *router) densView(ctx context.Context) (densView, error) {
 	v.Epoch, v.Version = rt.a.Dens.Version()
 	v.Dens = rt.a.Dens.Statuses()
 	v.SignIns = rt.a.Dens.SignIns()
-	v.People = rt.a.Dens.People()
+	people, err := rt.a.Dens.People(ctx)
+	if err != nil {
+		return v, err
+	}
+	v.People = people
 	bg, err := rt.backgroundView(ctx)
 	if err != nil {
 		return v, err
@@ -504,17 +508,14 @@ func (rt *router) pageMessage(ctx context.Context, page string, msg pageMessage,
 	}
 }
 
-// joinBody is a new account's details; Link is the join's box for linking
-// it to the member's other accounts, absent where none shows.
 type joinBody struct {
 	Username    string `json:"username"`
 	DisplayName string `json:"display_name"`
 	Password    string `json:"password"`
-	Link        *bool  `json:"link"`
 }
 
 func (b joinBody) request() denclient.JoinRequest {
-	return denclient.JoinRequest{Username: b.Username, DisplayName: b.DisplayName, Password: b.Password, Link: b.Link}
+	return denclient.JoinRequest{Username: b.Username, DisplayName: b.DisplayName, Password: b.Password}
 }
 
 // handleCreateDen creates the den this install hosts and joins it as the
@@ -801,8 +802,6 @@ func denMessage(e *denproto.Error) string {
 		return "Their connection just dropped, so their call can't be moved yet. Try again in a moment."
 	case denproto.CodeCallFull:
 		return "That call is full."
-	case denproto.CodeLinkTaken:
-		return "Another of your accounts in this den holds the link."
 	}
 	if msg, ok := denclient.ExplainStatus(e); ok {
 		return msg

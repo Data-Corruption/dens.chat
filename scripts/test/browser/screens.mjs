@@ -32,11 +32,10 @@
 //   phone                    a message's sheet, three lines sent, a tip opened by a tap
 //   phone                    the settings' and Manage's lists of sections, the viewer
 //                            swiped and zoomed, a dialog as a sheet swiped down
-//   settings, link           the settings' Linking
-//   link, phone              the card asking about linking, beside link previews and
-//                            on its own
 //   link                     one conversation of two dens' DMs: the line naming each
-//                            den, the box's den and its menu, each den beside it
+//                            den, the box's den and its menu, each den beside it; a
+//                            profile card's Also in with Separate, the picker of an
+//                            account to link; Start over everywhere and its result
 //   phone                    the call's bar, the call's button muted, its role, held,
 //                            a member's sheet, a share docked and full screen
 //   emoji, reactions         the emoji picker's sheet, completion; a message's sheet
@@ -201,22 +200,6 @@ export const AUDIT = `(() => {
         vw, vh, sideways: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) > vw + 1, listSideways,
         over: over.map((o) => o.what), small, rows, tight: tight.length, hoverOnly, covered, kinds, leads,
     };
-})()`;
-
-// WRAPPED names the hints shown in an open dialog's panel that run past
-// a line: each paragraph of the panel, measured against its own line
-// height.
-export const WRAPPED = `(() => {
-    const out = [];
-    for (const p of document.querySelectorAll('[role=dialog] [data-panel] p')) {
-        if (p.closest('[role=tooltip], [inert]')) continue;
-        const s = getComputedStyle(p);
-        if (s.display === 'none' || !p.getClientRects().length) continue;
-        const lh = parseFloat(s.lineHeight) || parseFloat(s.fontSize) * 1.5;
-        const lines = p.getBoundingClientRect().height / lh;
-        if (lines > 1.5) out.push(JSON.stringify(p.textContent.trim().slice(0, 70)) + ' (' + Math.round(lines) + ' lines)');
-    }
-    return out;
 })()`;
 
 // audits reports the audits' findings, screen by screen, for the browser
@@ -538,7 +521,7 @@ export async function memberScreens(h, ctx) {
         await h.wait(DMS_COG, "the DMs list's cog");
         await openSettings(h);
         if (await h.has(`document.querySelector('${SETTINGS_FRAME} [data-section]')`)) await h.snap('settings-list');
-        for (const [tab, name] of [['Chat', 'chat'], ['Notifications', 'notifications'], ['Linking', 'linking'], ['Voice', 'voice'], ['Relay', 'relay'], ['System', 'system']]) {
+        for (const [tab, name] of [['Chat', 'chat'], ['Notifications', 'notifications'], ['Voice', 'voice'], ['Relay', 'relay'], ['System', 'system']]) {
             await settingsTab(h, tab);
             await sleep(600);
             await h.snap(`settings-${name}`, { scroll: PANEL, max: 6 });
@@ -1700,8 +1683,7 @@ const VIEWER = `(() => {
 // turns the wheel there. The settings open as a list of their sections,
 // each a page, which Back leaves for the list, and Back leaves the list,
 // closing them; Notifications holds the notifications and the
-// sounds; Linking a row for each den and what's for a lost device;
-// where d.phone says, Voice holds no keyboard
+// sounds; where d.phone says, Voice holds no keyboard
 // shortcuts or screen share, which a browser's hold. Manage goes the same
 // way. The viewer, on a message's two photos, moves to the second by a
 // swipe, zooms by a double tap, and by two fingers or the wheel, and Back
@@ -1742,12 +1724,6 @@ export async function pages(h, ctx, d, report) {
         if (row === 'Notifications') {
             const shown = await until(SETTINGS_FRAME, (s) => s.cards.includes('Sounds'), 'the sounds card');
             did(shown?.cards.join() === 'Notifications,Sounds', `Notifications holds the notifications and the sounds (${shown?.cards.join(', ')})`);
-            return;
-        }
-        if (row === 'Linking') {
-            const shown = await until(SETTINGS_FRAME, (s) => s.cards.includes('Lost a device?'), "Linking's cards");
-            const dens = await h.ev(`document.querySelectorAll('${SETTINGS_FRAME} [data-panel] [data-link-den]').length`);
-            did(shown?.cards.join() === 'Your dens,Lost a device?' && dens > 0, `Linking holds a row for each den (${dens}) and what's for a lost device (${shown?.cards.join(', ')})`);
             return;
         }
         if (row !== 'Voice') return;

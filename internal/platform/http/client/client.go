@@ -25,7 +25,6 @@ import (
 	"github.com/Data-Corruption/dens.chat/internal/app"
 	"github.com/Data-Corruption/dens.chat/internal/build"
 	"github.com/Data-Corruption/dens.chat/internal/cache"
-	"github.com/Data-Corruption/dens.chat/internal/denclient"
 	"github.com/Data-Corruption/dens.chat/internal/denproto"
 	"github.com/Data-Corruption/dens.chat/internal/layout"
 	"github.com/Data-Corruption/dens.chat/internal/notify"
@@ -480,10 +479,6 @@ func (rt *router) handleStatus(w http.ResponseWriter, r *http.Request) {
 	if rt.a.Layout.Form == layout.Flatpak {
 		status["remember"] = rt.a.Remembering()
 	}
-	// The page asks for the install's answer while it holds none.
-	if cfg.Linking != nil {
-		status["linking"] = *cfg.Linking
-	}
 	// The Android app's notice waits for the update to be downloaded and
 	// checked, which its Install hands to Android's installer.
 	if rt.a.Layout.Form == layout.Android {
@@ -508,13 +503,11 @@ func (rt *router) handleStatus(w http.ResponseWriter, r *http.Request) {
 
 // handleSetPassword sets the first local password. Changing it later needs
 // the current one. The Flatpak keeps a copy of its key that opens it
-// without the password where the member asks it to remember. A new
-// install's answer to linking comes with it.
+// without the password where the member asks it to remember.
 func (rt *router) handleSetPassword(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Password string `json:"password"`
 		Remember bool   `json:"remember"`
-		Linking  *bool  `json:"linking"`
 	}
 	if !decodeJSON(w, r, &body) {
 		return
@@ -540,12 +533,6 @@ func (rt *router) handleSetPassword(w http.ResponseWriter, r *http.Request) {
 	if err := rt.a.PasswordChosen(body.Remember); err != nil {
 		xhttp.Error(r.Context(), w, err)
 		return
-	}
-	if body.Linking != nil {
-		if err := rt.a.Dens.AnswerLinking(r.Context(), *body.Linking); err != nil && !errors.Is(err, denclient.ErrLinkingAnswered) {
-			xhttp.Error(r.Context(), w, err)
-			return
-		}
 	}
 	writeJSON(w, map[string]bool{"ok": true})
 }

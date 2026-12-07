@@ -12,7 +12,7 @@ browser.open('/');
 const { DMsFoot, DMsList } = await import('../src/chat/dmsplace.jsx');
 const { dens, useDensList } = await import('../src/chat/denstore.js');
 const { LONG_PRESS } = await import('../src/core/touch.js');
-const { onOpenSettings } = await import('../src/ui/dialogs.js');
+const { onOpenLinkPicker, onOpenSettings } = await import('../src/ui/dialogs.js');
 const { setVerifiedMarks } = await import('../src/core/verified.js');
 
 const root = document.createElement('div');
@@ -232,7 +232,7 @@ test("a DM's row has the menu a text channel's has", { timeout: LONG_PRESS + 400
     // touch screen's.
     root.find(has('data-dms-item', 'a:40')).dispatch('pointerdown', { button: 0, clientX: 3, clientY: 4, pointerId: 1 });
     await until(() => items().length > 0, 'the menu');
-    assert.deepEqual(items().map((n) => n.textContent.trim()), ['Mark as read', 'Copy link']);
+    assert.deepEqual(items().map((n) => n.textContent.trim()), ['Mark as read', 'Copy link', 'Link with another account'], 'with Link, four dens being on this device');
     const head = root.find(has('data-menu-heading'));
     assert.equal(head?.find(has('data-menu-name'))?.textContent, 'Bo of a · Den a', 'with more than one den joined, whose DM it is and in which den');
     assert.equal(head?.find(has('data-menu-host'))?.textContent, 'a.example', "and the den's address's host, an element of its own");
@@ -481,4 +481,93 @@ test("with no notes made and no den that keeps them connected, the notes' row sa
     assert.equal(requests('POST /api/dens/a/notes') + requests('POST /api/dens/b/notes'), made);
     assert.equal(browser.path(), path);
     setVerifiedMarks('hover');
+});
+
+test("a row's menu links its member with another account, and Separate takes a row of two apart by its older thread, and one of three by den", async () => {
+    const picked = [];
+    const stop = onOpenLinkPicker((a) => picked.push(a));
+    const items = () => findAll(root, has('data-menu-item')).map((n) => n.textContent.trim());
+    const dots = (who) => root.find(has('aria-label', `Options for ${who}`));
+    const menuOf = async (who) => {
+        click(dots(who));
+        await until(() => root.find(has('data-pointer-menu')), "the row's menu");
+        return items();
+    };
+    const pick = async (key) => {
+        click(root.find(has('data-menu-item', key)));
+        await until(() => !root.find(has('data-pointer-menu')), 'the menu closed');
+    };
+    // separate picks Separate by its key, and gives what it posted.
+    const separate = async (key) => {
+        delete sent['POST /api/people/unlink'];
+        await pick(key);
+        await until(() => sent['POST /api/people/unlink'], 'the unlink');
+        return sent['POST /api/people/unlink'];
+    };
+    try {
+        answers['GET /api/dens/a/state'] = linked('a', 1000);
+        answers['GET /api/dens/b/state'] = linked('b', 2000);
+        answers['GET /api/dens/c/state'] = linked('c', 3000);
+        answers['POST /api/people/unlink'] = {};
+        hear({ t: 'dens', d: list(10, status('a'), status('b'), status('c')) });
+        await Promise.all(['a', 'b', 'c'].map((id) => dens().reload(id)));
+        await until(() => rows().length === 3, 'a row a den');
+        assert.deepEqual(await menuOf('Bo of c'), ['Mark as read', 'Copy link', 'Link with another account'], 'one thread, nothing to separate');
+        await pick('person');
+        assert.deepEqual(picked, [{ den_id: 'c', member_id: '2' }], "the picker opened for the row's member in its den");
+
+        hear({ t: 'dens', d: { ...list(11, status('a'), status('b'), status('c')), people: [BO] } });
+        await until(() => rows().length === 2, "a's and b's threads one row");
+        assert.deepEqual(await menuOf('Bo of b'), ['Mark as read', 'Copy link', 'Link with another account', 'Separate']);
+        assert.deepEqual(await separate('separate:a'), { den_id: 'a', member_id: '2' }, "the older thread's account, the row being drawn from b's");
+        assert.equal(rows().length, 2, 'the list left to change by itself');
+
+        hear({ t: 'dens', d: { ...list(12, status('a'), status('b'), status('c')), people: [[...BO, { den_id: 'c', member_id: '2' }]] } });
+        await until(() => rows().length === 1, 'one row of three threads');
+        // A row of three has none: which den goes is picked on the card,
+        // where each stands with its host.
+        assert.deepEqual(await menuOf('Bo of c'), ['Mark as read', 'Copy link', 'Link with another account'], 'a row of three threads');
+        await pick('person');
+        assert.deepEqual(picked.at(-1), { den_id: 'c', member_id: '2' }, 'Link for the newest thread\'s account');
+
+        // A den that takes another's name puts it in no menu.
+        hear({ t: 'dens', d: { ...list(13, status('a', { name: 'Separate Den b' }), status('b', { name: 'Twin' }), status('c')), people: [BO] } });
+        await until(() => rows().length === 2 && root.find(has('data-dms-den', 'a'))?.textContent === 'Separate Den b', 'the new names');
+        assert.deepEqual(await menuOf('Bo of b'), ['Mark as read', 'Copy link', 'Link with another account', 'Separate']);
+        await pick('link');
+        hear({ t: 'dens', d: { ...list(14, status('a'), status('b'), status('c')), people: [[...BO, { den_id: 'c', member_id: '2' }]] } });
+        await until(() => rows().length === 1 && root.find(has('data-dms-den', 'a'))?.textContent === 'Den a', 'the names back, and one row of three');
+
+        // A partner who left c is their own row there, which offers no
+        // Link, and a and b stay one.
+        const left = people('c').map((m) => (m.id === '2' ? { ...m, left_at: 5 } : m));
+        answers['GET /api/dens/c/state'] = linked('c', 3000, { members: left });
+        await dens().reload('c');
+        await until(() => rows().length === 2, "c's thread apart");
+        assert.equal(row('c:40').attributes['data-dms-threads'], 'c:40');
+        assert.equal(row('b:40').attributes['data-dms-threads'], 'a:40 b:40');
+        assert.deepEqual(await menuOf('Bo of c'), ['Mark as read', 'Copy link']);
+        await pick('link');
+
+        // With one den this device is still in, there's nothing to link.
+        hear({ t: 'dens', d: list(15, status('a'), status('b', { state: 'revoked' }), status('c', { state: 'removed' })) });
+        await until(() => rows().length === 1, "a's row alone");
+        assert.deepEqual(await menuOf('Bo of a'), ['Mark as read', 'Copy link']);
+        await pick('link');
+    } finally {
+        stop();
+    }
+});
+
+test("a Separate the service refuses says why under the list", async () => {
+    delete answers['POST /api/people/unlink'];
+    answers['GET /api/dens/c/state'] = linked('c', 3000);
+    hear({ t: 'dens', d: { ...list(16, status('a'), status('b'), status('c')), people: [BO] } });
+    await Promise.all(['a', 'b', 'c'].map((id) => dens().reload(id)));
+    await until(() => rows().length === 2, 'a and b one row');
+    click(root.find(has('aria-label', 'Options for Bo of b')));
+    await until(() => root.find(has('data-pointer-menu')), "the row's menu");
+    click(root.find(has('data-menu-item', 'separate:a')));
+    await until(() => root.find(has('role', 'alert'))?.textContent === 'no such thing', "the service's line");
+    assert.deepEqual(sent['POST /api/people/unlink'], { den_id: 'a', member_id: '2' });
 });

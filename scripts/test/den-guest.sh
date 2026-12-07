@@ -75,9 +75,7 @@ install)
 pair)
     url=$(runuser -u alice -- dens open --print --instance "$INSTANCE")
     api POST /api/pair "{\"token\":\"${url#*#token=}\"}" >/dev/null
-    # The install's answer about linking goes with its first password, as
-    # the page sends it.
-    api POST /api/password '{"password":"local password","linking":true}' >/dev/null
+    api POST /api/password '{"password":"local password"}' >/dev/null
     ;;
 hosting-on)
     # Turn hosting on from the page, as the owner does.
@@ -386,16 +384,6 @@ wait-connected)
     done
     api GET /api/dens >&2
     fail "the den didn't connect"
-    ;;
-wait-link)
-    # wait-link DEN_ID STATE: wait until the den's link reads STATE here:
-    # on, off, or key where this install holds no DM seal for the den.
-    for _ in $(seq 1 60); do
-        link=$(api GET /api/dens | json 'next((x.get("link", "") for x in d["dens"] if x["den_id"] == "'"$1"'"), "")')
-        [ "$link" = "$2" ] && exit 0
-        sleep 0.5
-    done
-    fail "the den's link reads '$link', not '$2'"
     ;;
 status)
     api GET /api/dens

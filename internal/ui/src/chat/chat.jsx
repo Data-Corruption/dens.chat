@@ -726,6 +726,9 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
         // its check is of, since no check crosses a link. The conversation
         // is read from the store, as this follows one den alone.
         const where = dialog.kind === 'profile' && isPrivate(channel) && conversationNow(shared, denID, channel.id).length > 1 ? `in ${v.name}` : undefined;
+        // Every den's state, read from the store as the card draws, says
+        // which of the member's other dens they've left.
+        const states = dialog.kind === 'profile' ? new Map(dens.map((d) => [d.den_id, shared.den(d.den_id)])) : null;
         return (
             <>
                 {dialog.kind === 'channel' && <ChannelDialog denID={den} view={v} channel={dialog.channel} group={dialog.group} onClose={close} />}
@@ -742,6 +745,7 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
                         roles={v.roles}
                         hasRoles={!!v.has_roles && !out}
                         densList={all}
+                        states={states}
                         onClose={close}
                         onMessage={(m) => message(den, m)}
                         onNotes={v.has_notes && !out ? () => openNotes(den) : null}
@@ -870,11 +874,16 @@ export function channelMenu(view, channel, { staff = false, read = true, unread:
 
 /** dmMenu lists what a DM's menu holds: Mark as read,
     disabled with nothing unread, and Copy link, which only its members
-    can open */
-export function dmMenu({ read = true, unread: waiting = false } = {}) {
+    can open; with person, Link with another account; and with separate,
+    the ID of the den whose account a row of two threads takes out,
+    Separate, which names no den: a den chooses its name, and with two
+    accounts either one out leaves both alone */
+export function dmMenu({ read = true, unread: waiting = false, person = false, separate = '' } = {}) {
     return [
         ...(read ? [{ key: 'read', label: 'Mark as read', icon: 'read', disabled: !waiting }] : []),
         { key: 'link', label: 'Copy link', icon: 'link' },
+        ...(person ? [{ key: 'person', label: 'Link with another account', icon: 'people' }] : []),
+        ...(separate ? [{ key: `separate:${separate}`, label: 'Separate', icon: 'separate', den: separate }] : []),
     ];
 }
 

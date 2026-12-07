@@ -110,6 +110,42 @@ func TestSnapshotOpensReadOnly(t *testing.T) {
 	}
 }
 
+// A backup's database is a snapshot, which holds the accounts the member
+// put together and each den's start over as the install kept them.
+func TestSnapshotKeepsPersonLinks(t *testing.T) {
+	db, err := openTestDB(t, filepath.Join(t.TempDir(), "db"), database.ApplyPendingMigrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	for _, query := range []string{
+		`INSERT INTO joined_dens (den_id, profile, device_key, joined_at, start_over) VALUES (x'a1', x'01', x'02', 1, 1), (x'a2', x'01', x'02', 2, 0)`,
+		`INSERT INTO person_links (group_id, den_id, member_id) VALUES (4, x'a1', '7'), (4, x'a2', '9')`,
+	} {
+		if _, err := db.Exec(query); err != nil {
+			t.Fatalf("%s: %v", query, err)
+		}
+	}
+	snapshot := filepath.Join(t.TempDir(), "snapshot.db")
+	if err := database.Snapshot(ctx, db, snapshot); err != nil {
+		t.Fatal(err)
+	}
+	copyDB, err := database.OpenReadOnly(snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer copyDB.Close()
+	var links, waiting string
+	if err := copyDB.QueryRow(`SELECT (SELECT group_concat(group_id || ':' || hex(den_id) || ':' || member_id, ' ') FROM (SELECT * FROM person_links ORDER BY den_id)),
+		(SELECT group_concat(hex(den_id), ' ') FROM joined_dens WHERE start_over = 1)`).Scan(&links, &waiting); err != nil {
+		t.Fatal(err)
+	}
+	if links != "4:A1:7 4:A2:9" || waiting != "A1" {
+		t.Fatalf("the snapshot holds the person links %q and the dens waiting %q", links, waiting)
+	}
+}
+
 func TestVaultRow(t *testing.T) {
 	db, err := openTestDB(t, filepath.Join(t.TempDir(), "db"), database.ApplyPendingMigrations)
 	if err != nil {
@@ -200,17 +236,15 @@ func TestSnapshotDenHoldsTheDenAlone(t *testing.T) {
 		c.LogLevel = "debug"
 		c.SetHosting(true)
 		c.CacheLimit = 1 << 30
-		linking := true
-		c.Linking = &linking
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
 	for _, query := range []string{
-		`UPDATE vault SET dm_seal = CAST('dm-seal-marker' AS BLOB), link_key = CAST('link-key-marker' AS BLOB)`,
-		`INSERT INTO joined_dens (den_id, profile, device_key, joined_at, dm_seal, link)
-			VALUES (CAST('den-id-marker' AS BLOB), CAST('profile-marker' AS BLOB), CAST('device-key-marker' AS BLOB), 1,
-				CAST('member-seal-marker' AS BLOB), CAST('den-link-marker' AS BLOB))`,
+		`UPDATE vault SET dm_seal = CAST('dm-seal-marker' AS BLOB)`,
+		`INSERT INTO joined_dens (den_id, profile, device_key, joined_at, dm_seal)
+			VALUES (CAST('den-id-marker' AS BLOB), CAST('profile-marker' AS BLOB), CAST('device-key-marker' AS BLOB), 1, CAST('member-seal-marker' AS BLOB))`,
+		`INSERT INTO person_links (group_id, den_id, member_id) VALUES (1, CAST('linked-den-marker' AS BLOB), 'linked-member-marker')`,
 		`INSERT INTO den (id, name, url, public_key, private_key, created_at, file_size, member_storage, den_storage,
 			call_members, den_callers, shares, share_viewers, share_bitrate, share_height, share_fps, sync_epoch)
 			VALUES (1, 'Marker Den', 'https://den.test', x'01', x'02', 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, x'03')`,
@@ -236,8 +270,8 @@ func TestSnapshotDenHoldsTheDenAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, gone := range []string{"browser-session-marker", "dm-seal-marker", "link-key-marker", "den-id-marker", "profile-marker", "device-key-marker",
-		"member-seal-marker", "den-link-marker"} {
+	for _, gone := range []string{"browser-session-marker", "dm-seal-marker", "den-id-marker", "profile-marker", "device-key-marker", "member-seal-marker",
+		"linked-den-marker", "linked-member-marker"} {
 		if bytes.Contains(file, []byte(gone)) {
 			t.Errorf("the snapshot's file still holds %q", gone)
 		}
@@ -277,9 +311,9 @@ func TestSnapshotDenHoldsTheDenAlone(t *testing.T) {
 	if err != nil || string(row.CheckValue) != "check-value-1234" || row.PasswordWrap != `{"wrap":"under the local password"}` {
 		t.Fatalf("the snapshot's vault is %+v, %v", row, err)
 	}
-	var seal, link []byte
-	if err := snapshot.QueryRow(`SELECT dm_seal, link_key FROM vault`).Scan(&seal, &link); err != nil || seal != nil || link != nil {
-		t.Fatalf("the snapshot's vault keeps the DM seal %q and the link key %q, %v", seal, link, err)
+	var seal []byte
+	if err := snapshot.QueryRow(`SELECT dm_seal FROM vault`).Scan(&seal); err != nil || seal != nil {
+		t.Fatalf("the snapshot's vault keeps the DM seal %q, %v", seal, err)
 	}
 	cfg, err := config.View(snapshot)
 	if err != nil {

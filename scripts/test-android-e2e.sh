@@ -6,8 +6,8 @@
 #
 # In Android 17's emulator, its screen 390 CSS pixels wide, the app
 # installs, makes its data key in the Keystore, starts Dens and pairs its
-# page without a token; the page takes a local password, with linking on,
-# and joins the den through its forms, typed into by Android's keyboard, with a
+# page without a token; the page takes a local password and joins the den
+# through its forms, typed into by Android's keyboard, with a
 # picture and an audit of each screen, and the den lists the phone by the
 # name the emulator has, with its model under it; a message goes each way
 # from the composer; a phone photo goes as a smaller copy, and saved from
@@ -208,7 +208,7 @@ loop_den() {
       waitfor 30 "the loopback den's instance" in_box curl -s -o /dev/null "$base/api/status"
       link=$(in_box ./dens-dev -i loopden open --print)
       loop_api POST /api/pair "{\"token\":\"${link#*#token=}\"}" >/dev/null
-      loop_api POST /api/password '{"password":"local password","linking":true}' >/dev/null
+      loop_api POST /api/password '{"password":"local password"}' >/dev/null
       loop_api POST /api/den "{\"name\":\"Loopback Den\",\"url\":\"http://127.0.0.1:$LOOP_DEN_PORT\",\"username\":\"keeper\",\"display_name\":\"Keeper\",\"password\":\"keeper den password\"}" >/dev/null
       ;;
     invite)
@@ -361,7 +361,7 @@ printf '{"invite":"%s","member":"%s","name":"%s","password":"%s den password","l
 adb shell settings put secure show_ime_with_hard_keyboard 1
 walk first || fail "setting the local password and joining the den through the page's forms"
 adb shell settings put secure show_ime_with_hard_keyboard 0
-ok "the page took the local password, linking on with it, and joined the den through its forms, by Android's taps and keyboard, and the den lists the phone by its name, with its model under it"
+ok "the page took the local password and joined the den through its forms, by Android's taps and keyboard, and the den lists the phone by its name, with its model under it"
 phone drive go "$(phone drive eval 'location.origin' | tr -d '"')/" >/dev/null
 check general
 check say "hello from the phone"

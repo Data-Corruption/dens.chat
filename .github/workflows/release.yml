@@ -141,8 +141,8 @@ jobs:
         with:
           go-version-file: go.mod
 
-      # The client's package takes seven of the ten minutes go test gives
-      # one.
+      # The client's package is the longest, and a slow runner has taken it
+      # past the ten minutes go test gives one.
       - name: Test native Windows build
         shell: pwsh
         run: go test -timeout 20m ./...

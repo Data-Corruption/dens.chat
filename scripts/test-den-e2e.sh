@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 
-# Den e2e on Linux: a second machine joins a den through Caddy, links its
-# account there as the owner does, chats, stays connected across a den
-# restart, and calls the owner through the
+# Den e2e on Linux: a second machine joins a den through Caddy, chats,
+# stays connected across a den restart, and calls the owner through the
 # den's media ports, over UDP and over TCP alone; the two start a private
 # DM, and the member writes a note to self; the member recovers their
 # account on a fresh install, which reads the DM and the notes once it has
@@ -247,11 +246,6 @@ run() {
   role=$(guest "$CLIENT" join "$invite")
   [[ "$role" == member ]] || { echo "error: joined as $role" >&2; return 1; }
   since=$(guest "$CLIENT" wait-connected 0)
-  # Each install said yes to linking with its first password, and writes
-  # its row at the den once its identity is there.
-  guest "$DEN" wait-link "$den_id" on
-  guest "$CLIENT" wait-link "$den_id" on
-  echo ">> Both installs linked their accounts at the den"
 
   echo ">> Chatting"
   local channel history reply
@@ -301,8 +295,7 @@ run() {
   echo ">> Restarting the den's service"
   "${INCUS[@]}" exec "$DEN" -- systemctl restart dens@main
   since=$(guest "$CLIENT" wait-connected "$since")
-  guest "$CLIENT" wait-link "$den_id" on
-  echo ">> The member reconnected after the restart, linked still"
+  echo ">> The member reconnected after the restart"
   guest "$DEN" wait-connected 0 >/dev/null
   guest "$DEN" send "$den_id" "$channel" "after the restart" >/dev/null
   history=$(guest "$CLIENT" history "$den_id" "$channel")
@@ -930,9 +923,6 @@ run() {
   echo ">> The fresh install signed in with a recovery code, shows the owner's den ID, and signed the first install out within ${took} ms"
   local seal
   [[ "$(fresh has-seal)" == false ]] || { echo "error: a recovery code brought a DM seal" >&2; return 1; }
-  # The den's row is on, and its copy of the link key opens with the seal
-  # alone.
-  fresh wait-link "$den_id" key
   history=$(fresh history "$den_id" "$dm")
   [[ "$history" != *"a private word"* ]] || { echo "error: the fresh install read the DM without the seal" >&2; return 1; }
   seal=$(member seal)
@@ -940,7 +930,6 @@ run() {
   history=$(fresh history "$den_id" "$notes")
   [[ "$history" != *"a note to self"* ]] || { echo "error: the fresh install read the notes without the seal" >&2; return 1; }
   fresh type-seal "$den_id" "$seal"
-  fresh wait-link "$den_id" on
   history=$(fresh history "$den_id" "$dm")
   [[ "$history" == *"a private word"* ]] || { echo "error: with the seal typed, the DM reads: $history" >&2; return 1; }
   # The notes' key comes from the seal, so the fresh install reads what the
@@ -952,7 +941,6 @@ run() {
   [[ "$refusal" == *"don't match"* ]] || { echo "error: signing in with the old password: $refusal" >&2; return 1; }
   approve_sign_in member fresh "$den_id" "new bob password"
   member wait-connected 0 >/dev/null
-  member wait-link "$den_id" on
   history=$(member history "$den_id" "$dm")
   [[ "$history" == *"a private word"* ]] || { echo "error: the approved install's DM reads: $history" >&2; return 1; }
   echo ">> The old password is gone; the new one signs the first install in again once the fresh one approves it, and hands it the seal"

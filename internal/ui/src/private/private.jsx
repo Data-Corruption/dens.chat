@@ -14,7 +14,7 @@ import {
 } from '../ui/components.jsx';
 import { useOver } from '../appearance/animations.js';
 import { MARKS_HOVER, MARKS_NEVER, useVerifiedMarks } from '../core/verified.js';
-import { openAddDen, openSettings } from '../ui/dialogs.js';
+import { openAddDen, openSettings, showNewKey } from '../ui/dialogs.js';
 import { StripLine } from '../ui/strip.jsx';
 import { Dialog } from '../manage.jsx';
 import { canSaveFile } from '../core/platform.js';
@@ -576,8 +576,9 @@ export function StartOverLines({ dens }) {
 }
 
 /** FinishStartOver is the dialog a strip line's Finish opens: the den
-    started over with this device's DM recovery key, on the den's password.
-    It closes as it's done, or as the den stops waiting. */
+    started over on its password, with a DM recovery key of its own, which
+    the app then shows once. It closes as it's done, or as the den stops
+    waiting. */
 export function FinishStartOver() {
     const [denID, setDenID] = useState(finishing);
     const view = useDensView();
@@ -607,12 +608,16 @@ function FinishDialog({ den, onClose }) {
             <form class="flex flex-col gap-3" onSubmit={(e) => {
                 e.preventDefault();
                 act.run(async () => {
-                    await api.post(`/api/dens/${den.den_id}/seal/finish`, { password });
+                    const result = await api.post(`/api/dens/${den.den_id}/start-over/finish`, { password });
                     setPassword('');
+                    showNewKey(den, result.seal);
                     onClose();
                 });
             }}>
-                <p class="text-sm">Your DMs here from before stop opening for you, and your other devices here are signed out.</p>
+                <p class="text-sm">
+                    Makes this den a new DM recovery key, shown once. Your DMs here from before stop opening for you, and your
+                    other devices here are signed out.
+                </p>
                 <Field label="Den password">
                     <TextInput type="password" value={password} onInput={setPassword} autocomplete="current-password" required autofocus />
                 </Field>
@@ -847,6 +852,18 @@ export function DMKey({ den, onSeal }) {
     );
 }
 
+// DenName names a den in a line of words: its name, then its address's
+// host in an element of its own, since a den chooses its name and can
+// take another's.
+function DenName({ den }) {
+    return (
+        <>
+            <span class="font-medium" data-den-name>{den.name}</span>{' '}
+            <span class="break-all text-base-content/60" data-den-host>{hostOf(den.url)}</span>
+        </>
+    );
+}
+
 /** StartOverEverywhere is the settings' Start over everywhere, for a lost
     device: its button, and the dialog it opens. dens are the dens list's;
     onDone takes the service's answer, whose key shows once. */
@@ -867,11 +884,12 @@ export function StartOverEverywhere({ dens, onDone }) {
 
 // StartOverDialog says what starting over does at every den, and takes a
 // password a connected den, each under its den's name and its address's
-// host: a den chooses its name, and a box's password goes to the den at
-// that address. Same for all sends the first to each. A den left blank,
-// or offline, waits to finish from the notices strip. A den that signed
-// this device out is passed over, and says so; one the member was removed
-// from holds nothing to start over.
+// host, both over the box so neither reads as the next den's: a den
+// chooses its name, and a box's password goes to the den at that address.
+// Same for all sends the first to each. A den left blank, or offline,
+// waits to finish from the notices strip, with a key of its own. A den
+// that signed this device out is passed over, and says so; one the member
+// was removed from holds nothing to start over.
 function StartOverDialog({ dens, onClose, onDone }) {
     const connected = dens.filter((d) => d.state === 'connected');
     const offline = dens.filter((d) => d.state !== 'connected' && !isGone(d));
@@ -899,7 +917,7 @@ function StartOverDialog({ dens, onClose, onDone }) {
             if (password) sent[d.den_id] = password;
         }
         act.run(async () => {
-            const result = await api.post('/api/seal/start-over', { passwords: sent });
+            const result = await api.post('/api/dens/start-over', { passwords: sent });
             setPasswords({});
             onDone(result);
         });
@@ -913,15 +931,20 @@ function StartOverDialog({ dens, onClose, onDone }) {
         <Dialog title="Start over everywhere" onClose={onClose}>
             <form class="flex flex-col gap-3" onSubmit={submit}>
                 <p class="text-sm">
-                    Makes one new DM recovery key for all your dens and resets your link, for a lost device. In each den, your DMs from before
+                    Makes one new DM recovery key for the dens that start over now, for a lost device. In each den, your DMs from before
                     become unreadable to you, though not to the people you talked with, and your code changes, so they see your keys changed and
                     anyone who compared codes with you does again. Your other devices are signed out, since they hold the old key.
                 </p>
                 {connected.map((d) => {
                     if (same && d.den_id !== first) return null;
-                    const label = same ? 'Den password' : <span class="break-words">{d.name}</span>;
+                    const label = same ? 'Den password' : (
+                        <span class="flex flex-col" data-start-over-den={d.den_id}>
+                            <span class="break-words" data-den-name>{d.name}</span>
+                            <span class="break-all text-xs text-base-content/60" data-den-host>{hostOf(d.url)}</span>
+                        </span>
+                    );
                     return (
-                        <Field key={d.den_id} label={label} hint={same ? '' : <span class="break-all">{hostOf(d.url)}</span>}>
+                        <Field key={d.den_id} label={label}>
                             {d.den_id === first ? (
                                 <div class="flex items-center gap-3">
                                     {box(d)}
@@ -937,12 +960,12 @@ function StartOverDialog({ dens, onClose, onDone }) {
                 })}
                 {offline.map((d) => (
                     <p key={d.den_id} class="break-words text-sm text-base-content/70" data-start-over-offline={d.den_id}>
-                        {d.name} is offline: it finishes once it's connected.
+                        <DenName den={d} /> is offline: it finishes once it's connected, with a key of its own.
                     </p>
                 ))}
                 {signedOut.map((d) => (
                     <p key={d.den_id} class="break-words text-sm text-base-content/70" data-start-over-signed-out={d.den_id}>
-                        You're signed out of {d.name}: it isn't started over.
+                        You're signed out of <DenName den={d} />: it isn't started over.
                     </p>
                 ))}
                 <ErrorText message={act.error} />
@@ -957,15 +980,11 @@ function StartOverDialog({ dens, onClose, onDone }) {
 
 /** StartedOver shows what Start over everywhere did, in the settings'
     place, as a den's Reset key shows its key: the new DM recovery key once,
-    with Copy, which lets Done through, a line a den, done or why not, and,
-    where the link's reset touched a den, the step after it, Reset link once
-    the other devices are back. children say what the reset reached. */
-export function StartedOver({ result, dens, onDone, children }) {
+    with Copy, which lets Done through, and a line a den, done or why not. */
+export function StartedOver({ result, dens, onDone }) {
     const [copied, setCopied] = useState(false);
     const [problem, setProblem] = useState('');
-    const nameOf = (id) => dens.find((d) => d.den_id === id)?.name || '';
-    // An install that keeps every den apart has no link to reset again.
-    const touched = ['reached', 'cleared', 'needs_key', 'missed'].some((list) => result.reset?.[list]?.length > 0);
+    const denOf = (id) => dens.find((d) => d.den_id === id);
     async function copy() {
         try {
             await copyText(result.seal);
@@ -983,23 +1002,21 @@ export function StartedOver({ result, dens, onDone, children }) {
                         Save your DM recovery key{' '}
                         <DocsTip id="docs-keys-everywhere" page="usage/#your-passwords-and-keys">What each of these is for, and how to keep them.</DocsTip>
                     </h3>
-                    <p class="text-sm text-base-content/70">All your dens · shown only now</p>
+                    <p class="text-sm text-base-content/70">The dens started over · shown only now</p>
                 </div>
                 <p class="text-sm">{KEY_WHY}</p>
                 <p class="select-all break-all rounded bg-base-100 px-3 py-2 font-mono text-sm" data-new-seal>{result.seal}</p>
                 <div><Button onClick={copy}>{copied ? 'Copied' : 'Copy'}</Button></div>
                 <ErrorText message={problem} />
                 <ul class="flex flex-col gap-1">
-                    {(result.dens || []).filter((d) => nameOf(d.den_id)).map((d) => (
+                    {(result.dens || []).filter((d) => denOf(d.den_id)).map((d) => (
                         <li key={d.den_id} class="break-words" data-started-over-den={d.den_id} data-done={d.done ? 'true' : 'false'}>
                             {d.done
-                                ? <StatusText kind="success">{nameOf(d.den_id)}: started over.</StatusText>
-                                : <StatusText kind="warning">{nameOf(d.den_id)}: {d.error || 'not started over yet.'}</StatusText>}
+                                ? <StatusText kind="success"><DenName den={denOf(d.den_id)} />: started over.</StatusText>
+                                : <StatusText kind="warning"><DenName den={denOf(d.den_id)} />: {d.error || 'not started over yet.'}</StatusText>}
                         </li>
                     ))}
                 </ul>
-                {touched && <p class="text-sm">Once your other devices are signed in again, press Reset link.</p>}
-                {children}
                 <Actions>
                     <Button kind="primary" disabled={!copied} title={copied ? undefined : 'Copy it first'} onClick={onDone}>Done</Button>
                 </Actions>

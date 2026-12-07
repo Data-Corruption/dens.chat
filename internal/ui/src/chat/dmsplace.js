@@ -1,9 +1,9 @@
 // The DMs place's list, worked out without drawing it: every den's DMs in
 // one list, the most recently active first, a row a conversation, so one
 // person's DMs in several dens are one row; one row for every den's notes;
-// which dens' personal collections the one Collections row leads to; and
-// what stands in for a den whose DMs aren't known. Who is one person is
-// threads.js's to say.
+// which dens' personal collections the one Collections row leads to; what
+// stands in for a den whose DMs aren't known; and the accounts a row's
+// menu links and separates. Who is one person is threads.js's to say.
 
 import { compareIds, unread } from '../core/ids.js';
 import { isGone } from '../core/tile.js';
@@ -37,8 +37,8 @@ function rowOf(conv, open, now) {
         away: conv.threads.every((t) => t.view.state !== 'connected'),
         unread: conv.threads.some((t) => unread(t.read)),
         mentions: conv.threads.reduce((n, t) => n + (t.read?.mention_count || 0), 0),
-        // A link is each den's word, so a check one den earned says
-        // nothing of the account at another.
+        // The member put the accounts together, so a check one den earned
+        // says nothing of the account at another.
         verified: conv.threads.every((t) => !!(t.partner && t.view.identities?.[t.partner.id]?.verified)),
         open: !!at,
     };
@@ -103,6 +103,21 @@ function notesRow(found, states, open, away, now) {
     }
     const den = at.find(connected) || at[0];
     return { key: 'notes', threads, thread: null, den, channel: null, dens: [den], open: false, offline: !connected(den) };
+}
+
+// accountOf is a DM thread's other member, as people names an account,
+// { den_id, member_id }, or null for a DM with nobody else in it.
+export function accountOf(t) {
+    const other = (t.channel.members || []).find((id) => id !== t.view.me?.id);
+    return other ? { den_id: t.denID, member_id: other } : null;
+}
+
+// separable is the thread whose account a row's Separate takes out: of
+// two, the older, the one the row isn't drawn from, or null. A row of
+// more has none: which den goes is picked on the profile card, where
+// each den stands with its address's host.
+export function separable(row) {
+    return row.threads.length === 2 ? row.latest[1] : null;
 }
 
 // mutedRow says every thread of a row is muted, by muted(den, channel).

@@ -22,8 +22,10 @@ const WIDTHS = { false: 'md:max-w-md', true: 'md:max-w-3xl' };
 // the handle over its top, both staying there as it scrolls; a swipe down
 // closes it from the handle, or from what it shows marked as its top. One
 // with a foot keeps it at its bottom as the rest scrolls, as Edit
-// profile's Save; a wide one takes room for two columns.
-export function Dialog({ title, onClose, bare = false, wide = false, foot, children }) {
+// profile's Save; a wide one takes room for two columns. The rest of its
+// props, as data attributes for the checks, go on the dialog itself, under
+// its own, which none of them replaces.
+export function Dialog({ title, onClose, bare = false, wide = false, foot, children, ...rest }) {
     useLayer(onClose);
     const backdrop = useBackdrop(onClose);
     const narrow = useNarrow();
@@ -31,7 +33,7 @@ export function Dialog({ title, onClose, bare = false, wide = false, foot, child
     return (
         <InSheet.Provider value={narrow}>
             <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center md:p-4" {...backdrop}>
-                <div ref={drag.ref} role="dialog" aria-modal="true" aria-label={title} style={drag.style} {...drag.handlers}
+                <div {...rest} ref={drag.ref} role="dialog" aria-modal="true" aria-label={title} style={drag.style} {...drag.handlers}
                     class={`card max-h-[calc(100%-1.5rem)] w-full overscroll-contain bg-base-100 shadow-xl max-md:rounded-b-none md:max-h-full ${WIDTHS[wide] ?? WIDTHS.true} ${foot ? 'flex flex-col overflow-hidden' : 'overflow-y-auto max-md:pb-[env(safe-area-inset-bottom)]'}`}>
                     {bare ? (
                         <>

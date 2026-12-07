@@ -115,9 +115,13 @@ test("a text channel's menu marks it read, sets its notifications and copies its
     assert.deepEqual(shown(channelMenu(view, at('11'), staff)), ['Mark as read (off)', 'Notifications', 'Copy link', 'Edit channel', 'Move up', 'Move down (off)']);
     assert.deepEqual(channelMenu(view, at('20'), staff)[1].body, { position: 0 }, "lounge moves up past clips in its group");
     assert.deepEqual(shown(dmMenu({ unread: true })), ['Mark as read', 'Copy link']);
+    assert.deepEqual(shown(dmMenu({ person: true })), ['Mark as read (off)', 'Copy link', 'Link with another account']);
+    const apart = dmMenu({ separate: 'a' });
+    assert.deepEqual(shown(apart), ['Mark as read (off)', 'Copy link', 'Separate'], 'a row of two, which names no den');
+    assert.deepEqual([apart[2].key, apart[2].den], ['separate:a', 'a']);
     const games = view.groups.find((g) => g.id === 'g1');
     assert.deepEqual(shown(groupMenu(view, games)), ['New channel', 'Edit group', 'Move up (off)', 'Move down']);
     assert.deepEqual(shown(groupMenu(view, view.groups.find((g) => g.id === 'g2'))), ['New channel', 'Edit group', 'Move up', 'Move down (off)']);
-    const items = [...channelMenu(view, at('11'), staff), ...dmMenu(), ...groupMenu(view, games)];
+    const items = [...channelMenu(view, at('11'), staff), ...dmMenu({ person: true, separate: 'a' }), ...groupMenu(view, games)];
     for (const item of [...items, ...items.flatMap((i) => i.items || [])]) assert.ok(MENU_ICONS[item.icon], `${item.label} has an icon`);
 });

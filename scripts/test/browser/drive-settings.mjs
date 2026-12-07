@@ -46,7 +46,7 @@ import fs from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import zlib from 'node:zlib';
 import { ALICE, APPEARANCE, BOB, HOME, MANAGE, SETTINGS, checks, closeSettings, launch, lib, openAppearance, openDMs, openManage, openSettings, pair, paneTab, waitFor } from './browsers.mjs';
-import { WRAPPED, audits, helpers } from './screens.mjs';
+import { audits, helpers } from './screens.mjs';
 
 const [, , which, ...parts] = process.argv;
 const runs = (part) => parts.length === 0 || parts.includes(part);
@@ -62,6 +62,20 @@ fs.mkdirSync(out, { recursive: true });
 const h = helpers(b, `http://localhost:${ALICE.port}`, out);
 const PANEL = `document.querySelector('[role=dialog] [data-panel]')`;
 
+// WRAPPED names the hints shown in the open dialog that run past a line:
+// each paragraph of the panel, measured against its own line height.
+const WRAPPED = `(() => {
+    const out = [];
+    for (const p of document.querySelectorAll('[role=dialog] [data-panel] p')) {
+        if (p.closest('[role=tooltip], [inert]')) continue;
+        const s = getComputedStyle(p);
+        if (s.display === 'none' || !p.getClientRects().length) continue;
+        const lh = parseFloat(s.lineHeight) || parseFloat(s.fontSize) * 1.5;
+        const lines = p.getBoundingClientRect().height / lh;
+        if (lines > 1.5) out.push(JSON.stringify(p.textContent.trim().slice(0, 70)) + ' (' + Math.round(lines) + ' lines)');
+    }
+    return out;
+})()`;
 // FRAME reads a section as the one frame shows it: what stands in
 // its panel outside a card, the toggles' heights and the labels' weights.
 const FRAME = `JSON.stringify((() => {
@@ -464,17 +478,16 @@ try {
         await waitFor(() => b.eval(`!!document.querySelector('[data-dms-list]')`), 'the DMs list');
         await openSettings(b);
         await waitFor(() => b.eval(`!!${SETTINGS}?.querySelector('nav [aria-current=page]')`), 'the settings');
-        c.report((await sections('[role=dialog][aria-label="Settings"]')) === 'Appearance|Chat*|Notifications|Linking|Voice|Relay|System',
+        c.report((await sections('[role=dialog][aria-label="Settings"]')) === 'Appearance|Chat*|Notifications|Voice|Relay|System',
             `the settings list their sections down the side, open at Chat, Appearance taking the window: ${await sections('[role=dialog][aria-label="Settings"]')}`);
         const ready = {
             Chat: `document.getElementById('compress')`,
             Notifications: `document.getElementById('notify-dms') && document.querySelector('[data-sound]')`,
-            Linking: `document.querySelector('[data-link-den]') && document.querySelector('[data-reset-link]') && document.querySelector('[data-start-over-everywhere]')`,
             Voice: `document.getElementById('noise') && document.querySelector('select')`,
             Relay: `document.getElementById('relay-keys') && document.getElementById('relay-sound') && document.querySelector('[data-docs-link]')`,
             System: `document.querySelector('a[href="/api/logs"]') && document.getElementById('hosting')`,
         };
-        for (const name of ['Chat', 'Notifications', 'Linking', 'Voice', 'Relay', 'System']) {
+        for (const name of ['Chat', 'Notifications', 'Voice', 'Relay', 'System']) {
             await openSettings(b, name);
             await waitFor(() => b.eval(`!!(${ready[name]})`), `${name}'s cards`);
             await sleep(400);
@@ -531,7 +544,7 @@ try {
         }
         await b.eval(`${SETTINGS}.querySelector('[data-back]').click(), true`);
         await waitFor(() => b.eval(`!${APPEARANCE}`), 'back from Appearance');
-        c.report((await sections('[role=dialog][aria-label="Settings"]')) === 'Appearance|Chat|Notifications|Linking|Voice*|Relay|System', `← goes back to Voice, open before it: ${await sections('[role=dialog][aria-label="Settings"]')}`);
+        c.report((await sections('[role=dialog][aria-label="Settings"]')) === 'Appearance|Chat|Notifications|Voice*|Relay|System', `← goes back to Voice, open before it: ${await sections('[role=dialog][aria-label="Settings"]')}`);
         await b.eval(`${SETTINGS}.querySelector('[data-section=appearance]').click(), true`);
         await waitFor(() => b.eval(`!!${APPEARANCE}`), 'Appearance again');
         await b.key('Escape');
@@ -539,7 +552,7 @@ try {
         const escaped = await sections('[role=dialog][aria-label="Settings"]');
         await b.key('Escape');
         await waitFor(async () => !(await b.eval(`!!${SETTINGS}`)), 'the settings closing');
-        c.report(escaped === 'Appearance|Chat|Notifications|Linking|Voice*|Relay|System', `Escape goes back to Voice too, and again closes the settings: ${escaped}`);
+        c.report(escaped === 'Appearance|Chat|Notifications|Voice*|Relay|System', `Escape goes back to Voice too, and again closes the settings: ${escaped}`);
 
         step("every section of Manage, the owner's");
         await openManage(b, den, 'General');
@@ -636,7 +649,7 @@ try {
         // The den's address's host, on a line of its own under the name
         // the den chose.
         const host = await b.eval(`(async () => new URL((await (await fetch('/api/dens')).json()).dens.find((d) => d.den_id === ${JSON.stringify(den)}).url).host)()`);
-        c.report(/^\[[^\]]+\]\|\[[^\]]+\]\|Devices\|Password and recovery\|Your code\|Your files\|\[App\]\|Appearance\|Chat\|Notifications\|Linking\|Voice\|Relay\|System$/.test(listedSections)
+        c.report(/^\[[^\]]+\]\|\[[^\]]+\]\|Devices\|Password and recovery\|Your code\|Your files\|\[App\]\|Appearance\|Chat\|Notifications\|Voice\|Relay\|System$/.test(listedSections)
             && listedSections.split('|')[1] === `[${host}]`,
             `on the den's page the settings list her own sections of it first, under its name and its address's host (${host}), then the app's; the den she hosts has no Leave den: ${listedSections}`);
         for (const name of ['Devices', 'Password and recovery', 'Your code', 'Your files']) {

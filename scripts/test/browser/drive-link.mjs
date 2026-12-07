@@ -1,68 +1,65 @@
 // The link check: two people who share two dens. Alice and bob are each in
 // alice's den and in Second Den, which carol's install hosts, their
-// installs connected to both. Bob's install hasn't said whether to link
-// his accounts, so his browser, new to Dens, meets one card asking that
-// with link previews, its switch on; Continue, and both dens hold his row
-// on with one key, as his install says. Each install counts the other's
-// two accounts as one person: alice's profile beside their DM and her card
-// in Second Den say she's also in the other den, and bob's own card says
-// nothing. So her DMs with bob at the two dens are one conversation on his
-// page: he writes to her at each den, through the den the box over his
-// message box names, picked where it names the other, which her install
-// reads there and not at the other, and reads her answer; his DMs list
-// holds one row for her, found by either DM, naming both dens with their
-// hosts. Opened at Second Den's address with her newest through Voice
-// Den, the box starts at Voice Den, and the row's click goes to Voice
-// Den's address, the box keeping its words. In the conversation her
-// messages through each den show in order, a line naming the den and its
-// host where the den changes, the box following each while it's empty,
-// and his goes through it; words typed hold it as hers arrive; a pick
-// moves it, and holds as hers arrive; Reply on a message of the other den
-// moves it there, the reply landing there quoting it. Filler at the den
-// behind gives his next message through each den one ID, and an edit, a
-// reaction and a delete on each leave the other den's of that ID as it
-// was. Beside it each den is listed with its host, Compare codes and
+// installs connected to both, and neither install counts anyone as one
+// person: bob's DMs list holds alice's DM at each den as a row of its own,
+// and her card in Second Den names no other den. Bob links her accounts by
+// hand: her card's Link with another account opens a picker offering her
+// account in Voice Den alone, none of Second Den's and none of his own,
+// which its search box finds; picked, his install counts her as one person
+// while hers counts nobody, her card says she's also in Voice Den, with
+// Separate beside it, and his DMs list holds one row for her. Linked, the
+// picker offers nothing of a den she has an account in, on her card nor on
+// carol's. Separate on her card takes them apart, two rows again, and her
+// row's menu links them again, its picker offering her account and
+// carol's in Second Den. So her DMs with bob at the two dens are one
+// conversation on his page: he writes to her at each den, through the den
+// the box over his message box names, picked where it names the other,
+// which her install reads there and not at the other, and reads her
+// answer; his DMs list holds one row for her, found by either DM, naming
+// both dens with their hosts. Opened at Second Den's address with her
+// newest through Voice Den, the box starts at Voice Den, and the row's
+// click goes to Voice Den's address, the box keeping its words. In the
+// conversation her messages through each den show in order, a line naming
+// the den and its host where the den changes, the box following each while
+// it's empty, and his goes through it; words typed hold it as hers arrive;
+// a pick moves it, and holds as hers arrive; Reply on a message of the
+// other den moves it there, the reply landing there quoting it. Filler at
+// the den behind gives his next message through each den one ID, and an
+// edit, a reaction and a delete on each leave the other den's of that ID
+// as it was. Beside it each den is listed with its host, Compare codes and
 // time, the header names both, and a time set at one den shows in the box
 // there alone. Second Den taking Voice Den's name, the lines, the box and
-// the row tell them apart by their hosts. Alice's link at Second Den
-// turned off, the conversation comes apart into two rows, the pane he had
-// open keeping his words: aimed at the den that left, the box says so and
-// sends nothing until he picks, and aimed at the den that stayed it's as
-// it was; on again, they're one row. His notes, made at both dens, are
-// one row at the den of his newest note and one conversation, a note
-// kept there alone. The switcher lists alice once, with both dens, and
-// Forward, on a message of Second Den's, lists her once through Voice
-// Den, where her newest came, and the forward lands there alone. His
-// settings' Linking lists both dens Linked, each hint a line; Second Den
-// turned off asks first, then reads Kept apart, alice's install no longer
-// counting him as one while his still counts her, and on again asks
-// nothing, the key back at both. Reset link reaches both dens, a new key
-// at both, one count up, by which alice's install still counts him as
-// one. Carol, in the same browser, finds no box to link on a sign-in's
-// form, and joins alice's den with the join's box unticked, which leaves
-// her row there off and her own den's on. Then, carol's install stopped,
-// bob's conversation with alice shows what his install kept of Second Den
-// under a line saying it's offline, the box staying on it, where Enter
-// sends nothing through Voice Den, until he picks Voice Den, through which
-// his message goes; and Start over everywhere asks Voice Den's password
-// and says Second Den is offline, starts over at Voice Den, shows the new
-// DM recovery key once, which Copy lets Done past, and leaves Second Den
-// to finish; once it connects, the notices strip's Finish takes its
-// password, and both dens hold one key, newer still, the link reset again
-// as the last den finishes.
+// the row tell them apart by their hosts. Separate in her row's menu, the
+// conversation comes apart into two rows, the pane he had open keeping his
+// words: aimed at the den that left, the box says so and sends nothing
+// until he picks, and aimed at the den that stayed it's as it was; linked
+// again, they're one row. His notes, made at both dens, are one row at the
+// den of his newest note and one conversation, a note kept there alone.
+// The switcher lists alice once, with both dens, and Forward, on a message
+// of Second Den's, lists her once through Voice Den, where her newest came,
+// and the forward lands there alone. Then, carol's install stopped, bob's
+// conversation with alice shows what his install kept of Second Den under
+// a line saying it's offline, the box staying on it, where Enter sends
+// nothing through Voice Den, until he picks Voice Den, through which his
+// message goes; and Start over everywhere, in the settings' System, asks
+// Voice Den's password and says Second Den is offline, starts over at
+// Voice Den, which gives him a new identity, shows the new DM recovery key
+// once, which Copy lets Done past, says nothing of a link, and leaves
+// Second Den to finish; once it connects, the notices strip's Finish takes
+// its password and shows a key of that den's own in the page's place, which
+// Copy lets Done past; the line goes, and Second Den gives him a new
+// identity too.
 //
-// What the dens hold is read from their databases or through their
-// installs' APIs, in lines of its own, so a line about the page or the
-// service says only what they showed.
+// What the installs hold is read through their APIs, in lines of its own,
+// so a line about the page says only what it showed.
 //
 //   run.sh link chromium|firefox
-import { execFileSync } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { BOB, CAROL, CLOSE_CARD, HOME, LINKING, addDen, checks, closeSettings, launch, lib, openDMs, openSettings, pair, paired, token, waitFor } from './browsers.mjs';
-import { VIA_ROW, WRAPPED, dmsRowOf, fromRowMenu, openNotes, pickVia, rowOf, runOf, viaOf, viaOptions } from './screens.mjs';
+import { BOB, CLOSE_CARD, HOME, checks, closeSettings, launch, lib, openDMs, openSettings, pair, paired, waitFor } from './browsers.mjs';
+import { VIA_ROW, dmsRowOf, fromRowMenu, openNotes, pickVia, rowOf, runOf, viaOf, viaOptions } from './screens.mjs';
 
 const [, , which] = process.argv;
-const { DEN: den, DEN_URL: denURL, SECOND_DEN: second, LOBBY: lobby, DM: dm, SECOND_DM: secondDM } = process.env;
+const { DEN: den, SECOND_DEN: second, LOBBY: lobby, DM: dm, SECOND_DM: secondDM } = process.env;
 const c = checks();
 const q = (s) => JSON.stringify(s);
 const api = (who, path) => JSON.parse(lib('api', who, 'GET', path));
@@ -89,13 +86,12 @@ const setValue = (field, value) => `(() => { const el = ${field}; const set = Ob
 // browser's, which a headless one may refuse.
 const COPY_HERE = `(() => { window.copied = []; navigator.clipboard.writeText = async (t) => { window.copied.push(t); }; return true; })()`;
 
-// An install's dens list: each den's state, its link and whether Start
-// over everywhere waits to finish there, and the people it counts as one.
+// An install's dens list: each den's state and whether Start over
+// everywhere waits to finish there, and the people it counts as one.
 const listed = (who) => api(who, '/api/dens');
 const denIn = (who, id) => listed(who).dens.find((d) => d.den_id === id);
-const status = (who) => JSON.parse(lib('api', who, 'GET', '/api/status'));
-// links says how each of an install's dens stands, for a report.
-const links = (who) => listed(who).dens.map((d) => `${nameOf(d.den_id)} ${d.state}, link ${d.link ?? 'none'}${d.start_over ? ', start_over' : ''}`).join('; ');
+// standing says how each of an install's dens stands, for a report.
+const standing = (who) => listed(who).dens.map((d) => `${nameOf(d.den_id)} ${d.state}${d.start_over ? ', start_over' : ''}`).join('; ');
 // One person's accounts, as the people list names them, by den and member,
 // and whose they are, for a report.
 const names = new Map();
@@ -103,27 +99,15 @@ const accountKey = (a) => `${a.den_id}:${a.member_id}`;
 const groupKey = (g) => g.map(accountKey).sort().join(',');
 const people = (who) => listed(who).people || [];
 const asOne = (who, accounts) => people(who).some((g) => groupKey(g) === groupKey(accounts));
-const anyOf = (who, accounts) => people(who).some((g) => g.some((a) => accounts.some((b) => accountKey(a) === accountKey(b))));
 const groups = (who) => people(who).map((g) => g.map((a) => `${names.get(accountKey(a)) || a.member_id} in ${nameOf(a.den_id)}`).join(' + ')).join('; ') || 'none';
-
-// row reads a member's link row from the database of the install that
-// hosts a den, or why it couldn't. Its key is compared, never printed.
-function row(host, username) {
-    try {
-        return JSON.parse(execFileSync('python3', ['-c', `import json, sqlite3, sys
-db = sqlite3.connect(sys.argv[1])
-r = db.execute('SELECT l.linked, l.key_count, hex(l.link_key), l.revision FROM den_links l JOIN den_members m ON m.id = l.member_id WHERE m.username = ?', (sys.argv[2],)).fetchone()
-print(json.dumps(r and {'linked': r[0], 'count': r[1], 'key': r[2], 'revision': r[3]}))`,
-        `${HOME}/.local/share/dens-dev/${host}/data/db/app.db`, username], { stdio: 'pipe' }).toString());
-    } catch (e) {
-        return { error: e.stderr?.toString().trim().split('\n').at(-1) || e.message.split('\n')[0] };
-    }
-}
-const rows = () => DENS.map((d) => row(d.host, 'bob'));
-const rowSaid = (r) => (!r ? 'no row' : r.error ? `unread (${r.error})`
-    : `${r.linked ? 'on' : 'off'} at count ${r.count} ${r.key ? 'with a key' : 'with no key'}, revision ${r.revision}`);
-const rowsSaid = (rs) => rs.map((r, i) => `${DENS[i].name} ${rowSaid(r)}`).join('; ');
-const sameKey = ([v, s]) => !!v?.linked && !!s?.linked && !!v.key && v.key === s.key;
+// ids holds alice's, bob's and carol's accounts, each { den_id, member_id };
+// account is one of them at a den, and keyOf its key.
+const ids = {};
+const account = (who, d) => ids[who]?.find((a) => a.den_id === d.id) || {};
+const keyOf = (who, d) => accountKey(account(who, d));
+// code is bob's identity at a den as the den gives it to his install,
+// compared and never printed.
+const code = (id) => api('bob', `/api/dens/${id}/state`).me?.identity || '';
 
 let b;
 const shot = (name) => b.shot(`${HOME}/shot-link-${which}-${name}.png`);
@@ -142,19 +126,113 @@ async function stage(name, fn) {
         c.report(false, `${name}: ${e.message}`);
     }
 }
-// The settings' Linking: each den's row, its switch, whether the switch
-// waits, and the words for how its link stands.
-const ROW = (id) => `document.querySelector('[data-link-den=${q(id)}]')`;
-const SWITCH = (id) => `document.getElementById(${q(`linking-${id}`)})`;
-const linkRows = () => b.eval(`JSON.stringify([...document.querySelectorAll('[data-link-den]')].map((r) => { const s = r.querySelector('input[type=checkbox]');
-    return { den: r.dataset.linkDen, on: !!s?.checked, waits: !!s?.disabled, state: r.querySelector('[data-link-state]')?.textContent.trim() || '' }; }))`).then(JSON.parse);
-const linkRowsSaid = (rs) => q(rs.map((r) => ({ ...r, den: nameOf(r.den) })));
-// alsoIn reads a profile on bob's page: whose it is, by the @name it
-// shows, and what Also in says, with its dens.
-const alsoIn = (scope) => b.eval(`JSON.stringify((() => { const p = ${scope}; if (!p) return null; const also = p.querySelector('[data-also-in]');
-    return { who: [...p.querySelectorAll('p')].map((e) => e.textContent.trim()).find((t) => t.startsWith('@')) || '', said: also ? also.textContent.replace(/\\s+/g, ' ').trim() : '',
-        dens: also ? [...also.querySelectorAll('[data-also-in-den]')].map((e) => e.dataset.alsoInDen) : [] }; })())`).then(JSON.parse);
-const alsoSaid = (p) => q(p && { ...p, dens: p.dens.map(nameOf) });
+// alsoIn reads a profile card on bob's page: whose it is, by the @name it
+// shows, the dens its Also in names, the dens a Separate stands beside,
+// and whether it offers Link with another account.
+const alsoIn = (scope) => b.eval(`JSON.stringify((() => { const p = ${scope}; if (!p) return null;
+    return { who: [...p.querySelectorAll('p')].map((e) => e.textContent.trim()).find((t) => t.startsWith('@')) || '', also: !!p.querySelector('[data-also-in]'),
+        dens: [...p.querySelectorAll('[data-also-in-den]')].map((e) => e.dataset.alsoInDen), separate: [...p.querySelectorAll('[data-separate]')].map((e) => e.dataset.separate),
+        link: !!p.querySelector('[data-link-account]') }; })())`).then(JSON.parse);
+const alsoSaid = (p) => q(p && { ...p, dens: p.dens.map(nameOf), separate: p.separate.map(nameOf) });
+
+// A member's card, from Second Den's members beside its lobby, and the
+// picker of an account to link that the card opens, or a row of the DMs
+// list does: offered lists the accounts it offers, each as den:member.
+const CARD = `document.querySelector('[role=dialog][aria-label="Profile"]')`;
+const LINK_ACCOUNT = `${CARD}?.querySelector('[data-link-account]')`;
+const PICKER = `document.querySelector('[data-link-picker]')`;
+const SEARCH = `(() => { const e = document.querySelector('[data-link-picker] [data-link-search]'); return e?.matches('input') ? e : e?.querySelector('input'); })()`;
+const pickOf = (key) => `document.querySelector(${q(`[data-link-picker] [data-link-pick="${key}"]`)})`;
+const offered = () => b.eval(`JSON.stringify([...((${PICKER})?.querySelectorAll('[data-link-pick]') || [])].map((e) => e.dataset.linkPick))`).then(JSON.parse);
+const accountSaid = (key) => `${names.get(key) || key} in ${nameOf(key.split(':')[0])}`;
+const offeredSaid = (keys) => (typeof keys === 'string' ? keys : q(keys.map(accountSaid)));
+const sameSet = (xs, ys) => xs.length === ys.length && xs.every((x) => ys.includes(x));
+
+// openCard opens a member's card from Second Den's members, beside its
+// lobby, and gives what alsoIn reads of it, once ready says it holds what
+// the caller looks for or a few seconds have gone; closeCard closes it,
+// and the picker over it.
+const MEMBER = (name) => `[...document.querySelectorAll('nav[aria-label=Members] button')].find((x) => x.textContent.includes(${q(name)}))`;
+const MEMBERS_SHOWN = `(() => { const n = document.querySelector('nav[aria-label=Members]'); return !!n && !n.closest('[inert]') && n.getClientRects().length > 0; })()`;
+async function openCard(name, username, ready = () => true) {
+    if ((await b.eval('location.pathname')) !== `/den/${second}/${lobby}`) {
+        await b.go(`${BOB_PAGE}/den/${second}/${lobby}`);
+        await waitFor(() => b.eval(`!!${COMPOSER}`), "Second Den's lobby");
+    }
+    if (!(await until(() => b.eval(MEMBERS_SHOWN), "Second Den's members", 2500))) {
+        await press(`document.querySelector('button[aria-label="Members"]')`, "the lobby's Members button");
+    }
+    await press(MEMBER(name), `${name} in Second Den's members`);
+    await waitFor(async () => (await alsoIn(CARD))?.who === `@${username}` && b.eval(`!!${CARD}.querySelector('[data-member-since]')`), `${name}'s card`);
+    // Also in and Link come from the dens list the card holds as it opens.
+    await sleep(500);
+    await until(async () => ready(await alsoIn(CARD)), `${name}'s card ready`, 3000);
+    return alsoIn(CARD);
+}
+async function closeCard() {
+    for (let i = 0; i < 3 && (await b.eval(`!!${PICKER} || !!${CARD}`)); i++) {
+        await b.eval(CLOSE_CARD);
+        await sleep(300);
+    }
+    await waitFor(async () => !(await b.eval(`!!${PICKER} || !!${CARD}`)), 'the card and the picker closed', 5000);
+}
+
+// listedIn waits for the picker and for its list to settle, and gives the
+// accounts it offers with nothing searched.
+async function listedIn() {
+    await waitFor(() => b.eval(`!!${PICKER}`), 'the account picker');
+    await until(async () => (await offered()).length > 0, "the picker's accounts", 3000);
+    await sleep(500);
+    return offered();
+}
+// The question a pick asks before anything is linked: the two accounts it
+// names, each as den:member with its words, and its Link.
+const ASK = `document.querySelector('[data-link-picker] [data-link-ask]')`;
+const LINK = `document.querySelector('[data-link-picker] [data-link-confirm]')`;
+const askedOf = () => b.eval(`JSON.stringify([...((${ASK})?.querySelectorAll('[data-link-side]') || [])].map((e) => ({ key: e.dataset.linkSide, text: e.textContent })))`).then(JSON.parse);
+// namesBoth says whether the question names from, then key, each with its
+// member's @name, its den's name and the den's host.
+const namesBoth = (sides, from, key) => sides.length === 2 && [from, key].every((k, i) => {
+    const id = k.split(':')[0];
+    return sides[i].key === k && [`@${names.get(k)}`, denIn('bob', id).name, atOf(id)].every((t) => t && sides[i].text.includes(t));
+});
+// linkTo searches the picker, opened for the account from, for words that
+// should leave key alone, picks it, and answers the question the pick asks
+// with Link. It gives what the search left; what the question named, and
+// whether that was both accounts with their dens and hosts; whether it
+// held, nothing linked, through a click on Link a moment after the pick,
+// where a double click's second lands; and whether Link closed the picker.
+async function linkTo(from, key, search, picture = '') {
+    await b.eval(setValue(SEARCH, search));
+    let left = [];
+    await until(async () => sameSet((left = await offered()), [key]), `the search leaving ${accountSaid(key)}`, 5000);
+    await waitFor(() => b.eval(`!!${pickOf(key)}`), `${accountSaid(key)} in the picker`);
+    const before = groups('bob');
+    // The second click comes from a task of the page's own, so it lands
+    // within the question's hold whatever this driver's pace.
+    await b.eval(`((${pickOf(key)}).click(), setTimeout(() => ${LINK}?.click(), 150), true)`);
+    let sides = [];
+    await waitFor(async () => (sides = await askedOf()).length === 2, 'the question before the link', 5000);
+    await sleep(800);
+    const held = (await askedOf()).length === 2 && groups('bob') === before;
+    if (picture) await shot(picture);
+    await press(LINK, "the question's Link");
+    return { left, sides: sides.map((x) => x.text), named: namesBoth(sides, from, key), held, closed: await until(async () => !(await b.eval(`!!${PICKER}`)), 'the picker closed', 10000) };
+}
+// SIDE is the profile beside a DM, in the members' place, where it shows.
+const SIDE = `[...document.querySelectorAll('[data-profile]')].find((p) => !p.closest('[role=dialog]') && !p.closest('[inert]') && p.getClientRects().length > 0)`;
+
+// fromDMsRow opens the ⋯ menu of a row of bob's DMs list, row being its
+// button as dmsRowOf gives it, picks an item by its words, and gives the
+// words of every item the menu held.
+const ROW_ITEMS = `[...document.querySelectorAll('[role=menu][aria-label^="Options for"] [role=menuitem]')]`;
+async function fromDMsRow(row, item) {
+    await press(`(${row})?.closest('[data-dms-item]')?.querySelector('button[aria-label^="Options for"]')`, "the row's ⋯");
+    await waitFor(() => b.eval(`${ROW_ITEMS}.length > 0`), "the row's menu", 5000);
+    const items = await b.eval(`JSON.stringify(${ROW_ITEMS}.map((x) => x.textContent.trim()))`).then(JSON.parse);
+    await press(`${ROW_ITEMS}.find((x) => x.textContent.trim() === ${q(item)})`, `${item} in the row's menu`);
+    return items;
+}
 
 // A den's DM between alice and bob as alice's install reads it, opened:
 // held lists it, heldOf names it for comparing before and after, each
@@ -261,15 +339,14 @@ function linesWrong(run, names = nameOf) {
     return bad;
 }
 
-// What a step leaves for the next to compare with: bob's accounts, and his
-// rows as the dens held them after the ask, after Second Den was linked
-// again, after Reset link and, at Voice Den, after Start over everywhere.
-const ids = {};
-let first = [];
-let relinked = [];
-let reset = [];
-let overThere = null;
+// What a step leaves for a later one: whether carol's install is stopped,
+// and bob's identity at each den before Start over everywhere.
 let stopped = false;
+let voiceCode = null;
+let secondCode = null;
+// The key Start over everywhere showed, which a den finished later doesn't
+// get.
+let pressKey = '';
 
 try {
     for (const who of ['alice', 'bob']) {
@@ -285,76 +362,138 @@ try {
         ids[who] = DENS.map((d) => ({ den_id: d.id, member_id: api(who, `/api/dens/${d.id}/state`).me.id }));
         for (const a of ids[who]) names.set(accountKey(a), who);
     }
+    // Carol is in Second Den alone, which her install hosts.
+    ids.carol = [{ den_id: second, member_id: api('bob', `/api/dens/${second}/state`).members.find((m) => m.username === 'carol')?.id }];
+    names.set(accountKey(ids.carol[0]), 'carol');
     for (const d of DENS) d.at = new URL(denIn('bob', d.id).url).host;
-    const unasked = status('bob');
-    const unlinked = DENS.every((d) => denIn('bob', d.id)?.link === undefined);
-    c.report(!('linking' in unasked) && unlinked && !anyOf('alice', ids.bob),
-        `before bob's page answers, his install holds no answer on linking (${'linking' in unasked ? unasked.linking : 'none'}) and no link at either den (${links('bob')}), and alice's install counts him as one person nowhere (${groups('alice')})`);
+    c.report(!people('alice').length && !people('bob').length,
+        `before bob links anyone, neither install counts anyone as one person: alice's ${groups('alice')}, bob's ${groups('bob')}`);
     b = await launch(which, which === 'chromium' ? 9631 : 9632);
+    await pair(b, BOB);
 
-    await stage("the ask, in bob's browser new to Dens", async () => {
-        await b.go(`${BOB_PAGE}/#token=${token(BOB.instance)}`);
-        await waitFor(() => b.eval(`!!${LINKING}`), 'the ask about linking');
-        const card = await b.eval(`JSON.stringify((() => { const ask = ${LINKING}; const card = ask.closest('[data-linking-card]'); const sw = document.getElementById('linking');
-            return { cards: document.querySelectorAll('[data-linking-card]').length, previews: !!card?.querySelector('[data-link-previews]'), inAsk: !!sw && ask.contains(sw),
-                on: !!sw?.checked, label: ask.querySelector('label[for=linking]')?.textContent.trim() || '' }; })())`).then(JSON.parse);
-        await shot('ask');
-        c.report(card.cards === 1 && card.previews && card.inAsk && card.on,
-            `bob's browser, new to Dens, meets one card asking about link previews and linking, the switch on: ${q(card)}`);
-        // paired leaves the switch on and turns link previews off, as the
-        // other checks have them, then Continue.
-        await paired(b, 'bob paired and answered');
-        const answered = await until(() => status('bob').linking === true && DENS.every((d) => denIn('bob', d.id)?.link === 'on'), "bob's dens linked", 30000);
-        c.report(answered, `Continue answers yes: bob's install says linking ${status('bob').linking}, and his dens come to on: ${links('bob')}`);
-        const one = await until(() => sameKey(rows()), "bob's one key at both dens");
-        first = rows();
-        c.report(one, `each den holds bob's row on, with one key at both: ${rowsSaid(first)}`);
-    });
-
-    await stage('one person in both dens', async () => {
-        const both = await until(() => asOne('alice', ids.bob) && asOne('bob', ids.alice), 'each install counting the other as one person', 30000);
-        c.report(both && !anyOf('bob', ids.bob),
-            `alice's install counts bob's two accounts as one person (${groups('alice')}), and bob's counts alice's, leaving his own out (${groups('bob')})`);
-        // Beside a DM at a desktop's width the profile shows by itself,
-        // where its header's button would close it.
-        await b.go(`${BOB_PAGE}/den/${den}/${dm}`);
-        await waitFor(() => b.eval(`!!${COMPOSER}`), "bob's DM with alice in Voice Den");
-        if (!(await until(() => b.eval(`!!document.querySelector('[data-profile]')`), 'the profile beside the DM', 2500))) {
-            await press(`document.querySelector('button[aria-label="Profile"]')`, "the DM's Profile button");
+    await stage('nothing linked: two rows, and her card names no other den', async () => {
+        const tag = Date.now().toString(36);
+        // Alice writes in each DM, which gives each a row on bob's page.
+        for (const d of DENS) {
+            const m = say(d, `before the link, through ${d.name} ${tag}`);
+            await waitFor(() => api('bob', `/api/dens/${d.id}/channels/${d.dm}/messages?limit=5`).messages.some((x) => x.id === m.id), `her message in ${d.name} on bob's install`);
         }
-        const PANEL = `document.querySelector('[data-profile]')`;
-        let seen = null;
-        await until(async () => (seen = await alsoIn(PANEL))?.who === '@alice' && seen.dens.length > 0, "Also in on alice's profile beside the DM");
-        c.report(seen?.who === '@alice' && seen.dens.join() === second && seen.said === 'Also in Second Den',
-            `alice's profile beside their DM in Voice Den says she's also in Second Den: ${alsoSaid(seen)}`);
-        await shot('also-in-panel');
-
-        await b.go(`${BOB_PAGE}/den/${second}/${lobby}`);
-        await waitFor(() => b.eval(`!!${COMPOSER}`), "Second Den's lobby");
-        const membersShown = `(() => { const n = document.querySelector('nav[aria-label=Members]'); return !!n && !n.closest('[inert]') && n.getClientRects().length > 0; })()`;
-        if (!(await until(() => b.eval(membersShown), "Second Den's members", 2500))) {
-            await press(`document.querySelector('button[aria-label="Members"]')`, "the lobby's Members button");
-        }
-        const MEMBER = (name) => `[...document.querySelectorAll('nav[aria-label=Members] button')].find((x) => x.textContent.includes(${q(name)}))`;
-        const CARD = `document.querySelector('[role=dialog][aria-label="Profile"]')`;
-        const openCard = async (name, username) => {
-            await press(MEMBER(name), `${name} in Second Den's members`);
-            await waitFor(async () => (await alsoIn(CARD))?.who === `@${username}` && b.eval(`!!${CARD}.querySelector('[data-member-since]')`), `${name}'s card`);
-            // Also in comes from the dens list the card holds as it opens.
-            await sleep(500);
-            return alsoIn(CARD);
-        };
-        const closeCard = async () => {
-            await b.eval(CLOSE_CARD);
-            await waitFor(async () => !(await b.eval(`!!${CARD}`)), 'the card closed', 5000);
-        };
-        const hers = await openCard('Alice', 'alice');
-        c.report(hers.dens.join() === den && hers.said === 'Also in Voice Den', `alice's card in Second Den says she's also in Voice Den: ${alsoSaid(hers)}`);
-        await shot('also-in-card');
+        await b.go(`${BOB_PAGE}/`);
+        await openDMs(b);
+        let shown = [];
+        const two = await until(async () => twoRows((shown = await dmsRows())), "a row for each of alice's DMs in bob's DMs list");
+        const named = [];
+        for (const d of DENS) named.push(await rowDens(dmsRowOf(d.id, d.dm)));
+        await shot('apart');
+        c.report(two && DENS.every((d, i) => named[i].length === 1 && named[i][0].den === d.id),
+            `bob's DMs list holds alice's DM at each den as a row of its own (${shown.length} rows), each naming its den: ${named.map(saidDens).join(', ')}`);
+        const hers = await openCard('Alice', 'alice', (p) => p.link);
+        c.report(!hers.also && !hers.dens.length && !hers.separate.length && hers.link,
+            `alice's card in Second Den names no other den, and offers Link with another account: ${alsoSaid(hers)}`);
         await closeCard();
         const own = await openCard('Bob', 'bob');
-        c.report(!own.said && own.dens.length === 0, `bob's own card says nothing of his other den: ${alsoSaid(own)}`);
+        c.report(!own.also && !own.dens.length && !own.link, `bob's own card names none of his other dens, and offers no link: ${alsoSaid(own)}`);
         await closeCard();
+    });
+
+    await stage("bob links alice's accounts from her card", async () => {
+        await openCard('Alice', 'alice', (p) => p.link);
+        await press(LINK_ACCOUNT, "her card's Link with another account");
+        const all = await listedIn();
+        await shot('picker');
+        c.report(sameSet(all, [keyOf('alice', VOICE)]),
+            `the picker from her card in Second Den offers her account in Voice Den alone, none of Second Den's and none of bob's own: ${offeredSaid(all)}`);
+        const { left, sides, named, held, closed } = await linkTo(keyOf('alice', SECOND), keyOf('alice', VOICE), 'ali', 'question');
+        c.report(named && held,
+            `a pick asks before it links, naming her account in Second Den and the one in Voice Den, each with its den and the den's host (${q(sides)}), and a click on Link a moment after the pick links nothing (${held})`);
+        c.report(sameSet(left, [keyOf('alice', VOICE)]) && closed, `its search box finds her account in Voice Den (${offeredSaid(left)}), and Link closes the picker (${closed})`);
+        const one = await until(() => asOne('bob', ids.alice), "bob's install counting alice as one person", 10000);
+        c.report(one && people('bob').length === 1, `bob's install counts her two accounts as one person: ${groups('bob')}`);
+        // A link is the install's that made it: no den hears of it.
+        c.report(!people('alice').length, `alice's install counts nobody as one person: ${groups('alice')}`);
+        await closeCard();
+        const hers = await openCard('Alice', 'alice', (p) => p.dens.length > 0);
+        c.report(hers.dens.join() === den && hers.separate.join() === den, `her card, opened again, says she's also in Voice Den, with Separate beside it: ${alsoSaid(hers)}`);
+        await shot('also-in-card');
+        await closeCard();
+        await b.go(`${BOB_PAGE}/`);
+        await openDMs(b);
+        const joined = await until(async () => oneRow(await dmsRows()), "one row for alice in bob's DMs list", 15000);
+        c.report(joined, `bob's DMs list holds one row for her: ${(await dmsRows()).length} rows`);
+    });
+
+    await stage('linked, the picker offers nothing of a den she has an account in', async () => {
+        // With two dens both cards' pickers are left empty: hers, since she
+        // has an account in each, and carol's, since alice's in Voice Den
+        // has one in Second Den beside it. A card may leave Link out then.
+        const left = {};
+        for (const [name, username] of [['Alice', 'alice'], ['Carol', 'carol']]) {
+            const card = await openCard(name, username, (p) => p.link);
+            if (card.link) {
+                await press(LINK_ACCOUNT, `${name}'s Link with another account`);
+                left[username] = await listedIn();
+            } else {
+                left[username] = 'no Link with another account';
+            }
+            await closeCard();
+        }
+        const nothing = (x) => typeof x === 'string' || x.length === 0;
+        c.report(nothing(left.alice), `linked, her card offers no account to link, having one in each den: ${offeredSaid(left.alice)}`);
+        c.report(nothing(left.carol),
+            `nor does carol's, where her account in Voice Den would make one person of two accounts in Second Den, hers and carol's: ${offeredSaid(left.carol)}`);
+    });
+
+    await stage('Separate on her card', async () => {
+        await openCard('Alice', 'alice', (p) => p.separate.includes(den));
+        await press(`${CARD}?.querySelector('[data-separate=${q(den)}]')`, 'Separate beside Voice Den on her card');
+        const apart = await until(() => !people('bob').length, "bob's install counting alice apart", 10000);
+        c.report(apart, `Separate beside Voice Den on her card leaves bob's install counting nobody as one person: ${groups('bob')}`);
+        await closeCard();
+        const hers = await openCard('Alice', 'alice');
+        c.report(!hers.also && !hers.dens.length && !hers.separate.length, `her card, opened again, names no other den: ${alsoSaid(hers)}`);
+        await closeCard();
+        await b.go(`${BOB_PAGE}/`);
+        await openDMs(b);
+        const two = await until(async () => twoRows(await dmsRows()), "a row for each of alice's DMs again", 15000);
+        c.report(two, `bob's DMs list holds a row for each of her DMs again: ${(await dmsRows()).length} rows`);
+    });
+
+    await stage('Link with another account beside her DM', async () => {
+        // Her profile beside the DM, open or behind its header's button.
+        await b.go(`${BOB_PAGE}/den/${den}/${dm}`);
+        await waitFor(() => b.eval(`!!${COMPOSER}`), "bob's DM with alice at Voice Den");
+        if (!(await until(() => b.eval(`!!${SIDE}`), 'her profile beside the DM', 2500))) {
+            await press(`document.querySelector('button[aria-label="Profile"]')`, "the DM's Profile button");
+        }
+        await waitFor(async () => (await alsoIn(SIDE))?.who === '@alice', 'her profile beside the DM');
+        await until(async () => (await alsoIn(SIDE)).link, 'its Link with another account', 3000);
+        const beside = await alsoIn(SIDE);
+        await press(`${SIDE}?.querySelector('[data-link-account]')`, 'Link with another account beside her DM');
+        const all = await listedIn();
+        await shot('picker-beside-dm');
+        const stays = (await alsoIn(SIDE))?.who === '@alice';
+        c.report(beside.link && sameSet(all, [keyOf('alice', SECOND), keyOf('carol', SECOND)]) && stays,
+            `her profile beside her DM at Voice Den offers Link with another account (${beside.link}), its picker offers her account and carol's in Second Den (${offeredSaid(all)}), and the profile stays under it (${stays})`);
+        await b.eval(`(document.querySelector('[data-link-picker] button[aria-label="Close"]')?.click(), true)`);
+        await waitFor(async () => !(await b.eval(`!!${PICKER}`)), 'the picker closed', 5000);
+        c.report(!people('bob').length, `closed with nobody picked, the picker links nobody: ${groups('bob')}`);
+    });
+
+    await stage("bob links them again from her row's menu", async () => {
+        // From her row at Voice Den, the picker offers Second Den's accounts
+        // but bob's own.
+        await b.go(`${BOB_PAGE}/`);
+        await openDMs(b);
+        const items = await fromDMsRow(dmsRowOf(den, dm), 'Link with another account');
+        const all = await listedIn();
+        c.report(!items.some((x) => x.startsWith('Separate')) && sameSet(all, [keyOf('alice', SECOND), keyOf('carol', SECOND)]),
+            `her row's menu at Voice Den holds Link with another account and no Separate (${q(items)}), and its picker offers her account and carol's in Second Den, none of Voice Den's and not bob's own: ${offeredSaid(all)}`);
+        const { left, sides, named, held, closed } = await linkTo(keyOf('alice', VOICE), keyOf('alice', SECOND), 'ali');
+        c.report(sameSet(left, [keyOf('alice', SECOND)]) && named && held && closed,
+            `its search box narrows it to her account in Second Den (${offeredSaid(left)}), the pick asks first, naming both (${q(sides)}), and Link closes the picker (${closed})`);
+        const one = await until(() => asOne('bob', ids.alice), "bob's install counting alice as one again", 10000);
+        const row = await until(async () => oneRow(await dmsRows()), 'one row for alice', 15000);
+        c.report(one && row, `bob's install counts her as one person again (${groups('bob')}), and his DMs list holds one row for her (${row})`);
     });
 
     await stage('a DM at each den, through the den the box names', async () => {
@@ -654,13 +793,14 @@ try {
 
     await stage('the conversation comes apart, and back', async () => {
         const tag = Date.now().toString(36);
-        // Alice's link at Second Den: off, bob's install counts her two
-        // accounts apart; on, as one again.
-        const link = (on) => lib('api', 'alice', 'PUT', `/api/dens/${second}/link`, q({ on }));
-        // relink turns it on again, and says whether bob's install counts
-        // her as one again, and whether his page then holds one row for her.
+        // Separate in her row's menu takes her accounts apart on bob's
+        // install the first time; unlink does it through his install's API
+        // the second, and relink puts them together again.
+        const unlink = () => lib('api', 'bob', 'POST', '/api/people/unlink', q(account('alice', VOICE)));
+        // relink also says whether bob's install counts her as one again,
+        // and whether his page then holds one row for her.
         const relink = async () => {
-            link(true);
+            if (!asOne('bob', ids.alice)) lib('api', 'bob', 'POST', '/api/people/link', q({ a: account('alice', VOICE), b: account('alice', SECOND) }));
             const counted = await until(() => asOne('bob', ids.alice), "bob's install counting alice as one again", 30000);
             return { counted, one: await until(async () => oneRow(await dmsRows()), 'one row for alice again', 15000) };
         };
@@ -676,9 +816,9 @@ try {
             await viaAt(den);
             const leaving = `kept as Voice Den leaves ${tag}`;
             await write(leaving);
-            link(false);
+            const items = await fromDMsRow(dmsRowOf(den, dm), 'Separate');
             const apart = await until(() => !asOne('bob', ids.alice), "bob's install counting alice apart", 30000);
-            c.report(apart, `alice's link at Second Den off, bob's install counts her two accounts apart: ${groups('bob')}`);
+            c.report(apart, `Separate in her row's menu (${q(items)}) leaves bob's install counting her two accounts apart: ${groups('bob')}`);
             const split = await until(async () => twoRows(await dmsRows()), "two rows in bob's DMs list", 15000);
             const stranded = await until(async () => (await viaOf(b))?.stranded === den, 'the box stranded at Voice Den', 10000);
             const v = await viaOf(b);
@@ -706,12 +846,12 @@ try {
             c.report(there && once && sent[0] === 0 && sent[1] === 1,
                 `sent after the pick, the words are in Second Den's DM on alice's install once, and not in Voice Den's, through a settle: ${DENS.map((d, i) => `${d.name} ${sent[i]}`).join(', ')}`);
 
-            // Back on, one row, and the pane one conversation again, the box
-            // where he picked it.
+            // Linked again, one row, and the pane one conversation again, the
+            // box where he picked it.
             const again = await relink();
             const joined = await until(async () => (await viaOf(b))?.den === second && (await denRows(den)) > 0, 'Voice Den back in the pane', 15000);
             const rejoined = await viaOf(b);
-            c.report(again.counted, `alice's link back on, bob's install counts her as one again: ${groups('bob')}`);
+            c.report(again.counted, `linked again, bob's install counts her as one again: ${groups('bob')}`);
             c.report(again.one && joined && viaNames(rejoined, SECOND) && (await b.eval('location.pathname')) === path,
                 `bob's DMs list holds one row again (${again.one}), and the pane is one conversation again, Voice Den's rows back, the box at Second Den as he picked it (${viaSaid(rejoined)})`);
 
@@ -719,7 +859,7 @@ try {
             // was, with nothing to say.
             const staying = `kept beside Second Den ${tag}`;
             await write(staying);
-            link(false);
+            unlink();
             const split2 = await until(async () => twoRows(await dmsRows()), "two rows in bob's DMs list again", 30000);
             const gone = await until(async () => (await denRows(den)) === 0, "Voice Den's rows gone from the pane", 10000);
             const now = { path: await b.eval('location.pathname'), text: await boxText(), via: await viaOf(b) };
@@ -730,7 +870,7 @@ try {
             c.report(stayWent.there && !stayWent.stray, `Enter sends them to Second Den's DM on alice's install (${stayWent.there}), not Voice Den's (${!stayWent.stray})`);
         } finally {
             const back = await relink();
-            c.report(back.counted, `alice's link back on, bob's install counts her as one again: ${groups('bob')}`);
+            c.report(back.counted, `linked again, bob's install counts her as one: ${groups('bob')}`);
             c.report(back.one, `and his DMs list holds one row for her again (${back.one})`);
         }
     });
@@ -823,121 +963,6 @@ try {
         c.report(landed && alone, `the forward is in Voice Den's DM on alice's install once (${landed}), and none in Second Den's, through a settle (${alone}): ${DENS.map((d) => `${d.name} ${fresh(d)}`).join(', ')}`);
     });
 
-    await stage("Linking in bob's settings", async () => {
-        await b.go(`${BOB_PAGE}/`);
-        await openSettings(b, 'Linking');
-        let shown = [];
-        const allLinked = await until(async () => (shown = await linkRows()).length === 2 && DENS.every((d) => shown.some((r) => r.den === d.id && r.on && !r.waits && r.state === 'Linked')),
-            'both dens Linked');
-        c.report(allLinked, `Linking lists both dens, each Linked, its switch on: ${linkRowsSaid(shown)}`);
-        const wrapped = await b.eval(WRAPPED);
-        c.report(wrapped.length === 0, `Linking: every hint reads in a line${wrapped.length ? `; wrapped: ${wrapped.join('; ')}` : ''}`);
-        await shot('settings');
-
-        // Off asks first, since a den that saw the link can't be made to
-        // forget it; nothing is written until Unlink.
-        await press(SWITCH(second), "Second Den's switch");
-        const ASK = `${ROW(second)}?.querySelector('[data-unlink]')`;
-        await waitFor(() => b.eval(`!!${ASK}`), 'Unlink this den?', 5000);
-        const askSaid = await b.eval(words(ASK));
-        const askWrapped = await b.eval(WRAPPED);
-        const stillOn = denIn('bob', second)?.link;
-        c.report(askSaid.startsWith('Unlink this den?') && stillOn === 'on' && askWrapped.length === 0,
-            `turning Second Den off asks first, writing nothing yet (link ${stillOn}), its words unwrapped${askWrapped.length ? ` (wrapped: ${askWrapped.join('; ')})` : ''}: ${q(askSaid)}`);
-        await shot('unlink');
-        await press(button(ASK, 'Unlink'), 'Unlink');
-        const apartShown = await until(async () => (shown = await linkRows()).some((r) => r.den === second && !r.on && r.state === 'Kept apart'), 'Second Den Kept apart');
-        const offThere = await until(() => denIn('bob', second)?.link === 'off' && denIn('bob', den)?.link === 'on', "bob's install: Second Den off, Voice Den on");
-        c.report(apartShown && offThere && !(await b.eval(`!!${ASK}`)), `Unlink leaves Second Den Kept apart, its switch off: ${linkRowsSaid(shown)}; bob's install: ${links('bob')}`);
-        const apart = await until(() => !anyOf('alice', ids.bob), "alice's install no longer counting bob as one", 30000);
-        c.report(apart && asOne('bob', ids.alice), `alice's install no longer counts bob as one person (${groups('alice')}), while bob's still counts alice (${groups('bob')})`);
-        const offRows = rows();
-        c.report(offRows[1]?.linked === 0 && !offRows[1].key && !!offRows[0]?.key && offRows[0].key === first[0]?.key,
-            `Second Den holds bob's row off with no key, and Voice Den his key as before: ${rowsSaid(offRows)}`);
-
-        await press(SWITCH(second), "Second Den's switch, to turn it on");
-        await sleep(500);
-        const noAsk = !(await b.eval(`!!${ASK}`));
-        const linkedAgain = await until(async () => (shown = await linkRows()).some((r) => r.den === second && r.on && r.state === 'Linked'), 'Second Den Linked again');
-        const together = await until(() => denIn('bob', second)?.link === 'on' && asOne('alice', ids.bob), 'Second Den linked again on both installs', 30000);
-        c.report(noAsk && linkedAgain && together,
-            `on again asks nothing (${noAsk}) and reads Linked (${linkRowsSaid(shown)}); bob's install: ${links('bob')}; alice's counts him as one again (${groups('alice')})`);
-        await until(() => sameKey(rows()), "bob's one key at both dens again");
-        relinked = rows();
-        c.report(sameKey(relinked) && relinked[0].key === first[0]?.key, `both dens hold bob's one key again, the one from before: ${rowsSaid(relinked)}`);
-    });
-
-    await stage('Reset link', async () => {
-        await b.go(`${BOB_PAGE}/`);
-        await openSettings(b, 'Linking');
-        await press(`document.querySelector('[data-reset-link]')`, 'Reset link');
-        await waitFor(() => b.eval(`!!document.querySelector('[data-reset-link-ask]')`), "Reset link's confirmation");
-        const resetAsk = await b.eval(words(`document.querySelector('[data-reset-link-ask]')`));
-        const askWrapped = await b.eval(WRAPPED);
-        await press(button(`document.querySelector('[data-reset-link-ask]')`, 'Reset link'), "the confirmation's Reset link");
-        const RESULT = `document.querySelector('[data-reset-link-result]')`;
-        const result = await waitFor(() => b.eval(`(() => { const r = ${RESULT}; return r && JSON.stringify({
-            reached: [...r.querySelectorAll('[data-reset-reached]')].map((e) => e.dataset.resetReached), cleared: [...r.querySelectorAll('[data-reset-cleared]')].map((e) => e.dataset.resetCleared),
-            missed: [...r.querySelectorAll('[data-reset-missed]')].map((e) => e.dataset.resetMissed), said: r.innerText.replace(/\\s+/g, ' ').trim() }); })()`), "Reset link's result", 30000).then(JSON.parse);
-        const resultWrapped = await b.eval(WRAPPED);
-        c.report(resetAsk.startsWith('Makes a new link for your accounts.') && result.reached.slice().sort().join() === [den, second].sort().join() && !result.cleared.length && !result.missed.length
-            && result.said.includes("On a device that's in none of these dens, press Reset link there too."),
-        `Reset link asks first (${q(resetAsk)}), then names both dens reached: ${q({ ...result, reached: result.reached.map(nameOf), cleared: result.cleared.map(nameOf), missed: result.missed.map(nameOf) })}`);
-        const allWrapped = [...askWrapped, ...resultWrapped];
-        c.report(!allWrapped.length, `Reset link's confirmation and its result each read in a line${allWrapped.length ? `; wrapped: ${allWrapped.join('; ')}` : ''}`);
-        await shot('reset');
-        const held = await until(() => asOne('alice', ids.bob) && DENS.every((d) => denIn('bob', d.id)?.link === 'on'), "alice's install counting bob as one after the reset", 30000);
-        c.report(held, `after the reset, alice's install still counts bob as one (${groups('alice')}); bob's install: ${links('bob')}`);
-        const renewed = await until(() => { const r = rows(); return sameKey(r) && r[0].key !== relinked[0]?.key; }, 'the new key at both dens', 30000);
-        reset = rows();
-        c.report(renewed && reset[0]?.count === relinked[0]?.count + 1, `the reset puts a new key at both dens, one count up from ${relinked[0]?.count}: ${rowsSaid(reset)}`);
-        await closeSettings(b);
-    });
-
-    await stage("carol: a sign-in's form, then alice's den joined with its box unticked", async () => {
-        const carolOwn = await until(() => denIn('carol', second)?.link === 'on', "carol's link at her own den", 30000);
-        await pair(b, CAROL);
-        const DIALOG = `document.querySelector('[role=dialog]')`;
-        await addDen(b);
-        await waitFor(() => b.eval(`!!${DIALOG}?.querySelector('[data-way=address] input')`), 'Add a den');
-        await b.eval(setValue(`${DIALOG}.querySelector('[data-way=address] input')`, denURL));
-        await b.eval(`${DIALOG}.querySelector('[data-way=address]').requestSubmit(), true`);
-        await waitFor(() => b.eval(`!!${DIALOG}?.querySelector('input[type=password][autocomplete=current-password]')`), 'the sign-in form');
-        const signInBox = await b.eval(`!!document.getElementById('link-den')`);
-        c.report(!signInBox, `the sign-in's form, Add a den by address at its password, has no box to link (${signInBox ? 'it has one' : 'none'})`);
-        await shot('signin');
-        await press(button(DIALOG, 'Back'), "the sign-in's Back");
-        await waitFor(() => b.eval(`!!${DIALOG}?.querySelector('[data-way=invite] input')`), "Add a den's ways in again");
-        await b.eval(setValue(`${DIALOG}.querySelector('[data-way=invite] input')`, lib('invite')));
-        await b.eval(`${DIALOG}.querySelector('[data-way=invite]').requestSubmit(), true`);
-        await press(button(DIALOG, 'Join as someone new'), 'Join as someone new, past the den the invite names', 15000);
-        await waitFor(() => b.eval(`!!document.getElementById('link-den')`), "the join's box to link");
-        const box = await b.eval(`JSON.stringify({ ticked: document.getElementById('link-den').checked, said: document.getElementById('link-den').closest('label')?.textContent.trim() || '' })`).then(JSON.parse);
-        await shot('join');
-        await b.eval(`document.getElementById('link-den').click(), true`);
-        const unticked = await until(() => b.eval(`document.getElementById('link-den').checked === false`), 'the box unticked', 3000);
-        c.report(box.ticked && unticked, `joining as someone new, from an install in a den already, offers the box to link, ticked (${q(box)}), which unticks (${unticked})`);
-        await b.eval(`(() => { const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-            const set = (i, v) => { s.call(i, v); i.dispatchEvent(new Event('input', { bubbles: true })); };
-            const [user, name] = [...${DIALOG}.querySelectorAll('input:not([type=password]):not([type=checkbox])')];
-            set(user, 'carol'); set(name, 'Carol');
-            for (const i of ${DIALOG}.querySelectorAll('input[type=password]')) set(i, 'carol password');
-            return true; })()`);
-        await press(`[...${DIALOG}.querySelectorAll('button[type=submit]')].find((x) => x.textContent.trim() === 'Join')`, 'Join');
-        const SAVE = `document.querySelector('[data-recovery-save]')`;
-        await waitFor(() => b.eval(`!!${SAVE}`), "carol's recovery codes", 30000);
-        await b.eval(COPY_HERE);
-        await press(button(SAVE, 'Copy'), "the recovery codes' Copy");
-        const DONE = `[...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Done' && !x.disabled)`;
-        await press(DONE, 'Done let through', 5000);
-        await waitFor(() => b.eval(`!!document.querySelector('[data-rail-den=${q(den)}]')`), "alice's den on carol's rail", 15000);
-        const carolLinks = await until(() => denIn('carol', den)?.link === 'off' && denIn('carol', second)?.link === 'on', "carol's links", 30000);
-        c.report(carolOwn && carolLinks, `carol's install keeps alice's den apart and her own linked: ${links('carol')}`);
-        await until(() => row('m2a', 'carol')?.linked === 0, "carol's row off at alice's den");
-        const [there, home] = [row('m2a', 'carol'), row('m2c', 'carol')];
-        c.report(there?.linked === 0 && !there.key && home?.linked === 1 && !!home.key, `alice's den holds carol's row ${rowSaid(there)}; her own den ${rowSaid(home)}`);
-    });
-
     await stage('Second Den offline, in the conversation', async () => {
         const tag = Date.now().toString(36);
         await b.go(`${BOB_PAGE}/`);
@@ -948,10 +973,11 @@ try {
         await b.go(`${BOB_PAGE}/den/${second}/${secondDM}`);
         await waitFor(() => b.eval(`!!${COMPOSER} && !!${VIA_ROW} && !!${rowOf(second, last.id)}`), 'the conversation, her message through Second Den in it');
         const was = await viaOf(b);
+        secondCode = code(second);
         lib('stop', 'm2c');
         stopped = true;
         const down = await until(() => denIn('bob', second)?.state !== 'connected', 'Second Den offline for bob');
-        c.report(down, `with carol's install stopped, Second Den is offline for bob's install: ${links('bob')}`);
+        c.report(down, `with carol's install stopped, Second Den is offline for bob's install: ${standing('bob')}`);
         const OFF = `document.querySelector(${q(`[data-den-offline="${second}"]`)})`;
         const lined = await until(() => b.eval(`!!${OFF}`), "Second Den's offline line", 15000);
         const said = lined ? await b.eval(words(OFF)) : '';
@@ -991,20 +1017,21 @@ try {
     await stage('Start over everywhere, Second Den offline', async () => {
         await b.go(`${BOB_PAGE}/`);
         await paired(b, "bob's page again");
-        if (!stopped) lib('stop', 'm2c');
+        if (!stopped) {
+            secondCode ??= code(second);
+            lib('stop', 'm2c');
+        }
         stopped = true;
+        voiceCode = code(den);
         const down = await until(() => denIn('bob', second)?.state !== 'connected', 'Second Den offline for bob');
-        await openSettings(b, 'Linking');
-        let shown = [];
-        const waits = await until(async () => (shown = await linkRows()).some((r) => r.den === second && r.waits), "Second Den's switch waiting", 15000);
-        c.report(down && waits, `with carol's install stopped, Second Den is offline for bob and its switch waits: ${linkRowsSaid(shown)}; bob's install: ${links('bob')}`);
-        await press(`document.querySelector('[data-start-over-everywhere]')`, 'Start over everywhere');
+        await openSettings(b, 'System');
+        await press(`document.querySelector('[data-start-over-everywhere]')`, "System's Start over everywhere");
         const OVER = `[...document.querySelectorAll('[role=dialog]')].find((d) => d.querySelector('[data-start-over-password], [data-start-over-offline]'))`;
         await waitFor(() => b.eval(`!!${OVER}`), "Start over everywhere's dialog");
         const asks = await b.eval(`JSON.stringify({ boxes: [...${OVER}.querySelectorAll('[data-start-over-password]')].map((e) => e.dataset.startOverPassword),
             offline: [...${OVER}.querySelectorAll('[data-start-over-offline]')].map((e) => e.dataset.startOverOffline) })`).then(JSON.parse);
-        c.report(asks.boxes.join() === den && asks.offline.join() === second,
-            `Start over everywhere asks Voice Den's password and says Second Den is offline: ${q({ boxes: asks.boxes.map(nameOf), offline: asks.offline.map(nameOf) })}`);
+        c.report(down && asks.boxes.join() === den && asks.offline.join() === second,
+            `with carol's install stopped, Start over everywhere asks Voice Den's password alone and says Second Den is offline: ${q({ boxes: asks.boxes.map(nameOf), offline: asks.offline.map(nameOf) })}; bob's install: ${standing('bob')}`);
         await shot('start-over');
         const BOX = `${OVER}.querySelector('[data-start-over-password=${q(den)}]')`;
         await b.eval(setValue(BOX, 'bob password'));
@@ -1013,31 +1040,29 @@ try {
         const STARTED = `document.querySelector('[data-started-over]')`;
         await waitFor(() => b.eval(`!!${STARTED} || !!${OVER}?.querySelector('[role=alert]')`), 'what Start over everywhere did', 60000);
         if (!(await b.eval(`!!${STARTED}`))) throw new Error(`Start over everywhere refused: ${await b.eval(`${words(OVER)}.slice(-300)`)}`);
-        const started = await b.eval(`JSON.stringify((() => { const s = ${STARTED}; const reset = s.querySelector('[data-reset-link-result]');
+        const started = await b.eval(`JSON.stringify((() => { const s = ${STARTED};
             const done = [...s.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Done');
             return { seal: (s.querySelector('[data-new-seal]')?.textContent.trim() || '').length,
                 dens: Object.fromEntries([...s.querySelectorAll('[data-started-over-den]')].map((e) => [e.dataset.startedOverDen, e.dataset.done])),
-                reached: reset ? [...reset.querySelectorAll('[data-reset-reached]')].map((e) => e.dataset.resetReached) : [],
-                missed: reset ? [...reset.querySelectorAll('[data-reset-missed]')].map((e) => e.dataset.resetMissed) : [], waits: !!done?.disabled, dialog: !!${OVER},
-                next: s.innerText.includes('Once your other devices are signed in again, press Reset link.') }; })())`).then(JSON.parse);
+                resets: s.querySelectorAll('[data-reset-link-result], [data-reset-reached], [data-reset-cleared], [data-reset-needs-key], [data-reset-missed]').length,
+                resetSaid: s.innerText.includes('Reset link'), waits: !!done?.disabled, dialog: !!${OVER} }; })())`).then(JSON.parse);
         await shot('started-over');
-        c.report(started.next, `Start over everywhere's result says what comes next, Reset link once the other devices are signed in again (${started.next})`);
-        c.report(started.seal > 0 && started.dens[den] === 'true' && started.dens[second] === 'false' && started.reached.join() === den && started.missed.join() === second && !started.dialog,
-            `Start over everywhere shows the new key once (${started.seal} characters), Voice Den done and Second Den not, its link reached at Voice Den and missed at Second Den: ${q({
-                ...started, dens: Object.fromEntries(Object.entries(started.dens).map(([k, v]) => [nameOf(k), v])), reached: started.reached.map(nameOf), missed: started.missed.map(nameOf) })}`);
+        pressKey = await b.eval(`document.querySelector('[data-new-seal]')?.textContent.trim() || ''`);
+        c.report(started.seal > 0 && started.dens[den] === 'true' && started.dens[second] === 'false' && !started.dialog,
+            `Start over everywhere shows the new key once (${started.seal} characters), Voice Den done and Second Den not: ${q(Object.fromEntries(Object.entries(started.dens).map(([k, v]) => [nameOf(k), v])))}`);
+        c.report(!started.resets && !started.resetSaid, `its result says nothing of a link: ${started.resets} lines of a reset, Reset link ${started.resetSaid ? 'named' : 'not named'}`);
         await b.eval(COPY_HERE);
         await press(button(STARTED, 'Copy'), "the key's Copy");
         const copied = await until(() => b.eval(`window.copied?.[0] === document.querySelector('[data-new-seal]').textContent.trim() && ${button(STARTED, 'Done')}?.disabled === false`),
             'the key copied, Done let through', 5000);
         c.report(started.waits && copied, `Done waits for Copy (${started.waits}), which copies the key shown and lets it through (${copied})`);
         await press(button(STARTED, 'Done'), 'Done');
-        await waitFor(() => b.eval(`!${STARTED} && !!document.querySelector('[data-link-den]')`), "Linking's rows again");
+        await waitFor(() => b.eval(`!${STARTED} && !!document.querySelector('[data-start-over-everywhere]')`), "System's Start over everywhere again");
         const flagged = listed('bob').dens;
         c.report(flagged.find((d) => d.den_id === second)?.start_over === true && !flagged.find((d) => d.den_id === den)?.start_over,
-            `bob's install waits to finish starting over at Second Den alone: ${links('bob')}`);
-        const voiceNew = await until(() => { const v = row('m2a', 'bob'); return !!v?.linked && !!v.key && v.key !== reset[0]?.key; }, "Voice Den's new key");
-        overThere = row('m2a', 'bob');
-        c.report(voiceNew && overThere?.count === reset[0]?.count + 1, `Voice Den holds bob's row with a new key, one count up from ${reset[0]?.count}: ${rowSaid(overThere)}`);
+            `bob's install waits to finish starting over at Second Den alone: ${standing('bob')}`);
+        const renewed = await until(() => { const now = code(den); return !!now && now !== voiceCode; }, "bob's new identity at Voice Den");
+        c.report(!!voiceCode && renewed, `Voice Den gives bob's install a new identity of his (${renewed})`);
         await closeSettings(b);
     });
 
@@ -1050,7 +1075,7 @@ try {
         const LINE = `document.querySelector('[data-strip-start-over=${q(second)}]')`;
         const lined = await until(() => b.eval(`!!${LINE}`), "the strip's line");
         const lineSaid = lined ? await b.eval(words(LINE)) : '';
-        c.report(up && lined && lineSaid.includes("Starting over isn't finished at Second Den."), `once Second Den connects again, the notices strip says ${q(lineSaid)}; bob's install: ${links('bob')}`);
+        c.report(up && lined && lineSaid.includes("Starting over isn't finished at Second Den."), `once Second Den connects again, the notices strip says ${q(lineSaid)}; bob's install: ${standing('bob')}`);
         await shot('strip');
         await press(button(LINE, 'Finish'), "the line's Finish");
         const FINISH = `document.querySelector('[role=dialog] [data-finish-den]')?.closest('[role=dialog]')`;
@@ -1058,16 +1083,31 @@ try {
         const finishDen = await b.eval(words(`${FINISH}.querySelector('[data-finish-den]')`));
         await b.eval(setValue(`${FINISH}.querySelector('input[type=password]')`, 'bob password'));
         await b.eval(`${FINISH}.querySelector('input[type=password]').form.requestSubmit(), true`);
-        const finished = await until(() => b.eval(`!${FINISH} && !${LINE}`), 'the dialog and the line gone', 30000);
-        const left = finished ? '' : await b.eval(`(${FINISH})?.innerText.replace(/\\s+/g, ' ').slice(-200) || ''`);
-        const settled = await until(() => DENS.every((d) => { const x = denIn('bob', d.id); return x?.link === 'on' && !x.start_over; }), "bob's dens linked and finished", 30000);
-        c.report(finished && settled,
-            `Finish, for ${q(finishDen)}, takes Second Den's password and the line goes (${finished}${left ? `; the dialog says ${q(left)}` : ''}); bob's install: ${links('bob')}`);
+        // The den's own key shows in the page's place, where only Done
+        // closes it, and Done waits for it to be kept.
+        const KEY = `document.querySelector('[data-seal]')`;
+        const DONE = button('document', 'Done');
+        await until(() => b.eval(`!!${KEY} || !!(${FINISH})?.querySelector('[role=alert]')`), "the den's new key, or a refusal", 30000);
+        const key = await b.eval(`${KEY}?.textContent.trim() || ''`);
+        const left = key ? '' : await b.eval(`(${FINISH})?.innerText.replace(/\\s+/g, ' ').slice(-200) || ''`);
+        const waits = !!key && await b.eval(`!${FINISH} && ${DONE}?.disabled === true && !document.querySelector('[data-frame]')`);
+        await shot('finished-key');
+        c.report(!!key && !!pressKey && key !== pressKey && waits,
+            `Finish, for ${q(finishDen)}, takes Second Den's password and shows a key of that den's own in the page's place (${key.length} characters, ${key === pressKey ? 'the same as' : 'not'} Start over everywhere's), Done waiting for it kept (${waits})${left ? `; the dialog says ${q(left)}` : ''}`);
+        let kept = false;
+        if (key) {
+            await b.eval(COPY_HERE);
+            await press(button('document', 'Copy'), "the key's Copy");
+            kept = await until(() => b.eval(`window.copied?.[0]?.includes(${q(key)}) && ${DONE}?.disabled === false`), 'the key copied, Done let through', 5000);
+            await press(DONE, 'Done');
+        }
+        const finished = await until(() => b.eval(`!${KEY} && !${FINISH} && !${LINE} && !!document.querySelector('[data-frame]')`), 'the page back and the line gone', 30000);
+        const settled = await until(() => DENS.every((d) => { const x = denIn('bob', d.id); return x?.state === 'connected' && !x.start_over; }), "bob's install finished at both dens", 30000);
+        c.report(kept && finished && settled,
+            `Copy lets Done through (${kept}), which brings the page back with the line gone (${finished}); bob's install: ${standing('bob')}`);
         await shot('finished');
-        // Finishing the last den resets the link again: until then a device
-        // on Second Den's old key could read the new one from its row.
-        const ended = await until(() => { const r = rows(); return sameKey(r) && r[0].key !== overThere?.key && r[0].count === overThere?.count + 1; }, 'a newer key at both dens', 30000);
-        c.report(ended, `both dens hold one key, newer than the one Start over everywhere left, one count up from ${overThere?.count}: ${rowsSaid(rows())}`);
+        const renewed = await until(() => { const now = code(second); return !!now && now !== secondCode; }, "bob's new identity at Second Den");
+        c.report(!!secondCode && renewed, `Second Den gives bob's install a new identity of his too (${renewed})`);
     });
 } catch (e) {
     c.fail(e);

@@ -106,14 +106,12 @@ func (m *Manager) SignIn(ctx context.Context, req SignInRequest) (SignedIn, erro
 	if !a.own {
 		url = a.base
 	}
-	if c, err := m.find(id.String()); err == nil {
-		if !gone(c) {
-			return SignedIn{}, ErrAlreadyJoined
-		}
-		// This device is out of the den; signing in again replaces it.
-		if err := m.forget(ctx, c); err != nil {
-			return SignedIn{}, err
-		}
+	// A den this device is out of stays as it is until the sign-in is done,
+	// which replaces it: a sign-in that fails then loses nothing, and the
+	// seal kept for the den says which one an approval's takes the place
+	// of (see keepInstallSeal).
+	if c, err := m.find(id.String()); err == nil && !gone(c) {
+		return SignedIn{}, ErrAlreadyJoined
 	}
 	key, err := vault.GenerateSigningKey()
 	if err != nil {
@@ -130,6 +128,12 @@ func (m *Manager) SignIn(ctx context.Context, req SignInRequest) (SignedIn, erro
 		}
 		return SignedIn{Pending: &pending}, nil
 	}
+	// The den's wait for a start over is read, and carried to the row that
+	// replaces its old one, under the lock a press flags dens with. Taken
+	// before the den is asked, so nothing waits for a start over to end
+	// with the code spent.
+	m.startOverMu.Lock()
+	defer m.startOverMu.Unlock()
 	var resp denproto.SignInResponse
 	err = a.call(ctx, http.MethodPost, "/api/auth/recover", nil, denproto.RecoverRequest{
 		Username: username, RecoveryCode: denproto.FormatRecoveryCode(code), NewVerifier: verifier,
@@ -147,7 +151,19 @@ func (m *Manager) SignIn(ctx context.Context, req SignInRequest) (SignedIn, erro
 		key.Close()
 		return SignedIn{}, errors.New("the den's answer to signing in is malformed")
 	}
-	j := &joined{denID: id, profile: Profile{URL: url, Name: name, Member: member}, key: key, joinedAt: time.Now()}
+	// A recovery code brings no seal, so the one kept before goes with the
+	// den's old row and nothing takes its place. The den's wait for a
+	// start over stays: only the den's check says whether its seal changed
+	// since, and a den's word ends no wait.
+	waits := false
+	if c, err := m.find(id.String()); err == nil {
+		waits = c.waiting()
+		if err := m.forget(ctx, c); err != nil {
+			key.Close()
+			return SignedIn{}, err
+		}
+	}
+	j := &joined{denID: id, profile: Profile{URL: url, Name: name, Member: member}, key: key, joinedAt: time.Now(), startOver: waits}
 	if err := insertJoined(ctx, m.db, m.v, j); err != nil {
 		key.Close()
 		return SignedIn{}, err

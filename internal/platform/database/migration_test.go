@@ -86,8 +86,9 @@ var m23Tables = []string{"den_audit"}
 // collections and their links.
 var m25Tables = []string{"den_roles", "den_member_roles", "den_channel_roles", "den_event_roles", "den_collections", "den_collection_items"}
 
-// m26Tables are the tables Links adds: each member's link row.
-var m26Tables = []string{"den_links"}
+// m26Tables are the tables Person links adds: the accounts the member put
+// together as one person.
+var m26Tables = []string{"person_links"}
 
 // retiredKeys are the tables of DM keys, which Identities changes for a
 // release before it: an exchange still running, or checked by one member
@@ -133,9 +134,8 @@ var retiredKeys = []string{"den_dm_keys", "den_dm_key_members"}
 // roles adds roles, who holds them and what each may see, Forward links a
 // forward's link to its source, which none has, and Collections collections
 // and their items; a database v1.18.0 left, with a role, a forward's link
-// and a collection, keeps them. Links adds each member's link row, which
-// starts empty, and a vault's link key and a joined den's link, which none
-// has.
+// and a collection, keeps them. Person links adds the member's person links,
+// which start empty, and each joined den's start over, which waits at none.
 func TestMigrationFromReleasedSchemasKeepsEveryRow(t *testing.T) {
 	bi := build.BuildInfo{DefaultLogLevel: "warn"}
 	for _, released := range releasedSchema {
@@ -501,57 +501,36 @@ func TestMigrationFromReleasedSchemasKeepsEveryRow(t *testing.T) {
 				if err := db.QueryRow(`SELECT count(*) FROM den_collection_items WHERE collection_id IN (8, 9)`).Scan(&leftovers); err != nil || leftovers != 0 {
 					t.Errorf("%s kept %d collection items after collection delete, %v", what, leftovers, err)
 				}
-				// Nobody is linked until their Dens writes a row, and this
-				// install holds no link key and keeps nothing of a den's link.
-				var linkKeys, keptLinks int
-				if err := db.QueryRow(`SELECT (SELECT count(*) FROM vault WHERE link_key IS NOT NULL),
-					(SELECT count(*) FROM joined_dens WHERE link IS NOT NULL)`).Scan(&linkKeys, &keptLinks); err != nil || linkKeys+keptLinks != 0 {
-					t.Errorf("%s holds %d link keys and %d kept links after the migration, %v", what, linkKeys, keptLinks, err)
+				// Nobody is put together until the member does it, and Start
+				// over everywhere waits at no den.
+				var links, waiting int
+				if err := db.QueryRow(`SELECT (SELECT count(*) FROM person_links),
+					(SELECT count(*) FROM joined_dens WHERE start_over != 0)`).Scan(&links, &waiting); err != nil || links+waiting != 0 {
+					t.Errorf("%s holds %d person links and %d dens waiting after the migration, %v", what, links, waiting, err)
 				}
-				// A row is off, with nothing of the key; on with a count
-				// alone; or on with the key, both signatures, their maker and
-				// the copy, each of its size, and one account holds a key.
-				proof := `zeroblob(32), zeroblob(64), zeroblob(64), zeroblob(64), zeroblob(80)`
+				// An account is in one group, and a group holds one account a
+				// den.
 				for _, q := range []string{
-					`INSERT INTO den_links (member_id, revision, linked, updated_at) VALUES (1, 1, 0, 30)`,
-					`UPDATE den_links SET revision = 2, linked = 1, key_count = 3 WHERE member_id = 1`,
-					`UPDATE den_links SET revision = 3, (link_key, link_sig, id_sig, maker, sealed) = (` + proof + `) WHERE member_id = 1`,
-					`INSERT INTO den_links (member_id, revision, linked, key_count, updated_at) VALUES (3, 1, 1, 1, 30)`,
+					`INSERT INTO person_links (group_id, den_id, member_id) VALUES (1, x'a1', '3'), (1, x'a2', '4'), (2, x'a1', '5')`,
+					`UPDATE joined_dens SET start_over = 1`,
 				} {
 					if _, err := db.Exec(q); err != nil {
 						t.Errorf("%s failed %s: %v", what, q, err)
 					}
 				}
 				for _, q := range []string{
-					`UPDATE den_links SET (link_key, link_sig, id_sig, maker, sealed) = (` + proof + `) WHERE member_id = 3`,
-					`UPDATE den_links SET linked = 0 WHERE member_id = 1`,
-					`UPDATE den_links SET linked = 0 WHERE member_id = 3`,
-					`UPDATE den_links SET linked = 0, key_count = 0 WHERE member_id = 1`,
-					`UPDATE den_links SET key_count = 0 WHERE member_id = 3`,
-					`UPDATE den_links SET linked = 2 WHERE member_id = 3`,
-					`UPDATE den_links SET revision = 0 WHERE member_id = 3`,
-					`UPDATE den_links SET sealed = NULL WHERE member_id = 1`,
-					`UPDATE den_links SET link_key = zeroblob(31) WHERE member_id = 1`,
-					`UPDATE den_links SET link_sig = zeroblob(63) WHERE member_id = 1`,
-					`UPDATE den_links SET id_sig = zeroblob(65) WHERE member_id = 1`,
-					`UPDATE den_links SET maker = zeroblob(32) WHERE member_id = 1`,
-					`UPDATE den_links SET sealed = zeroblob(81) WHERE member_id = 1`,
-					`UPDATE den_links SET link_key = x'01' || zeroblob(31) WHERE member_id = 3`,
-					`INSERT INTO den_links (member_id, revision, linked, updated_at) VALUES (1, 1, 0, 30)`,
-					`INSERT INTO den_links (member_id, revision, linked, updated_at) VALUES (99, 1, 0, 30)`,
+					`INSERT INTO person_links (group_id, den_id, member_id) VALUES (2, x'a1', '3')`,
+					`INSERT INTO person_links (group_id, den_id, member_id) VALUES (1, x'a1', '6')`,
+					`INSERT INTO person_links (group_id, den_id, member_id) VALUES (0, x'a3', '7')`,
+					`INSERT INTO person_links (group_id, den_id, member_id) VALUES (3, x'a3', NULL)`,
+					`UPDATE joined_dens SET start_over = 2`,
 				} {
 					if _, err := db.Exec(q); err == nil {
 						t.Errorf("%s took %s", what, q)
 					}
 				}
-				for _, q := range []string{
-					`UPDATE vault SET link_key = x'b1'`,
-					`UPDATE joined_dens SET link = x'b2'`,
-					`DELETE FROM den_links`,
-				} {
-					if _, err := db.Exec(q); err != nil {
-						t.Errorf("%s failed %s: %v", what, q, err)
-					}
+				if _, err := db.Exec(`DELETE FROM person_links`); err != nil {
+					t.Errorf("%s failed emptying the person links: %v", what, err)
 				}
 				var on int
 				if err := db.QueryRow(`PRAGMA foreign_keys`).Scan(&on); err != nil || on != 1 {
