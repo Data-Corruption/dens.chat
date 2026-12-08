@@ -149,9 +149,10 @@ function Or() {
 // before, or else its address's host, the address small under it. Where
 // this install could host a den and doesn't, offerHosting, it leads there
 // too. start is where it opens: {} at its ways in, { den, username, name }
-// to sign in to a den again, with recover by a recovery code, or
-// { pending } at a sign-in the service holds. onSignedIn takes the ID of
-// a den the member signed in to, as they close its last step.
+// to sign in to a den again, with recover by a recovery code, and denID
+// for a den another device left to sign in to, whose identity the sign-in
+// pins; or { pending } at a sign-in the service holds. onSignedIn takes
+// the ID of a den the member signed in to, as they close its last step.
 export function AddDen({ start, signIns, dens, offerHosting, onJoined, onSignedIn, onClose, onPending }) {
     const again = !!start.den;
     const [step, setStep] = useState(again ? 'signin' : 'paste');
@@ -228,9 +229,11 @@ export function AddDen({ start, signIns, dens, offerHosting, onJoined, onSignedI
             const problem = checkPasswords(form.password, form.confirm);
             if (problem) return act.setError(problem);
         }
+        // The den's ID goes only with the den it came with.
+        const pinned = start.denID && den === start.den ? { den_id: start.denID } : {};
         act.run(async () => {
             const result = await api.post('/api/dens/signin', {
-                den, username: form.username, password: form.password, recovery_code: recovering ? form.code : '',
+                den, username: form.username, password: form.password, recovery_code: recovering ? form.code : '', ...pinned,
             });
             setForm((f) => ({ ...f, password: '', confirm: '', code: '' }));
             if (result.pending) return onPending(result.pending);

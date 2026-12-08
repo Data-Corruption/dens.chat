@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { h, render as mount } from 'preact';
 import { channelLink, channelLinkTo, linkTo, messageLink } from '../src/chat/links.js';
-import { CHANNEL_GONE, LinkContext, MESSAGE_GONE, MessageLink, chipLabel, follow, notJoined, place } from '../src/chat/msglinks.jsx';
+import { CHANNEL_GONE, LinkContext, MESSAGE_GONE, MessageLink, answerAt, chipLabel, follow, messageAt, notJoined, place } from '../src/chat/msglinks.jsx';
 
 // Dens' IDs, 32 bytes in base64url.
 const HOME = 'TqFAWIFQdzzjqs54au739ASc4QD6ZJyU-73blg8dqUI';
@@ -129,6 +129,25 @@ test("a link opens its message, or says why it can't", async () => {
     const taken = messageLink(`https://den.example.com/#m/${ELSEWHERE}/41/100`);
     assert.equal(await follow(taken, following), "You haven't joined the den at den.example.com.", 'an address another den took');
     assert.deepEqual(opened, [[HOME, '41', '100'], [OTHER, '5', '200'], [HOME, '41', '100']]);
+});
+
+test("a message is fetched by its ID, and none is had where the den's page starts past it", async () => {
+    const asked = service({
+        [around(OTHER, '5', '200')]: { messages: [{ id: '200', text: 'here' }] },
+        [around(OTHER, '5', '201')]: { messages: [{ id: '202' }] },
+        [around(OTHER, '5', '203')]: { messages: [] },
+        [around(OTHER, '5', '204')]: () => {
+            throw new Error("This den is offline, and this computer hasn't kept these messages.");
+        },
+        [around(OTHER, '5', '205')]: { messages: [], kept_offline: true },
+    });
+    assert.deepEqual(await messageAt(OTHER, '5', '200'), { id: '200', text: 'here' });
+    assert.equal(await messageAt(OTHER, '5', '201'), null);
+    assert.equal(await messageAt(OTHER, '5', '203'), null);
+    await assert.rejects(messageAt(OTHER, '5', '204'), /offline/);
+    assert.deepEqual(await answerAt(OTHER, '5', '205'), { message: null, keptOffline: true }, 'a page read from what this computer kept of a den away says so');
+    assert.deepEqual(await answerAt(OTHER, '5', '203'), { message: null, keptOffline: false }, "and the den's own doesn't");
+    assert.deepEqual(asked, ['200', '201', '203', '204', '205', '203'].map((id) => around(OTHER, '5', id)), 'one message asked for each time');
 });
 
 test("a link into a den that's offline opens the channel, which says why the message isn't there", async () => {

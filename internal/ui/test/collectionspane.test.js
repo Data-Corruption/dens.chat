@@ -105,7 +105,7 @@ test('a new collection is made in the den whose collections show unless another 
     assert.match(form.textContent, /New personal collection/);
     assert.deepEqual(keptIn(form), { dens: ['a:Den a', 'b:Den b', 'c:Den c', 'f:Den f'], chosen: 'b' },
         'each den that keeps collections and is there, one with none yet too; not one older than collections, nor one away');
-    assert.match(form.textContent, /A collection holds messages from its own den\./);
+    assert.match(form.textContent, /This den keeps the list of what you save\./);
     answers['POST /api/dens/b/collections'] = col('3', 'Quotes', 0);
     answers['GET /api/dens/b/collections/3/items'] = { collection: col('3', 'Quotes', 0), items: [] };
     type(form.find(has('data-collection-name')), 'Quotes');

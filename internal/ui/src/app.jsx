@@ -429,7 +429,9 @@ export function App({ instance, version, pair, pairLink }) {
                     onSection={(section) => setManage((m) => ({ ...m, section }))} onClose={() => setManage(null)} />
             )}
             {/* A sign-in waiting for this member's approval opens over all
-                of it, as does finishing Start over everywhere at a den. */}
+                of it, as do the offer to sign a device it approved in to
+                the member's other dens, what another device brought this
+                one, and finishing Start over everywhere at a den. */}
             {open && <Approvals />}
             {open && <FinishStartOver />}
         </div>

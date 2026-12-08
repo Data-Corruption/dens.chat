@@ -1,12 +1,14 @@
 // Collections: channel-scoped shared collections and personal collections,
-// which each den keeps for its member. CollectionsRow is the DMs list's way
-// to the personal ones; CollectionsPane shows either a text channel's
-// shared collections or the member's personal collections of every joined
-// den, as tabs; SavePicker lets the member bookmark any message into
-// writable shared or personal collections (creating "Saved" lazily on first
-// bookmark or creating a named collection inline).
+// which each den keeps for its member, a personal one holding links to
+// other dens' messages too. CollectionsRow is the DMs list's way to the
+// personal ones; CollectionsPane shows either a text channel's shared
+// collections or the member's personal collections of every joined den, as
+// tabs; SavePicker lets the member bookmark any message into writable
+// shared or personal collections, other dens' personal ones among them
+// (creating "Saved" lazily on first bookmark or creating a named collection
+// inline).
 
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { api } from '../core/api.js';
 import { HoverRow } from '../appearance/animations.js';
 import { onEvent } from '../core/events.js';
@@ -21,16 +23,18 @@ import { Dialog } from '../manage.jsx';
 import { isStaff } from '../people.jsx';
 import { LOCKED, partnerOf } from '../private/private.js';
 import { Sheet } from '../ui/sheet.jsx';
-import { useDenStates, useDensList } from './denstore.js';
+import { DenScope } from './conversation.jsx';
+import { useDen, useDenStates, useDensList } from './denstore.js';
 import { Attachments, Viewer, attachmentKind, placeOf } from './files.jsx';
 import { Markdown } from './markdown.jsx';
-import { ForwardedLabel } from './msglinks.jsx';
+import { ForwardedLabel, LinkContext, answerAt, place } from './msglinks.jsx';
 import { Videos } from './youtube.jsx';
 import { Games } from './steam.jsx';
 import { EventCards } from './denevents.jsx';
 import {
-    COLLECTIONS, MAX_COLLECTIONS, MAX_COLLECTION_NAME, canRemoveCollectionItem, channelCollections,
-    collectionDens, personalByDen, personalCollections, pickerSections, tabCount,
+    COLLECTIONS, MAX_COLLECTIONS, MAX_COLLECTION_ITEMS, MAX_COLLECTION_NAME, canRemoveCollectionItem, channelCollections, cleanLinks,
+    collectionDens, linkDens, linkKey, linkShaped, linkState, personalByDen, personalCollections, pickerSections,
+    savedCount, savedInOrder, tabCount,
 } from './collections.js';
 
 // wanted is the collection asked for from outside its pane, by the quick
@@ -112,7 +116,7 @@ function DenTabs({ den, cols, active, count, onPick }) {
                         <div role="tablist" aria-label={`Collections in ${g.den.name}`} class="tabs tabs-border flex-nowrap">
                             {g.cols.map((c) => {
                                 const selected = here && active?.id === c.id;
-                                return <CollectionTab key={c.id} col={c} selected={selected} count={selected ? count : c.count} onPick={() => onPick(g.den.den_id, c.id)} />;
+                                return <CollectionTab key={c.id} col={c} selected={selected} count={selected ? count : savedCount(c)} onPick={() => onPick(g.den.den_id, c.id)} />;
                             })}
                         </div>
                     </div>
@@ -123,7 +127,7 @@ function DenTabs({ den, cols, active, count, onPick }) {
 }
 
 // What the pane holds of no collection.
-const NOTHING = { key: '', items: null, error: '' };
+const NOTHING = { key: '', items: null, links: null, error: '' };
 
 // CollectionsPane renders either a text channel's shared collections (when
 // channel is set) or the member's personal collections: every joined den's
@@ -163,26 +167,38 @@ export function CollectionsPane({ denID, view, channel = null, members, onList, 
     const active = cols.find((c) => c.id === selectedID) || cols[0] || null;
     const activeID = active?.id || '';
     const activeCount = active?.count ?? -1;
+    // A personal collection holds links where its den says so; a den older
+    // than links is never asked for them.
+    const linked = !shared && !!view.collection_links;
     // What the pane holds is one collection's, so another's messages never
     // show under the tab just picked, nor its failure.
     const key = activeID ? `${denID}:${activeID}` : '';
-    const { items, error: loadError } = load.key === key ? load : NOTHING;
+    const { items, links, error: loadError } = load.key === key ? load : NOTHING;
+    // asking says a fetch of the collection is out, whose links may be from
+    // before a link's event.
+    const asking = useRef(false);
 
     useEffect(() => {
         if (!activeID) return undefined;
         let live = true;
+        asking.current = true;
         // Asked again after a failure, the pane waits as it did at first.
-        setLoad((cur) => (cur.key === key && !cur.error ? cur : { key, items: null, error: '' }));
-        api.get(`/api/dens/${denID}/collections/${activeID}/items`).then(
-            (res) => live && setLoad({ key, items: res.items || [], error: '' }),
+        setLoad((cur) => (cur.key === key && !cur.error ? cur : { ...NOTHING, key }));
+        Promise.all([
+            api.get(`/api/dens/${denID}/collections/${activeID}/items`),
+            linked ? api.get(`/api/dens/${denID}/collections/${activeID}/links`) : null,
+        ]).then(
+            ([res, got]) => live && setLoad({ key, items: res.items || [], links: cleanLinks(got?.links), error: '' }),
             // Nothing held says nothing of what the collection holds, so
             // the failure shows alone.
-            (e) => live && setLoad({ key, items: null, error: e.message }),
-        );
+            (e) => live && setLoad({ ...NOTHING, key, error: e.message }),
+        ).finally(() => {
+            if (live) asking.current = false;
+        });
         return () => {
             live = false;
         };
-    }, [denID, activeID, activeCount, reloadTick]);
+    }, [denID, activeID, activeCount, linked, reloadTick]);
 
     // change applies fn to the messages held of the collection shown, and
     // leaves another's alone, as when the tab changed while a request was
@@ -193,6 +209,12 @@ export function CollectionsPane({ denID, view, channel = null, members, onList, 
         return next === cur.items ? cur : { ...cur, items: next };
     });
     const keep = (ok) => change((list) => (list.every(ok) ? list : list.filter(ok)));
+    const changeLinks = (fn) => setLoad((cur) => {
+        if (cur.key !== key || !cur.links) return cur;
+        const next = fn(cur.links);
+        return next === cur.links ? cur : { ...cur, links: next };
+    });
+    const dropLink = (l) => changeLinks((list) => (list.some((x) => linkKey(x) === linkKey(l)) ? list.filter((x) => linkKey(x) !== linkKey(l)) : list));
 
     // Keep open collection items in sync with live message/collection events.
     useEffect(() => {
@@ -206,6 +228,14 @@ export function CollectionsPane({ denID, view, channel = null, members, onList, 
             for (const e of msg.d.events || []) {
                 if ((e.t === 'collection.item_added' || e.t === 'collection.item_removed') && e.d?.collection_id === activeID) {
                     setReloadTick((n) => n + 1);
+                } else if ((e.t === 'collection.link_added' || e.t === 'collection.link_removed') && e.d?.collection_id === activeID) {
+                    const [l] = cleanLinks([e.d]);
+                    if (!l) continue;
+                    if (asking.current) setReloadTick((n) => n + 1);
+                    else if (e.t === 'collection.link_removed') dropLink(l);
+                    // A collection holds no more than its den keeps, whatever
+                    // the den tells.
+                    else changeLinks((list) => (list.length >= MAX_COLLECTION_ITEMS || list.some((x) => linkKey(x) === linkKey(l)) ? list : [l, ...list]));
                 } else if (e.t === 'message.deleted' && e.d?.id) {
                     keep((it) => it.message.id !== e.d.id);
                 } else if (e.t === 'message.updated' && e.d?.id) {
@@ -228,10 +258,21 @@ export function CollectionsPane({ denID, view, channel = null, members, onList, 
         });
     }
 
-    function openViewer(m, file, covered = new Set()) {
+    // removeLink is the one way a link leaves a collection: Dens removes
+    // none by itself, whatever its card shows.
+    function removeLink(l) {
+        if (!active || !linkShaped(l)) return;
+        removeAct.run(async () => {
+            await api.del(`/api/dens/${denID}/collections/${active.id}/links/${l.den_id}/${l.message_id}`);
+            dropLink(l);
+        });
+    }
+
+    // openViewer shows a message's pictures, from den, the den it's in.
+    function openViewer(den, m, file, covered = new Set()) {
         const files = (m.attachments || []).filter((f) => attachmentKind(f) === 'image' && !covered.has(f.id));
         const index = files.findIndex((f) => f.id === file.id);
-        if (index >= 0) setViewing({ at: placeOf(m), files, index });
+        if (index >= 0) setViewing({ den, at: placeOf(m), files, index });
     }
 
     // pick opens a collection: this den's here, and another den's at that
@@ -245,7 +286,8 @@ export function CollectionsPane({ denID, view, channel = null, members, onList, 
         nav().dm(den, COLLECTIONS, 'chan');
     }
 
-    const count = active ? tabCount(active, items) : 0;
+    const count = active ? tabCount(active, items, links) : 0;
+    const saved = items ? savedInOrder(items, links) : null;
     return (
         <>
             <header class="flex min-h-12 items-center gap-2 border-b border-base-300 px-3 py-2">
@@ -276,7 +318,7 @@ export function CollectionsPane({ denID, view, channel = null, members, onList, 
                 <div class="flex items-center gap-2 border-b border-base-300 px-3">
                     <div role="tablist" aria-label="Collections" class="tabs tabs-border min-w-0 flex-1 flex-nowrap overflow-x-auto" data-collections-tabs>
                         {cols.map((c) => (
-                            <CollectionTab key={c.id} col={c} selected={active?.id === c.id} count={active?.id === c.id ? count : c.count}
+                            <CollectionTab key={c.id} col={c} selected={active?.id === c.id} count={active?.id === c.id ? count : savedCount(c)}
                                 onPick={() => setSelectedID(c.id)} />
                         ))}
                     </div>
@@ -323,23 +365,26 @@ export function CollectionsPane({ denID, view, channel = null, members, onList, 
                                 <Button onClick={() => setReloadTick((n) => n + 1)}>Retry</Button>
                             </Actions>
                         </Notice>
-                    ) : items === null ? (
+                    ) : saved === null ? (
                         <div class="p-4"><span class="loading loading-spinner loading-sm"></span></div>
-                    ) : items.length === 0 ? (
+                    ) : saved.length === 0 ? (
                         <p class="p-3 text-sm text-base-content/70" data-collection-items-empty>No messages in this collection yet.</p>
                     ) : (
-                        items.map((it) => (
-                            <SavedItem key={it.message.id} denID={denID} item={it} col={active} view={view} members={members}
+                        saved.map(({ key: k, item: it, link: l }) => (it ? (
+                            <SavedItem key={k} denID={denID} item={it} col={active} view={view} members={members}
                                 channelsById={channelsById} canRemove={!gone && canRemoveCollectionItem(active, it, view.me.id, staff)}
                                 removing={removeAct.busy} onRemove={() => removeItem(it.message.id)}
-                                onProfile={onProfile} onJump={onJump} onView={openViewer} />
-                        ))
+                                onProfile={onProfile} onJump={onJump} onView={(m, f, covered) => openViewer(denID, m, f, covered)} />
+                        ) : (
+                            <SavedLink key={k} link={l} col={active} keeper={denID} canRemove={!gone} removing={removeAct.busy} onRemove={() => removeLink(l)}
+                                onProfile={onProfile} onView={openViewer} />
+                        )))
                     )}
                 </div>
             </div>
 
             {viewing && (
-                <Viewer denID={denID} at={viewing.at} files={viewing.files} index={viewing.index} onClose={() => setViewing(null)}
+                <Viewer denID={viewing.den} at={viewing.at} files={viewing.files} index={viewing.index} onClose={() => setViewing(null)}
                     onIndex={(index) => setViewing((v) => v && { ...v, index })} />
             )}
             {dialog?.kind === 'create' && (
@@ -375,13 +420,183 @@ function sourceLabel(ch, view, members) {
     return null;
 }
 
-function SavedItem({ denID, item, col, view, members, channelsById, canRemove, removing, onRemove, onProfile, onJump, onView }) {
+const CARD = 'rounded-box border p-3 shadow-xs';
+
+// SavedItem is a message of the collection's own den.
+function SavedItem(props) {
+    const id = props.item.message.id;
+    return (
+        <article class={`${CARD} border-base-300 bg-base-100`} data-collection-item={id}>
+            <SavedMessage {...props} removeMark={{ 'data-remove-item': id }} />
+        </article>
+    );
+}
+
+// What a link's card says where it can't show its message.
+export const LINK_GONE = "This message is gone, or you can't see it";
+export const LINK_AWAY = "Saved from a den this device isn't in";
+export const LINK_FAILED = "Couldn't load this message";
+
+// A den that keeps collections can swap their links without end, and have
+// their pane made again whenever it likes, each new card in view a fetch
+// from another den. So the fetches for a den's links come from a bucket of
+// that den's, for the page's life: LINK_FETCHES, twice what a collection
+// holds, to start, and one more each LINK_REFILL up to as many, counted by
+// the clock as a fetch asks.
+export const LINK_FETCHES = 2 * MAX_COLLECTION_ITEMS;
+const LINK_REFILL = 2000;
+const linkFetches = new Map();
+
+// takeLinkFetch takes one of the fetches left for the links of the den
+// keeper's collections, and says whether there was one.
+function takeLinkFetch(keeper) {
+    const now = Date.now();
+    const b = linkFetches.get(keeper) || { left: LINK_FETCHES, at: now };
+    linkFetches.set(keeper, b);
+    const gained = Math.floor((now - b.at) / LINK_REFILL);
+    if (gained > 0) {
+        b.left = Math.min(LINK_FETCHES, b.left + gained);
+        b.at += gained * LINK_REFILL;
+    }
+    // A full bucket gains nothing while it waits.
+    if (b.left >= LINK_FETCHES) b.at = now;
+    if (b.left <= 0) return false;
+    b.left -= 1;
+    return true;
+}
+
+// SavedLink is a link's card: another den's message, fetched only as the
+// card comes into view, through a den this device is in and a channel in
+// that den's state, and drawn as an item is under its den's name; or why
+// it can't be. The fetch names the den and the channel by the dens list's
+// and the state's own IDs, and the message by one cleanLinks checked; it
+// takes one of the fetches left to keeper, the den that keeps the
+// collection, and where there's none the card makes none.
+function SavedLink({ link, col, keeper, canRemove, removing, onRemove, onProfile, onView }) {
+    const list = useDensList();
+    const { view, loaded } = useDen(link.den_id);
+    const links = useContext(LinkContext);
+    const box = useRef(null);
+    const [seen, setSeen] = useState(false);
+    const [got, setGot] = useState(null);
+    const [asks, setAsks] = useState(0);
+    const at = list ? place({ den: link.den_id, channel: link.channel_id }, { denID: '', view: null, dens: list.dens }, () => view) : null;
+    const den = at?.den || null;
+    const channelID = at?.channel?.id || '';
+    const online = den?.state === 'connected';
+    const state = linkState({ listed: !!list, den, view, loaded, channel: at?.channel, got });
+    const away = state === 'away';
+
+    useEffect(() => {
+        const observer = new IntersectionObserver((entries) => {
+            if (entries.some((e) => e.isIntersecting)) {
+                setSeen(true);
+                observer.disconnect();
+            }
+        });
+        observer.observe(box.current);
+        return () => observer.disconnect();
+    }, []);
+
+    // A message fetched stays; one that couldn't be, or for which no fetch
+    // was left, is asked for again as its den comes back. Only the den's
+    // own answer says a message is gone: one newer than what this device
+    // kept of a den that isn't connected is missing from the page the
+    // service reads from what was kept, as at the channel's end, and the
+    // page can hear the den is offline only after that.
+    useEffect(() => {
+        if (!seen || !channelID || away || (got && !((got.failed || got.spent) && online))) return undefined;
+        if (!takeLinkFetch(keeper)) {
+            setGot({ spent: true });
+            return undefined;
+        }
+        let live = true;
+        answerAt(den.den_id, channelID, link.message_id).then(
+            ({ message, keptOffline }) => live && setGot(message ? { message } : keptOffline ? { failed: true } : { gone: true }),
+            () => live && setGot({ failed: true }),
+        );
+        return () => {
+            live = false;
+        };
+    }, [seen, den?.den_id, channelID, link.message_id, away, online, asks]);
+
+    // The message shown follows its den's events, and goes as it does; a
+    // DM's that was sealed to a key this device lacked is fetched again as
+    // the key comes.
+    const shownID = got?.message ? link.message_id : '';
+    useEffect(() => {
+        if (!shownID) return undefined;
+        return onEvent((msg) => {
+            if (msg.t !== 'den' || msg.d.den !== link.den_id) return;
+            for (const e of msg.d.events || []) {
+                if ((e.t === 'message.deleted' && e.d?.id === shownID) || (e.t === 'messages.expired' && e.d?.through && compareIds(shownID, e.d.through) <= 0)) {
+                    setGot({ gone: true });
+                } else if (e.t === 'message.updated' && e.d?.id === shownID) {
+                    setGot((cur) => (cur?.message && !(cur.message.revision > e.d.revision) ? { message: e.d } : cur));
+                } else if (e.t === 'dm.key' && e.d?.channel_id === channelID) {
+                    setGot((cur) => (cur?.message?.locked ? null : cur));
+                    setAsks((n) => n + 1);
+                }
+            }
+        });
+    }, [shownID, link.den_id, channelID]);
+
+    const key = linkKey(link);
+    const offline = state === 'offline';
+    return (
+        <article ref={box} class={`${CARD} ${offline ? 'border-transparent bg-base-200' : 'border-base-300 bg-base-100'}`}
+            data-collection-link={key} data-link-state={state}>
+            {den && (
+                <p class="mb-2 flex min-w-0 cursor-default select-none text-xs text-base-content/60">
+                    <span class="truncate" data-link-den>{den.name}</span>
+                </p>
+            )}
+            {state === 'message' ? (
+                <DenScope den={link.den_id} links={(id, v) => links && { ...links, denID: id, view: v }}>
+                    {(v) => (
+                        <LinkedMessage denID={link.den_id} item={{ message: got.message, added_at: link.added_at }} col={col} view={v}
+                            canRemove={canRemove} removing={removing} removeMark={{ 'data-remove-link': key }} onRemove={onRemove}
+                            onProfile={(m, from) => onProfile(m, from, link.den_id)}
+                            onJump={() => links?.open(link.den_id, channelID, link.message_id)}
+                            onView={(m, f, covered) => onView(link.den_id, m, f, covered)} />
+                    )}
+                </DenScope>
+            ) : state === 'loading' ? (
+                <span class="loading loading-dots loading-sm text-base-content/40"></span>
+            ) : offline ? (
+                <p class="text-sm wrap-break-word text-base-content/60">{got?.spent || online ? LINK_FAILED : `${den.name} is offline`}</p>
+            ) : (
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-base-content/70">
+                    <span class="min-w-0 flex-1 basis-48">{state === 'gone' ? LINK_GONE : LINK_AWAY}</span>
+                    <span class="flex items-center gap-2 text-xs text-base-content/60">
+                        <span>{`Saved ${dayTime(link.added_at)}`}</span>
+                        {canRemove && (
+                            <Button kind="danger" size="xs" disabled={removing} data-remove-link={key} onClick={onRemove}>Remove</Button>
+                        )}
+                    </span>
+                </div>
+            )}
+        </article>
+    );
+}
+
+// LinkedMessage is another den's message in a link's card, in that den's
+// terms: its members, its channels and its member here.
+function LinkedMessage({ view, ...rest }) {
+    const members = useMemo(() => new Map((view.members || []).map((m) => [m.id, m])), [view.members]);
+    const channelsById = useMemo(() => new Map((view.channels || []).map((c) => [c.id, c])), [view.channels]);
+    return <SavedMessage view={view} members={members} channelsById={channelsById} {...rest} />;
+}
+
+// SavedMessage is a saved message as its card draws it, removeMark naming
+// its Remove for what's checked.
+function SavedMessage({ denID, item, col, view, members, channelsById, canRemove, removing, removeMark, onRemove, onProfile, onJump, onView }) {
     const m = item.message;
     const author = members.get(m.author_id);
     const adder = members.get(item.added_by);
     const src = !col.channel_id ? sourceLabel(channelsById.get(m.channel_id), view, members) : null;
     return (
-        <article class="rounded-box border border-base-300 bg-base-100 p-3 shadow-xs" data-collection-item={m.id}>
+        <>
             <div class="flex items-start gap-3">
                 <button type="button" class="mt-0.5 shrink-0 rounded-full" onClick={(e) => author && onProfile(author, e.currentTarget)}
                     aria-label={`${author ? author.display_name : 'Unknown member'}'s profile`}>
@@ -435,7 +650,7 @@ function SavedItem({ denID, item, col, view, members, channelsById, canRemove, r
                                 Jump to message
                             </Button>
                             {canRemove && (
-                                <Button kind="danger" size="xs" disabled={removing} data-remove-item={m.id} onClick={onRemove}>
+                                <Button kind="danger" size="xs" disabled={removing} {...removeMark} onClick={onRemove}>
                                     Remove
                                 </Button>
                             )}
@@ -443,7 +658,7 @@ function SavedItem({ denID, item, col, view, members, channelsById, canRemove, r
                     </div>
                 </div>
             </div>
-        </article>
+        </>
     );
 }
 
@@ -505,7 +720,7 @@ function CollectionDialog({ denID, denName = '', channel, col = null, dens = [],
                         placeholder={shared ? 'Guides' : 'Saved'} required autoFocus data-collection-name />
                 </Field>
                 {picks && (
-                    <Field label="Kept in" hint="A collection holds messages from its own den.">
+                    <Field label="Kept in" hint="This den keeps the list of what you save.">
                         <select class="select w-full" aria-label="Kept in" value={kept} data-collection-den onChange={(e) => setPicked(e.currentTarget.value)}>
                             {dens.map((d) => <option key={d.den_id} value={d.den_id}>{d.name}</option>)}
                         </select>
@@ -551,14 +766,29 @@ const SAVE_POPOVER = { width: 288, height: 340 };
 // SavePicker opens beside a message's bookmark button on desktop or as a bottom
 // sheet on the phone layout. Toggling any checkbox adds or removes the message
 // immediately; clicking the virtual "Saved" row or "+ Create" creates the
-// personal collection and adds the message in one step.
-export function SavePicker({ denID, channelID, messageID, collections, staff, anchor, narrow, onClose }) {
+// personal collection and adds the message in one step. channelID is the
+// message's text channel, whose shared collections it lists, and
+// messageChannelID its channel, whatever kind: every other den connected
+// that keeps links lists its personal collections too, each under its
+// name, which take the message as a link. No other den is asked what it
+// holds, which would tell it what the member reads elsewhere: its rows
+// start unticked, a press saves there, and the den answers a link it
+// already holds as saved.
+export function SavePicker({ denID, channelID, messageChannelID = '', messageID, collections, staff, anchor, narrow, onClose }) {
     const [query, setQuery] = useState('');
     const [checked, setChecked] = useState(null);
     const [created, setCreated] = useState([]);
     const [busy, setBusy] = useState('');
     const [error, setError] = useState('');
     const input = useRef(null);
+    const all = useDensList();
+    const states = useDenStates();
+    const groups = messageChannelID ? linkDens(denID, all?.dens, states) : [];
+    // The links saved from here, as `<den>:<collection>`, of the message
+    // key names.
+    const msgKey = `${denID}/${messageID}`;
+    const [linked, setLinked] = useState(() => ({ key: msgKey, on: new Set() }));
+    const linkedOn = linked.key === msgKey ? linked.on : new Set();
 
     const [place] = useState(() => {
         if (narrow || !anchor) return null;
@@ -606,7 +836,29 @@ export function SavePicker({ denID, channelID, messageID, collections, staff, an
     for (const c of created) {
         if (!merged.some((x) => x.id === c.id)) merged.push(c);
     }
-    const { personal, shared, lazySaved, createName } = pickerSections({ collections: merged, channelID, staff, query });
+    const { personal, shared, lazySaved, createName, others } = pickerSections({ collections: merged, channelID, staff, query, others: groups });
+
+    async function toggleLink(den, col) {
+        if (busy) return;
+        const k = `${den}:${col.id}`;
+        const on = !linkedOn.has(k);
+        setBusy(k);
+        setError('');
+        try {
+            if (on) await api.post(`/api/dens/${den}/collections/${col.id}/links`, { den_id: denID, channel_id: messageChannelID, message_id: messageID });
+            else await api.del(`/api/dens/${den}/collections/${col.id}/links/${denID}/${messageID}`);
+            setLinked((cur) => {
+                const next = new Set(cur.key === msgKey ? cur.on : []);
+                if (on) next.add(k);
+                else next.delete(k);
+                return { key: msgKey, on: next };
+            });
+        } catch (e) {
+            setError(e.message);
+        } finally {
+            setBusy('');
+        }
+    }
 
     async function toggle(col) {
         if (busy || !checked) return;
@@ -680,7 +932,7 @@ export function SavePicker({ denID, channelID, messageID, collections, staff, an
                                         class={rowClass} disabled={!!busy} data-save-option={c.id} onClick={() => toggle(c)}>
                                         <input type="checkbox" class="checkbox checkbox-xs pointer-events-none" checked={!!checked?.has(c.id)} tabIndex={-1} readOnly />
                                         <span class="min-w-0 flex-1 truncate">{c.name}</span>
-                                        <span class="text-xs tabular-nums text-base-content/50">{c.count}</span>
+                                        <span class="text-xs tabular-nums text-base-content/50">{savedCount(c)}</span>
                                     </button>
                                 ))}
                             </div>
@@ -699,7 +951,7 @@ export function SavePicker({ denID, channelID, messageID, collections, staff, an
                                     class={rowClass} disabled={!!busy} data-save-option={c.id} onClick={() => toggle(c)}>
                                     <input type="checkbox" class="checkbox checkbox-xs pointer-events-none" checked={!!checked?.has(c.id)} tabIndex={-1} readOnly />
                                     <span class="min-w-0 flex-1 truncate">{c.name}</span>
-                                    <span class="text-xs tabular-nums text-base-content/50">{c.count}</span>
+                                    <span class="text-xs tabular-nums text-base-content/50">{savedCount(c)}</span>
                                 </button>
                             ))}
                             {!lazySaved && personal.length === 0 && !createName && (
@@ -712,6 +964,23 @@ export function SavePicker({ denID, channelID, messageID, collections, staff, an
                                 + Create "{createName}"
                             </button>
                         )}
+                        {others.map((g) => (
+                            <div key={g.den.den_id} class="flex min-w-0 flex-col gap-0.5" data-save-den-group={g.den.den_id}>
+                                <div class="truncate px-2 text-xs font-semibold text-base-content/50" data-save-den-name>{g.den.name}</div>
+                                {g.cols.map((c) => {
+                                    const on = linkedOn.has(`${g.den.den_id}:${c.id}`);
+                                    return (
+                                        <button key={c.id} type="button" role="menuitemcheckbox" aria-checked={on}
+                                            class={rowClass} disabled={!!busy} data-save-option={c.id} data-save-den={g.den.den_id}
+                                            onClick={() => toggleLink(g.den.den_id, c)}>
+                                            <input type="checkbox" class="checkbox checkbox-xs pointer-events-none" checked={on} tabIndex={-1} readOnly />
+                                            <span class="min-w-0 flex-1 truncate">{c.name}</span>
+                                            <span class="text-xs tabular-nums text-base-content/50">{savedCount(c)}</span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        ))}
                     </>
                 )}
                 {error && <ErrorText message={error} />}

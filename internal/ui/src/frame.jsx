@@ -17,7 +17,8 @@ import { StripLine } from './ui/strip.jsx';
 import { chatRoute, nav, paneOf, pathOf, useNarrow } from './core/nav.js';
 import { DMS_PLACE, denPlace, keepPlace } from './core/lastplace.js';
 import { setupNeeded } from './core/hosting.js';
-import { HiddenRequests, StartOverLines, WaitingSignIns } from './private/private.jsx';
+import { HiddenCarries, HiddenRequests, StartOverLines, WaitingSignIns } from './private/private.jsx';
+import { CarriedLines } from './private/carry.jsx';
 import { UpdateNotice } from './update.jsx';
 import { useDenPanes } from './chat/chat.jsx';
 import { placeOf } from './chat/dmsplace.js';
@@ -110,7 +111,9 @@ export function Frame({ list, trail, navigate, status, onSetUp }) {
             <div class="flex shrink-0 flex-col empty:hidden" data-strip>
                 <UpdateNotice status={status} dismissible />
                 {dens.filter((d) => d.state === 'connected').map((d) => <HiddenRequests key={d.den_id} den={d} />)}
+                <HiddenCarries carries={list.carries} />
                 <WaitingSignIns list={list.sign_ins} dens={dens} />
+                <CarriedLines list={list.carried} />
                 <StartOverLines dens={dens} />
                 {hosting && (
                     <StripLine data-strip-hosting actions={<Button onClick={onSetUp}>Set up</Button>}>

@@ -489,13 +489,14 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
         draw(to || undefined);
     }
 
-    // unseen are messages that arrived from others while the list followed
-    // the newest and that the run holds hidden, as above a den whose times
-    // run ahead: the bottom isn't where they are, so reaching it doesn't
-    // count them seen, and the bar goes to the earliest. A row that shows
-    // leaves them. A thread unread by its own read state whose newest row
-    // the run holds hidden from the first draw, where nothing arrives to
-    // say so, puts in one for its den, once its page is in.
+    // unseen are messages not the member's own, as created takes them, that
+    // arrived while the list followed the newest and that the run holds
+    // hidden, as above a den whose times run ahead: the bottom isn't where
+    // they are, so reaching it doesn't count them seen, and the bar goes to
+    // the earliest. A row that shows leaves them. A thread unread by its own
+    // read state whose newest row the run holds hidden from the first draw,
+    // where nothing arrives to say so, puts in one for its den, once its
+    // page is in.
     // An entry also leaves as its thread leaves or is another channel, as
     // its row is deleted, and as its thread's own read state reaches it;
     // settled are the rows a jump from the bar showed or couldn't show,
@@ -551,15 +552,15 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
         else unshown.current = [...unshown.current, first];
     }
 
-    // owed are the member's own messages sent through this pane, or seen
-    // arriving from another device, and not yet drawn. Whatever way a
-    // message went, shown, above the newest, held hidden, missed and loaded
-    // again, beside a run with newer, this one check ends each drawn, gone
-    // to by a jump, or said not shown. One that shows leaves only once
-    // nothing is under way that could hide it again: a load of the newest,
-    // a jump, a reload or a den's first page. A pass starts one jump, the
-    // earliest owed's, so it never cancels its own, and the next is taken
-    // as that ends.
+    // owed are the member's own messages, as created takes them, not yet
+    // drawn: what this pane sent, and in a thread alone what its den says
+    // is theirs, as from another device. Whatever way a message went,
+    // shown, above the newest, held hidden, missed and loaded again, beside
+    // a run with newer, this one check ends each drawn, gone to by a jump,
+    // or said not shown. One that shows leaves only once nothing is under
+    // way that could hide it again: a load of the newest, a jump, a reload
+    // or a den's first page. A pass starts one jump, the earliest owed's,
+    // so it never cancels its own, and the next is taken as that ends.
     const owed = useRef([]);
     function owe(t, id) {
         const uid = uidOf(t.den, id);
@@ -692,13 +693,14 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
     // den while it holds nothing, and the list shows it.
     function created(t, d) {
         if (d.nonce) setPending((p) => p.filter((x) => x.nonce !== d.nonce));
-        // A den says who wrote a message. One that names the member, which
-        // this pane didn't send, while the run is pinned to another den's
-        // row is taken as someone else's: no den's word ends a jump to
-        // another den's message by loading the newest or by a jump of its
-        // own.
-        const pin = conv.current.view().pin;
-        const mine = d.author_id === t.me.id && (sentHere.current.has(d.nonce) || !pin || denOfUid(pin) === t.den);
+        // The view goes to the member's own, so beside another den's thread
+        // a den's word on the author isn't enough: only a nonce this pane
+        // sent to this thread is, once. A thread alone has no other den's
+        // row to be taken from, and follows its den's word as a channel does.
+        const s = d.nonce ? sentHere.current.get(d.nonce) : null;
+        const sent = !!s && d.author_id === t.me.id && s.den === t.den && s.channel === t.channel.id;
+        if (sent) sentHere.current.delete(d.nonce);
+        const mine = sent || (d.author_id === t.me.id && threadsRef.current.length === 1);
         // The den moves the read position past a member's own message.
         if (mine && compareIds(d.id, readOf(t)) > 0) readUpTo.current[threadKey(t.den, t.channel.id)] = d.id;
         moveVia((v) => viaArrived(v, t.den, threadsRef.current, holding()));
@@ -918,16 +920,19 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
 
     // send posts a message to the den and channel it was written for, and a
     // retry goes there again, only while that thread is in the conversation.
-    // sentHere are the nonces of the messages this pane sent.
-    const sentHere = useRef(new Set());
+    // sentHere holds, by nonce, the den and channel of each message this
+    // pane sent, until its event comes from there or its post is answered.
+    const sentHere = useRef(new Map());
     async function send(entry) {
         if (threadOf(entry.den)?.channel.id !== entry.channel) return;
-        sentHere.current.add(entry.nonce);
+        sentHere.current.set(entry.nonce, { den: entry.den, channel: entry.channel });
         if (listRef.current.hasNewer) loadNewest();
         setPending((p) => [...p.filter((x) => x.nonce !== entry.nonce), { ...entry, failed: false }]);
         anchor.current = { bottom: true };
         try {
             const m = await postMessage(entry.den, entry.channel, entry);
+            // The answer places it, so the den is left no nonce to send later.
+            sentHere.current.delete(entry.nonce);
             setPending((p) => p.filter((x) => x.nonce !== entry.nonce));
             const key = threadKey(entry.den, entry.channel);
             if (compareIds(m.id, readUpTo.current[key] || '') > 0) readUpTo.current[key] = m.id;
@@ -1302,7 +1307,7 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
                     onPick={(item, chips) => pickReaction(reacting.uid, item, chips)} onClose={() => setReacting(null)} />
             ))}
             {saving && byUid.has(saving.uid) && inDen(byUid.get(saving.uid).den, (t) => (
-                <SavePicker denID={t.den} channelID="" messageID={byUid.get(saving.uid).id} collections={t.collections || []} staff={isStaff(t.role)}
+                <SavePicker denID={t.den} channelID="" messageChannelID={t.channel.id} messageID={byUid.get(saving.uid).id} collections={t.collections || []} staff={isStaff(t.role)}
                     anchor={saving.anchor} narrow={narrow} onClose={() => setSaving(null)} />
             ))}
             {comparing !== null && comparingFiles.some((f) => f.key === comparing) && inDen(comparingFiles[0].den, (t) => (

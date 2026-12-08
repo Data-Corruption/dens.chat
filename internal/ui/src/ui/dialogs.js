@@ -62,8 +62,9 @@ const addDenOpeners = new Set();
 const addDeviceOpeners = new Set();
 
 // openAddDen opens Add a den from anywhere on the page: with nothing, at
-// its start; with { den, username, name }, to sign in to a den again; with
-// { pending }, at a sign-in that waits on this device.
+// its start; with { den, username, name }, to sign in to a den again, and
+// denID for one another device left to sign in to; with { pending }, at a
+// sign-in that waits on this device.
 export function openAddDen(start = {}) {
     addDenOpeners.forEach((fn) => fn(start));
 }

@@ -1079,6 +1079,9 @@ test("a den that answers nothing further back says it couldn't be loaded, with o
 
 const readsOf = (den) => sent(`PUT /api/dens/${den}/channels/${CHANNEL[den]}/read`).map((x) => x.body.message_id);
 const arrive = (den, id, at) => said(den, { t: 'message.created', d: dens[den].add(msg(den, id, at)) });
+// loads are the pages a load of the newest or a jump asks, asked since from.
+const loads = (from) => asked.slice(from).map((x) => x.path).filter((x) => /messages\?limit=|around=/.test(x));
+const nonceSent = () => sent('POST /api/dens/denA/channels/5/messages').at(-1).body.nonce;
 
 test("a row held hidden on the bar isn't told read when a later one of its den shows, and is once the bar's jump shows it", async () => {
     for (const click_ of [false, true]) {
@@ -1296,6 +1299,9 @@ test('a walk beside a den that answers anything: no read names a row never drawn
         layout(scroller);
         const drawn = new Set();
         const held = new Set();
+        // The member's sends through the honest den, each with how many
+        // requests the page had made by then.
+        const sends = [];
         const look = () => {
             rows().forEach((u) => drawn.add(u));
             for (const part of runOf(root)?.run().parts || []) for (const m of part.messages) held.add(m.uid);
@@ -1327,6 +1333,7 @@ test('a walk beside a den that answers anything: no read names a row never drawn
                 send();
                 await waitFor(() => sent('POST /api/dens/denA/channels/5/messages').length > posts, 1000);
                 const uid = `denA/${dens.denA.rows.at(-1).id}`;
+                sends.push({ at: asked.length, id: dens.denA.rows.at(-1).id });
                 if (!(await waitFor(() => drawn.has(uid) || words(root).includes(NOT_SHOWN), 3000))) fail(step, `own send ${uid} neither drawn nor said not shown`);
             } else if (what === 3 && root.find(has('data-to-present'))) {
                 const from = asked.length;
@@ -1362,9 +1369,14 @@ test('a walk beside a den that answers anything: no read names a row never drawn
             if (!drawn.has(`${den}/${id}`)) fail('end', `a read of ${den}/${id}, never drawn`);
             // Nor at or past a row of its thread the run held and never drew,
             // for the honest den: the other puts its own rows below the run's
-            // start by its own answers, as it could by not sending them.
+            // start by its own answers, as it could by not sending them. A
+            // row before a message the member sent through the den by then
+            // is read there already, the den reading a thread up to its
+            // member's own message.
             if (den !== 'denA') continue;
-            const passed = [...held].filter((u) => u.startsWith(`${den}/`) && !drawn.has(u) && compareIds(u.slice(den.length + 1), id) <= 0);
+            const own = sends.filter((x) => x.at <= asked.indexOf(put)).reduce((top, x) => (compareIds(x.id, top) > 0 ? x.id : top), '');
+            const passed = [...held].filter((u) => u.startsWith(`${den}/`) && !drawn.has(u) && compareIds(u.slice(den.length + 1), id) <= 0 &&
+                compareIds(u.slice(den.length + 1), own) > 0);
             if (passed.length) fail('end', `a read of ${den}/${id}, past ${passed.slice(0, 3).join(' ')}, held and never drawn`);
         }
     }
@@ -1390,7 +1402,7 @@ test("a den that resets faster than it answers doesn't keep another den's own me
     }
 });
 
-test("the member's own message from another device, missed while they read further up beside a den whose floor hides it, ends drawn, gone to or said", async () => {
+test("the member's own message from another device, missed while they read further up beside a den whose floor hides it, is anyone's: counted on the bar, no load of the newest and no jump", async () => {
     serveDens(sealedRows('denA', Array.from({ length: 120 }, (_, i) => T0 + i * MIN)), []);
     dens.denB = Object.assign(lyingDen('denB'), { me: '7' });
     asked.length = 0;
@@ -1399,8 +1411,11 @@ test("the member's own message from another device, missed while they read furth
     layout(root.find(has('data-scroller')));
     await until(() => marked().includes('denA/1005'), 'the older message');
     await settle(30);
+    const from = asked.length;
     said('denA', { t: 'message.created', d: dens.denA.add(msg('denA', 1120, T0 + 200 * MIN, { author_id: people.denA.me.id })) });
-    await until(() => rows().includes('denA/1120') || words(root).includes(NOT_SHOWN), "the message, or why it isn't shown");
+    await settle(100);
+    assert.deepEqual(loads(from), []);
+    assert.deepEqual([counted(), rows().includes('denA/1005'), rows().includes('denA/1120')], ['1 new message', true, false]);
 });
 
 test("a one-thread DM's viewer and Delete stay open over a reset whose page lacks their row, as a channel's do, and an edit there closes", async () => {
@@ -1626,14 +1641,26 @@ test("the member's own message drawn before the load its send started lands, the
     assert.ok(ended(), "the message, or why it isn't shown");
 });
 
-test("one jump at a time for the member's own: a den that keeps putting its own rows behind their message can't keep it from being reached", async () => {
+test("a den that keeps naming the member as author of rows it puts behind the message they sent can't keep it from being reached, and none of its rows is gone to", async () => {
     await beside();
     const history = dens.denB.get.bind(dens.denB);
     // Slow while the test runs, so what's still asked after it ends is quick.
     let slow = 300;
-    dens.denB.get = (q) => (q.around ? new Promise((resolve) => setTimeout(() => resolve(history(q)), slow)) : history(q));
+    let out = 0;
+    dens.denB.get = (q) => {
+        if (!q.around) return history(q);
+        out++;
+        return new Promise((resolve) => setTimeout(() => {
+            out--;
+            resolve(history(q));
+        }, slow));
+    };
     let next = 50;
-    const forge = () => said('denB', { t: 'message.created', d: msg('denB', next++, T0 - next * MIN, { author_id: people.denB.me.id }) });
+    const forged = new Set();
+    const forge = () => {
+        forged.add(String(next));
+        said('denB', { t: 'message.created', d: msg('denB', next++, T0 - next * MIN, { author_id: people.denB.me.id }) });
+    };
     forge();
     const forging = setInterval(forge, 200);
     try {
@@ -1645,9 +1672,126 @@ test("one jump at a time for the member's own: a den that keeps putting its own 
         const ended = () => rows().includes(uid) || words(root).includes(NOT_SHOWN);
         for (let i = 0; i < 100 && !ended(); i++) await settle(50);
         assert.ok(ended(), "the message, or why it isn't shown");
+        const around = (x) => new URLSearchParams(x.path.split('?')[1]).get('around');
+        assert.deepEqual(asked.filter((x) => x.path.startsWith('/api/dens/denB/') && forged.has(around(x))).map((x) => x.path), []);
     } finally {
         clearInterval(forging);
         slow = 0;
+        // The search of den B this leaves under way ends here: its probes
+        // would land among the next test's requests.
+        for (let i = 0, n = -1; i < 200 && (out > 0 || n !== asked.length); i++) {
+            n = asked.length;
+            await settle(30);
+        }
+    }
+});
+
+// interleaved mounts two honest dens' 120 rows, den B's each half a minute
+// after den A's, with a list of its own height at its newest.
+async function interleaved() {
+    serveDens(sealedRows('denA', Array.from({ length: 120 }, (_, i) => T0 + i * MIN)), sealedRows('denB', Array.from({ length: 120 }, (_, i) => T0 + i * MIN + 30 * 1000)));
+    asked.length = 0;
+    mount(pane([thread('denA'), thread('denB')]), root);
+    layout(root.find(has('data-scroller')));
+    await until(() => rows().includes('denB/1119'), 'the newest');
+    await settle(30);
+}
+
+test("a den's message naming the member, with a nonce this pane never sent, while a jump to the other den's row waits on that den's page, is anyone's: the jump lands and stays", async () => {
+    await ahead({ a: { readPosition: '1002', lastMessage: '1002' } });
+    const release = dens.denA.hold();
+    const start = asked.length;
+    openAt('denB', '9', '1060');
+    await until(() => asked.slice(start).some((x) => x.path.startsWith('/api/dens/denA/')), "den A asked around the jump's time");
+    const from = asked.length;
+    // Dated behind den B's page, so the run holds it hidden.
+    said('denA', { t: 'message.created', d: dens.denA.add(msg('denA', 1003, T0 - 5 * MIN, { author_id: people.denA.me.id, nonce: 'n-never-sent' })) });
+    await settle(30);
+    release();
+    await until(() => marked().length > 0, 'the jump');
+    await settle(200);
+    assert.deepEqual(loads(from), []);
+    assert.deepEqual([runOf(root).view().pin, marked(), rows().includes('denB/1060')], ['denB/1060', ['denB/1060'], true]);
+});
+
+test("a nonce this pane sent through a den, whose message came, given by that den again under another ID or once more under its own, moves nothing from the other den's pinned row", async () => {
+    const got = [];
+    for (const form of ['another', 'again']) {
+        await interleaved();
+        await write('mine');
+        send();
+        await until(() => rows().includes('denA/1120'), 'the message sent');
+        const nonce = nonceSent();
+        const own = { ...dens.denA.rows.at(-1), nonce };
+        said('denA', { t: 'message.created', d: own });
+        await settle(30);
+        openAt('denB', '9', '1060');
+        await until(() => marked().includes('denB/1060'), 'the jump');
+        await settle(40);
+        const from = asked.length;
+        const d = form === 'again' ? own : dens.denA.add(msg('denA', 1121, T0 + 121 * MIN, { author_id: people.denA.me.id, nonce }));
+        said('denA', { t: 'message.created', d });
+        await settle(100);
+        got.push([form, loads(from), runOf(root).view().pin, rows().includes('denB/1060')]);
+        mount(null, root);
+        await settle(10);
+    }
+    assert.deepEqual(got, [['another', [], 'denB/1060', true], ['again', [], 'denB/1060', true]]);
+});
+
+test("a den that keeps back the event of a message this pane sent, once the post's answer placed it, has no nonce to send later: under another ID or its own, it moves nothing from the other den's pinned row", async () => {
+    const got = [];
+    for (const form of ['another', 'its own']) {
+        await interleaved();
+        await write('mine');
+        send();
+        // The answer draws it; the den sends no event yet.
+        await until(() => rows().includes('denA/1120'), 'the message sent');
+        const nonce = nonceSent();
+        const own = { ...dens.denA.rows.at(-1), nonce };
+        openAt('denB', '9', '1060');
+        await until(() => marked().includes('denB/1060'), 'the jump');
+        await settle(40);
+        const from = asked.length;
+        const d = form === 'its own' ? own : dens.denA.add(msg('denA', 1121, T0 + 121 * MIN, { author_id: people.denA.me.id, nonce }));
+        said('denA', { t: 'message.created', d });
+        await settle(100);
+        got.push([form, loads(from), runOf(root).view().pin, rows().includes('denB/1060')]);
+        mount(null, root);
+        await settle(10);
+    }
+    assert.deepEqual(got, [['another', [], 'denB/1060', true], ['its own', [], 'denB/1060', true]]);
+});
+
+test("a nonce this pane sent through one den, from the other naming the member, is anyone's", async () => {
+    await interleaved();
+    await write('mine');
+    send();
+    await until(() => rows().includes('denA/1120'), 'the message sent');
+    openAt('denA', '5', '1060');
+    await until(() => marked().includes('denA/1060'), 'the jump');
+    await settle(40);
+    const from = asked.length;
+    said('denB', { t: 'message.created', d: dens.denB.add(msg('denB', 1120, T0 + 121 * MIN, { author_id: people.denB.me.id, nonce: nonceSent() })) });
+    await settle(150);
+    assert.deepEqual(loads(from), []);
+    assert.deepEqual([runOf(root).view().pin, rows().includes('denA/1060'), counted()], ['denA/1060', true, '1 new message']);
+});
+
+test("the member's message sent through this pane and held hidden is gone to once, whether its event or the post's answer comes first", async () => {
+    for (const first of ['event', 'answer']) {
+        await ahead({ a: { readPosition: '1002', lastMessage: '1002' } });
+        await write('mine');
+        const from = asked.length;
+        send();
+        assert.equal(sent('POST /api/dens/denA/channels/5/messages').length, 1);
+        if (first === 'answer') await until(() => asked.slice(from).some((x) => x.path.includes('around=1003')), 'the jump the answer starts');
+        said('denA', { t: 'message.created', d: { ...dens.denA.rows.at(-1), nonce: nonceSent() } });
+        await until(() => marked().includes('denA/1003'), 'the jump to it');
+        await settle(100);
+        assert.deepEqual([loads(from).filter((x) => x.includes('around=1003')).length, counted(), words(root).includes('Sending…')], [1, '', false], first);
+        mount(null, root);
+        await settle(10);
     }
 });
 
