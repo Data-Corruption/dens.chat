@@ -9,10 +9,12 @@ aliases:
 Dens is built for independence: there are no central servers, and nothing
 you need from its developer once it's installed. That's great for many
 reasons, but it has limits. Each den is fully isolated: there's no
-federation. If you have the same friend in two dens, you have two sets of DMs
-with them, and if a den shuts down, you lose touch with everyone who was only
-there. For friends you'd like to stay in touch with, share some other way to
-reach each other, or host your own den.
+federation, and dens never talk to each other. If you have the same friend in
+two dens, each den keeps its own DMs with them, though Dens can show them as
+one conversation once you link their accounts (see
+[Linking a friend's accounts](#linking-accounts)). If a den shuts down, you
+lose touch with everyone who was only there. For friends you'd like to stay in
+touch with, share some other way to reach each other, or host your own den.
 
 ## Joining
 
@@ -65,7 +67,7 @@ things most apps don't.
 | **Local password** | Protects Dens on this computer: backups, and seeing your keys | It never leaves this computer |
 | **Den password** | Signing in to a den from another device | One per den. The den never sees it, so reusing one across dens is safe |
 | **Recovery codes** | Signing in when you've forgotten your den password, or have no other device | Ten per den, and each works once. You can make new ones in the den's **Settings** |
-| **DM recovery key** | Reading your DMs and notes if you lose every device | The same for every den on this computer. Keep it secret: it opens your DMs |
+| **DM recovery key** | Reading your DMs and notes if you lose every device | One for every den on this computer, unless you reset it in one den alone. Keep it secret: it opens your DMs |
 
 On a den's page, the cog beside your name opens **Settings**, which list
 that den's sections first: the last three are under **Password and recovery**.
@@ -91,6 +93,25 @@ it needs to read your DMs. An invite to the den, even a used one, works in
 place of the code: paste it under **Invite**, and choose **Sign in to my
 account there**.
 
+**Your other dens come along.** Once you approve, the device you approved from
+offers to sign the new one in to your other dens too, with no den password:
+it lists the dens it can, and apart, those it can't, with why.
+
+1. Wait until the new device shows it's signed in. If it never does, choose
+   **Decline**: the offer didn't come from your new device.
+2. On the device you approved from, enter your local password and choose
+   **Sign it in**.
+
+The new device then signs in to each den by itself, and a line at the top of
+Dens on it says how that's going: choose **Show** to see each den. A den it
+couldn't sign in to, offline on your other device, say, or running an older
+Dens, has **Sign in**, with the den's address and your username filled in:
+enter that den's password, and approve it as above. Only the dens the device
+you approved from is in, and connected to, come along, within ten minutes of
+the approval. Signing a device out of a den doesn't sign out the devices it
+signed in there: for a lost device, use **Start over everywhere**, in
+**Settings** → **System**.
+
 No other device at hand? Use a recovery code instead, then enter your DM
 recovery key to read your DMs. Forgot your den password? Choose **Forgot your
 password? Use a recovery code** when signing in: you'll set a new one, and
@@ -103,16 +124,41 @@ A device shows by its name, in a den's **Devices**, in an approval and in
 Relay. To name a device, open **Settings** → **Devices** on it and choose
 **Rename** beside **This device**: the name reaches all your dens at once.
 
+### A lost or stolen device {#lost-device}
+
+A lost device holds your DM recovery key, and stays signed in to your dens
+until something signs it out. To shut it out of every den at once, open
+**Settings** → **System** on a device you still have, and under **Lost a
+device?** choose **Start over everywhere**. It asks for each den's password,
+or one for all with **Same for all**.
+
+- **In each den it reaches,** it resets your DM recovery key to one new key
+  for all of them, shown once: save it. Your DMs and notes from before stop
+  opening for you, though not for the people you talked with, and your codes
+  change, so they see your keys changed, and anyone who compared codes with
+  you does again. Every other device of yours is signed out there, the lost
+  one among them; sign the ones you still have in again, by approval.
+- **A den that's offline**, or whose password you left out or mistyped,
+  isn't reset yet. Once it's connected, a line at the top of Dens says so:
+  choose **Finish** and enter its password. That den gets a key of its own,
+  shown once: save it too. Until then, the lost device can still read what's
+  sent there.
+- **It reaches only the dens this device is in.** If the lost device was in
+  a den this one isn't, reset your key from a device that's in it, under that
+  den's **Settings** → **Password and recovery**.
+
+Nothing takes back what the lost device could already read.
+
 ## Direct messages
 
 DMs are end-to-end encrypted: only you and the other person can read them, not
 the den. Open someone's profile and choose **Message**; it opens at once.
 
 **Direct messages**, at the top of the rail, lists your DMs from every den
-together, the most recent first. A DM still belongs to the den you started it
-in, so a friend you share two dens with shows twice; when you're in more than
-one den, each DM says which den it's in. The **✕** on a DM closes it until
-its next message.
+together, the most recent first. A DM belongs to the den you started it in:
+when you're in more than one den, each one says which den it's in, and
+hovering over the den's name shows its address. The **✕** on a DM closes it
+until its next message.
 
 The den passes your keys between you, so if it were tampered with, it could
 slip in keys of its own. To be sure it didn't, compare codes.
@@ -150,6 +196,60 @@ them, the DM waits on all your devices until you compare again, or choose
 
 {{% /details %}}
 
+### Linking a friend's accounts {#linking-accounts}
+
+Dens can't tell that an account in one den and an account in another are the
+same friend: each den stands alone. You can tell it. On their profile in one
+den, or in the **⋯** of your DM with them, choose **Link with another
+account** and pick their account in another den you're in. Dens shows you
+both accounts, each with its den and the den's address: check them, then
+choose **Link**.
+
+- **What it changes:** your DMs with them show as one conversation (see
+  [One conversation across dens](#one-conversation)), **Ctrl+K** and
+  **Forward** list them once, and their profile says **Also in**, naming the
+  other dens you linked them in.
+- **Who knows:** only this device. No den learns of it, nor does your friend,
+  and your other devices don't have it: link them there too if you want it
+  there.
+- **It's your word:** nothing checks that the two accounts are one person.
+  If you aren't sure, ask them somewhere you trust, or compare codes with
+  them in each den. Comparing in one den doesn't count for the other.
+- **To undo it,** choose **Separate** beside a den under **Also in** on their
+  profile, or in the DM's **⋯**. Leaving a den, or removing it from this
+  device, separates its accounts too.
+
+### One conversation across dens {#one-conversation}
+
+A friend whose accounts you linked is one row and one conversation, once you
+have a DM with them in each den. Dens puts both dens' messages together in
+order, with a line where the den changes that names the den and its address.
+Each den still keeps only its own messages, and neither learns of the other.
+
+- **Which den your next message goes through** is named above the message
+  box, with the den's address. It starts at the den the last message came
+  through, so the two of you stay in one den. Click it to pick another. A
+  reply, an edit and a reaction go to the den their message is in.
+- **If a den is offline**, you read what this device kept of it, and Dens
+  never moves your message to another den by itself: pick one.
+- **Each den keeps its own settings**: its disappearing time, and its codes.
+  The check beside their name shows once you've compared codes with them in
+  every den of the conversation, and the profile beside it lists each den
+  with its own.
+- **Unread messages further up** than the other den's recent ones aren't
+  marked read behind your back: a bar over the message box says there are
+  new messages, and takes you to where they begin.
+- **The order** follows each den's clock, so messages sent seconds apart
+  through two dens can show out of order if the dens' clocks disagree. A den
+  whose own messages crowd another den's out of view can't mark them read,
+  and the same bar takes you to them.
+- **It comes apart** into a DM for each den when you separate their
+  accounts, or when they leave one of the dens. Nothing is lost.
+
+A den you haven't compared codes in could slip in keys of its own, here as in
+any DM. The line above each stretch of messages says which den they came
+through.
+
 ### Group DMs
 
 Dens has no group DMs. A den deletes the ones it had, with their messages
@@ -167,11 +267,12 @@ can still copy or screenshot it before then.
 
 ### Notes to self
 
-Your notes are a conversation with yourself, one in each den, at the top of
-your direct messages: links, lists, drafts and files you want on each of your
-devices. They're end-to-end
+Your notes are a conversation with yourself at the top of your direct
+messages: links, lists, drafts and files you want on each of your devices.
+Each den keeps its own, and Dens shows them as one conversation, with the den
+your next note is kept in named above the message box. They're end-to-end
 encrypted with a key made from your DM recovery key, so only your devices can
-read them. Resetting that key, or leaving the den, loses them.
+read them. Resetting that key, or leaving a den, loses the notes kept there.
 
 ## Around the den
 
@@ -223,12 +324,20 @@ soundboard work as you'd expect. What's different:
   shared collections from the bookmark button in its header, your personal
   collections from **Collections** at the top of your direct messages, where
   every den's are listed under its name, or either from **Ctrl+K**. A new
-  personal collection asks which den keeps it when you're in more than one,
-  and holds messages from that den.
+  personal collection asks which den keeps it when you're in more than one.
+  It can hold messages from your other dens too: when you save a message, your
+  personal collections in your other dens are listed under each den's name,
+  for each den that's connected and up to date. A message saved from another
+  den shows as you scroll to it, and says so when that den is offline, the
+  message is gone, or this device isn't in that den; only **Remove** takes it
+  out. Update your other devices before you save across dens: one on an older
+  Dens doesn't show these messages, and deleting the collection there deletes
+  them with it.
   Staff manage shared collections and choose whether everyone or staff only can
   add to them. Personal collections are private to you on the den, though the
   den stores their names and which message IDs you saved (DM and Notes text
-  stays encrypted).
+  stays encrypted). For a message from another den, it stores which den,
+  channel and message it is, never what it says.
 - **Your profile** is per den. A crown marks the den's owner, a shield a
   moderator, in the member list and on profiles; to see them beside names in
   messages and calls too, turn on **Staff marks** under **Settings** →
