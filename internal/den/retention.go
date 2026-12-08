@@ -133,9 +133,10 @@ func (d *Den) expire() {
 	cutoff := d.now().Add(-retentionPeriod(info.Retention)).UnixMilli()
 	ctx := context.Background()
 	var through, messages int64
+	var held []int64
 	files := 0
 	for !e.stopped() {
-		last, n, blobs, err := d.expireBatch(ctx, cutoff)
+		last, n, blobs, cols, err := d.expireBatch(ctx, cutoff)
 		if err != nil {
 			d.log.Errorf("delete old messages: %v", err)
 			break
@@ -145,6 +146,7 @@ func (d *Den) expire() {
 		}
 		d.files.remove(blobs)
 		through, messages, files = last, messages+n, files+len(blobs)
+		held = append(held, cols...)
 	}
 	if through > 0 {
 		d.log.Infof("Retention deleted %d messages and %d files", messages, files)
@@ -152,6 +154,9 @@ func (d *Den) expire() {
 		if err := d.Hub.Publish(denproto.EventMessagesExpired, event, Everyone); err != nil {
 			d.log.Errorf("announce deleted messages: %v", err)
 		}
+	}
+	if err := d.publishCounts(ctx, held); err != nil {
+		d.log.Errorf("announce collections' counts: %v", err)
 	}
 	e.mu.Lock()
 	e.last = d.now()
@@ -161,8 +166,9 @@ func (d *Den) expire() {
 
 // expireBatch deletes up to expireBatch of the oldest messages while they
 // passed the cutoff, and returns the last one it deleted, how many it
-// deleted, and the blobs of their files to remove once that commits.
-func (d *Den) expireBatch(ctx context.Context, cutoff int64) (through, n int64, blobs [][]byte, err error) {
+// deleted, the blobs of their files to remove once that commits, and the
+// collections that held any of them.
+func (d *Den) expireBatch(ctx context.Context, cutoff int64) (through, n int64, blobs [][]byte, held []int64, err error) {
 	err = d.tx(ctx, func(tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx, `SELECT id, created_at FROM den_messages ORDER BY id LIMIT ?`, expireBatch)
 		if err != nil {
@@ -192,6 +198,9 @@ func (d *Den) expireBatch(ctx context.Context, cutoff int64) (through, n int64, 
 		if _, blobs, err = filesOf(ctx, tx, `m.id <= ?`, through); err != nil {
 			return err
 		}
+		if held, err = collectionsHolding(ctx, tx, `m.id <= ?`, through); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM den_messages WHERE id <= ?`, through); err != nil {
 			return err
 		}
@@ -201,9 +210,9 @@ func (d *Den) expireBatch(ctx context.Context, cutoff int64) (through, n int64, 
 		return err
 	})
 	if err != nil {
-		return 0, 0, nil, err
+		return 0, 0, nil, nil, err
 	}
-	return through, n, blobs, nil
+	return through, n, blobs, held, nil
 }
 
 // RetentionPreview says what a period of days would delete now: the

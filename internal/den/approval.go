@@ -120,7 +120,9 @@ func (d *Den) PasswordLogin(ctx context.Context, req denproto.PasswordLoginReque
 	keyID := denproto.ID(ed25519.PublicKey(req.PublicKey))
 	var devices int
 	var taken bool
-	if err := d.db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM den_devices WHERE member_id = ?),
+	// A key vouched for that never signed in is on no device that could
+	// approve, so it isn't counted.
+	if err := d.db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM den_devices WHERE member_id = ? AND last_seen_at >= created_at),
 		EXISTS (SELECT 1 FROM den_devices WHERE key_id = ?)`, member, []byte(keyID)).Scan(&devices, &taken); err != nil {
 		return denproto.PendingSignIn{}, err
 	}

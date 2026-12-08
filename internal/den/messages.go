@@ -1027,9 +1027,13 @@ func (d *Den) Delete(ctx context.Context, s *Session, id string) error {
 	staffs := m.AuthorID != denproto.FormatID(s.MemberID)
 	var readers []reader
 	var last lastLeft
+	var held []int64
 	err = d.tx(ctx, func(tx *sql.Tx) error {
 		var err error
 		if readers, err = readersOf(ctx, tx, []int64{mid}); err != nil {
+			return err
+		}
+		if held, err = collectionsHolding(ctx, tx, `m.id = ?`, mid); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM den_messages WHERE id = ?`, mid); err != nil {
@@ -1059,7 +1063,10 @@ func (d *Den) Delete(ctx context.Context, s *Session, id string) error {
 	if err := d.Hub.Publish(denproto.EventMessageDeleted, deleted, d.audienceOf(c)); err != nil {
 		return err
 	}
-	return d.publishReaders(ctx, readers)
+	if err := d.publishReaders(ctx, readers); err != nil {
+		return err
+	}
+	return d.publishCounts(ctx, held)
 }
 
 // lastLeft is the newest message left in a channel once others went, for

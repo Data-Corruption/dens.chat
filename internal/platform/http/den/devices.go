@@ -82,6 +82,22 @@ func (h *handler) devices(w http.ResponseWriter, r *http.Request) {
 	denproto.WriteJSON(w, http.StatusOK, list)
 }
 
+func (h *handler) vouchDevice(w http.ResponseWriter, r *http.Request) {
+	if !h.limitWrite(w, r) {
+		return
+	}
+	var req denproto.VouchRequest
+	if !h.decode(w, r, &req) {
+		return
+	}
+	dev, err := h.d.Vouch(r.Context(), session(r), req)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	denproto.WriteJSON(w, http.StatusCreated, dev)
+}
+
 func (h *handler) renameDevice(w http.ResponseWriter, r *http.Request) {
 	if !h.limitWrite(w, r) {
 		return
@@ -112,7 +128,12 @@ func (h *handler) revokeDevice(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, denproto.Errorf(http.StatusNotFound, denproto.CodeNotFound, "no such device"))
 		return
 	}
-	if err := h.d.RevokeDevice(r.Context(), session(r), keyID); err != nil {
+	// ?unused=1 takes back a key only where it never signed in.
+	revoke := h.d.RevokeDevice
+	if r.URL.Query().Get("unused") != "" {
+		revoke = h.d.RevokeUnusedDevice
+	}
+	if err := revoke(r.Context(), session(r), keyID); err != nil {
 		h.fail(w, r, err)
 		return
 	}

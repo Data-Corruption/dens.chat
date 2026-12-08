@@ -358,15 +358,127 @@ func (d *Den) RenameDevice(ctx context.Context, s *Session, keyID []byte, req de
 	return dev, d.Hub.Publish(denproto.EventDeviceUpdated, denproto.DeviceUpdated{KeyID: keyID, Label: label}, OnlyMember(s.MemberID))
 }
 
+// errVouchSeal refuses a key vouched with another seal's check than the
+// member's: the device that vouches handed on a seal they've since replaced.
+var errVouchSeal = denproto.Errorf(http.StatusConflict, denproto.CodeSealChanged, "the member's DM seal isn't that one any more")
+
+// errVouchRevoked refuses a vouch from a device that isn't the member's
+// any more.
+var errVouchRevoked = denproto.Errorf(http.StatusForbidden, denproto.CodeKeyRevoked, "the device key was revoked")
+
+// Vouch registers another device key for the session's member, from a
+// device of theirs that hands it their DM seal itself: no den password,
+// and no session until the new key signs in. The calling device proves
+// its own key over a nonce and the new key, so a session's token alone
+// adds no device. The seal's check must be the member's, and the calling
+// device still theirs, as the key is registered, in one write: a start
+// over or a new password before it refuses the key, and one after it
+// signs the key out.
+func (d *Den) Vouch(ctx context.Context, s *Session, req denproto.VouchRequest) (denproto.Device, error) {
+	for _, f := range []struct {
+		name  string
+		value denproto.Bytes
+		size  int
+	}{{"public_key", req.PublicKey, denproto.PublicKeySize}, {"seal_check", req.SealCheck, denproto.SealCheckSize},
+		{"nonce", req.Nonce, denproto.NonceSize}, {"proof", req.Proof, denproto.SignatureSize}} {
+		if err := denproto.Size(f.name, f.value, f.size); err != nil {
+			return denproto.Device{}, err
+		}
+	}
+	label, err := denproto.CleanName(req.DeviceLabel, denproto.MaxLabelRunes)
+	if err != nil {
+		return denproto.Device{}, invalid("device_label: %v", err)
+	}
+	var own []byte
+	err = d.db.QueryRowContext(ctx, `SELECT public_key FROM den_devices WHERE key_id = ? AND member_id = ?`, s.KeyID, s.MemberID).Scan(&own)
+	if errors.Is(err, sql.ErrNoRows) {
+		return denproto.Device{}, errVouchRevoked
+	}
+	if err != nil {
+		return denproto.Device{}, err
+	}
+	if !d.consumeNonce(req.Nonce) {
+		return denproto.Device{}, denproto.Errorf(http.StatusUnauthorized, denproto.CodeBadNonce, "the nonce is unknown, used or expired")
+	}
+	info, _ := d.Info()
+	if !ed25519.Verify(ed25519.PublicKey(own), denproto.VouchMessage(info.ID, s.KeyID, req.Nonce, req.PublicKey), req.Proof) {
+		return denproto.Device{}, denproto.Errorf(http.StatusUnauthorized, denproto.CodeBadSignature, "the proof doesn't verify")
+	}
+	keyID := denproto.ID(ed25519.PublicKey(req.PublicKey))
+	now := d.now().UnixMilli()
+	// A key that never signed in was last seen before it was made, which
+	// is how RevokeDevice tells one to take back.
+	dev := denproto.Device{KeyID: keyID, Label: label, CreatedAt: now, LastSeenAt: now - 1}
+	err = d.tx(ctx, func(tx *sql.Tx) error {
+		var check []byte
+		var devices int
+		var taken, calling bool
+		err := tx.QueryRowContext(ctx, `SELECT seal_check, (SELECT count(*) FROM den_devices WHERE member_id = ?1),
+			EXISTS (SELECT 1 FROM den_devices WHERE key_id = ?2),
+			EXISTS (SELECT 1 FROM den_devices WHERE key_id = ?3 AND member_id = ?1)
+			FROM den_members WHERE id = ?1 AND left_at IS NULL AND banned_at IS NULL`, s.MemberID, []byte(keyID), s.KeyID).Scan(&check, &devices, &taken, &calling)
+		if errors.Is(err, sql.ErrNoRows) {
+			return errUnauthorized
+		}
+		if err != nil {
+			return err
+		}
+		switch {
+		// Signed out since its proof was checked, as a new password does.
+		case !calling:
+			return errVouchRevoked
+		case !denproto.Equal(check, req.SealCheck):
+			return errVouchSeal
+		case taken:
+			return denproto.Errorf(http.StatusConflict, denproto.CodeKeyExists, "that device key is already registered")
+		case devices >= denproto.MaxMemberDevices:
+			return forbidden("a member has at most %d devices", denproto.MaxMemberDevices)
+		}
+		_, err = tx.ExecContext(ctx,
+			`INSERT INTO den_devices (key_id, member_id, public_key, label, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?)`,
+			[]byte(keyID), s.MemberID, []byte(req.PublicKey), label, dev.CreatedAt, dev.LastSeenAt)
+		return err
+	})
+	if err != nil {
+		return denproto.Device{}, err
+	}
+	d.log.Infof("Member %d added a device from another of theirs", s.MemberID)
+	return dev, d.Hub.Publish(denproto.EventDeviceAdded, dev, OnlyMember(s.MemberID))
+}
+
 // RevokeDevice removes one of the member's device keys, which ends its
 // sessions and closes their sockets at once. Revoking the session's own
 // device signs this device out.
 func (d *Den) RevokeDevice(ctx context.Context, s *Session, keyID []byte) error {
-	res, err := d.db.ExecContext(ctx, `DELETE FROM den_devices WHERE key_id = ? AND member_id = ?`, keyID, s.MemberID)
+	return d.revokeDevice(ctx, s, keyID, false)
+}
+
+// RevokeUnusedDevice removes one of the member's device keys only where
+// it never signed in, which the den alone can say: a device takes back so
+// a key it vouched for that nobody came to use.
+func (d *Den) RevokeUnusedDevice(ctx context.Context, s *Session, keyID []byte) error {
+	return d.revokeDevice(ctx, s, keyID, true)
+}
+
+func (d *Den) revokeDevice(ctx context.Context, s *Session, keyID []byte, unused bool) error {
+	query := `DELETE FROM den_devices WHERE key_id = ? AND member_id = ?`
+	if unused {
+		query += ` AND last_seen_at < created_at`
+	}
+	res, err := d.db.ExecContext(ctx, query, keyID, s.MemberID)
 	if err != nil {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
+		if unused {
+			var there bool
+			if err := d.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM den_devices WHERE key_id = ? AND member_id = ?)`, keyID, s.MemberID).Scan(&there); err != nil {
+				return err
+			}
+			if there {
+				return denproto.Errorf(http.StatusConflict, denproto.CodeKeyExists, "that device has signed in")
+			}
+		}
 		return denproto.Errorf(http.StatusNotFound, denproto.CodeNotFound, "no such device")
 	}
 	d.log.Infof("Member %d revoked a device", s.MemberID)
