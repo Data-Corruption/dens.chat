@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"net/http"
 	"slices"
 	"testing"
@@ -334,4 +335,53 @@ func TestAFileAskedForUnderNoMessageIsNotItsMessages(t *testing.T) {
 	if _, _, err := fetchIn(t, member, denID, channelID, clipMsg.ID, clip.ID, false); err == nil {
 		t.Error("the file opened under its message from what a fetch under none kept")
 	}
+}
+
+// A page read from what this device kept of a den that isn't connected says
+// so, since a message newer than what was kept is missing from it as from
+// the channel's end; a connected den's answer doesn't, from the cache or not.
+func TestHistoryKeptOfADenAwaySaysSo(t *testing.T) {
+	h, owner, _, denID, channelID := chatDen(t)
+	s := newCachedStore(t)
+	member, stop := cachedMember(t, h, owner, denID, s)
+	kept := send(t, owner, denID, channelID, "kept")
+	eventually(t, "the message kept", func() bool {
+		return slices.Contains(texts(pageOf(t, member, denID, channelID, denclient.HistoryQuery{Limit: 50})), "kept")
+	})
+	stop()
+	newer := send(t, owner, denID, channelID, "newer")
+
+	member, stop = h.clientVia(t, s, noOwnDen, hangUp(t))
+	viewOf(t, member, denID, "the den as it last was", func(v denclient.View) bool { return len(v.Channels) > 0 })
+	around := denclient.HistoryQuery{Around: newer.ID, Limit: 1}
+	if p, keys := historyFrom(t, member, denID, channelID, around); len(p.Messages) != 0 || !p.KeptOffline || string(keys["kept_offline"]) != "true" || keys["messages"] == nil {
+		t.Fatalf("a message newer than what was kept, the den away: %d messages, %v, %d keys", len(p.Messages), p.KeptOffline, len(keys))
+	}
+
+	member, _ = restartMember(t, h, s, stop)
+	for _, q := range []denclient.HistoryQuery{around, {Around: kept.ID, Limit: 1}} {
+		p, keys := historyFrom(t, member, denID, channelID, q)
+		if len(p.Messages) != 1 || p.Messages[0].ID != q.Around || p.KeptOffline || keys["kept_offline"] != nil {
+			t.Fatalf("around %s, the den connected: %d messages, %v", q.Around, len(p.Messages), p.KeptOffline)
+		}
+	}
+}
+
+// historyFrom fetches a page as the page's route does, and the keys of the
+// answer it writes.
+func historyFrom(t *testing.T, m *denclient.Manager, denID, channelID string, q denclient.HistoryQuery) (denclient.PageHistory, map[string]json.RawMessage) {
+	t.Helper()
+	p, err := m.History(context.Background(), denID, channelID, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.Marshal(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(b, &keys); err != nil {
+		t.Fatal(err)
+	}
+	return p, keys
 }

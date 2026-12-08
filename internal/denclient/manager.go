@@ -138,6 +138,20 @@ type Manager struct {
 	signIns   map[string]*pendingSignIn
 	signInSeq uint64
 
+	// carries are the carries this device makes for devices it approved,
+	// and carried those made for it, by an ID of this manager's; bringing
+	// names the carry signing this device in to a den, by the den's ID.
+	// carryMu guards them and what changes in each, and is taken before
+	// mu and a connection's, never after.
+	carryMu  sync.Mutex
+	carries  map[string]*carryOut
+	carried  map[string]*carryIn
+	bringing map[string]string
+	carrySeq uint64
+	// CarryUnit is what a carry's waits are counted in: a second, which
+	// tests shorten.
+	CarryUnit time.Duration
+
 	// call is the install's one call, if it holds one, and withheld
 	// the members whose keys for calls its pages don't get, as a
 	// development build's browser checks ask; guarded by callMu.
@@ -265,6 +279,10 @@ func New(db *sql.DB, v *vault.Vault, log *xlog.Logger, userAgent string, own Own
 		streams:       map[chan PageEvent]struct{}{},
 		focus:         map[string]map[string]string{},
 		signIns:       map[string]*pendingSignIn{},
+		carries:       map[string]*carryOut{},
+		carried:       map[string]*carryIn{},
+		bringing:      map[string]string{},
+		CarryUnit:     time.Second,
 		follows:       map[string]*following{},
 		animating:     make(chan struct{}, 1),
 		PageOfferWait: pageOfferWait,

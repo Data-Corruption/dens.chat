@@ -142,12 +142,17 @@ func (m *Manager) SendRelay(den string, to denproto.Bytes, note []byte) error {
 // its note to Relay. One for another device, from this one, or that
 // doesn't open goes no further.
 func (c *conn) relayBox(b denproto.RelaySignalEvent) {
-	r := c.m.Relay
-	if r == nil {
-		return
-	}
 	own := denproto.ID(c.j.key.Public())
 	if bytes.Equal(b.From, own) || (len(b.To) > 0 && !bytes.Equal(b.To, own)) {
+		return
+	}
+	// A carry's box opens under its carry's key alone, and is none of
+	// Relay's.
+	if c.m.carryBox(c, own, b) {
+		return
+	}
+	r := c.m.Relay
+	if r == nil {
 		return
 	}
 	c.mu.Lock()

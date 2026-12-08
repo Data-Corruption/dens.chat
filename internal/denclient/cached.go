@@ -712,11 +712,14 @@ func (c *conn) restoreKept() {
 // the messages, and otherwise from the den, keeping what the den sends.
 // A channel whose newest messages came while the client was away
 // asks for those after the newest it holds, a page or two, rather than
-// the whole newest page. Without the den, the cache answers what it can.
-func (c *conn) cachedHistory(ctx context.Context, channelID string, q HistoryQuery) (denproto.History, error) {
+// the whole newest page. Without the den, the cache answers what it can,
+// and keptOffline says so: such a page says nothing of what the den holds
+// now, a message newer than what was kept missing from it as from the
+// channel's end.
+func (c *conn) cachedHistory(ctx context.Context, channelID string, q HistoryQuery) (h denproto.History, keptOffline bool, err error) {
 	channel, err := denproto.ParseID(channelID)
 	if err != nil {
-		return denproto.History{}, inputError(errors.New("invalid channel ID"))
+		return denproto.History{}, false, inputError(errors.New("invalid channel ID"))
 	}
 	cq := cache.Query{Limit: q.Limit}
 	for _, f := range []struct {
@@ -725,34 +728,33 @@ func (c *conn) cachedHistory(ctx context.Context, channelID string, q HistoryQue
 	}{{q.Before, &cq.Before}, {q.After, &cq.After}, {q.Around, &cq.Around}} {
 		if f.s != "" {
 			if *f.at, err = denproto.ParseID(f.s); err != nil {
-				return denproto.History{}, inputError(errors.New("invalid message ID"))
+				return denproto.History{}, false, inputError(errors.New("invalid message ID"))
 			}
 		}
 	}
 	gen := c.gen.Load()
 	offline := !c.connected()
 	if p, ok, err := c.fromCache(channel, cq, gen, offline); err != nil || ok {
-		return p, err
+		return p, ok && offline, err
 	}
 	// A den that failed to connect would only keep the page waiting.
 	if c.status().State == StateOffline {
-		return denproto.History{}, ErrOffline
+		return denproto.History{}, false, ErrOffline
 	}
 	newest := q.Before == "" && q.After == "" && q.Around == ""
 	if newest && !offline {
 		if ok := c.catchUp(ctx, channelID, channel, gen); ok {
 			if p, ok, err := c.fromCache(channel, cq, gen, false); err != nil || ok {
-				return p, err
+				return p, false, err
 			}
 		}
 	}
 	mark := c.tallies.mark()
-	h, err := c.history(ctx, channelID, q)
-	if err != nil {
-		return h, err
+	if h, err = c.history(ctx, channelID, q); err != nil {
+		return h, false, err
 	}
 	c.keepPage(channel, q, h, gen, mark)
-	return h, nil
+	return h, false, nil
 }
 
 // fromCache answers a page from the cache, if it can.

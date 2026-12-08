@@ -63,11 +63,14 @@ type PageReply struct {
 	Locked   bool   `json:"locked,omitempty"`
 }
 
-// PageHistory is a page of messages as the page gets it.
+// PageHistory is a page of messages as the page gets it. KeptOffline says
+// it was read from what this device kept of a den that isn't connected,
+// so a message missing from it may be one the den holds.
 type PageHistory struct {
-	Messages []PageMessage `json:"messages"`
-	HasOlder bool          `json:"has_older"`
-	HasNewer bool          `json:"has_newer"`
+	Messages    []PageMessage `json:"messages"`
+	HasOlder    bool          `json:"has_older"`
+	HasNewer    bool          `json:"has_newer"`
+	KeptOffline bool          `json:"kept_offline,omitempty"`
 }
 
 // dmFile is a DM's file as a message this service opened seals it, for

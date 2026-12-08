@@ -34,7 +34,10 @@ func (rt *router) mountDevices(r chi.Router) {
 // with the den password or a recovery code.
 func (rt *router) handleSignIn(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Den          string `json:"den"`
+		Den string `json:"den"`
+		// DenID is the den's ID where another of the member's devices
+		// named it.
+		DenID        string `json:"den_id"`
 		Username     string `json:"username"`
 		Password     string `json:"password"`
 		RecoveryCode string `json:"recovery_code"`
@@ -43,7 +46,7 @@ func (rt *router) handleSignIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	signedIn, err := rt.a.Dens.SignIn(r.Context(), denclient.SignInRequest{
-		Den: body.Den, Username: body.Username, Password: body.Password, RecoveryCode: body.RecoveryCode,
+		Den: body.Den, DenID: body.DenID, Username: body.Username, Password: body.Password, RecoveryCode: body.RecoveryCode,
 	})
 	if denproto.IsCode(err, denproto.CodeUnauthorized) {
 		msg := "That username and password don't match an account on this den."

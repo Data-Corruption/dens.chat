@@ -99,6 +99,11 @@ type denState struct {
 	// den supports collections at all.
 	collections    map[string]denproto.Collection
 	hasCollections bool
+	// collectionLinks says a personal collection here holds links to other
+	// dens' messages, and vouch that a session registers another device
+	// key of its member's.
+	collectionLinks bool
+	vouch           bool
 	// icons says the den keeps an icon its owner sets, and icon is the ID
 	// of the icon's file as the den names it, its shape checked and nothing
 	// else: the connection checks the file before the page hears of it.
@@ -184,9 +189,11 @@ type View struct {
 	HasRoles bool            `json:"has_roles"`
 	// Collections are this member's personal collections and the shared
 	// collections in channels they see, and HasCollections says the den
-	// supports collections at all.
-	Collections    []denproto.Collection `json:"collections"`
-	HasCollections bool                  `json:"has_collections"`
+	// supports collections at all. CollectionLinks says a personal
+	// collection here also holds links to other dens' messages.
+	Collections     []denproto.Collection `json:"collections"`
+	HasCollections  bool                  `json:"has_collections"`
+	CollectionLinks bool                  `json:"collection_links"`
 	// Icons says the den keeps an icon its owner sets, which Manage offers
 	// only then. The icon itself is Status's.
 	Icons bool `json:"icons"`
@@ -263,7 +270,7 @@ func (s *denState) view(status Status, me denproto.Member) View {
 		Disappearing: s.disappearing, Spoilers: s.spoilers, MoveMembers: s.moveMembers, Away: s.away, ReadAll: s.readAll, NameStyles: s.nameStyles, Events: sortedEvents(s.events),
 		EventLimits: s.eventLimits, AuditLog: s.auditLog, MembersSeen: s.membersSeen, Forward: s.forward, ForwardLinks: s.forwardLinks,
 		DeviceNames: s.deviceNames, Statuses: s.statuses, Roles: sortedRoles(s.roles), HasRoles: s.hasRoles,
-		Collections: sortedCollections(s.collections), HasCollections: s.hasCollections, Icons: s.icons}
+		Collections: sortedCollections(s.collections), HasCollections: s.hasCollections, CollectionLinks: s.collectionLinks, Icons: s.icons}
 	for id := range s.online {
 		v.Online = append(v.Online, id)
 	}
@@ -668,6 +675,7 @@ func (s *denState) load(denID []byte, r denproto.Ready, prev map[string]denproto
 	next.relay, next.auditLog, next.membersSeen, next.forward, next.forwardLinks = r.Den.Relay, r.Den.AuditLog, r.Den.MembersSeen, r.Den.Forward, r.Den.ForwardLinks
 	next.deviceNames, next.statuses = r.Den.DeviceNames, r.Den.Status
 	next.hasRoles, next.hasCollections = r.Den.Roles, r.Den.Collections
+	next.collectionLinks, next.vouch = r.Den.CollectionLinks, r.Den.Vouch
 	next.icons, next.icon = r.Den.Icons, denproto.IconID(r.Den)
 	roles, ok := cleanRoles(r.Roles)
 	if !ok {
@@ -840,7 +848,7 @@ func (s *denState) kept() (keptState, []denproto.Member) {
 	k := keptState{Den: denproto.Den{Limits: s.limits, CallLimits: s.callLimits, Retention: s.retention, SoundLimits: s.soundLimits,
 		EmojiLimits: s.emojiLimits, EventLimits: s.eventLimits, SealedCalls: s.sealedCalls, Disappearing: s.disappearing, Spoilers: s.spoilers,
 		MoveMembers: s.moveMembers, Away: s.away, ReadAll: s.readAll, NameStyles: s.nameStyles, Roles: s.hasRoles, Collections: s.hasCollections,
-		Icons: s.icons, Icon: s.icon},
+		CollectionLinks: s.collectionLinks, Icons: s.icons, Icon: s.icon},
 		Groups: slices.Collect(maps.Values(s.groups)), Channels: slices.Collect(maps.Values(s.channels)),
 		Reads: slices.Collect(maps.Values(s.reads)), Keys: slices.Collect(maps.Values(s.keys)), SealCheck: s.sealCheck,
 		Sounds: slices.Collect(maps.Values(s.sounds)), Emoji: slices.Collect(maps.Values(s.emoji)),
@@ -875,6 +883,7 @@ func restore(denID []byte, k keptState, members []denproto.Member) (*denState, e
 	s.soundLimits, s.sealedCalls, s.disappearing = k.Den.SoundLimits, k.Den.SealedCalls, k.Den.Disappearing
 	s.spoilers, s.moveMembers, s.away, s.nameStyles = k.Den.Spoilers, k.Den.MoveMembers, k.Den.Away, k.Den.NameStyles
 	s.readAll, s.hasRoles, s.hasCollections = k.Den.ReadAll, k.Den.Roles, k.Den.Collections
+	s.collectionLinks = k.Den.CollectionLinks
 	s.icons, s.icon = k.Den.Icons, denproto.IconID(k.Den)
 	roles, ok := cleanRoles(k.Roles)
 	if !ok {
@@ -1553,6 +1562,20 @@ func (s *denState) applyEvent(denID []byte, e denproto.Event, me denproto.Member
 				return e, false, errMalformed
 			}
 			col.Count = ev.Count
+			s.collections[ev.CollectionID] = col
+		}
+		data = ev
+	case denproto.EventCollectionLinkAdded, denproto.EventCollectionLinkRemoved:
+		var ev denproto.CollectionLinkEvent
+		if json.Unmarshal(e.D, &ev) != nil || denproto.CheckCollectionLinkEvent(ev, denID) != nil {
+			return e, false, errMalformed
+		}
+		// A shared collection holds no link.
+		if col, ok := s.collections[ev.CollectionID]; ok {
+			if col.ChannelID != "" {
+				return e, false, errMalformed
+			}
+			col.Links = ev.Links
 			s.collections[ev.CollectionID] = col
 		}
 		data = ev

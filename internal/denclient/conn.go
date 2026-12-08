@@ -796,7 +796,7 @@ func (c *conn) apply(ctx context.Context, e denproto.Event) (denproto.Event, boo
 			c.den.spoilers, c.den.moveMembers, c.den.eventLimits = d.Spoilers, d.MoveMembers, d.EventLimits
 			c.den.nameStyles, c.den.relay, c.den.away, c.den.readAll = d.NameStyles, d.Relay, d.Away, d.ReadAll
 			c.den.auditLog, c.den.membersSeen, c.den.forward, c.den.forwardLinks, c.den.hasRoles = d.AuditLog, d.MembersSeen, d.Forward, d.ForwardLinks, d.Roles
-			c.den.hasCollections = d.Collections
+			c.den.hasCollections, c.den.collectionLinks, c.den.vouch = d.Collections, d.CollectionLinks, d.Vouch
 			shown := c.iconLocked()
 			if icon := denproto.IconID(d); icon != c.den.icon || d.Icons != c.den.icons {
 				replaced = c.den.icon
@@ -826,7 +826,7 @@ func (c *conn) apply(ctx context.Context, e denproto.Event) (denproto.Event, boo
 		// den's status, once its file is checked.
 		out, err := denproto.NewEvent(e.T, e.Seq, denproto.Den{ID: c.j.denID, Name: c.status().Name, Limits: d.Limits,
 			CallLimits: d.CallLimits, Retention: d.Retention, SoundLimits: d.SoundLimits, EmojiLimits: d.EmojiLimits,
-			SealedCalls: d.SealedCalls, ForwardLinks: d.ForwardLinks, Roles: d.Roles, Collections: d.Collections, Icons: d.Icons})
+			SealedCalls: d.SealedCalls, ForwardLinks: d.ForwardLinks, Roles: d.Roles, Collections: d.Collections, CollectionLinks: d.CollectionLinks, Icons: d.Icons})
 		return out, err == nil, err
 	case denproto.EventVoiceOffer, denproto.EventVoiceEnded, denproto.EventVoiceResumed, denproto.EventVoiceRefused, denproto.EventVoiceTalking,
 		denproto.EventVoiceSounding, denproto.EventVoiceKey, denproto.EventVoiceMove:
