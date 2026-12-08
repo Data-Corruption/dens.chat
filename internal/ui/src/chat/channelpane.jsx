@@ -682,7 +682,7 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
                     nameOf={(id) => name(members.get(id))} onClose={() => setRemoving(null)} />
             )}
             {saving && byId.has(saving.id) && (
-                <SavePicker denID={denID} channelID={channel.kind === 'text' ? channel.id : ''} messageID={saving.id}
+                <SavePicker denID={denID} channelID={channel.kind === 'text' ? channel.id : ''} messageChannelID={channel.id} messageID={saving.id}
                     collections={collections} staff={isStaff(role)} anchor={saving.anchor} narrow={narrow} onClose={() => setSaving(null)} />
             )}
             {comparing !== null && comparable(files).some((f) => f.key === comparing) && (

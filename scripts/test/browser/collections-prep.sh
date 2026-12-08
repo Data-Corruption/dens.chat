@@ -2,6 +2,10 @@
 # The collections check's den: alice owns the den, bob is a member; text
 # channels general and role-gated raids (role Raiders assigned to bob),
 # a DM between alice and bob with a photo message, and bob's Notes to Self.
+# Bob is in Second Den too, which carol's install hosts on v1.17.0's
+# build, whose dens keep no links to other dens' messages: carol writes in
+# its archive before he joins, so his install never kept that message,
+# and in its lobby after.
 # shellcheck source=scripts/test/browser/lib.sh
 source "$(dirname "$0")/lib.sh"
 fresh
@@ -30,6 +34,14 @@ dm_msg=$(send alice "$dm" "DM beach photo" "$dm_photo")
 notes=$(api bob POST "/api/dens/$DEN/notes" | json 'd["id"]')
 note_msg=$(send bob "$notes" "Bob private note")
 
+SECOND_DENS=./dens-dev-older
+second_den
+api carol POST "/api/dens/$SECOND_DEN/channels" '{"name":"archive","kind":"text"}' >/dev/null
+archive=$(api carol GET "/api/dens/$SECOND_DEN/state" | json "next(c['id'] for c in d['channels'] if c['name'] == 'archive')")
+old_unkept=$(DEN=$SECOND_DEN send carol "$archive" "Older den archive note")
+join_second bob
+old_msg=$(DEN=$SECOND_DEN send carol "$LOBBY" "Older den raid plan")
+
 echo "DEN=$DEN"
 echo "GENERAL=$general"
 echo "RAIDS=$raids"
@@ -42,3 +54,9 @@ echo "GEN_MSG_BOB=$gen_msg_bob"
 echo "RAID_MSG=$raid_msg"
 echo "DM_MSG=$dm_msg"
 echo "NOTE_MSG=$note_msg"
+echo "SECOND_DENS=$SECOND_DENS"
+echo "SECOND_DEN=$SECOND_DEN"
+echo "LOBBY=$LOBBY"
+echo "ARCHIVE=$archive"
+echo "OLD_MSG=$old_msg"
+echo "OLD_UNKEPT=$old_unkept"

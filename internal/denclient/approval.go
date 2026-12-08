@@ -1,6 +1,7 @@
 package denclient
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -201,19 +202,31 @@ func (m *Manager) ApproveSignIn(ctx context.Context, denID, requestID, digits st
 	if err != nil {
 		return err
 	}
+	// The exchange's key is copied under the lock: the request's end
+	// clears the one the approval holds, whenever the den says it.
 	c.mu.Lock()
 	a := c.approvals[requestID]
 	var result denproto.Result
+	var request denproto.DeviceRequest
 	if a != nil && a.result != nil {
-		result = *a.result
+		result = denproto.Result{Key: bytes.Clone(a.result.Key), Check: a.result.Check}
+		request = a.request
 	}
 	c.mu.Unlock()
 	if a == nil || result.Key == nil {
 		return inputError(errors.New("the new device hasn't shown its digits yet"))
 	}
+	defer clear(result.Key)
 	if !denproto.CheckTyped(result.Check, false, digits) {
 		return errDigits
 	}
+	// A key that was cleared as it was copied makes no carry key, and
+	// seals nothing.
+	carry, err := denproto.CarryKey(result.Key)
+	if err != nil {
+		return inputError(errors.New("that sign-in isn't waiting any more"))
+	}
+	defer clear(carry)
 	var handover denproto.Bytes
 	if err := c.useSeal(func(seal []byte) error {
 		handover, err = denproto.SealHandover(result.Key, a.context, seal)
@@ -225,7 +238,13 @@ func (m *Manager) ApproveSignIn(ctx context.Context, denID, requestID, digits st
 	if err != nil {
 		return inputError(errors.New("no such sign-in"))
 	}
-	return c.call(ctx, http.MethodPost, "/api/me/device-requests/"+id.String()+"/approve", denproto.ApproveRequest{Handover: handover}, nil)
+	if err := c.call(ctx, http.MethodPost, "/api/me/device-requests/"+id.String()+"/approve", denproto.ApproveRequest{Handover: handover}, nil); err != nil {
+		return err
+	}
+	// The den let the new device in: this one may sign it in to the
+	// member's other dens, once it asks and the member says so.
+	m.startCarry(c.j.denID, request.KeyID, carry, request.ExpiresAt)
+	return nil
 }
 
 // DismissApproved stops showing the digits of a sign-in this device
@@ -298,6 +317,9 @@ type pendingSignIn struct {
 	session  *denproto.SignInResponse
 	handover denproto.Bytes
 	stop     context.CancelFunc
+	// asked is when this device asked, by its wall clock, which a carry's
+	// window is counted from.
+	asked time.Time
 }
 
 // end stops following a sign-in and lets its key go, unless it's done.
@@ -358,6 +380,7 @@ func (m *Manager) waitForApproval(ctx context.Context, a *api, denID denproto.By
 	p := &pendingSignIn{
 		view:  SignInView{ID: strconv.FormatUint(m.signInSeq, 10), URL: url, Username: username, Stage: SignInWaiting, ExpiresAt: pending.ExpiresAt},
 		denID: denID, api: a, url: url, username: username, key: key, context: xctx, starter: starter, token: pending.PendingToken, stop: stop,
+		asked: m.wall(),
 	}
 	m.signIns[p.view.ID] = p
 	view := p.view
@@ -493,8 +516,20 @@ func (m *Manager) finishSignIn(ctx context.Context, p *pendingSignIn) {
 		m.mu.Unlock()
 		return
 	}
-	resp, key, res, handover := *p.session, p.key, *p.result, p.handover
+	// The device key and the exchange's are this call's from here, so a
+	// dismissal meanwhile finds nothing of the sign-in's to let go.
+	resp, key, handover := *p.session, p.key, p.handover
+	res := denproto.Result{Key: bytes.Clone(p.result.Key), Check: p.result.Check}
+	ends := m.carryWindow(p.view.ExpiresAt, p.asked)
+	p.key = nil
 	m.mu.Unlock()
+	defer clear(res.Key)
+	kept := false
+	defer func() {
+		if !kept {
+			key.Close()
+		}
+	}()
 	// was is the seal this device kept for the den before, in use or set
 	// aside, which the one handed over takes the place of.
 	var was *vault.Secret
@@ -542,9 +577,7 @@ func (m *Manager) finishSignIn(ctx context.Context, p *pendingSignIn) {
 		return
 	}
 	// The device key now belongs to the joined den.
-	m.mu.Lock()
-	p.key = nil
-	m.mu.Unlock()
+	kept = true
 	j := &joined{denID: p.denID, profile: Profile{URL: p.url, Name: name, Member: member}, key: key, joinedAt: time.Now(), seal: secret, startOver: waits}
 	if err := insertJoined(ctx, m.db, m.v, j); err != nil {
 		j.close()
@@ -559,6 +592,12 @@ func (m *Manager) finishSignIn(ctx context.Context, p *pendingSignIn) {
 	m.mu.Unlock()
 	m.notify()
 	m.log.Infof("Signed in to a den on this device, approved by another")
+	// The device that approved this one may sign it in to the member's
+	// other dens, in boxes under a key of the exchange's.
+	if carry, err := denproto.CarryKey(res.Key); err == nil {
+		m.startCarried(p.denID, denproto.ID(key.Public()), carry, ends)
+		clear(carry)
+	}
 }
 
 // DismissSignIn forgets a sign-in on this device, stopping it if it's

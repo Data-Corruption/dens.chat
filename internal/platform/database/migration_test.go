@@ -86,9 +86,10 @@ var m23Tables = []string{"den_audit"}
 // collections and their links.
 var m25Tables = []string{"den_roles", "den_member_roles", "den_channel_roles", "den_event_roles", "den_collections", "den_collection_items"}
 
-// m26Tables are the tables Person links adds: the accounts the member put
-// together as one person.
-var m26Tables = []string{"person_links"}
+// m26Tables are the tables Person links and Collection links add: the
+// accounts the member put together as one person, and a personal
+// collection's links to other dens' messages.
+var m26Tables = []string{"person_links", "den_collection_links"}
 
 // retiredKeys are the tables of DM keys, which Identities changes for a
 // release before it: an exchange still running, or checked by one member
@@ -135,7 +136,8 @@ var retiredKeys = []string{"den_dm_keys", "den_dm_key_members"}
 // forward's link to its source, which none has, and Collections collections
 // and their items; a database v1.18.0 left, with a role, a forward's link
 // and a collection, keeps them. Person links adds the member's person links,
-// which start empty, and each joined den's start over, which waits at none.
+// which start empty, and each joined den's start over, which waits at none,
+// and Collection links a personal collection's links, which start empty.
 func TestMigrationFromReleasedSchemasKeepsEveryRow(t *testing.T) {
 	bi := build.BuildInfo{DefaultLogLevel: "warn"}
 	for _, released := range releasedSchema {
@@ -495,8 +497,33 @@ func TestMigrationFromReleasedSchemasKeepsEveryRow(t *testing.T) {
 						t.Errorf("%s took %s", what, q)
 					}
 				}
+				// A collection holds no link until one is saved, takes one
+				// that names a den by its 32 bytes and a channel and message
+				// by positive IDs, once, and its links go with it.
+				var saved int
+				if err := db.QueryRow(`SELECT count(*) FROM den_collection_links`).Scan(&saved); err != nil || saved != 0 {
+					t.Errorf("%s holds %d collection links after the migration, %v", what, saved, err)
+				}
+				if _, err := db.Exec(`INSERT INTO den_collection_links (collection_id, den_id, channel_id, message_id, added_at)
+					VALUES (9, zeroblob(32), 4, 5, 26), (9, zeroblob(32), 4, 6, 27)`); err != nil {
+					t.Errorf("%s takes no collection link after the migration: %v", what, err)
+				}
+				for _, q := range []string{
+					`INSERT INTO den_collection_links (collection_id, den_id, channel_id, message_id, added_at) VALUES (9, zeroblob(32), 4, 5, 28)`,
+					`INSERT INTO den_collection_links (collection_id, den_id, channel_id, message_id, added_at) VALUES (9, x'01', 4, 7, 28)`,
+					`INSERT INTO den_collection_links (collection_id, den_id, channel_id, message_id, added_at) VALUES (9, zeroblob(32), 0, 7, 28)`,
+					`INSERT INTO den_collection_links (collection_id, den_id, channel_id, message_id, added_at) VALUES (9, zeroblob(32), 4, -1, 28)`,
+					`INSERT INTO den_collection_links (collection_id, den_id, channel_id, message_id, added_at) VALUES (99, zeroblob(32), 4, 7, 28)`,
+				} {
+					if _, err := db.Exec(q); err == nil {
+						t.Errorf("%s took %s", what, q)
+					}
+				}
 				if _, err := db.Exec(`DELETE FROM den_collections WHERE id IN (8, 9)`); err != nil {
 					t.Errorf("%s failed deleting collections: %v", what, err)
+				}
+				if err := db.QueryRow(`SELECT count(*) FROM den_collection_links`).Scan(&saved); err != nil || saved != 0 {
+					t.Errorf("%s kept %d collection links after their collection's delete, %v", what, saved, err)
 				}
 				if err := db.QueryRow(`SELECT count(*) FROM den_collection_items WHERE collection_id IN (8, 9)`).Scan(&leftovers); err != nil || leftovers != 0 {
 					t.Errorf("%s kept %d collection items after collection delete, %v", what, leftovers, err)
@@ -948,5 +975,58 @@ func TestCollectionsMigration(t *testing.T) {
 	// Personal collection row stays intact when a channel is deleted.
 	if err := db.QueryRow(`SELECT count(*) FROM den_collections WHERE id = 2`).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("personal collection lost on channel delete: %d, %v", count, err)
+	}
+}
+
+// A den before v1.19.0 wrote a device's last-seen time alone, so one whose
+// clock stepped back left a row seen before it was made, which from
+// v1.19.0 is how a key that never signed in reads. Collection links' step
+// puts such a row's last-seen time at its making, from every release's
+// schema, and leaves every other device as it was.
+func TestMigrationLeavesNoDeviceSeenBeforeItWasMade(t *testing.T) {
+	bi := build.BuildInfo{DefaultLogLevel: "warn"}
+	for _, released := range releasedSchema {
+		t.Run(released.release, func(t *testing.T) {
+			dir := t.TempDir()
+			log, err := xlog.New(filepath.Join(t.TempDir(), "logs"), "error")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { log.Close() })
+			ctx := context.Background()
+			old, err := Open(filepath.Join(dir, FileName))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if v, err := newMigrator(bi).Upto(released.version).Run(ctx, old, log); err != nil || v != released.version {
+				old.Close()
+				t.Fatalf("make %s's schema: version %d, %v", released.release, v, err)
+			}
+			// fillEveryTable's device was made at 1 and last seen at 2.
+			fillEveryTable(t, old, released.version)
+			if _, err := old.Exec(`INSERT INTO den_devices (key_id, member_id, public_key, label, created_at, last_seen_at)
+				VALUES (x'25', 1, x'26', 'Desk', 9, 4), (x'27', 1, x'28', 'Phone', 9, 9)`); err != nil {
+				old.Close()
+				t.Fatal(err)
+			}
+			if err := old.Close(); err != nil {
+				t.Fatal(err)
+			}
+			db, err := New(dir, log, bi, ApplyPendingMigrations)
+			if err != nil {
+				t.Fatalf("migrate from %s: %v", released.release, err)
+			}
+			defer db.Close()
+			want := "21:1:2 25:9:9 27:9:9"
+			var got string
+			if err := db.QueryRow(`SELECT group_concat(hex(key_id) || ':' || created_at || ':' || last_seen_at, ' ' ORDER BY key_id)
+				FROM den_devices`).Scan(&got); err != nil || got != want {
+				t.Fatalf("%s's devices after the migration are %q, %v; want %q", released.release, got, err, want)
+			}
+			var unused int
+			if err := db.QueryRow(`SELECT count(*) FROM den_devices WHERE last_seen_at < created_at`).Scan(&unused); err != nil || unused != 0 {
+				t.Fatalf("%d of %s's devices read as never signed in, %v", unused, released.release, err)
+			}
+		})
 	}
 }

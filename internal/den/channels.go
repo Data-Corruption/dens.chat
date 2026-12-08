@@ -634,10 +634,14 @@ func (d *Den) DeleteChannel(ctx context.Context, s *Session, id string) error {
 	var order []int64
 	var blobs [][]byte
 	var events eventsGone
+	var held []int64
 	d.calendar.Lock()
 	defer d.calendar.Unlock()
 	err = d.tx(ctx, func(tx *sql.Tx) error {
 		if _, blobs, err = filesOf(ctx, tx, `m.channel_id = ?`, cid); err != nil {
+			return err
+		}
+		if held, err = collectionsHolding(ctx, tx, `m.channel_id = ?`, cid); err != nil {
 			return err
 		}
 		var banners [][]byte
@@ -665,6 +669,9 @@ func (d *Den) DeleteChannel(ctx context.Context, s *Session, id string) error {
 	d.files.remove(blobs)
 	d.channelChanged(c, true)
 	if err := d.publishGone(ctx, events); err != nil {
+		return err
+	}
+	if err := d.publishCounts(ctx, held); err != nil {
 		return err
 	}
 	if len(c.RoleIDs) > 0 {

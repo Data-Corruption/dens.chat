@@ -205,13 +205,14 @@ POST /api/messages/{id}/poll/end                                                
 
 ## Collections
 
-A den that supports collections sets `collections: true` in its `Den` object and includes `collections` (all personal collections of the member and all shared collections in text channels they currently see, with visible item counts) in `ready`.
+A den that supports collections sets `collections: true` in its `Den` object and includes `collections` (all personal collections of the member and all shared collections in text channels they currently see, with visible item counts) in `ready`. One whose personal collections also hold links to other dens' messages sets `collection_links: true` too; a client asks no other den about links, on any route.
 
 ### Objects and limits
 
-- **Collection**: `id`, `channel_id` (present for shared channel collections, omitted for personal), `name` (1–50 runes, emoji kept whole, unique case-insensitively per channel or per member), `who_adds` (`"everyone"` or `"staff"` on shared, omitted on personal), `count` (visible non-expired item count, `0..200`), `created_by` (omitted on personal), `created_at` (unix milliseconds).
+- **Collection**: `id`, `channel_id` (present for shared channel collections, omitted for personal), `name` (1–50 runes, emoji kept whole, unique case-insensitively per channel or per member), `who_adds` (`"everyone"` or `"staff"` on shared, omitted on personal), `count` (visible non-expired item count, `0..200`), `links` (a personal collection's count of links, `0..200`, omitted at 0 and on shared, and never in `count`, which an older client reads alone), `created_by` (omitted on personal), `created_at` (unix milliseconds).
 - **CollectionItem**: `message` (full `Message`, sealed as usual for DMs and Notes), `added_by`, `added_at` (unix milliseconds).
-- Limits: at most 20 shared collections per text channel, 20 personal collections per member per den, and 200 items per collection. Name collisions return `409 collection_name_taken`.
+- **CollectionLink**: another den's message saved in a personal collection: `den_id` (that den's 32-byte ID, never the keeping den's own), `channel_id` and `message_id` (that den's IDs), `added_at` (unix milliseconds). The den checks its shape alone (`denproto.CheckCollectionLink`), since it can't know the other den or its message, and keeps it in the clear.
+- Limits: at most 20 shared collections per text channel, 20 personal collections per member per den, and 200 messages per collection, items whose messages haven't expired and links together. Name collisions return `409 collection_name_taken`.
 
 ### Endpoints
 
@@ -227,7 +228,15 @@ All mutating routes count toward the member's write rate limit.
 - `DELETE /api/collections/{id}/items/{message_id}` — removes an item and returns `CollectionItemEvent` (`200`). On shared collections, allowed for whoever added the item or for staff; staff removing another member's item writes a `collection.item_removed` audit line.
 - `GET /api/messages/{id}/collections` — returns `{collection_ids}` naming the caller's personal collections and that message's channel's shared collections that currently hold message `{id}` (`200`), or `404 not_found` if the message does not exist, has expired or is not visible.
 
+Links, on a personal collection of the caller's, where the den says `collection_links`. Another member's collection is `404 not_found`, as for items, and a shared one the caller sees `400 invalid_field`, as is a link that names this den, whose own messages are items.
+
+- `GET /api/collections/{id}/links` — returns `{collection, links}`, every link, newest saved first (`added_at DESC`, then `den_id`, `message_id`) (`200`).
+- `POST /api/collections/{id}/links` — body `{den_id, channel_id, message_id}`; returns `CollectionLinkEvent` (`200`). The same `den_id` and `message_id` again answers as the first did, with its `channel_id` and `added_at`, and tells nobody. A collection holding 200 messages refuses it (`400 invalid_field`).
+- `DELETE /api/collections/{id}/links/{den_id}/{message_id}` — removes a link and returns `CollectionLinkEvent` without `added_at` (`200`), or `404 not_found` for one that isn't there.
+
 ### Events and audit kinds
 
-- Events (sent to the channel's audience for shared collections and to the owner alone for personal collections): `collection.created` (`Collection`), `collection.updated` (`Collection`), `collection.deleted` (`{id, channel_id?}`), `collection.item_added` and `collection.item_removed` (`{collection_id, channel_id?, message_id, added_by?, added_at?, count}`).
+- Events (sent to the channel's audience for shared collections and to the owner alone for personal collections): `collection.created` (`Collection`), `collection.updated` (`Collection`), `collection.deleted` (`{id, channel_id?}`), `collection.item_added` and `collection.item_removed` (`{collection_id, channel_id?, message_id, added_by?, added_at?, count}`), and for personal collections alone `collection.link_added` and `collection.link_removed` (`{collection_id, den_id, channel_id, message_id, added_at?, links}`, `links` being the collection's count of links after).
+- `collection.updated` also goes once a saved message goes, by a delete, a ban's `delete_messages`, a disappearing message's time, a retention pass or its channel's deletion: one for each collection that held any of them, with its count after, once the messages are gone.
+- A client checks each link and link event against the den's own ID, and a collection's links (at most 200, none twice, as many as its `links`) before keeping or passing them on.
 - Staff audit kinds (shared collections only): `collection.created`, `collection.updated` (changes for `name` and `who_adds`), `collection.deleted`, `collection.item_removed` (only when staff removes an item added by another member).

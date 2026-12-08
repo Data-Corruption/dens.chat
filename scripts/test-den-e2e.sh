@@ -314,6 +314,10 @@ run() {
     { echo "error: the personal collection didn't hold after the restart" >&2; return 1; }
   [[ "$(guest "$DEN" collection-info "$den_id" "$shared_col")" == "Pins 1" && "$(guest "$DEN" collection-info "$den_id" "$personal_col")" == none ]] ||
     { echo "error: the owner's view of collections after the restart is wrong" >&2; return 1; }
+  # The den's routes for other dens' messages answer through Caddy: the
+  # one den here has none to hold, which the browser checks' two do.
+  [[ "$(guest "$CLIENT" collection-links "$den_id" "$personal_col")" == "0 0" ]] ||
+    { echo "error: the personal collection's links read: $(guest "$CLIENT" collection-links "$den_id" "$personal_col")" >&2; return 1; }
   [[ "$(guest "$CLIENT" status-of "$den_id" alice)" == "out walking" ]] ||
     { echo "error: after the restart the member reads the owner's status as: $(guest "$CLIENT" status-of "$den_id" alice)" >&2; return 1; }
   [[ "$(guest "$CLIENT" wait-device-label "$den_id" "Bob's laptop (")" == "$label" ]] || return 1

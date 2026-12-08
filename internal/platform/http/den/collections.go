@@ -3,6 +3,7 @@ package den
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	dens "github.com/Data-Corruption/dens.chat/internal/den"
 	"github.com/Data-Corruption/dens.chat/internal/denproto"
@@ -142,4 +143,53 @@ func (h *handler) messageCollections(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	denproto.WriteJSON(w, http.StatusOK, res)
+}
+
+func (h *handler) collectionLinks(w http.ResponseWriter, r *http.Request) {
+	links, err := h.d.CollectionLinks(r.Context(), session(r), chi.URLParam(r, "id"))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	denproto.WriteJSON(w, http.StatusOK, links)
+}
+
+func (h *handler) addCollectionLink(w http.ResponseWriter, r *http.Request) {
+	if !h.limitWrite(w, r) {
+		return
+	}
+	var req denproto.CollectionLinkRequest
+	if !h.decode(w, r, &req) {
+		return
+	}
+	ev, err := h.d.AddCollectionLink(r.Context(), session(r), chi.URLParam(r, "id"), req)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	denproto.WriteJSON(w, http.StatusOK, ev)
+}
+
+func (h *handler) removeCollectionLink(w http.ResponseWriter, r *http.Request) {
+	if !h.limitWrite(w, r) {
+		return
+	}
+	ev, err := h.d.RemoveCollectionLink(r.Context(), session(r), chi.URLParam(r, "id"), chi.URLParam(r, "den_id"), chi.URLParam(r, "message_id"))
+	if err != nil {
+		h.failLink(w, r, err)
+		return
+	}
+	denproto.WriteJSON(w, http.StatusOK, ev)
+}
+
+// failLink is fail for a route whose path names another den, which the log
+// line of a failure leaves out.
+func (h *handler) failLink(w http.ResponseWriter, r *http.Request, err error) {
+	hidden := *r.URL
+	if den := chi.URLParam(r, "den_id"); den != "" {
+		hidden.Path = strings.Replace(hidden.Path, den, "{den_id}", 1)
+	}
+	r = r.WithContext(r.Context())
+	r.URL = &hidden
+	h.fail(w, r, err)
 }

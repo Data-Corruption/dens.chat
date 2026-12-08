@@ -72,8 +72,9 @@ func (m *Manager) History(ctx context.Context, denID, channelID string, q Histor
 		return PageHistory{}, err
 	}
 	var h denproto.History
+	var keptOffline bool
 	if c.cached() {
-		h, err = c.cachedHistory(ctx, channelID, q)
+		h, keptOffline, err = c.cachedHistory(ctx, channelID, q)
 	} else {
 		h, err = c.history(ctx, channelID, q)
 	}
@@ -81,7 +82,7 @@ func (m *Manager) History(ctx context.Context, denID, channelID string, q Histor
 		return PageHistory{}, err
 	}
 	c.fetchKeys(ctx, channelID, h.Messages)
-	out := PageHistory{Messages: make([]PageMessage, 0, len(h.Messages)), HasOlder: h.HasOlder, HasNewer: h.HasNewer}
+	out := PageHistory{Messages: make([]PageMessage, 0, len(h.Messages)), HasOlder: h.HasOlder, HasNewer: h.HasNewer, KeptOffline: keptOffline}
 	for _, msg := range h.Messages {
 		// One whose time to disappear came is about to go.
 		if m.pastTime(msg) {

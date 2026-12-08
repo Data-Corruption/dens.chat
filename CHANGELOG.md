@@ -1,5 +1,31 @@
 # Changelog
 
+## [v1.19.0] - 2026-12-08
+
+### Added
+
+- Link a friend's accounts in two of your dens with **Link with another account**, on their profile or in your DM's **⋯**, and Dens shows them as one person. It stays on that device: no den learns of it, nor does your friend. **Separate** undoes it.
+- A friend whose accounts you linked is one conversation, once you have a DM with them in each den: both dens' messages show together, with a line where the den changes. Above the message box, Dens names the den your next message goes through, with its address, and a click picks another.
+- Your notes from every den show as one conversation, at the top of your direct messages.
+- Sign in on a new device once, and it's signed in to your other dens too. Once you approve it, the device you approved from offers to sign it in to the rest, with no den passwords, after your local password; go on only once the new device shows it's signed in. A den it can't sign in to, such as one offline or on an older Dens, waits on the new device with its address and your username filled in. Each den it signs in to needs to be updated.
+- A personal collection can hold messages from your other dens: the Save picker lists your collections in your other dens under each den's name. In the picker, a collection in another den shows no tick until you choose it, so no den learns what you looked at saving. A message saved from another den shows as you scroll to it, says so when that den is offline, the message is gone or this device isn't in that den, and stays until you remove it. The den that keeps the collection sees which messages you saved from where, never what they say, and needs to be updated. Update your other devices too: one on an older Dens doesn't show these messages, and deleting a collection there deletes them with it.
+- **Start over everywhere**, in **Settings** → **System** under **Lost a device?**, resets your DM recovery key in every den at once, for a lost or stolen device. A den that's offline finishes later, from a line at the top of Dens that asks for its password and gives that den a key of its own.
+
+### Changed
+
+- The quick switcher and Forward list a linked friend once, and show a den's address beside its name, so two dens of one name can't be mistaken for each other.
+- An open DM names its den once you're in more than one, with the den's address on hover.
+
+### Fixed
+
+- A collection's count, on its other tabs and in the Save picker, stayed as it was after a message saved in it was deleted, disappeared, passed the den's retention or went with its channel, until Dens next connected to the den. Since v1.17.0; it takes the den's update to fix.
+- Dens downloaded a quiet den's history again after the den restarted, in place of reading the copy on your device, where every member's name, picture, status or roles had changed since you last connected. Since v1.0.0; it takes the den's update to fix.
+- A device signed in again by approval, after you reset your DM recovery key in a den, went on giving the dens you joined next the old key. Since v1.0.0.
+- A computer restored from a backup made before you reset your DM recovery key in a den went on using the old key there, which showed your friends keys nobody else of yours could use. It now says it needs the den's key. Since v1.0.0.
+- A den that had signed your device out was removed from it when you tried to sign in again and it didn't work, as with a mistyped password. It now stays until you're signed in. Since v1.0.0.
+- Approving a new device at the moment its sign-in ran out could send it your DM recovery key in a form the den could open. Since v1.0.0.
+- Dismissing a sign-in on the new device just as it was approved could keep that den with a key Dens had already let go, and Dens then failed to start. Since v1.0.0.
+
 ## [v1.18.0] - 2026-12-04
 
 ### Added

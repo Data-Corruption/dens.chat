@@ -252,7 +252,7 @@ func Open(ctx context.Context, db *sql.DB, v *vault.Vault, log *xlog.Logger, sto
 	d.info = &denproto.Den{ID: denproto.ID(pub), Name: name, URL: url, Limits: limits, CallLimits: calls, Retention: retention,
 		SoundLimits: sounds, EmojiLimits: &emoji, EventLimits: &events, SealedCalls: true, Disappearing: true, Spoilers: true, MoveMembers: true, Away: true,
 		NameStyles: true, Relay: true, ReadAll: true, AuditLog: true, MembersSeen: true, Forward: true, ForwardLinks: true, DeviceNames: true, Status: true, Roles: true,
-		Collections: true, Icons: true}
+		Collections: true, CollectionLinks: true, Vouch: true, Icons: true}
 	if err := d.loadIcon(ctx); err != nil {
 		d.key.Close()
 		return nil, fmt.Errorf("load the icon: %w", err)
@@ -408,7 +408,7 @@ func (d *Den) Create(ctx context.Context, name, url string) ([]byte, error) {
 	d.info = &denproto.Den{ID: denproto.ID(pub), Name: name, URL: url, Limits: limits, CallLimits: calls, SoundLimits: sounds,
 		EmojiLimits: &emoji, EventLimits: &events, SealedCalls: true, Disappearing: true, Spoilers: true, MoveMembers: true, Away: true, NameStyles: true,
 		Relay: true, ReadAll: true, AuditLog: true, MembersSeen: true, Forward: true, ForwardLinks: true, DeviceNames: true, Status: true, Roles: true, Collections: true,
-		Icons: true}
+		CollectionLinks: true, Vouch: true, Icons: true}
 	d.log.Infof("Den created")
 	return code, nil
 }
@@ -1022,7 +1022,9 @@ func (d *Den) Login(ctx context.Context, req denproto.LoginRequest) (denproto.Se
 		if _, err := tx.ExecContext(ctx, `DELETE FROM den_sessions WHERE expires_at <= ?`, now.UnixMilli()); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE den_devices SET last_seen_at = ? WHERE key_id = ?`, now.UnixMilli(), []byte(req.KeyID)); err != nil {
+		// Never before the key was made, whatever the clock did since: a
+		// key seen before it was made is one that never signed in.
+		if _, err := tx.ExecContext(ctx, `UPDATE den_devices SET last_seen_at = max(?, created_at) WHERE key_id = ?`, now.UnixMilli(), []byte(req.KeyID)); err != nil {
 			return err
 		}
 		return insertSession(ctx, tx, token, memberID, req.KeyID, now, now.Add(d.TokenLifetime))
@@ -1091,7 +1093,7 @@ func (d *Den) Renew(ctx context.Context, s *Session, nonce, proof []byte) (time.
 		if n, _ := res.RowsAffected(); n == 0 {
 			return errUnauthorized
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE den_devices SET last_seen_at = ? WHERE key_id = ?`, now.UnixMilli(), s.KeyID)
+		_, err = tx.ExecContext(ctx, `UPDATE den_devices SET last_seen_at = max(?, created_at) WHERE key_id = ?`, now.UnixMilli(), s.KeyID)
 		return err
 	})
 	if err != nil {

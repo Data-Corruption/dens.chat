@@ -98,7 +98,7 @@ var codes = map[string]bool{
 	CodeRateLimited: true, CodeDenNotCreated: true, CodeWrongPassword: true, CodeUnsupportedType: true,
 	CodeQuotaExceeded: true, CodeDenFull: true, CodeKeyExists: true, CodeNoOtherDevice: true, CodeChangesGone: true,
 	CodeSoundNameTaken: true, CodeEmojiNameTaken: true, CodeCallHeld: true, CodeCallFull: true, CodeRoleNameTaken: true,
-	CodeCollectionNameTaken: true,
+	CodeCollectionNameTaken: true, CodeSealChanged: true,
 }
 
 // KnownCode reports whether code is one of the protocol's error codes. A
@@ -349,8 +349,16 @@ type Den struct {
 	// older den has no role routes and sends none.
 	Roles bool `json:"roles,omitempty"`
 	// Collections says the den supports shared and personal collections; an
-	// older den has no collection routes and sends none.
-	Collections bool `json:"collections,omitempty"`
+	// older den has no collection routes and sends none. CollectionLinks
+	// says a personal collection there also holds links to other dens'
+	// messages, at /api/collections/{id}/links; a den older than them has
+	// no such route.
+	Collections     bool `json:"collections,omitempty"`
+	CollectionLinks bool `json:"collection_links,omitempty"`
+	// Vouch says a member's session may register another device key of
+	// theirs, at POST /api/me/devices; a den older than it has no such
+	// route.
+	Vouch bool `json:"vouch,omitempty"`
 	// Icons says the den keeps an icon, which its owner sets at PUT
 	// /api/den/icon and clears at DELETE /api/den/icon; a den older than
 	// it has neither route. Icon is the ID of the icon's file, a still

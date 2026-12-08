@@ -10,14 +10,18 @@
 // DM holds, Compare and Send anyway in its composer's place. Her laptop,
 // signed in as it holds, holds too, and both still hold after each writes
 // her record, until she sends anyway on her page, which lifts it on both;
-// and comparing his new code marks him again.
+// and comparing his new code marks him again. First, his laptop, which his
+// first device signed in to Second Den by the offer after approving it,
+// is a full device there: it holds his DM recovery key, publishes his
+// identity, and reads what carol sealed to him before it was there; and
+// his page meets no offer.
 //
 //   run.sh codes chromium|firefox
 import { setTimeout as sleep } from 'node:timers/promises';
 import { ALICE, BOB, HOME, checks, launch, lib, pair, waitFor } from './browsers.mjs';
 
 const [, , which] = process.argv;
-const { DEN: den, DM: dm, ALICE_ID: aliceID, BOB_ID: bobID } = process.env;
+const { DEN: den, DM: dm, ALICE_ID: aliceID, BOB_ID: bobID, SECOND_DEN: secondDen, SECOND_DM: secondDM, SECOND_MSG: secondMsg } = process.env;
 const c = checks();
 const report = c.report;
 const step = (what) => console.error(`.. ${what}`);
@@ -69,6 +73,18 @@ async function compares(s, digits, want) {
 const close = (s) => s.b.eval(`document.querySelector('[role=dialog] button[aria-label="Close"]').click(), true`);
 
 try {
+    step("bob's laptop, signed in to Second Den by his first device, is a full device there");
+    const api = (who, path) => JSON.parse(lib('api', who, 'GET', path));
+    const there = api('laptop', '/api/dens');
+    const second = there.dens.find((d) => d.den_id === secondDen);
+    report(second?.state === 'connected' && second.seal === true && !(there.carried || []).length,
+        `the laptop is connected at Second Den with his DM recovery key, nothing of the carry listed: ${second?.state}, seal ${second?.seal}`);
+    const ids = ['bob', 'laptop'].map((who) => api(who, `/api/dens/${secondDen}/state`).me.identity || '');
+    report(!!ids[1] && ids[0] === ids[1], 'the laptop publishes the identity his first device does there');
+    const sealed = api('laptop', `/api/dens/${secondDen}/channels/${secondDM}/messages`).messages.find((m) => m.id === secondMsg);
+    report(sealed?.text === 'a sealed word from carol' && !sealed.locked && !!sealed.key_id,
+        `the laptop reads carol's DM, sealed to him before it was there: ${sealed ? `${sealed.locked || 'opened'}, key ${sealed.key_id ? 'named' : 'none'}` : 'not listed'}`);
+
     A.b = await launch('chromium', 9591, { hover: true });
     B.b = await launch(which, which === 'chromium' ? 9592 : 9593, { hover: true });
     for (const s of [A, B]) {
@@ -82,6 +98,7 @@ try {
         const t = await text(s);
         report(open && !/check code/i.test(t), `${s.name}'s DM shows its composer at once, with no digits to type`);
     }
+    report(!(await B.b.eval(`!!document.querySelector('[data-carry-offer], [data-strip-carry]')`)), "bob's page meets no offer from the carry the prep finished");
 
     step('both write at the same moment');
     await Promise.all([sends(A, 'hi from alice'), sends(B, 'hi from bob')]);

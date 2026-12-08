@@ -285,7 +285,7 @@ subset of it under its own name.
 scripts/test/android/phone.sh SERIAL COMMAND  # a phone through the Android container's adb: pair, connect, install, log, pull
 scripts/test/android/bg.sh SERIAL [SECONDS]   # a phone's call with its screen off, ten minutes unless given, watched and summed up
 ./scripts/test.sh -windows     # from WSL: the Go tests, run natively on the Windows host. 5 min
-scripts/test/browser/setup.sh  # the browser checks' Incus container, with this tree's build and the site's in it
+scripts/test/browser/setup.sh  # the browser checks' Incus container, with this tree's build, v1.17.0's and the site's in it
 scripts/test/browser/run.sh CHECK [ARGS...]  # one check, with the arguments its header lists, mostly browsers. Under a minute for most, 8 for a mode of phone
 scripts/test/browser/all.sh    # every browser check in Chromium and Firefox, one at a time, summed up under out/browser-pass, before a manual test. 1 h 50 min, or 1 h with a second container taking a pass
 ./scripts/build.sh             # dev binary: runs a development instance as you, -dev storage, debug logs. 10 s, 2 s again

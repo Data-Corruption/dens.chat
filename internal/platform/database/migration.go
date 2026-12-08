@@ -990,6 +990,32 @@ func newMigrator(buildInfo build.BuildInfo) *migrator.Migrator {
 		return nil
 	})
 
+	// Collection links: a personal collection's saves of other dens'
+	// messages, as IDs. The den they name is another den, so nothing here
+	// refers to a message, and a link goes only with its collection.
+	m.Add("Collection links", func(ctx context.Context, tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `
+			CREATE TABLE den_collection_links (
+				collection_id INTEGER NOT NULL REFERENCES den_collections (id) ON DELETE CASCADE,
+				den_id        BLOB NOT NULL CHECK (length(den_id) = 32),
+				channel_id    INTEGER NOT NULL CHECK (channel_id > 0),
+				message_id    INTEGER NOT NULL CHECK (message_id > 0),
+				added_at      INTEGER NOT NULL,
+				PRIMARY KEY (collection_id, den_id, message_id)
+			) STRICT, WITHOUT ROWID;
+		`); err != nil {
+			return fmt.Errorf("add collection links: %w", err)
+		}
+		// From this version a device last seen before it was made is a key
+		// vouched for that never signed in (den.Vouch). A den before it
+		// wrote the time alone, whatever its clock had done, so no row it
+		// left may read so.
+		if _, err := tx.ExecContext(ctx, `UPDATE den_devices SET last_seen_at = created_at WHERE last_seen_at < created_at`); err != nil {
+			return fmt.Errorf("mend devices seen before they were made: %w", err)
+		}
+		return nil
+	})
+
 	return m
 }
 

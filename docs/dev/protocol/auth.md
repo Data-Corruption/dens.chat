@@ -1,6 +1,6 @@
 # Den protocol: sign-in, devices and Relay
 
-Joining, invites, sessions, the password and recovery codes, a member's devices and approving new ones, and Relay's boxes between a member's own devices. The conventions, versions, errors, keys, objects and rate limits every part follows are in [protocol.md](../protocol.md).
+Joining, invites, sessions, the password and recovery codes, a member's devices, approving new ones and signing one in to the member's other dens, and Relay's boxes between a member's own devices. The conventions, versions, errors, keys, objects and rate limits every part follows are in [protocol.md](../protocol.md).
 
 ## Authentication
 
@@ -95,7 +95,7 @@ POST /api/auth/recover
      "seal_check": "<32 bytes>"}
 ```
 
-- A password alone doesn't add a device: the sign-in waits for one of the member's other devices to approve it, and `offer` starts the exchange the two run (see [Approving new devices](#approving-new-devices)). A member with no other device gets `403 no_other_device`, and signs in with a recovery code instead.
+- A password alone doesn't add a device: the sign-in waits for one of the member's other devices to approve it, and `offer` starts the exchange the two run (see [Approving new devices](#approving-new-devices)). A member with no other device, a key registered at `POST /api/me/devices` that never signed in counting as none, gets `403 no_other_device`, and signs in with a recovery code instead.
 - Recovery needs no approval. It registers the new key under its label and starts its session, as an approved sign-in does, and the den tells the member's other sessions with `device.added {device}`, so a sign-in the member didn't make shows on the devices they have.
 - `seal_check` identifies the member's DM seal, which a device signed in with a recovery code doesn't have: the member types the one they saved, which the client checks against it, or starts over.
 - Recovery spends the code and makes `new_verifier` the password, so the old one stops working. The den takes a code in any case, with or without its dashes.
@@ -123,14 +123,18 @@ POST /api/me/recovery-codes
 ### Devices
 
 ```
-GET    /api/me/devices            200 {"devices": [device, …], "recovery_codes_left": 9}
-PATCH  /api/me/devices/{key_id}   {"label"}   200 device
-DELETE /api/me/devices/{key_id}   204
+GET    /api/me/devices                     200 {"devices": [device, …], "recovery_codes_left": 9}
+POST   /api/me/devices                     {"public_key", "device_label", "seal_check", "nonce", "proof"}   201 device
+PATCH  /api/me/devices/{key_id}            {"label"}   200 device
+DELETE /api/me/devices/{key_id}            204
+DELETE /api/me/devices/{key_id}?unused=1   204
 
 device = {"key_id", "label", "created_at", "last_seen_at", "current"?}
 ```
 
-- `label` is the `device_label` the device signed in with, or the last it gave, cleaned as a display name is, up to 64 characters. `last_seen_at` is the key's last sign-in or renewal of its session. `current` marks the device making the request.
+- `label` is the `device_label` the device signed in with, or the last it gave, cleaned as a display name is, up to 64 characters. `last_seen_at` is the key's last sign-in or renewal of its session, never earlier than `created_at`, or one less than `created_at` for a key vouched for that hasn't signed in. `current` marks the device making the request.
+- `POST` vouches for another device key of the member's, where the den's info says `vouch`: one of their devices registers the new device's `public_key` under its `device_label`, with no password, as the carry does (see [Signing in once](#signing-in-once)). `seal_check` is the check of the DM seal the calling device handed the new one, `nonce` a challenge's, and `proof` the calling session's own device key's signature, `Sign(device_key, "dens-vouch-v1" ‖ den_id ‖ key_id ‖ nonce ‖ public_key)`, where `key_id` is the calling device's, so a session's token alone registers nothing. In one write the den checks that the calling device is still the member's, or answers `403 key_revoked`, and that `seal_check` is the member's now, or answers `409 seal_changed`, and refuses a key already registered with `409 key_exists` and a member with 32 devices with `403 forbidden`. A nonce unknown or spent gets `401 bad_nonce`, and a proof that doesn't verify `401 bad_signature`. The key gets no session until it signs in. It reaches the member's sessions as `device.added {device}`, and counts in the member's writes.
+- `?unused=1`, or any value but an empty one, revokes the key only where it never signed in, and one that has gets `409 key_exists`: a device takes back a key it vouched for so, where nobody came to use it.
 - `PATCH` changes the label of the device making the request, which a client sends as it connects and as it's renamed, where the den's info says `device_names`. Another of the member's keys gets `403 forbidden`, and one that isn't theirs `404 not_found`. A changed label reaches the member's sessions as `device.updated {"key_id", "label"}`; an unchanged one tells nobody. It's within the member's writes.
 - Revoking a key ends its sessions and closes its sockets at once, with 4003 `key revoked`. Revoking the current device signs it out. A key that isn't the member's gets `404 not_found`.
 - The member's own sessions get `device.removed {"key_id"}`, for a revoked key and for each one a new password, or starting over, signs out. `device.added`, `device.updated` and `device.removed` are durable, `device.connected` isn't (see [Approving new devices](#approving-new-devices)), and none goes to anybody else.
@@ -170,6 +174,28 @@ device_request = {"id", "key_id", "label", "requested_at", "expires_at", "offer"
 - Refusing, from any of the member's devices, keeps the device out. A new password, starting over, or the member leaving cancels what's waiting. Each way, the member's sessions get `device.request_ended {"id", "outcome": "approved" | "refused" | "cancelled"}`. A request that lapses just goes.
 - The den enforces approval, but a DM's privacy doesn't rest on it: a device the den lets in on its own has no seal, so it opens no DM, and the identity it publishes isn't the member's, which others see as a change, and in a comparison of codes.
 
+## Signing in once
+
+A device the member just approved at one den is signed in to their other dens by the device that approved it (see the design's [Signing in once](../design/auth.md#signing-in-once)). The two pass boxes through the den of the approval as `relay.signal` frames (see [Relay](#relay)), and the approving device registers the new device's key at each other den with `POST /api/me/devices` (see [Devices](#devices)). Neither den sees more of it than the boxes it passes or the key it's asked to register.
+
+- **The carry key** is `HKDF-SHA-256(exchange key, info = "dens-carry-v1")`, 32 bytes, from the key of the exchange that approved the new device (see [Approving new devices](#approving-new-devices)); an exchange key of all zeros makes none. The approving device keeps it once the den accepts its `approve`, and the new device once it's signed in. Each keeps it until the request's `expires_at` or ten minutes by its own clock, whichever comes first, counted on the approving device from its approval and on the new device from when it asked to sign in.
+- **A box** is a `relay.signal` box sealed as Relay's is, under the carry key, and bound to `"dens-carry-box-v1"` ‖ den ID ‖ the new device's key ID there ‖ one byte, 1 toward the new device and 0 from it. The new device sends its boxes with no `to`, and the approving device sends each `to` the new device. A device holding a carry key tries it on a box from that carry's new device, or to it, before Relay's key.
+- **The note** is JSON, `{"t", …}`, holding by its kind:
+
+| `t` | From | Holds |
+| --- | --- | --- |
+| `hello` | The new device | `label`, its own; `in`, the first 6 bytes of the ID of each den it's in, at most 60 |
+| `key` | The new device | `den`; `key`, its public key for that den; `label` |
+| `bring` | The approving device | `den`, its place `i` of `n`, at most 100, in the list, `url` and `name`; the member there, `member`, `username`, `display_name` and `role`, as the approving device has them; and `seal`, their DM seal there, 32 bytes |
+| `left` | The approving device | `den`, `i`, `n`, `url`, `name` and `username`, and `why`: `offline`, `signed_out`, `no_key`, `waiting` (Start over everywhere unfinished there), `old` (no `vouch`), or `failed` (offered, and not brought) |
+| `end` | The approving device | Nothing: the member declined, or there's no den to offer |
+
+A reader drops a box of a kind it doesn't know, ignores a field it doesn't, and takes a `why` it has no words for, up to 32 lowercase letters and underscores, as a den left. The released forms are in `internal/denproto/testdata/carry.json`.
+
+- **Ask and answer.** The new device repeats `hello` until it holds the whole list or an `end`, and a den's `key`, at a gap that grows to half a minute, until it signs in there, a `left` comes for that den, or its window ends. The approving device sends only in answer: to a `hello`, once the member started the carry, the list, a box a den, 700 ms apart; `end` where they declined, or where it holds no den but those the new device is in; and nothing while they haven't answered. To a `key` it registers the key, or sends `left` for a den it doesn't bring or gave up on. A `left` is final for its den on both. Every box counts toward Relay's limit.
+- **The new device signs in** with `POST /api/auth/login` and its new key, the den's ID pinned at each challenge, until it's let in: the key answers `401 unauthorized` until the den has registered it.
+- **At the window's end** the approving device revokes each key it vouched for with `DELETE /api/me/devices/{key_id}?unused=1`, asking a den that doesn't answer three times, twenty seconds apart.
+
 ## Relay
 
 A member's installs link across their network, and the den only passes boxes between them (see the design's [Relay](../design/helper.md#relay)).
@@ -181,6 +207,6 @@ A member's installs link across their network, and the den only passes boxes bet
 
 - A client's `relay.signal` goes to the member's other devices, or with `to` to the device with that key ID alone, as an ephemeral `relay.signal` on their sockets, with `from` the key ID of the device it came from and `to` as it was. It never goes back to the sender's device, nor to another member's, and the den keeps nothing of it: a device that comes back gets none it missed.
 - The den checks its shape alone: a box of 1,024 bytes, and `to` a key ID or nothing. One that isn't, or past the limit, goes nowhere.
-- The box is XChaCha20-Poly1305 under `HKDF-SHA-256(seal, salt = den_id, info = "dens-relay-v1")`, 32 bytes, its nonce first: the note's length in two bytes, the note, and zeros to the box's size, bound to `"dens-relay-box-v1"` ‖ den ID ‖ the member's ID, 8 bytes ‖ `from` ‖ `to`. What the note says is the installs' own. A client closes its connection on a `relay.signal` of the wrong shape, as the den breaking the protocol, and drops one that doesn't open.
+- The box is XChaCha20-Poly1305 under `HKDF-SHA-256(seal, salt = den_id, info = "dens-relay-v1")`, 32 bytes, its nonce first: the note's length in two bytes, the note, and zeros to the box's size, bound to `"dens-relay-box-v1"` ‖ den ID ‖ the member's ID, 8 bytes ‖ `from` ‖ `to`. What the note says is the installs' own. A client closes its connection on a `relay.signal` of the wrong shape, as the den breaking the protocol, and drops one that opens neither under Relay's key nor under a carry's (see [Signing in once](#signing-in-once)).
 - A den that passes boxes says `"relay": true` in its info; a client sends them only to one that does.
 - `relay.signal` has a limit of its own, 30 in 10 seconds a member, for all their devices together (see [Rate limits](../protocol.md#rate-limits)). Additive: no version bump.

@@ -171,7 +171,7 @@ func (c *conn) readForward(ctx context.Context, channelID, messageID string, sho
 	q := HistoryQuery{Around: messageID, Limit: 1}
 	var h denproto.History
 	if c.cached() {
-		h, err = c.cachedHistory(ctx, channelID, q)
+		h, _, err = c.cachedHistory(ctx, channelID, q)
 	} else {
 		h, err = c.history(ctx, channelID, q)
 	}

@@ -497,12 +497,19 @@ func TestCollectionsBoundsCascadesDepartAndReopen(t *testing.T) {
 		t.Fatalf("channel delete left %d shared collections, %v", ch2Cols, err)
 	}
 
-	// Erase removes all collection rows cleanly.
+	// Erase removes all collection rows cleanly, links among them.
+	ownerSaved, err := f.d.CreatePersonalCollection(ctx, owner, denproto.CollectionRequest{Name: strPtr("Saved")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.d.AddCollectionLink(ctx, owner, ownerSaved.ID, denproto.CollectionLinkRequest{DenID: denproto.Random(denproto.IDSize), ChannelID: "4", MessageID: "5"}); err != nil {
+		t.Fatal(err)
+	}
 	if err := f.d.Erase(ctx); err != nil {
 		t.Fatalf("Erase: %v", err)
 	}
 	var left int
-	if err := f.db.QueryRow(`SELECT (SELECT count(*) FROM den_collections) + (SELECT count(*) FROM den_collection_items)`).Scan(&left); err != nil || left != 0 {
+	if err := f.db.QueryRow(`SELECT (SELECT count(*) FROM den_collections) + (SELECT count(*) FROM den_collection_items) + (SELECT count(*) FROM den_collection_links)`).Scan(&left); err != nil || left != 0 {
 		t.Fatalf("Erase left %d collection rows, %v", left, err)
 	}
 }

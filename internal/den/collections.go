@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -42,6 +43,8 @@ type storedCollection struct {
 	whoAdds   string
 	createdBy int64
 	createdAt int64
+	// links counts a personal collection's links to other dens' messages.
+	links int
 }
 
 func (c storedCollection) isShared() bool { return c.channelID.Valid }
@@ -57,15 +60,23 @@ func (c storedCollection) wire(count int) denproto.Collection {
 		out.ChannelID = denproto.FormatID(c.channelID.Int64)
 		out.WhoAdds = c.whoAdds
 		out.CreatedBy = denproto.FormatID(c.createdBy)
+	} else {
+		out.Links = c.links
 	}
 	return out
+}
+
+// collectionLinksSQL counts the links of the collection whose ID idExpr names.
+func collectionLinksSQL(idExpr string) string {
+	return `(SELECT count(*) FROM den_collection_links l WHERE l.collection_id = ` + idExpr + `)`
 }
 
 func (d *Den) loadCollection(ctx context.Context, q querier, id int64) (storedCollection, error) {
 	var c storedCollection
 	var sealed []byte
-	err := q.QueryRowContext(ctx, `SELECT id, channel_id, owner_id, name, who_adds, created_by, created_at FROM den_collections WHERE id = ?`, id).
-		Scan(&c.id, &c.channelID, &c.ownerID, &sealed, &c.whoAdds, &c.createdBy, &c.createdAt)
+	err := q.QueryRowContext(ctx, `SELECT id, channel_id, owner_id, name, who_adds, created_by, created_at, `+collectionLinksSQL("den_collections.id")+`
+		FROM den_collections WHERE id = ?`, id).
+		Scan(&c.id, &c.channelID, &c.ownerID, &sealed, &c.whoAdds, &c.createdBy, &c.createdAt, &c.links)
 	if errors.Is(err, sql.ErrNoRows) {
 		return storedCollection{}, errCollectionNotFound
 	}
@@ -90,6 +101,16 @@ func (d *Den) visibleCollectionCount(ctx context.Context, q querier, colID int64
 	return count, err
 }
 
+// collectionHeld counts what a collection holds against its cap: its items
+// whose messages haven't expired, and its links.
+func collectionHeld(ctx context.Context, q querier, colID, now int64) (int, error) {
+	var held int
+	err := q.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM den_collection_items ci
+		JOIN den_messages m ON m.id = ci.message_id
+		WHERE ci.collection_id = ?1 AND (m.expires_at IS NULL OR m.expires_at > ?2)) + `+collectionLinksSQL("?1"), colID, now).Scan(&held)
+	return held, err
+}
+
 // collectionsFor lists a member's personal collections and every shared
 // collection in channels they currently see, each with its visible item count.
 func (d *Den) collectionsFor(ctx context.Context, q querier, member int64, staff bool, version int) ([]denproto.Collection, error) {
@@ -99,7 +120,7 @@ func (d *Den) collectionsFor(ctx context.Context, q querier, member int64, staff
 		(SELECT count(*) FROM den_collection_items ci
 		 JOIN den_messages m ON m.id = ci.message_id
 		 JOIN den_channels c ON c.id = m.channel_id
-		 WHERE ci.collection_id = col.id AND `+collectionItemVisibleSQL("?1", "?2", "?3", "?4")+`)
+		 WHERE ci.collection_id = col.id AND `+collectionItemVisibleSQL("?1", "?2", "?3", "?4")+`), `+collectionLinksSQL("col.id")+`
 		FROM den_collections col
 		WHERE col.owner_id = ?2
 		   OR (col.channel_id IS NOT NULL AND EXISTS (
@@ -116,7 +137,7 @@ func (d *Den) collectionsFor(ctx context.Context, q querier, member int64, staff
 		var c storedCollection
 		var sealed []byte
 		var count int
-		if err := rows.Scan(&c.id, &c.channelID, &c.ownerID, &sealed, &c.whoAdds, &c.createdBy, &c.createdAt, &count); err != nil {
+		if err := rows.Scan(&c.id, &c.channelID, &c.ownerID, &sealed, &c.whoAdds, &c.createdBy, &c.createdAt, &count, &c.links); err != nil {
 			return nil, err
 		}
 		plain, err := d.v.Open(sealed, collectionNameAD(c.id))
@@ -747,10 +768,8 @@ func (d *Den) AddCollectionItem(ctx context.Context, s *Session, collectionID st
 		if !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		var total int
-		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM den_collection_items ci
-			JOIN den_messages m ON m.id = ci.message_id
-			WHERE ci.collection_id = ? AND (m.expires_at IS NULL OR m.expires_at > ?)`, col.id, now).Scan(&total); err != nil {
+		total, err := collectionHeld(ctx, tx, col.id, now)
+		if err != nil {
 			return err
 		}
 		if total >= denproto.MaxCollectionItems {
@@ -932,4 +951,89 @@ func (d *Den) MessageCollections(ctx context.Context, s *Session, messageID stri
 		ids = append(ids, denproto.FormatID(id))
 	}
 	return denproto.MessageCollections{CollectionIDs: ids}, rows.Err()
+}
+
+// collectionsHolding returns the collections holding any message that where,
+// a condition on den_messages m, picks. It's read before those messages go,
+// since their items go with them.
+func collectionsHolding(ctx context.Context, q querier, where string, args ...any) ([]int64, error) {
+	rows, err := q.QueryContext(ctx, `SELECT DISTINCT ci.collection_id FROM den_collection_items ci
+		JOIN den_messages m ON m.id = ci.message_id WHERE `+where, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// publishCounts tells each collection's audience its count once messages it
+// held went, with collection.updated, once a collection: its owner for a
+// personal one, its channel's audience for a shared one. A collection that
+// went with them, as a departed member's or a deleted channel's did, is
+// skipped.
+func (d *Den) publishCounts(ctx context.Context, ids []int64) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+	d.collections.Lock()
+	defer d.collections.Unlock()
+	now := d.now().UnixMilli()
+	var errs []error
+	for _, id := range ids {
+		col, err := d.loadCollection(ctx, d.db, id)
+		if errors.Is(err, errCollectionNotFound) {
+			continue
+		}
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		var aud Audience
+		var count int
+		if col.isShared() {
+			ch, err := d.channel(ctx, d.db, col.channelID.Int64)
+			if errors.Is(err, errChannelNotFound) {
+				continue
+			}
+			if err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			// Its items are all its channel's, so whoever sees the channel
+			// sees all of them.
+			if count, err = d.visibleCollectionCount(ctx, d.db, col.id, true, 0, true, now); err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			aud = d.audienceOf(ch)
+		} else {
+			owner := col.ownerID.Int64
+			var role string
+			err := d.db.QueryRowContext(ctx, `SELECT role FROM den_members WHERE id = ?`, owner).Scan(&role)
+			if errors.Is(err, sql.ErrNoRows) {
+				continue
+			}
+			if err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			if count, err = d.visibleCollectionCount(ctx, d.db, col.id, IsStaff(role), owner, true, now); err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			aud = OnlyMember(owner)
+		}
+		errs = append(errs, d.Hub.Publish(denproto.EventCollectionUpdated, col.wire(count), aud))
+	}
+	return errors.Join(errs...)
 }

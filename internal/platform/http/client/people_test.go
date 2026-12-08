@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"database/sql"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -18,8 +19,9 @@ import (
 	"github.com/Data-Corruption/dens.chat/pkg/xlog"
 )
 
-// peopleRouter is a router over an install that's in no den.
-func peopleRouter(t *testing.T) *router {
+// installOf is an install's database, vault and log, with no den joined
+// and no local password.
+func installOf(t *testing.T) (*sql.DB, *vault.Vault, *xlog.Logger) {
 	t.Helper()
 	ctx := context.Background()
 	dir := t.TempDir()
@@ -42,8 +44,16 @@ func peopleRouter(t *testing.T) *router {
 	if err := vaultstore.Init(ctx, db, v.CheckValue()); err != nil {
 		t.Fatal(err)
 	}
-	m := denclient.New(db, v, log, "dens-test", func() (denproto.Den, string, bool) { return denproto.Den{}, "", false })
-	return &router{a: &app.App{Dens: m, Log: log}}
+	return db, v, log
+}
+
+func noDenOfItsOwn() (denproto.Den, string, bool) { return denproto.Den{}, "", false }
+
+// peopleRouter is a router over an install that's in no den.
+func peopleRouter(t *testing.T) *router {
+	t.Helper()
+	db, v, log := installOf(t)
+	return &router{a: &app.App{Dens: denclient.New(db, v, log, "dens-test", noDenOfItsOwn), Log: log}}
 }
 
 func post(handle http.HandlerFunc, path, body string) *httptest.ResponseRecorder {

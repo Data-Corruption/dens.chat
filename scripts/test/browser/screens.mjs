@@ -43,6 +43,9 @@
 //                            picker's sheet to react
 //   files            Compact's messages a line each, and a spoiler covered,
 //                            then shown
+//   signin                   the offer to sign a new device in to the member's other
+//                            dens, and on the new device what was carried
+//   collections              a collection holding a link to another den's message, its card
 //   review           reviewScreens and callReview: what the walk above lacks,
 //                            at any width, by script, for drive-review.mjs
 import { setTimeout as sleep } from 'node:timers/promises';

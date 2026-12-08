@@ -51,6 +51,7 @@ func (rt *router) mountDens(r chi.Router) {
 	rt.mountCollections(r)
 	rt.mountFiles(r)
 	rt.mountDevices(r)
+	rt.mountCarry(r)
 	rt.mountSoundboard(r)
 	rt.mountEmoji(r)
 	rt.mountIcon(r)
@@ -111,6 +112,10 @@ type densView struct {
 	Version uint64                 `json:"version"`
 	Dens    []denclient.Status     `json:"dens"`
 	SignIns []denclient.SignInView `json:"sign_ins"`
+	// Carries are devices this one approved that it may sign in to the
+	// member's other dens, and Carried what another device brings this one.
+	Carries []denclient.CarryView   `json:"carries"`
+	Carried []denclient.CarriedView `json:"carried"`
 	// People are the accounts the member put together as one person, each
 	// list one person's accounts in two or more dens.
 	People     [][]denclient.LinkedAccount `json:"people"`
@@ -125,6 +130,7 @@ func (rt *router) densView(ctx context.Context) (densView, error) {
 	v.Epoch, v.Version = rt.a.Dens.Version()
 	v.Dens = rt.a.Dens.Statuses()
 	v.SignIns = rt.a.Dens.SignIns()
+	v.Carries, v.Carried = rt.a.Dens.Carries(), rt.a.Dens.Carried()
 	people, err := rt.a.Dens.People(ctx)
 	if err != nil {
 		return v, err

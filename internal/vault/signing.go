@@ -66,6 +66,19 @@ func (k *SigningKey) Sign(msg []byte) []byte {
 	return ed25519.Sign(key, msg)
 }
 
+// TrySign signs msg, or reports false where the key is closed: for a
+// caller that doesn't own the key, and may find it let go.
+func (k *SigningKey) TrySign(msg []byte) ([]byte, bool) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.seed == nil {
+		return nil, false
+	}
+	key := ed25519.NewKeyFromSeed(k.seed)
+	defer clear(key)
+	return ed25519.Sign(key, msg), true
+}
+
 // Seed returns a copy of the seed, for sealing it into the database. The
 // caller should clear it.
 func (k *SigningKey) Seed() []byte {

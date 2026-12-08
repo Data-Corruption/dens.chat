@@ -240,6 +240,7 @@ Installed copies hold data that every later version reads, so formats move forwa
   | 24 | A forward's channel source (`forward_den`, `forward_channel`, `forward_message`), three columns on `den_messages` that start empty | v1.17.0 |
   | 25 | Shared channel and personal collections (`den_collections`, `den_collection_items`), tables that start empty | v1.17.0 |
   | 26 | On the client, the person links (`person_links`), a table that starts empty, and whether Start over everywhere waits at each joined den (`joined_dens.start_over`), a column that starts at 0 | v1.19.0 |
+  | 27 | A personal collection's links to other dens' messages (`den_collection_links`), a table that starts empty; a device a den left as last seen before it was made is seen at its making, which from here marks a key that never signed in | v1.19.0 |
 
   A test makes each released schema by running its steps alone, v1.6.0's, v1.7.0's, v1.8.0's, v1.9.0's, v1.10.1's, v1.12.0's, v1.14.0's, v1.15.0's, v1.16.0's and v1.18.0's, puts a row in every table, migrates it, and a backup made of it, and finds every row and table counter as it was, in every column the release had, the new columns at their defaults, but for the group DM's rows and tables, which are gone.
 - `instance.json` and `state.json` decode strictly, so every field a release wrote stays readable, and a change of meaning gets a new field rather than an old one's name. An older binary never meets a newer file, since downgrades are refused.

@@ -15,9 +15,11 @@ import (
 // SignInRequest is what a member enters to sign in to a den they're in
 // already, from a machine new to it: the den, as any invite from it or its
 // address; their username; and their den password, or a recovery code and
-// the new password it sets.
+// the new password it sets. DenID, where another of the member's devices
+// named the den, pins its identity as an invite does.
 type SignInRequest struct {
 	Den          string
+	DenID        string
 	Username     string
 	Password     string
 	RecoveryCode string
@@ -80,6 +82,13 @@ func (m *Manager) SignIn(ctx context.Context, req SignInRequest) (SignedIn, erro
 		denID, url = inv.DenID, inv.URL
 	} else if url, err = denproto.NormalizeDenURL(target); err != nil {
 		return SignedIn{}, inputError(errors.New("enter an invite from the den, or its address, such as https://den.example.com"))
+	}
+	if req.DenID != "" {
+		pin, err := denproto.ParseBytes(req.DenID, denproto.IDSize)
+		if err != nil || (denID != nil && !denproto.Equal(pin, denID)) {
+			return SignedIn{}, inputError(errors.New("that invite is from another den than the one your other device named"))
+		}
+		denID = pin
 	}
 	// The den this install hosts is reached on loopback, since its public
 	// address need not loop back from the machine behind it.

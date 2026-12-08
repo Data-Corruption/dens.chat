@@ -431,6 +431,7 @@ func (d *Den) Remove(ctx context.Context, s *Session, id string, req denproto.Re
 	var blobs [][]byte
 	var gone departure
 	var audited bool
+	var held []int64
 	// The reactions a ban takes off wait their turn with edits.
 	if req.DeleteMessages > 0 {
 		d.changes.Lock()
@@ -480,6 +481,9 @@ func (d *Den) Remove(ctx context.Context, s *Session, id string, req denproto.Re
 			// DMs too: the den deletes them without reading them, and
 			// a member flooding DMs leaves no other way to clear them.
 			since := now - req.DeleteMessages*1000
+			if held, err = collectionsHolding(ctx, tx, recentMessages, mid, since); err != nil {
+				return err
+			}
 			if deleted, readers, blobs, err = deleteRecent(ctx, tx, mid, since, time.UnixMilli(now)); err != nil {
 				return err
 			}
@@ -523,6 +527,9 @@ func (d *Den) Remove(ctx context.Context, s *Session, id string, req denproto.Re
 	if err := d.publishReaders(ctx, readers); err != nil {
 		return err
 	}
+	if err := d.publishCounts(ctx, held); err != nil {
+		return err
+	}
 	if err := d.publishDeparted(ctx, gone); err != nil {
 		return err
 	}
@@ -535,12 +542,16 @@ type deletedMessage struct {
 	last        lastLeft
 }
 
+// recentMessages picks, from den_messages m, a member's messages sent from
+// a time on, given the member and the time.
+const recentMessages = `m.author_id = ? AND m.created_at >= ?`
+
 // deleteRecent deletes a member's messages, in channels and DMs, from since
 // on, and returns what it deleted, whom they counted for, read past them
 // where they were all that lay unread (see passDeleted), and the blobs of
 // their files to remove once tx commits.
 func deleteRecent(ctx context.Context, tx *sql.Tx, member, since int64, now time.Time) ([]deletedMessage, []reader, [][]byte, error) {
-	const where = `m.author_id = ? AND m.created_at >= ?`
+	const where = recentMessages
 	files, blobs, err := filesOf(ctx, tx, where, member, since)
 	if err != nil {
 		return nil, nil, nil, err

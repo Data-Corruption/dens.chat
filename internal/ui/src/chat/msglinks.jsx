@@ -117,6 +117,24 @@ function partner(view, channel) {
     return view.members.find((m) => m.id === id);
 }
 
+// messageAt fetches a message by its ID from a channel of a den joined, by
+// the den's and the channel's own IDs: the message, or null where the page
+// around it lacks it. It throws where the den couldn't answer, as one
+// offline at a page this computer hasn't kept.
+export async function messageAt(denID, channelID, messageID) {
+    return (await answerAt(denID, channelID, messageID)).message;
+}
+
+// answerAt is messageAt's answer, { message, keptOffline }: keptOffline
+// says the service read the page from what this computer kept of a den
+// that isn't connected, so a message missing from it may yet be there.
+export async function answerAt(denID, channelID, messageID) {
+    const page = await api.get(`/api/dens/${denID}/channels/${channelID}/messages?around=${messageID}&limit=1`);
+    // A page around a message that's gone starts at the one after it.
+    const m = page?.messages?.[0];
+    return { message: m?.id === messageID ? m : null, keptOffline: page?.kept_offline === true };
+}
+
 // follow opens the message or channel a link points to, and returns ''
 // once it has, or why it can't. Another den's state is fetched afresh, as
 // its channels may have changed since its chip was named.
@@ -131,9 +149,7 @@ export async function follow(link, links) {
         return '';
     }
     try {
-        const page = await api.get(`/api/dens/${den.den_id}/channels/${channel.id}/messages?around=${link.message}&limit=1`);
-        // A page around a message that's gone starts at the one after it.
-        if (page.messages[0]?.id !== link.message) return MESSAGE_GONE;
+        if (!(await messageAt(den.den_id, channel.id, link.message))) return MESSAGE_GONE;
     } catch {
         // A den that's offline, at a page this computer hasn't kept, opens
         // the channel as it would anyway, and the channel says why the
@@ -235,8 +251,7 @@ export async function followForward(source, links) {
     const { channel } = forwardPlace(source, { ...links, view, denID: den.den_id });
     if (!channel) return CHANNEL_GONE;
     try {
-        const page = await api.get(`/api/dens/${den.den_id}/channels/${channel.id}/messages?around=${source.message_id}&limit=1`);
-        if (page.messages[0]?.id !== source.message_id) return MESSAGE_GONE;
+        if (!(await messageAt(den.den_id, channel.id, source.message_id))) return MESSAGE_GONE;
     } catch {
         // Offline den without this message cached: open the channel anyway,
         // so the channel shows its offline notice.

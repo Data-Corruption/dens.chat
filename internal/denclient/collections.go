@@ -331,3 +331,149 @@ func (m *Manager) MessageCollections(ctx context.Context, denID, messageID strin
 	}
 	return resp.CollectionIDs, nil
 }
+
+var errLinksMalformed = errors.New("the den's answer is malformed")
+
+// linksDen finds a den that keeps links to other dens' messages. One older
+// than links is never asked, on any route: it would save the wrong message,
+// or nothing.
+func (m *Manager) linksDen(denID string) (*conn, error) {
+	c, err := m.find(denID)
+	if err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	started, links := c.den != nil, c.den != nil && c.den.collectionLinks
+	c.mu.Unlock()
+	if !started {
+		return nil, ErrNotStarted
+	}
+	if !links {
+		return nil, inputError(errors.New("This den doesn't keep messages from other dens yet."))
+	}
+	return c, nil
+}
+
+// linkSource parses the den a link names, as the dens list writes its ID:
+// another den than c, whose own messages its collections keep as items.
+func linkSource(c *conn, source string) (denproto.Bytes, error) {
+	id, err := denproto.ParseBytes(source, denproto.IDSize)
+	if err != nil {
+		return nil, inputError(errors.New("invalid den ID"))
+	}
+	if denproto.Equal(id, c.j.denID) {
+		return nil, inputError(errors.New("A den keeps its own messages in its collections as they are, not as links."))
+	}
+	return id, nil
+}
+
+// checkLinkEvent checks a den's answer about a link against what was asked.
+func checkLinkEvent(c *conn, ev denproto.CollectionLinkEvent, collectionID string, source denproto.Bytes, messageID string) error {
+	if denproto.CheckCollectionLinkEvent(ev, c.j.denID) != nil || ev.CollectionID != collectionID || !denproto.Equal(ev.DenID, source) || ev.MessageID != messageID {
+		return errLinksMalformed
+	}
+	return nil
+}
+
+// CollectionLinks fetches a personal collection and its links to other dens'
+// messages, newest saved first. Each link is only as the den keeps it: the
+// page resolves it through the den it names.
+func (m *Manager) CollectionLinks(ctx context.Context, denID, collectionID string) (denproto.CollectionLinks, error) {
+	c, err := m.linksDen(denID)
+	if err != nil {
+		return denproto.CollectionLinks{}, err
+	}
+	if err := checkID("collection", collectionID); err != nil {
+		return denproto.CollectionLinks{}, err
+	}
+	var resp denproto.CollectionLinks
+	if err := c.call(ctx, http.MethodGet, "/api/collections/"+collectionID+"/links", nil, &resp); err != nil {
+		return denproto.CollectionLinks{}, err
+	}
+	col := resp.Collection
+	if denproto.CheckCollection(col) != nil || col.ID != collectionID || col.ChannelID != "" ||
+		len(resp.Links) > denproto.MaxCollectionItems || col.Links != len(resp.Links) {
+		return denproto.CollectionLinks{}, errLinksMalformed
+	}
+	type key struct {
+		den     string
+		message int64
+	}
+	seen := make(map[key]bool, len(resp.Links))
+	for _, l := range resp.Links {
+		if denproto.CheckCollectionLink(l, c.j.denID) != nil {
+			return denproto.CollectionLinks{}, errLinksMalformed
+		}
+		message, _ := denproto.ParseID(l.MessageID)
+		k := key{string(l.DenID), message}
+		if seen[k] {
+			return denproto.CollectionLinks{}, errLinksMalformed
+		}
+		seen[k] = true
+	}
+	if resp.Links == nil {
+		resp.Links = []denproto.CollectionLink{}
+	}
+	return resp, nil
+}
+
+// AddCollectionLink saves a message of source, a den this device is in, in a
+// personal collection kept at denID.
+func (m *Manager) AddCollectionLink(ctx context.Context, denID, collectionID, source, channelID, messageID string) (denproto.CollectionLinkEvent, error) {
+	c, err := m.linksDen(denID)
+	if err != nil {
+		return denproto.CollectionLinkEvent{}, err
+	}
+	if err := checkID("collection", collectionID); err != nil {
+		return denproto.CollectionLinkEvent{}, err
+	}
+	if err := checkID("channel", channelID); err != nil {
+		return denproto.CollectionLinkEvent{}, err
+	}
+	if err := checkID("message", messageID); err != nil {
+		return denproto.CollectionLinkEvent{}, err
+	}
+	src, err := linkSource(c, source)
+	if err != nil {
+		return denproto.CollectionLinkEvent{}, err
+	}
+	if _, err := m.find(src.String()); err != nil {
+		return denproto.CollectionLinkEvent{}, inputError(errors.New("Dens saves messages only from dens this device is in."))
+	}
+	var ev denproto.CollectionLinkEvent
+	req := denproto.CollectionLinkRequest{DenID: src, ChannelID: channelID, MessageID: messageID}
+	if err := c.call(ctx, http.MethodPost, "/api/collections/"+collectionID+"/links", req, &ev); err != nil {
+		return denproto.CollectionLinkEvent{}, err
+	}
+	if err := checkLinkEvent(c, ev, collectionID, src, messageID); err != nil || ev.AddedAt <= 0 {
+		return denproto.CollectionLinkEvent{}, errLinksMalformed
+	}
+	return ev, nil
+}
+
+// RemoveCollectionLink takes a link out of a personal collection kept at
+// denID. Its source needn't be a den this device is in.
+func (m *Manager) RemoveCollectionLink(ctx context.Context, denID, collectionID, source, messageID string) (denproto.CollectionLinkEvent, error) {
+	c, err := m.linksDen(denID)
+	if err != nil {
+		return denproto.CollectionLinkEvent{}, err
+	}
+	if err := checkID("collection", collectionID); err != nil {
+		return denproto.CollectionLinkEvent{}, err
+	}
+	if err := checkID("message", messageID); err != nil {
+		return denproto.CollectionLinkEvent{}, err
+	}
+	src, err := linkSource(c, source)
+	if err != nil {
+		return denproto.CollectionLinkEvent{}, err
+	}
+	var ev denproto.CollectionLinkEvent
+	if err := c.call(ctx, http.MethodDelete, "/api/collections/"+collectionID+"/links/"+src.String()+"/"+messageID, nil, &ev); err != nil {
+		return denproto.CollectionLinkEvent{}, err
+	}
+	if err := checkLinkEvent(c, ev, collectionID, src, messageID); err != nil {
+		return denproto.CollectionLinkEvent{}, err
+	}
+	return ev, nil
+}

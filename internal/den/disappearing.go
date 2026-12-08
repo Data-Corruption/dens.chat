@@ -97,6 +97,7 @@ func (d *Den) deleteBatch(ctx context.Context) (int, error) {
 	var gone []disappeared
 	var blobs [][]byte
 	var readers []reader
+	var held []int64
 	lastByChannel := map[int64]lastLeft{}
 	err := d.tx(ctx, func(tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx, `SELECT id, channel_id FROM den_messages WHERE expires_at <= ? ORDER BY expires_at, id LIMIT ?`,
@@ -134,6 +135,9 @@ func (d *Den) deleteBatch(ctx context.Context) (int, error) {
 			ids[i] = g.id
 		}
 		if readers, err = readersOf(ctx, tx, ids); err != nil {
+			return err
+		}
+		if held, err = collectionsHolding(ctx, tx, `m.id IN `+in, args...); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM den_messages WHERE id IN `+in, args...); err != nil {
@@ -181,6 +185,6 @@ func (d *Den) deleteBatch(ctx context.Context) (int, error) {
 			denproto.MessageDeleted{ID: denproto.FormatID(g.id), ChannelID: c.ID, Files: g.files, LastMessage: lastByChannel[g.channel].id,
 				LastMessageAt: lastByChannel[g.channel].at}, d.audienceOf(*c)))
 	}
-	errs = append(errs, d.publishReaders(ctx, readers))
+	errs = append(errs, d.publishReaders(ctx, readers), d.publishCounts(ctx, held))
 	return len(gone), errors.Join(errs...)
 }

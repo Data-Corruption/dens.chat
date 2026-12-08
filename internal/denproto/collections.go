@@ -29,6 +29,10 @@ const (
 	EventCollectionDeleted     = "collection.deleted"
 	EventCollectionItemAdded   = "collection.item_added"
 	EventCollectionItemRemoved = "collection.item_removed"
+	// A personal collection's links to other dens' messages have events of
+	// their own, which a Dens older than them ignores.
+	EventCollectionLinkAdded   = "collection.link_added"
+	EventCollectionLinkRemoved = "collection.link_removed"
 )
 
 // Collection is a shared channel collection (ChannelID and WhoAdds set) or a
@@ -39,6 +43,10 @@ type Collection struct {
 	Name      string `json:"name"`
 	WhoAdds   string `json:"who_adds,omitempty"`
 	Count     int    `json:"count"`
+	// Links counts a personal collection's links to other dens' messages,
+	// which Count leaves out: a Dens older than links reads Count alone,
+	// and fetches items alone.
+	Links     int    `json:"links,omitempty"`
 	CreatedBy string `json:"created_by,omitempty"`
 	CreatedAt int64  `json:"created_at"`
 }
@@ -89,6 +97,44 @@ type CollectionItemEvent struct {
 	AddedBy      string `json:"added_by,omitempty"`
 	AddedAt      int64  `json:"added_at,omitempty"`
 	Count        int    `json:"count"`
+}
+
+// CollectionLink is a message of another den saved in a personal
+// collection: that den's ID, the message's channel and ID there, and when it
+// was saved, in unix milliseconds. The den that keeps it checks its shape
+// and nothing else, and holds none of the message.
+type CollectionLink struct {
+	DenID     Bytes  `json:"den_id"`
+	ChannelID string `json:"channel_id"`
+	MessageID string `json:"message_id"`
+	AddedAt   int64  `json:"added_at"`
+}
+
+// CollectionLinks is a personal collection and all its links, newest saved
+// first.
+type CollectionLinks struct {
+	Collection Collection       `json:"collection"`
+	Links      []CollectionLink `json:"links"`
+}
+
+// CollectionLinkRequest saves another den's message in a personal
+// collection.
+type CollectionLinkRequest struct {
+	DenID     Bytes  `json:"den_id"`
+	ChannelID string `json:"channel_id"`
+	MessageID string `json:"message_id"`
+}
+
+// CollectionLinkEvent announces a link added to or removed from a personal
+// collection, with the collection's count of links after. AddedAt comes
+// with one added.
+type CollectionLinkEvent struct {
+	CollectionID string `json:"collection_id"`
+	DenID        Bytes  `json:"den_id"`
+	ChannelID    string `json:"channel_id"`
+	MessageID    string `json:"message_id"`
+	AddedAt      int64  `json:"added_at,omitempty"`
+	Links        int    `json:"links"`
 }
 
 // CollectionList holds the collections visible to the caller.
@@ -146,6 +192,9 @@ func CheckCollection(c Collection) error {
 	if c.Count < 0 || c.Count > MaxCollectionItems {
 		return errors.New("collection has an invalid item count")
 	}
+	if c.Links < 0 || c.Links > MaxCollectionItems || (c.Links != 0 && c.ChannelID != "") {
+		return errors.New("collection has an invalid link count")
+	}
 	if c.CreatedAt < 0 {
 		return errors.New("collection has an invalid created_at")
 	}
@@ -189,6 +238,44 @@ func CheckCollectionItemEvent(ev CollectionItemEvent) error {
 	}
 	if ev.Count < 0 || ev.Count > MaxCollectionItems {
 		return errors.New("collection item event has an invalid count")
+	}
+	return nil
+}
+
+// CheckCollectionLink checks a link's shape: a 32-byte den ID that isn't
+// own, the den that keeps the link, whose own messages are items; and
+// positive channel and message IDs. A den checks a link it's given by it,
+// and a client one a den sends.
+func CheckCollectionLink(l CollectionLink, own []byte) error {
+	if len(l.DenID) != IDSize {
+		return errors.New("collection link has an invalid den ID")
+	}
+	if Equal(l.DenID, own) {
+		return errors.New("collection link names the den that keeps it")
+	}
+	if _, err := ParseID(l.ChannelID); err != nil {
+		return errors.New("collection link has an invalid channel ID")
+	}
+	if _, err := ParseID(l.MessageID); err != nil {
+		return errors.New("collection link has an invalid message ID")
+	}
+	if l.AddedAt < 0 {
+		return errors.New("collection link has an invalid added_at")
+	}
+	return nil
+}
+
+// CheckCollectionLinkEvent checks a collection link event from a den, own
+// being that den's ID.
+func CheckCollectionLinkEvent(ev CollectionLinkEvent, own []byte) error {
+	if _, err := ParseID(ev.CollectionID); err != nil {
+		return errors.New("collection link event has an invalid collection ID")
+	}
+	if err := CheckCollectionLink(CollectionLink{DenID: ev.DenID, ChannelID: ev.ChannelID, MessageID: ev.MessageID, AddedAt: ev.AddedAt}, own); err != nil {
+		return err
+	}
+	if ev.Links < 0 || ev.Links > MaxCollectionItems {
+		return errors.New("collection link event has an invalid count")
 	}
 	return nil
 }

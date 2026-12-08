@@ -3,7 +3,8 @@
 // to scan, and the DM seal, which the page calls the DM recovery
 // key, started over at one den or, for a lost device, at every den,
 // with the notices strip's line for a den where that waits to finish.
-// The keys stay in the local
+// After an approval comes the offer to sign the new device in to the
+// member's other dens, which carry.jsx draws. The keys stay in the local
 // service; the page only shows digits, and passes on what the member types.
 
 import { useEffect, useState } from 'preact/hooks';
@@ -23,6 +24,7 @@ import { copyText } from '../core/clipboard.js';
 import { QRCode, Scanner, useCamera } from '../ui/scan.jsx';
 import { readSignInCode } from '../core/signincode.js';
 import { hostOf, isGone } from '../core/tile.js';
+import { CarriedShown, CarryDialog, CarryLine } from './carry.jsx';
 
 // Digits shows the digits a screen reads out, large and in groups, a size
 // smaller on a phone, where a code's five groups would wrap.
@@ -192,9 +194,15 @@ export function DMGate({ denID, gate, dm, notes = false, onCompare }) {
     return <div class="border-t border-base-300 px-4 py-3 text-sm">{body}</div>;
 }
 
-// Requests the member closed before approving them, by ID, which wait in
-// a line of the notices strip to open again.
+// Requests the member closed before approving them, by ID, and offers to
+// sign a new device in to their other dens, by carryKey, which wait in a
+// line of the notices strip to open again.
 const hidden = new Set();
+const carryKey = (id) => `carry:${id}`;
+
+// carriesShown are the dens list's carries the page knows how to draw:
+// an offer, or one started.
+const carriesShown = (carries) => (carries || []).filter((c) => c.state === 'offer' || c.state === 'started');
 const hiddenWatchers = new Set();
 
 function setHidden(id, on) {
@@ -235,7 +243,9 @@ export function useDensView() {
     a sheet on a phone, one at a time, oldest first. One closed
     before it's approved waits in a line of the notices strip,
     HiddenRequests, to open again; one approved closes as its new device
-    connects, or as the member closes it, which ends its digits. */
+    connects, or as the member closes it, which ends its digits. After
+    them come the offers to sign a new device in to the member's other
+    dens, the same way, then what was carried that the member opened. */
 export function Approvals() {
     const view = useDensView();
     const shut = useHidden();
@@ -248,8 +258,12 @@ export function Approvals() {
     }
     waiting.sort((a, b) => a.r.requested_at - b.r.requested_at);
     const first = waiting[0];
-    if (!first) return null;
-    return <ApprovalDialog key={first.r.id} den={first.den} r={first.r} onRefused={() => setRefused(first.den)} />;
+    if (first) return <ApprovalDialog key={first.r.id} den={first.den} r={first.r} onRefused={() => setRefused(first.den)} />;
+    // An offer waits for every request, the approval that made it among
+    // them, whose digits the new device may still need.
+    const offer = carriesShown(view?.carries).sort((a, b) => a.expires_at - b.expires_at).find((c) => !shut.has(carryKey(c.id)));
+    if (offer) return <CarryDialog key={offer.id} carry={offer} onHide={() => setHidden(carryKey(offer.id), true)} />;
+    return <CarriedShown list={view ? view.carried || [] : null} />;
 }
 
 /** HiddenRequests is the notices strip's line for a den with sign-ins
@@ -266,6 +280,15 @@ export function HiddenRequests({ den }) {
                 : `${waiting.length} new devices ask to sign in to ${den.name} as you.`}
         </StripLine>
     );
+}
+
+/** HiddenCarries are the notices strip's lines for the offers, carries,
+    the dens list's, whose dialogs the member closed, each with Show, which
+    opens it again. */
+export function HiddenCarries({ carries }) {
+    const shut = useHidden();
+    return carriesShown(carries).filter((c) => shut.has(carryKey(c.id)))
+        .map((c) => <CarryLine key={c.id} carry={c} onShow={() => setHidden(carryKey(c.id), false)} />);
 }
 
 // ApprovalDialog is one new device's request to sign in as this member:
