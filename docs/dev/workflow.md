@@ -10,17 +10,18 @@ A milestone's plan is written in milestones.md and reviewed before anything is b
 
 Filled in by the planner and checked by the plan's reviewer before code is written, for any change that coordinates state across devices, dens, offline queues or cryptography. It is prose, not code; the point is to force the cross-product of states and actors into view before a design locks.
 
-1. **Full state table.** Every persistent value the feature reads, writes or relies on, including state outside its own tables:
+1. **Possible at all.** Before any state, what the feature needs that Dens doesn't have: an authority every den accepts, a clock they share, every device online at once, a den whose word can be taken, or a way to take back what a device or a den already holds. Name the known problem it comes down to, such as revoking with no authority, or two devices agreeing through a den that may lie, and what that problem costs wherever it's solved. Where it needs one of those, the gate stops here: the feature is narrowed until it doesn't, to what the member does by hand, what one install keeps alone, or what lasts minutes, or it's dropped.
+2. **Full state table.** Every persistent value the feature reads, writes or relies on, including state outside its own tables:
    - *Client:* the install's own fields (such as `install_seal`), each den's connection state (`connected`, `offline`, `revoked`, `removed`, locked), local queues and cached rows.
    - *Den (honest and malicious):* stored rows, active sessions, and every past value a hostile den can keep and replay.
    - *Attacker:* what a stolen device, a leaked key or recovery file, a live session, or the attacker's own account on a third den gives them.
    - *Reader:* pinned vs unpinned identities, and what the reader's cache still holds while a den is offline.
-2. **Transition matrix.** Every existing lifecycle move marked either *no-op (why)* or with its exact transition—never only the new feature's moves: join, approve, sign in by recovery code, type a DM recovery key, toggle or reset, single-den and all-den Start over, sign out (before and after an operation), leave, forget (`DELETE /api/dens/{den}`), password change, crash between a remote write and the local commit, client backup restore, den offline, den backup restore, and a malicious den ignoring deletes or replaying older rows.
-3. **Algebra check.** On every rule that compares, merges or tie-breaks values across devices or dens:
+3. **Transition matrix.** Every existing lifecycle move marked either *no-op (why)* or with its exact transition—never only the new feature's moves: join, approve, sign in by recovery code, type a DM recovery key, toggle or reset, single-den and all-den Start over, sign out (before and after an operation), leave, forget (`DELETE /api/dens/{den}`), password change, crash between a remote write and the local commit, client backup restore, den offline, den backup restore, and a malicious den ignoring deletes or replaying older rows.
+4. **Algebra check.** On every rule that compares, merges or tie-breaks values across devices or dens:
    - *Transitivity:* try to build three valid values with `A < B < C < A`.
    - *Untrusted inputs:* check whether a single hostile den can pick a value that moves, blocks or overwrites an honest den.
    - *Termination:* try to build a finite sequence of valid moves that returns to its starting state (a cycle or livelock).
-4. **Six adversarial traces.** Concrete step-by-step sequences walked through by hand:
+5. **Six adversarial traces.** Concrete step-by-step sequences walked through by hand:
    - *Half-done recovery:* the operation runs with one den offline, one already revoked, and one joined only on a second device.
    - *Second-device lag:* a second device stays offline through recovery, reconnects or is approved back in, then takes a later action (joins a new den, flips a switch).
    - *Hostile den alone:* one malicious den with no stolen device tries to corrupt, hijack or livelock an honest den.
