@@ -5,10 +5,11 @@
 #
 #   m2a  alice, who hosts the den: page 18484, den 18485, media 17881/17882
 #   m2b  bob, a member: page 18486
-#   m2c  carol, a member when a check needs one: page 18487, on v1.15.0's
-#        build in the groups check; or the host of a second den: den
-#        18488, media 17883/17884
-#   m2d  dave, a member when a check needs one: page 18489
+#   m2c  carol, a member when a check needs one: page 18487; or the host
+#        of a second den: den 18488, media 17883/17884, on v1.17.0's build
+#        in the collections check
+#   m2d  dave, a member when a check needs one: page 18489; or the host of
+#        a third den in the signin check: den 18492, media 17885/17886
 #   m2e  bob's laptop, his second device when a check needs one: page 18490
 #   m2f  alice's laptop, her second device when a check needs one: page 18491
 #
@@ -110,32 +111,55 @@ fresh() {
     LOUNGE=$(channel Lounge voice)
 }
 
+# start_second starts carol's instance, m2c, as Second Den's host, on the
+# binary SECOND_DENS names, or else DENS's: v1.17.0's in the collections
+# check, whose den keeps no collection links. Every start of it goes
+# through here, since one on another binary would migrate its den.
+start_second() {
+    DENS=${SECOND_DENS:-${DENS:-./dens-dev}} start m2c --port 18487 --den-port 18488 --media-udp-port 17883 --media-tcp-port 17884
+}
+
 # second_den WHO... starts carol's instance, m2c, which hosts Second Den on
 # ports of its own, so it can stop while every WHO's install runs on, and
 # joins each WHO to it; its text channel is lobby. It sets SECOND_DEN, and
 # LOBBY once each WHO has the channel.
 second_den() {
-    local who invite seen
-    start m2c --port 18487 --den-port 18488 --media-udp-port 17883 --media-tcp-port 17884
-    pair carol
+    local who
+    start_second
+    DENS=${SECOND_DENS:-${DENS:-./dens-dev}} pair carol
     api carol POST /api/den '{"name":"Second Den","url":"http://127.0.0.1:18488","username":"carol","display_name":"Carol","password":"den password"}' >/dev/null
     SECOND_DEN=$(api carol GET /api/dens | json 'next(x["den_id"] for x in d["dens"] if x["own"])')
-    for who; do
-        invite=$(api carol POST "/api/dens/$SECOND_DEN/invites" '{"expires_in":3600,"max_uses":1}' | json 'd["invite"]')
-        api "$who" POST /api/dens/join "{\"invite\":\"$invite\",\"username\":\"$who\",\"display_name\":\"${who^}\",\"password\":\"$who password\"}" >/dev/null
-    done
+    for who; do second_invite "$who"; done
     api carol POST "/api/dens/$SECOND_DEN/channels" '{"name":"lobby","kind":"text"}' >/dev/null
+    for who; do second_lobby "$who"; done
+}
+
+# join_second WHO... joins each WHO to Second Den, once second_den made it,
+# and sets LOBBY once each has the channel.
+join_second() {
+    local who
     for who; do
-        seen=""
-        for _ in $(seq 80); do
-            seen=$(api "$who" GET "/api/dens/$SECOND_DEN/state" | json "next((c['id'] for c in d['channels'] if c['name'] == 'lobby'), '')")
-            [[ -n $seen ]] && break
-            sleep 0.25
-        done
-        [[ -n $seen ]] || { echo "$who never saw Second Den's lobby" >&2; return 1; }
-        # shellcheck disable=SC2034 # the prep scripts print it
-        LOBBY=$seen
+        second_invite "$who"
+        second_lobby "$who"
     done
+}
+
+second_invite() {
+    local invite
+    invite=$(api carol POST "/api/dens/$SECOND_DEN/invites" '{"expires_in":3600,"max_uses":1}' | json 'd["invite"]')
+    api "$1" POST /api/dens/join "{\"invite\":\"$invite\",\"username\":\"$1\",\"display_name\":\"${1^}\",\"password\":\"$1 password\"}" >/dev/null
+}
+
+second_lobby() {
+    local seen=""
+    for _ in $(seq 80); do
+        seen=$(api "$1" GET "/api/dens/$SECOND_DEN/state" | json "next((c['id'] for c in d['channels'] if c['name'] == 'lobby'), '')")
+        [[ -n $seen ]] && break
+        sleep 0.25
+    done
+    [[ -n $seen ]] || { echo "$1 never saw Second Den's lobby" >&2; return 1; }
+    # shellcheck disable=SC2034 # the prep scripts print it
+    LOBBY=$seen
 }
 
 # channel NAME [KIND] [GROUP] makes a channel as alice, a text one unless
@@ -241,6 +265,39 @@ laptop() {
     done
     echo "$who's laptop never connected" >&2
     return 1
+}
+
+# carry [WHO] has WHO's first device, bob's unless named, sign their laptop
+# in to their other dens once laptop has approved it: it waits for the
+# offer, with each den in it one to bring, starts it with the local
+# password, and waits for the laptop connected at each, with the DM seal.
+# Then it stops listing the carry on both devices, so no page meets it.
+carry() {
+    local who=${1:-bob} on=laptop id="" dens den ok="" carried
+    [[ $who == alice ]] && on=alicelaptop
+    for _ in $(seq 80); do
+        id=$(api "$who" GET /api/dens | json "next((c['id'] for c in d.get('carries') or [] if c['state'] == 'offer' and c['dens'] and all(x['bring'] for x in c['dens'])), '')")
+        [[ -n $id ]] && break
+        sleep 0.25
+    done
+    [[ -n $id ]] || { echo "$who's first device never offered to sign the laptop in to every other den: $(api "$who" GET /api/dens | json 'd.get("carries")')" >&2; return 1; }
+    dens=$(api "$who" GET /api/dens | json "' '.join(x['den_id'] for c in d['carries'] if c['id'] == '$id' for x in c['dens'])")
+    api "$who" POST "/api/carries/$id" '{"password":"local password"}' >/dev/null
+    # The new device asks again less often while a den is slow, so each
+    # gets 40 seconds.
+    for den in $dens; do
+        ok=""
+        for _ in $(seq 160); do
+            ok=$(api "$on" GET /api/dens | json "any(x['den_id'] == '$den' and x['state'] == 'connected' and x['seal'] for x in d['dens'])")
+            [[ $ok == True ]] && break
+            sleep 0.25
+        done
+        [[ $ok == True ]] || { echo "$who's laptop never connected at $den with the seal: $(api "$on" GET /api/dens | json 'd.get("carried")')" >&2; return 1; }
+    done
+    api "$who" DELETE "/api/carries/$id" >/dev/null
+    for carried in $(api "$on" GET /api/dens | json "' '.join(k['id'] for k in d.get('carried') or [])"); do
+        api "$on" DELETE "/api/carried/$carried" >/dev/null
+    done
 }
 
 # restart_den restarts alice's instance in place, as an update would.

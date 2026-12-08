@@ -664,6 +664,13 @@ collection-items)
     api GET "/api/dens/$1/collections/$2/items" |
         json '"\n".join("%s %s" % (it["message"]["id"], it["message"]["text"]) for it in d["items"])'
     ;;
+collection-links)
+    # collection-links DEN_ID COLLECTION_ID: print how many links to other
+    # dens' messages a personal collection holds, as the den lists them
+    # and as the collection counts them.
+    api GET "/api/dens/$1/collections/$2/links" |
+        json '"%d %d" % (len(d["links"]), d["collection"].get("links", 0))'
+    ;;
 set-status)
     # set-status DEN_ID TEXT: set this member's status, with no end.
     api PUT "/api/dens/$1/me/status" "{\"status\":\"$2\"}" >/dev/null

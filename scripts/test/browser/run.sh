@@ -88,7 +88,14 @@
 #   collections BROWSER         alice and bob exercising shared channel collections (CRUD, staff vs everyone,
 #                               audit log), personal collections (lazy Saved, filter/create, channel + DM
 #                               photo + Notes), role-loss hide and regain restore, Ctrl+K switcher, and
-#                               390px phone layout bottom-sheet picker and Back trail
+#                               390px phone layout bottom-sheet picker and Back trail; and bob in a den
+#                               v1.17.0 hosts too: its message saved from the picker to a collection of
+#                               Voice Den's as a link, the picker asking Voice Den nothing until a press, a
+#                               press on a ticked row taking it out; its card there under its den's name,
+#                               counted, Jump going to it, grey and offline with that den stopped where his
+#                               install never kept the message, the message once it's back, Remove taking it
+#                               out, and a fetch that failed saying so; Voice Den's messages never offered
+#                               to the older den; and the picker and the cards at 390 pixels in both browsers
 #   sounds BROWSER              the page's sounds in a call, as each change plays them, from
 #                               a file of the member's own, quieted and off, and a DM's sound, once
 #                               with the browser's popup, alone with DMs off, none muted or on screen
@@ -112,7 +119,9 @@
 #                               and one changed and taken back, ended early, its voters in a count's tip; and
 #                               each pair of rules, the totals and voters reaching each page only as allowed,
 #                               by every frame and answer the page receives
-#   codes BROWSER               a DM opened at once and written at the same moment from both pages;
+#   codes BROWSER               bob's laptop, signed in to Second Den by his first device's offer, reading
+#                               what carol sealed to him there before, under his identity, no offer left on
+#                               his page; a DM opened at once and written at the same moment from both pages;
 #                               codes compared both ways, from the DM's lock and the profile beside it, own
 #                               digits and wrong ones refused; the mark on bob's laptop within its shortened
 #                               hour; and bob starting over: the line where his keys changed, his mark gone,
@@ -241,7 +250,12 @@
 #                               and his DMs list holding his bar and his call in one box
 #   signin BROWSER              bob's laptop signing in from its page, saying at once that it waits for
 #                               his other device; his first device, at a phone's width, showing the request on
-#                               each pane, by the name the laptop was given; the digits typed both ways, and the laptop signed in
+#                               each pane, by the name the laptop was given; the digits typed both ways, and the laptop signed in;
+#                               then his first device offering by itself to sign it in to his other dens, Second Den
+#                               and, apart, Third Den, offline there, a wrong local password refused and the right one
+#                               starting it; the laptop's strip line and dialog, Second Den signed in, with his DM
+#                               recovery key, and Third Den left to sign in to, its Sign in filled in; Done closing the
+#                               offer, and his Devices at Second Den listing the laptop
 #   steam BROWSER               Steam's cards against a stand-in for Steam: off until bob turns them on,
 #                               asking nothing; each game once, three to a message, none in code or a
 #                               spoiler; Small (400 px stacked) by default and Medium/Large/Largest side
