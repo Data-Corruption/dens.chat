@@ -328,8 +328,8 @@ func resetSeal(ctx context.Context, tx *sql.Tx, member int64, sealCheck []byte, 
 
 // StartOver gives the member a new DM seal, for when they've lost theirs
 // and every device that held it, or to shut out a stolen one. Their DMs'
-// keys retire, and each needs a new exchange and check before anything
-// more is sent in it; what the old keys sealed stays unreadable to them.
+// keys retire, and each gets a new one, sealed to their new identity, with
+// its next message; what the old keys sealed stays unreadable to them.
 // Every other device of theirs is signed out, since it holds the old seal.
 // It takes the password, so a stolen session can't do it.
 func (d *Den) StartOver(ctx context.Context, s *Session, req denproto.StartOverRequest) (denproto.StartedOver, error) {

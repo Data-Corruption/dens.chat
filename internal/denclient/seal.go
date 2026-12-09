@@ -205,9 +205,9 @@ func (m *Manager) TypeSeal(ctx context.Context, denID, typed string) error {
 // StartOver gives the member a new DM seal at a den, for when they've lost
 // theirs and every device that held it, or to shut out a stolen device.
 // It takes their den password. The keys of their DMs there retire, what
-// they sealed stays unreadable to this member, and each DM needs a new
-// check before anything more is sent in it; their other devices there are
-// signed out. It returns the new seal, which is shown once.
+// they sealed stays unreadable to this member, and each DM gets a new key,
+// sealed to their new identity, with its next message; their other devices
+// there are signed out. It returns the new seal, which is shown once.
 func (m *Manager) StartOver(ctx context.Context, denID, password string) (string, error) {
 	m.startOverMu.Lock()
 	defer m.startOverMu.Unlock()
