@@ -106,7 +106,7 @@ Keep the client listener and den listener separate. Caddy forwards remote reques
 
 ### Files in and out
 
-- Uploads come from the browser's file picker, drag and drop, or a paste; downloads use `Content-Disposition: attachment` so the browser saves them as the desktop user.
+- Uploads come from the browser's file picker, a drag from another program, or a paste, and a drag begun in the page drops nothing, since a picture dragged there would go up as a file; downloads use `Content-Disposition: attachment` so the browser saves them as the desktop user.
 - The service never needs write access to the user's home directory, which removes the Downloads permission step from install.
 
 ### Third-party notices

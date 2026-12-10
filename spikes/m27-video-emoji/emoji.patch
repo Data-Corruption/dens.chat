@@ -1,0 +1,245 @@
+diff --git a/internal/media/ffmpeg/driver/driver.c b/internal/media/ffmpeg/driver/driver.c
+index 41b85c1..e0ee322 100644
+--- a/internal/media/ffmpeg/driver/driver.c
++++ b/internal/media/ffmpeg/driver/driver.c
+@@ -1589,6 +1589,153 @@ end:
+     return finish(&b, ret);
+ }
+ 
++// Frames (spike: spikes/m27-video-emoji). dm_frames hands a video's frames
++// out as RGBA, for an animated emoji's GIF: each a header of FRAME_HEADER
++// bytes, its width and height (u32 each) and its time in microseconds (i64),
++// little-endian, then its pixels, row by row.
++#define FRAME_HEADER 16
++
++// dm_frames decodes a video's frames from its start, at most fps a second,
++// cropped, stretched and turned as its container asks, scaled to fit
++// max_side, never enlarged, and writes each as a record (see Frames), up to
++// max_frames of them.
++DM_EXPORT(dm_frames)
++int32_t dm_frames(int32_t max_side, int32_t fps, int32_t max_frames) {
++    AVFormatContext *ic = NULL;
++    AVIOContext *io = NULL;
++    AVCodecContext *dec = NULL;
++    struct SwsContext *sws = NULL;
++    AVPacket *pkt = av_packet_alloc();
++    AVFrame *frame = av_frame_alloc();
++    uint8_t *rgba = NULL, *turned = NULL;
++    int kept = 0, decoded = 0, sw_w = 0, sw_h = 0, sw_fmt = AV_PIX_FMT_NONE;
++    int64_t pos = 0;
++    AVBPrint b;
++    av_bprint_init(&b, 0, AV_BPRINT_SIZE_UNLIMITED);
++    int ret = pkt && frame ? 0 : AVERROR(ENOMEM);
++    if (ret < 0) {
++        goto end;
++    }
++    if (fps < 1 || fps > 120 || max_side < 16 || max_side > 512 || max_frames < 1 || max_frames > 1000) {
++        ret = AVERROR(EINVAL);
++        goto end;
++    }
++    if ((ret = open_input(&ic, &io, NULL, 1)) < 0) {
++        goto end;
++    }
++    int st = picture_stream(ic);
++    if (st < 0) {
++        ret = st;
++        goto end;
++    }
++    AVStream *ist = ic->streams[st];
++    const AVCodecParameters *par = ist->codecpar;
++    if (!(dec = open_decoder(par))) {
++        ret = AVERROR_DECODER_NOT_FOUND;
++        goto end;
++    }
++    dec->pkt_timebase = ist->time_base;
++    enum turn t = turn_for(display_matrix(par->coded_side_data, par->nb_coded_side_data));
++    int sw, sh, ow, oh;
++    shown_size(ist, &sw, &sh);
++    if (sw < 1 || sh < 1) {
++        ret = AVERROR_INVALIDDATA;
++        goto end;
++    }
++    // The frame is scaled to its shown shape, then turned.
++    double k = FFMAX(sw, sh) > max_side ? (double)max_side / FFMAX(sw, sh) : 1;
++    ow = FFMAX(1, (int)lround(sw * k));
++    oh = FFMAX(1, (int)lround(sh * k));
++    int tw = turn_swaps(t) ? oh : ow, th = turn_swaps(t) ? ow : oh;
++    if (!(rgba = av_malloc((size_t)ow * oh * 4)) || !(turned = av_malloc((size_t)ow * oh * 4))) {
++        ret = AVERROR(ENOMEM);
++        goto end;
++    }
++    int64_t slot = FFMAX(1, av_rescale_q(1, (AVRational){1, fps}, ist->time_base)), next = AV_NOPTS_VALUE;
++    for (int eof = 0; !eof && kept < max_frames;) {
++        int r = av_read_frame(ic, pkt);
++        if (r < 0) {
++            eof = 1;
++            avcodec_send_packet(dec, NULL);
++        } else if (pkt->stream_index != st) {
++            av_packet_unref(pkt);
++            continue;
++        } else {
++            avcodec_send_packet(dec, pkt);
++            av_packet_unref(pkt);
++        }
++        while (kept < max_frames && avcodec_receive_frame(dec, frame) >= 0) {
++            decoded++;
++            int64_t ts = frame->best_effort_timestamp;
++            if (next != AV_NOPTS_VALUE && ts != AV_NOPTS_VALUE && ts < next - slot / 4) {
++                av_frame_unref(frame);
++                continue;
++            }
++            next = ts == AV_NOPTS_VALUE ? next : ts + slot;
++            if ((ret = crop_as_stored(frame, par->coded_side_data, par->nb_coded_side_data)) < 0) {
++                goto end;
++            }
++            if (!sws || frame->width != sw_w || frame->height != sw_h || frame->format != sw_fmt) {
++                sws_freeContext(sws);
++                sws = sws_getContext(frame->width, frame->height, frame->format, ow, oh, AV_PIX_FMT_RGBA, SWS_BICUBIC, NULL,
++                                     NULL, NULL);
++                if (!sws) {
++                    ret = AVERROR(EINVAL);
++                    goto end;
++                }
++                sws_setColorspaceDetails(
++                    sws,
++                    sws_getCoefficients(frame->colorspace == AVCOL_SPC_UNSPECIFIED ? SWS_CS_DEFAULT : frame->colorspace),
++                    frame->color_range == AVCOL_RANGE_JPEG, sws_getCoefficients(SWS_CS_DEFAULT), 1, 0, 1 << 16, 1 << 16);
++                sw_w = frame->width;
++                sw_h = frame->height;
++                sw_fmt = frame->format;
++            }
++            uint8_t *dst[4] = {rgba, NULL, NULL, NULL};
++            int dst_stride[4] = {ow * 4, 0, 0, 0};
++            if ((ret = sws_scale(sws, (const uint8_t *const *)frame->data, frame->linesize, 0, frame->height, dst,
++                                 dst_stride)) < 0) {
++                goto end;
++            }
++            av_frame_unref(frame);
++            uint8_t *px = rgba;
++            if (t != TURN_NONE) {
++                turn_plane(rgba, ow * 4, ow, oh, turned, tw * 4, 4, t);
++                px = turned;
++            }
++            uint8_t h[FRAME_HEADER];
++            AV_WL32(h, (uint32_t)tw);
++            AV_WL32(h + 4, (uint32_t)th);
++            AV_WL64(h + 8, (uint64_t)(ts == AV_NOPTS_VALUE ? 0 : av_rescale_q(ts, ist->time_base, AV_TIME_BASE_Q)));
++            if (host_write(HOST_OUTPUT, h, FRAME_HEADER, pos) != FRAME_HEADER) {
++                ret = AVERROR(EIO);
++                goto end;
++            }
++            pos += FRAME_HEADER;
++            // A frame of at most 512 pixels a side is a megabyte at most,
++            // what the wire carries in one write.
++            if (host_write(HOST_OUTPUT, px, tw * th * 4, pos) != tw * th * 4) {
++                ret = AVERROR(EIO);
++                goto end;
++            }
++            pos += tw * th * 4;
++            kept++;
++        }
++    }
++    av_bprintf(&b, "{\"frames\":%d,\"decoded\":%d,\"width\":%d,\"height\":%d}", kept, decoded, tw, th);
++
++end:
++    sws_freeContext(sws);
++    av_free(rgba);
++    av_free(turned);
++    av_frame_free(&frame);
++    av_packet_free(&pkt);
++    avcodec_free_context(&dec);
++    avformat_close_input(&ic);
++    close_io(&io);
++    return finish(&b, ret);
++}
++
+ // read_full reads n bytes at off from a host file, in as many reads as it
+ // takes, and returns how many it read before the file ended, or -1.
+ static int read_full(int32_t file, uint8_t *buf, int n, int64_t off) {
+diff --git a/internal/media/ffmpeg/ffmpeg.go b/internal/media/ffmpeg/ffmpeg.go
+index 03df7b5..85bd65e 100644
+--- a/internal/media/ffmpeg/ffmpeg.go
++++ b/internal/media/ffmpeg/ffmpeg.go
+@@ -47,8 +47,19 @@ const (
+ 	// OpDemux hands a video's packets out, for the page to make its copy
+ 	// with WebCodecs.
+ 	OpDemux Op = "demux"
++	// OpFrames hands a video's frames out as RGBA, for an animated emoji
++	// (spike: spikes/m27-video-emoji).
++	OpFrames Op = "frames"
+ )
+ 
++// Framed describes the frames Frames wrote.
++type Framed struct {
++	Frames  int `json:"frames"`
++	Decoded int `json:"decoded"`
++	Width   int `json:"width"`
++	Height  int `json:"height"`
++}
++
+ // Input is a file a job reads.
+ type Input interface {
+ 	io.ReaderAt
+diff --git a/internal/media/ffmpeg/runner.go b/internal/media/ffmpeg/runner.go
+index 8fac059..df9712b 100644
+--- a/internal/media/ffmpeg/runner.go
++++ b/internal/media/ffmpeg/runner.go
+@@ -140,6 +140,15 @@ func (r *Runner) Demux(ctx context.Context, in Input, out Output) (Demuxed, erro
+ 	return d, r.run(ctx, Job{Op: OpDemux}, files{in: in, out: out}, &d)
+ }
+ 
++// Frames writes in's video frames to out as records, upright, fitting
++// maxSide, at most fps a second, up to maxFrames: each a header of 16 bytes,
++// its width and height (u32 each) and its time in microseconds (i64),
++// little-endian, then its RGBA pixels.
++func (r *Runner) Frames(ctx context.Context, in Input, out Output, maxSide, fps, maxFrames int) (Framed, error) {
++	var f Framed
++	return f, r.run(ctx, Job{Op: OpFrames, MaxSide: maxSide, FPS: fps, Width: maxFrames}, files{in: in, out: out}, &f)
++}
++
+ // timeoutFor gives a job time in proportion to its file: stripping runs at
+ // the disk's pace, several hundred MB/s, and this allows 5. A chunk of a
+ // video's copy gets a minute for each second it lasts: one runs a few
+diff --git a/internal/media/ffmpeg/worker.go b/internal/media/ffmpeg/worker.go
+index b97934a..3f0b2ad 100644
+--- a/internal/media/ffmpeg/worker.go
++++ b/internal/media/ffmpeg/worker.go
+@@ -116,6 +116,8 @@ func (h *host) run(job Job) (d done) {
+ 		ret = m.Xdm_mux(int32(job.Width), int32(job.Height))
+ 	case OpDemux:
+ 		ret = m.Xdm_demux()
++	case OpFrames:
++		ret = m.Xdm_frames(int32(job.MaxSide), int32(job.FPS), int32(job.Width))
+ 	default:
+ 		return done{Failed: fmt.Sprintf("no operation %q", job.Op)}
+ 	}
+diff --git a/internal/media/spike_frames.go b/internal/media/spike_frames.go
+new file mode 100644
+index 0000000..d792f3c
+--- /dev/null
++++ b/internal/media/spike_frames.go
+@@ -0,0 +1,24 @@
++package media
++
++import (
++	"context"
++	"image"
++)
++
++// CropFrames is CropAnimation fed frames already decoded, each a canvas of
++// the same size shown for ms[i]: the cropping, scaling and GIF writer an
++// animated emoji's GIF comes from, for frames a video gave. Spike only
++// (spikes/m27-video-emoji).
++func CropFrames(ctx context.Context, frames []*image.RGBA, ms []int, p AnimatedPicture) ([]byte, error) {
++	s := newCropScaler(p.Crop, p.Width, p.Height)
++	w := newGIFWriter(p.Width, p.Height, 0, p.MaxSize)
++	for i, f := range frames {
++		if err := ctx.Err(); err != nil {
++			return nil, err
++		}
++		if err := w.add(s.scale(f), ms[i]); err != nil {
++			return nil, err
++		}
++	}
++	return w.finish()
++}

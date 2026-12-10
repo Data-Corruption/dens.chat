@@ -3,6 +3,7 @@ package rlog
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -11,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Data-Corruption/dens.chat/pkg/xsyscall"
 )
 
 const rotatingWriterHelperEnv = "SPROUT_RLOG_HELPER"
@@ -165,17 +168,41 @@ func TestConcurrentRotatingWritersHelper(t *testing.T) {
 
 	for sequence := range recordCount {
 		record := rotatingWriterRecord(child, sequence) + "\n"
-		if _, err := writer.Write([]byte(record)); err != nil {
+		write := func() error {
+			_, err := writer.Write([]byte(record))
+			return err
+		}
+		if err := retryLocked(write); err != nil {
 			t.Fatalf("write sequence %d: %v", sequence, err)
 		}
 		if sequence%4 == 0 {
 			time.Sleep(time.Duration((child+sequence)%3) * time.Millisecond)
 		}
 	}
+	// Close flushes once and then closes the file, so what a lock's timeout
+	// left in the buffer is flushed here first, where it can be tried again.
+	if err := retryLocked(writer.Flush); err != nil {
+		t.Fatalf("flush writer: %v", err)
+	}
 	if err := writer.Close(); err != nil {
 		t.Fatalf("close writer: %v", err)
 	}
 	writer = nil
+}
+
+// retryLocked tries op again where the file lock timed out, as the writer's
+// contract allows: such a call wrote nothing and left the buffer whole. Six
+// processes on a slow disk can starve one past a timeout without any of
+// them being wrong; any other error is the test's, and so is a third
+// timeout, within the parent's deadline.
+func retryLocked(op func() error) error {
+	var err error
+	for range 3 {
+		if err = op(); !errors.Is(err, xsyscall.ErrLocked) {
+			return err
+		}
+	}
+	return err
 }
 
 func rotatingWriterRecord(process, sequence int) string {

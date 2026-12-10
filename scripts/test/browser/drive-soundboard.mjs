@@ -20,7 +20,9 @@
 //   run.sh soundboard chromium|firefox
 import fs from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ALICE, BOB, DEN_NAME, HOME, MANAGE, backFromPane, checks, launch, lib, manageFromName, openDMs, pair, waitFor } from './browsers.mjs';
+import {
+    ALICE, BOB, DEN_NAME, HOME, MANAGE, backFromPane, checks, closeSettings, launch, lib, manageFromName, openDMs, openSettings, pair, waitFor,
+} from './browsers.mjs';
 
 const [, , which] = process.argv;
 const { DEN: den, BOB_ID: bobID } = process.env;
@@ -293,7 +295,37 @@ try {
         await sleep(200);
     }
     report(heard && herOwn && !rang, `bob's page, deafened, receives alice's sound but lights no ring, as hers does: ${JSON.stringify({ heard: !!heard, herOwn, rang })}`);
+    // Voice's switch has his page light the rings while he's deafened, at
+    // once, in the call he's in; off again, none.
+    const SWITCH = `document.getElementById('rings-deafened')`;
+    const flip = async () => {
+        await openSettings(B.b, 'Voice');
+        await waitFor(() => B.b.eval(`!!${SWITCH}`), "bob's Voice settings");
+        await B.b.eval(`${SWITCH}.click(), true`);
+        const on = await B.b.eval(`JSON.parse(localStorage.getItem('DENS_VOICE')).ringsDeafened`);
+        await closeSettings(B.b);
+        return on;
+    };
+    const sounds = async () => {
+        // Alice's wait between sounds passes first.
+        await sleep(6000);
+        await tile(A, toneSound.id);
+        for (let i = 0; i < 15; i++) {
+            if (await ring(B, 'Alice')) return true;
+            await sleep(200);
+        }
+        return false;
+    };
+    const turnedOn = await flip();
+    const ringsOn = await sounds();
+    const turnedOff = await flip();
+    const ringsOff = await sounds();
+    report(turnedOn === true && ringsOn && turnedOff === false && !ringsOff,
+        `with Show who's talking while deafened on, bob's page, deafened, lights alice's ring as her sound plays, and off again lights none: ${JSON.stringify({ turnedOn, ringsOn, turnedOff, ringsOff })}`);
     await closeBoard(A);
+    // The settings' Escape closed bob's soundboard with them.
+    await openBoard(B);
+    await waitFor(() => B.b.eval(`!!document.querySelector('[data-soundboard=block] [data-sound-tile]')`), "bob's soundboard once more");
     await click(B, `document.querySelector('button[aria-label=Undeafen]')`);
     // Alice's wait passes before the two ask at once.
     await sleep(6000);

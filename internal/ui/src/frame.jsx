@@ -15,7 +15,7 @@ import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { Button, ErrorText } from './ui/components.jsx';
 import { StripLine } from './ui/strip.jsx';
 import { chatRoute, nav, paneOf, pathOf, useNarrow } from './core/nav.js';
-import { DMS_PLACE, denPlace, keepPlace } from './core/lastplace.js';
+import { DMS_PLACE, denPlace, forgetLeft, keepConversation, keepPlace } from './core/lastplace.js';
 import { setupNeeded } from './core/hosting.js';
 import { HiddenCarries, HiddenRequests, StartOverLines, WaitingSignIns } from './private/private.jsx';
 import { CarriedLines } from './private/carry.jsx';
@@ -40,7 +40,9 @@ function PaneWaiting({ error }) {
 // for each move the member makes: when the page shows where that move
 // went and knows which place it is. So a tab that only hears events or
 // draws again keeps nothing, and a tab opened later starts where the
-// member last went, not where an idle tab sits.
+// member last went, not where an idle tab sits. A conversation the DMs
+// place shows is kept as the last conversation by the same rule; a move
+// to / leaves it.
 function useKeptPlace(trail, place) {
     const kept = useRef(nav().went);
     useEffect(() => {
@@ -48,6 +50,7 @@ function useKeptPlace(trail, place) {
         if (!place || !to || to === kept.current || pathOf(to) !== pathOf(trail)) return;
         kept.current = to;
         keepPlace(place);
+        if (place === DMS_PLACE && pathOf(trail) !== DMS_PLACE) keepConversation(pathOf(trail));
     });
 }
 
@@ -69,6 +72,9 @@ export function Frame({ list, trail, navigate, status, onSetUp }) {
     useEffect(() => {
         if (!joined) nav().send('/');
     }, [joined]);
+    // The last conversation goes as its den leaves the list, signs this
+    // device out or removes the member.
+    useEffect(() => forgetLeft(dens), [dens]);
     // The DMs place is the root, and wherever a DM, the notes or a den's
     // personal collections show; a channel's ID says which only once its
     // den's state is in, and is '' until then. The frame follows the den

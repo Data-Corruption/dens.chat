@@ -138,8 +138,54 @@ try {
     const profile = await may(waitFor(() => b.eval(`(() => { const s = ${SIDE}; return !!s && s.querySelector('span.font-semibold').textContent === 'Profile' && s.innerText.includes('@bob'); })()`), "bob's profile beside the DM", 5000));
     const toggle = await b.eval(`!!document.querySelector('header button[aria-label="Profile"]')`);
     await shot('dm');
+    // Direct messages reopens the DM last open there: from the den, the
+    // slot goes straight to it, Back from it shows the list with none
+    // open, as from any DM, and stays there, still keeping it; the slot
+    // stays put on it; and a page opened at / shows the list, the DM kept.
+    const KEPT = `localStorage.getItem('DENS_LAST_CONVERSATION')`;
+    const DM_OPEN = `location.pathname === '/den/${den}/${dm}' && ${here(SLOT)} && !!document.querySelector('textarea') && !document.querySelector('[data-no-dm]')`;
+    await clickOn(TILE(den), "the den's tile, the DM left open");
+    await may(waitFor(() => b.eval(IN_GENERAL), 'general, the DM left open', 5000));
+    const keptDM = await b.eval(KEPT);
+    await clickOn(SLOT, "the rail's DMs slot, a DM last open");
+    const reopened = await may(waitFor(() => b.eval(DM_OPEN), 'the DM reopened', 5000));
+    // From a task of its own: Chromium's evaluate doesn't return around it.
+    await b.eval('(setTimeout(() => history.back()), true)');
+    const backToList = await may(waitFor(() => b.eval(NONE), 'Back to the DMs list', 5000));
+    await sleep(600);
+    const noBounce = (await b.eval(NONE)) && (await b.eval(KEPT)) === keptDM;
+    await clickOn(SLOT, "the rail's DMs slot once more");
+    await may(waitFor(() => b.eval(DM_OPEN), 'the DM reopened again', 5000));
+    // On the DM it would open, the slot stays put.
+    const entries = await b.eval('history.length');
+    await clickOn(SLOT, "the rail's DMs slot, on the DM");
+    await sleep(500);
+    const staysPut = (await b.eval(DM_OPEN)) && (await b.eval('history.length')) === entries;
+    await b.go(`http://localhost:${ALICE.port}/`);
+    const startsAtList = await may(waitFor(() => b.eval(`${NONE} && ${here(SLOT)}`), 'a page opened at /, the list with none open', 8000));
+    await sleep(800);
+    const startKept = (await b.eval(NONE)) && (await b.eval(KEPT)) === keptDM;
+    c.report(keptDM === `/den/${den}/${dm}` && reopened && backToList && noBounce && staysPut && startsAtList && startKept,
+        `with the DM left open for the den, the browser keeps it (${keptDM}); the DMs slot goes straight to it (${reopened}), Back from it shows the list with none open (${backToList}) and stays, the DM still kept (${noBounce}); on the DM, the slot stays put (${staysPut}); and a page opened at / shows the list with none open (${startsAtList}), the DM still kept (${startKept})`);
+    // Closed elsewhere, as on another device, by the service and not this
+    // page's ✕: the slot opens none, and the browser forgets it.
+    await clickOn(TILE(den), "the den's tile, the DM about to close elsewhere");
+    await may(waitFor(() => b.eval(IN_GENERAL), 'general, before the close elsewhere', 5000));
+    const closedThere = await b.eval(`fetch('/api/dens/${den}/dms/${dm}/close', { method: 'POST' }).then((r) => r.status)`);
+    await may(waitFor(() => b.eval(`fetch('/api/dens/${den}/state').then((r) => r.json()).then((s) => !!s.read_states.find((r) => r.channel_id === '${dm}')?.closed)`), 'the close in the state', 5000));
+    await sleep(500);
+    const stillKept = await b.eval(KEPT);
+    await clickOn(SLOT, "the rail's DMs slot, the DM closed elsewhere");
+    const notReopened = await may(waitFor(() => b.eval(`${NONE} && ${here(SLOT)}`), 'the DMs place, the closed DM not reopened', 5000));
+    const forgotThere = (await b.eval(KEPT)) === null;
+    c.report(closedThere < 300 && stillKept === `/den/${den}/${dm}` && notReopened && forgotThere,
+        `closed elsewhere (${closedThere}) while the browser still kept it (${stillKept}), the DM isn't reopened by the DMs slot (${notReopened}), and the browser forgets it (${forgotThere})`);
+    // Opened again at its address, its row shows while it's open.
+    await open(dm);
+    await waitFor(() => b.eval(`!!document.querySelector('button[aria-label^="Close the DM with"]')`), "the DM's ✕");
     await b.eval(`document.querySelector('button[aria-label^="Close the DM with"]').click(), true`);
     const noDM = await may(waitFor(() => b.eval(NONE), 'no DM open', 5000));
+    const forgotten = (await b.eval(KEPT)) === null;
     const gone = noDM && await b.eval(`!${DM_ROW} && !!document.querySelector('[data-dms-none]')`);
     // /den/<den>/dms, which links kept from before may hold, goes to the
     // DMs place.
@@ -153,8 +199,8 @@ try {
     await waitFor(() => b.eval(IN_GENERAL), 'general again');
     c.report(noneOpen && onRow && onRow.x >= onRow.list[0] && onRow.right <= onRow.list[1] && Math.abs(onRow.y - rowAt[1]) <= 2 && onRow.items.join('|') === 'Mark as read|Copy link' && stayedNone,
         `the DMs slot opened the DMs place at / with no DM open (${noneOpen}), and a right click on bob's row at ${rowAt.map(Math.round)} opened its menu at the pointer's height, within the list, opening nothing (${stayedNone}): ${JSON.stringify(onRow)}`);
-    c.report(last && profile && toggle && noDM && gone && stays && den2 && closed2,
-        `the row opened its DM (${last}) with bob's profile in the members' place (${profile}, toggled as Profile: ${toggle}); its ✕ left none open, at / (${noDM}), its row off the list (${gone}); /den/<den>/dms went there too (${stays}); the den's tile opened general again (${den2}), and the slot then opened none (${closed2})`);
+    c.report(last && profile && toggle && noDM && forgotten && gone && stays && den2 && closed2,
+        `the row opened its DM (${last}) with bob's profile in the members' place (${profile}, toggled as Profile: ${toggle}); its ✕ left none open, at / (${noDM}), the browser keeping none (${forgotten}), its row off the list (${gone}); /den/<den>/dms went there too (${stays}); the den's tile opened general again (${den2}), and the slot then opened none (${closed2})`);
 
     step('the New divider marks only what was unread when a channel opened');
     await waitFor(async () => (await rows()) >= 3, "general's messages");

@@ -135,8 +135,7 @@ export function clipOf(el) {
 // which a touch screen has instead of hover: a tap's tip stays
 // until the next tap, on it or anywhere else, or Escape. side is where it
 // opens if there's room; its place moves to stay within the window, and
-// within a list around it that would clip it, which it wraps to fit. A
-// reaction's chip opens its own on a long press.
+// within a list around it that would clip it, which it wraps to fit.
 export function useTip(side) {
     const wrap = useRef(null);
     const content = useRef(null);

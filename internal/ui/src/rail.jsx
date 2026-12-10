@@ -1,14 +1,17 @@
 // The rail: the DMs slot, a tile a den and Add a den, down the list pane's
 // left edge, drawn from the dens list alone, so it's up before any den's
-// state is. A tile's click only switches to its den. What a tile shows, an
-// icon or two letters, is the den's own choosing and proof of nothing: its
-// label, its tip and its menu's head give the den's name and its address's
-// host, as text, the host apart from the name wherever it's drawn. Tab
-// stops at each of its stops, and the arrow keys move along them too.
+// state is. A tile's click only switches to its den, and the slot's to the
+// DMs place, on a wide window at the conversation last open there. What a
+// tile shows, an icon or two letters, is the den's own choosing and proof
+// of nothing: its label, its tip and its menu's head give the den's name
+// and its address's host, as text, the host apart from the name wherever
+// it's drawn. Tab stops at each of its stops, and the arrow keys move
+// along them too.
 
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { api } from './core/api.js';
-import { nav } from './core/nav.js';
+import { GONE, REOPENS, conversationOf, forgetConversation, keptConversation, reopening } from './core/lastplace.js';
+import { nav, pathOf } from './core/nav.js';
 import { markD } from './core/platform.js';
 import { hostOf, railStep, shownCount, slotCount, tileCalls, tileIcon, tileLabel, tileLetters, tileMarks, tileMenu, tileState, whoThere } from './core/tile.js';
 import { useRowMenu } from './chat/chat.jsx';
@@ -138,6 +141,27 @@ function TileTip({ den, anchor, error }) {
     );
 }
 
+// openDMs goes to the DMs place: on a wide window straight to the
+// conversation last open there, so Back from it shows the DMs list and
+// no redirect, once its den's state says it's still there; else, and
+// always on the phone layout, to the list at /. One gone is forgotten.
+function openDMs(dens) {
+    const kept = keptConversation();
+    if (kept && !nav().narrow()) {
+        // Where it shows already, it stays, closed or not: a closed DM
+        // opened by a link shows while it's open, and the member is in it.
+        if (pathOf(nav().trail) === kept) return;
+        const now = reopening(kept, dens, (id) => denStore().den(id).view);
+        if (now === REOPENS) {
+            const { denID, channelID } = conversationOf(kept);
+            nav().dm(denID, channelID, 'chan');
+            return;
+        }
+        if (now === GONE) forgetConversation(kept);
+    }
+    nav().home();
+}
+
 // Rail takes the dens list's dens, shown, the ID of the den whose place
 // shows, or '', and dms, whether the DMs place does. The DMs slot stands
 // above the list of dens and outside it, the page's mark in a round, with
@@ -188,7 +212,7 @@ export function Rail({ dens, shown, dms }) {
             <div class="rail-head flex w-full shrink-0 items-center justify-center border-b border-base-300" data-rail-head>
                 <button type="button" ref={dmsStop.at} class={`${STOP} ${SLOT_OFF} rounded-full`} title="Direct messages"
                     aria-label={waiting > 0 ? `Direct messages, ${waiting} unread` : 'Direct messages'} aria-current={dms ? 'page' : undefined} data-rail-dms
-                    onClick={() => nav().home()} onKeyDown={dmsStop.onKeyDown}>
+                    onClick={() => openDMs(dens)} onKeyDown={dmsStop.onKeyDown}>
                     <span class={`${FACE} rounded-full ${dms ? SLOT_HERE : SLOT_THERE}`}>
                         {markD() ? <MarkGlyph d={markD()} /> : <MenuIcon name="message" size="h-5 w-5" />}
                     </span>

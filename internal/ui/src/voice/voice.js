@@ -804,7 +804,10 @@ async function reopenMic() {
 // voice activity. The role and the mode never disagree: settings kept from
 // before the button had a role follow their mode, so a member who sent by
 // push to talk still does.
-export const VOICE_DEFAULTS = { mode: 'voice', auto: true, threshold: -50, button: 'toggleMute', releaseDelay: 0 };
+//
+// The browser keeps beside them whether the rings light while the member
+// is deafened (ringsDeafened), off unless they turn it on.
+export const VOICE_DEFAULTS = { mode: 'voice', auto: true, threshold: -50, button: 'toggleMute', releaseDelay: 0, ringsDeafened: false };
 const KEYS = ['ptt', 'toggleMute', 'pushMute', 'toggleDeafen'];
 
 // KEY_NAMES are the actions' names, as the settings and the list of keys
@@ -839,6 +842,7 @@ export function readVoice(text) {
         releaseDelay: Number.isFinite(kept.releaseDelay)
             ? Math.min(RELEASE_MOST, Math.max(0, Math.round(kept.releaseDelay / RELEASE_STEP) * RELEASE_STEP))
             : VOICE_DEFAULTS.releaseDelay,
+        ringsDeafened: typeof kept.ringsDeafened === 'boolean' ? kept.ringsDeafened : VOICE_DEFAULTS.ringsDeafened,
     };
 }
 
@@ -899,6 +903,12 @@ export function voiceSettings() {
     return { ...voice, keys: keyStatus.keys };
 }
 
+// deafenedRings says whether the rings light while the member is
+// deafened, for the call's rows to read as they draw, which watch nothing.
+export function deafenedRings() {
+    return voice.ringsDeafened;
+}
+
 // keysElsewhere says what the helper does with the keys.
 export function keysElsewhere() {
     watchKeys();
@@ -915,9 +925,9 @@ export function onKeys(fn) {
     return () => keyListeners.delete(fn);
 }
 
-// setVoice changes how the member sends, which takes hold at once, in a
-// call and in the settings' microphone test. A role for the call's button
-// sets the mode with it.
+// setVoice changes how the member sends, or whether the rings light while
+// deafened, which takes hold at once, in a call and in the settings'
+// microphone test. A role for the call's button sets the mode with it.
 export function setVoice(changes) {
     const mode = 'button' in changes ? { mode: changes.button === 'ptt' ? 'ptt' : 'voice' } : {};
     voice = readVoice(JSON.stringify({ ...voice, ...changes, ...mode }));
@@ -1002,9 +1012,10 @@ export function ringing(heardNow, talkersNow, me, self) {
 // muted, by themselves or by staff, whatever the den or the meters say,
 // but while their sound plays, by the den's word, soundingNow,
 // since a member playing a sound is often muted. Nobody rings for a page
-// whose member is deafened, deafened, who hears none of it.
-export function rings(m, me, ringingNow, soundingNow = '', deafened = false) {
-    if (deafened) return false;
+// whose member is deafened, deafened, who hears none of it, unless they
+// chose to see the rings anyway, ringsDeafened.
+export function rings(m, me, ringingNow, soundingNow = '', deafened = false, ringsDeafened = false) {
+    if (deafened && !ringsDeafened) return false;
     if (soundingNow && m.id === soundingNow) return true;
     return !m.muted && !m.staff_muted && !!ringingNow?.has(m.id === me ? 'self' : m.id);
 }

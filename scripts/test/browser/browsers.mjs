@@ -513,6 +513,13 @@ async function chromium(port, { media, screen, autoplay, preload, size = [1400, 
         },
         // move moves the pointer there, hovering what's under it.
         move: (x, y) => mouse('mouseMoved', x, y),
+        // hold holds the mouse's button down there for ms, a long click.
+        async hold(x, y, ms = 800) {
+            await mouse('mouseMoved', x, y);
+            await mouse('mousePressed', x, y, { button: 'left', clickCount: 1 });
+            await sleep(ms);
+            await mouse('mouseReleased', x, y, { button: 'left', clickCount: 1 });
+        },
         // touch has the page take this browser for a touch screen's, or
         // not, as its pointer and hover media say; tap then taps.
         async touch(on) {
@@ -708,6 +715,9 @@ async function firefox(port, { media, screen, preload, prefs = {}, size = [1400,
             pointer([{ type: 'pointerMove', x: Math.round(x), y: Math.round(y) }, { type: 'pointerDown', button: FIREFOX_BUTTONS[button] },
                 { type: 'pointerUp', button: FIREFOX_BUTTONS[button] }]),
         move: (x, y) => pointer([{ type: 'pointerMove', x: Math.round(x), y: Math.round(y) }]),
+        // hold holds the mouse's button down there for ms, a long click.
+        hold: (x, y, ms = 800) =>
+            pointer([{ type: 'pointerMove', x: Math.round(x), y: Math.round(y) }, { type: 'pointerDown', button: 0 }, { type: 'pause', duration: ms }, { type: 'pointerUp', button: 0 }]),
         // Firefox takes itself for a touch screen's from prefs, at launch:
         // ui.primaryPointerCapabilities and ui.allPointerCapabilities at 1,
         // a coarse pointer that can't hover.

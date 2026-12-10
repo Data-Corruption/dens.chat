@@ -33,7 +33,7 @@ import { SoundboardButton } from './soundboard.jsx';
 import { useStaffMarks } from '../ui/staffmarks.js';
 import { createHold, useCoarse, useHoldsButton } from '../core/touch.js';
 import {
-    LOUDEST, byName, clearNotice, clearShareNotice, keysElsewhere, leaveCall, onCall, openCall, pressButton, releaseButton,
+    LOUDEST, byName, clearNotice, clearShareNotice, deafenedRings, keysElsewhere, leaveCall, onCall, openCall, pressButton, releaseButton,
     rings, setAway, setDeafened, setMemberMuted, setMuted, setPreview, setVolume, startShare, stopShare, unwatchShare, voiceSettings, volumeIn, watchShare,
 } from './voice.js';
 
@@ -385,7 +385,7 @@ function ShareRow({ call, share, den }) {
         ? 'This share has no sound: this browser sent it unencrypted, so it was turned off.'
         : share.wanted
           ? "This share has no sound: this browser didn't share any. Chromium-based browsers share a tab's sound, and on Windows the whole system's."
-          : 'This share has no sound: sharing sound is off in the Voice settings.';
+          : 'This share has no sound: sharing sound is off in the Screen share settings.';
     // The sidebar is narrow, so who watches is a count, with their names in
     // its tip.
     const watching = viewers.length ? `Watching: ${viewers.join(', ')}` : 'Nobody is watching yet';
@@ -825,6 +825,9 @@ export function CallMembers({ denID, call, members, me, speaking, sounding, deaf
     const touch = useCoarse();
     const marks = useStaffMarks();
     if (!call?.members?.length) return null;
+    // A change to the voice settings tells the call's listeners, which
+    // draw this again, so the rings follow it at once.
+    const ringsDeafened = deafenedRings();
     return (
         <>
             {/* Rings stand 3px out from each avatar, so rows keep 8px apart. */}
@@ -832,7 +835,7 @@ export function CallMembers({ denID, call, members, me, speaking, sounding, deaf
                 {byName(call.members, members).map((m) => {
                     const member = members.get(m.id);
                     const name = member?.display_name || 'Unknown member';
-                    const talking = rings(m, me?.id, speaking, sounding, deafened);
+                    const talking = rings(m, me?.id, speaking, sounding, deafened, ringsDeafened);
                     // Everyone else's row has a menu, for their volume here,
                     // and for staff's actions: muting and disconnecting when
                     // the member here outranks them, and moving anyone but

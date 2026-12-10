@@ -14,6 +14,7 @@ browser.open('/den/a/11');
 kept.set('DENS_LAST_PLACE', '/den/b');
 const { App } = await import('../src/app.jsx');
 const { dens } = await import('../src/chat/denstore.js');
+const { nav } = await import('../src/core/nav.js');
 const { openAddDen, openAddDevice } = await import('../src/ui/dialogs.js');
 const { joinCall, leaveCall } = await import('../src/voice/voice.js');
 
@@ -163,9 +164,8 @@ test("the list pane's foot runs under the rail and the list, and its last row is
     await until(() => /general-a/.test(pane('list').textContent), "a den's list");
     assert.ok(!!foot().find(has('aria-label', 'Edit your profile')) && !foot().find(cog), "in a den, the member's panel there");
     click(root.find(has('data-rail-dms')));
-    await until(() => browser.path() === '/' && !!root.find(has('data-no-dm')), 'the DMs place');
-    click(root.find(has('data-dms-row', 'b:40')));
-    await until(() => browser.path() === '/den/b/40' && /Bo of b/.test(pane('chan').textContent), 'the DM open before');
+    await until(() => browser.path() === '/den/b/40' && /Bo of b/.test(pane('chan').textContent), 'the DMs place, at the DM open before');
+    assert.ok(!!foot().find(cog), 'Do not disturb and the cog again');
     same(before, 'through both');
 });
 
@@ -200,7 +200,7 @@ test("a staff mute in the member's call shows wherever the call's block does: un
     click(root.find(has('data-dms-row', 'a:40')));
     await until(() => browser.path() === '/den/a/40' && /Bo of a/.test(pane('chan').textContent), "a DM of the call's den");
     assert.match(block(), /Muted by staff/, "beside a DM of the call's den");
-    click(root.find(has('data-rail-dms')));
+    nav().home();
     await until(() => browser.path() === '/' && !!root.find(has('data-no-dm')), 'the DMs place');
     assert.match(block(), /Muted by staff/, 'with no conversation open');
 
@@ -255,12 +255,14 @@ test('Add a den and Add device open over the frame by their openers, and the lis
 
 test('a den shown that leaves the list sends the page to /, and with no den there is no frame', async () => {
     const written = kept.get('DENS_LAST_PLACE');
+    assert.equal(kept.get('DENS_LAST_CONVERSATION'), '/den/b/40');
     hear({ t: 'dens', d: list(3, status('a')) });
     await until(() => browser.path() === '/', 'the page at /');
     assert.deepEqual(tiles().map((n) => n.attributes['data-rail-den']), ['a']);
     assert.deepEqual(rows(), ['a:40']);
     await settle(20);
     assert.equal(kept.get('DENS_LAST_PLACE'), written, "the page's own move isn't the member's");
+    assert.equal(kept.has('DENS_LAST_CONVERSATION'), false, 'the conversation of a den that left goes');
     hear({ t: 'dens', d: list(4) });
     await until(() => !root.find(has('data-frame')), 'the frame gone');
     assert.equal(!!root.find(has('data-rail')), false);

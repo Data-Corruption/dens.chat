@@ -187,6 +187,7 @@ function Picture({ video, size, dim }) {
             src={pictureURL(video, size)}
             alt=""
             class={`absolute inset-0 size-full object-cover ${dim ? 'opacity-40' : ''}`}
+            draggable={false}
             onError={(e) => {
                 e.currentTarget.hidden = true;
             }}

@@ -375,7 +375,8 @@ export async function openDen(b, den, by) {
 }
 
 // openDMs shows the DMs place, by the rail's DMs slot: its list holds
-// every den's DMs, and it opens none of them.
+// every den's DMs. A wide window opens the conversation last open there,
+// and none where none was.
 export async function openDMs(b, den, by) {
     await press(b, by, DMS_SLOT, "the rail's DMs slot");
 }
@@ -524,7 +525,11 @@ export async function memberScreens(h, ctx) {
         await h.wait(DMS_COG, "the DMs list's cog");
         await openSettings(h);
         if (await h.has(`document.querySelector('${SETTINGS_FRAME} [data-section]')`)) await h.snap('settings-list');
-        for (const [tab, name] of [['Chat', 'chat'], ['Notifications', 'notifications'], ['Voice', 'voice'], ['Relay', 'relay'], ['System', 'system']]) {
+        // Screen share is listed only where the browser can share, which
+        // Android's app can't.
+        const shares = await h.has(section(SETTINGS_FRAME, 'Screen share'));
+        for (const [tab, name] of [['Chat', 'chat'], ['Notifications', 'notifications'], ['Voice', 'voice'], ['Screen share', 'share'], ['Relay', 'relay'], ['System', 'system']]) {
+            if (name === 'share' && !shares) continue;
             await settingsTab(h, tab);
             await sleep(600);
             await h.snap(`settings-${name}`, { scroll: PANEL, max: 6 });
@@ -1687,8 +1692,8 @@ const VIEWER = `(() => {
 // each a page, which Back leaves for the list, and Back leaves the list,
 // closing them; Notifications holds the notifications and the
 // sounds; where d.phone says, Voice holds no keyboard
-// shortcuts or screen share, which a browser's hold. Manage goes the same
-// way. The viewer, on a message's two photos, moves to the second by a
+// shortcuts and the list no Screen share, which a browser's hold. Manage
+// goes the same way. The viewer, on a message's two photos, moves to the second by a
 // swipe, zooms by a double tap, and by two fingers or the wheel, and Back
 // closes it; and a dialog, as a sheet, closes by a swipe down its top.
 export async function pages(h, ctx, d, report) {
@@ -1723,18 +1728,26 @@ export async function pages(h, ctx, d, report) {
     await openDMs(h.b, den, (x) => d.tap(x));
     await h.wait(DMS_COG, "the DMs list's cog");
     await d.tap(DMS_COG);
+    const listed = await until(SETTINGS_FRAME, (s) => s.open && s.rows.length, "the settings' list");
+    did(!!listed && listed.rows.includes('Screen share') === !d.phone && (d.phone || listed.rows.indexOf('Screen share') === listed.rows.indexOf('Voice') + 1), d.phone
+        ? `the phone's settings list no Screen share (${listed?.rows.join(', ')})`
+        : `a browser's settings list Screen share after Voice (${listed?.rows.join(', ')})`);
     await walk(SETTINGS_FRAME, 'the settings', '', async (row, page) => {
         if (row === 'Notifications') {
             const shown = await until(SETTINGS_FRAME, (s) => s.cards.includes('Sounds'), 'the sounds card');
             did(shown?.cards.join() === 'Notifications,Sounds', `Notifications holds the notifications and the sounds (${shown?.cards.join(', ')})`);
             return;
         }
+        if (row === 'Screen share') {
+            did(page.cards.join() === 'Screen share', `Screen share holds its card alone (${page.cards.join(', ')})`);
+            return;
+        }
         if (row !== 'Voice') return;
         const keys = page.cards.includes('Keyboard shortcuts');
         const share = page.cards.includes('Screen share');
-        did(d.phone ? !keys && !share : keys && share, d.phone
+        did(!share && (d.phone ? !keys : keys), d.phone
             ? `the phone's Voice holds no keyboard shortcuts or screen share (${page.cards.join(', ')})`
-            : `a browser's Voice holds the keyboard shortcuts and screen share (${page.cards.join(', ')})`);
+            : `a browser's Voice holds the keyboard shortcuts and no screen share (${page.cards.join(', ')})`);
     });
     await openManage(h.b, den, '', (x) => d.tap(x));
     // Each section's page is headed by its name, in Manage as in the
@@ -1881,7 +1894,8 @@ const REACT_SHEET = `document.querySelector('[data-sheet][aria-label="Add a reac
 // quickReacting has the member react from a message's sheet at 390 pixels:
 // its quick reactions at its top, ahead of its actions, a tap on
 // one reacting, the sheet closing, and the message's chip marked as theirs;
-// a long press on the chip, or with a mouse the pointer, saying who; a tap
+// a long press on the chip keeping its card open as a sheet, or with a
+// mouse the pointer showing it beside the chip, which says who; a tap
 // on it taking it back; and the sheet's + opening the picker as a sheet,
 // whose tap reacts too. With a mouse the ⋯ opens the sheet. at names the
 // message, the newest unless given; with keep, the quick reaction stays,
@@ -1931,11 +1945,25 @@ export async function quickReacting(h, ctx, d, report, { at, keep } = {}) {
     const chip = `${target}.querySelector('[data-reaction="${made.key}"]')`;
     if (d.touch) await d.press(chip);
     else await d.hover(chip);
-    const tip = await waitFor(() => h.ev(`(() => { const t = ${chip}?.parentElement.querySelector('[role=tooltip]'); return t && !t.hidden ? t.textContent : ''; })()`),
-        "the chip's tip", 5000).catch(() => '');
+    // The chip's card: its emoji large, its name, and who reacted, You
+    // first; kept open by the long press, as a sheet, and under a mouse's
+    // pointer beside the chip.
+    const CARD = `document.querySelector('[data-reaction-card="${made.key}"]')`;
+    const card = await waitFor(() => h.ev(`(() => { const k = ${CARD}; if (!k?.querySelector('[data-card-name]')) return null; const r = k.getBoundingClientRect();
+        return { who: [...k.querySelectorAll('[data-card-who] li:not([data-card-more])')].map((li) => li.textContent.trim()), name: k.querySelector('[data-card-name]').textContent.trim(),
+            emoji: k.querySelector('[data-card-emoji]').textContent.trim() || k.querySelector('[data-card-emoji] img')?.alt || '', kept: k.hasAttribute('data-kept'), sheet: !!k.closest('[data-sheet]'),
+            within: r.left >= 0 && r.top >= 0 && r.right <= document.documentElement.clientWidth && r.bottom <= innerHeight }; })()`),
+    "the chip's card", 5000).catch(() => null);
     const held = (await h.ev(chips)).some((x) => x.key === made.key && x.mine);
-    did(tip.startsWith('You') && held, `${d.touch ? 'a long press' : 'the pointer'} on the chip says who, and leaves the reaction: ${JSON.stringify(tip)}`);
+    did(!!card && card.who[0] === 'You' && !!card.name && !!card.emoji && card.within && card.kept === !!d.touch && card.sheet === !!d.touch && held,
+        `${d.touch ? 'a long press on the chip keeps its card open, a sheet' : "the pointer on the chip shows its card beside it"}, the emoji large over its name and who reacted, and leaves the reaction: ${JSON.stringify(card)}`);
     await h.snap('reactions-tip');
+    if (d.touch) {
+        // The sheet covers the chip: Back closes it.
+        await d.back();
+        const closed = await waitFor(async () => !(await h.has(CARD)) && !(await h.has(SHEET)), "the card's sheet closed", 5000).then(() => true, () => false);
+        did(closed, "Back closes the card's sheet");
+    }
     if (keep) return made;
     await d.tap(chip);
     const gone = await waitFor(async () => !(await h.ev(chips)).some((x) => x.key === made.key && x.mine), 'the reaction taken back', 8000)

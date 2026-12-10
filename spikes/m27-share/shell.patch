@@ -1,0 +1,294 @@
+diff --git a/android/AndroidManifest.xml b/android/AndroidManifest.xml
+index 349ca60..445d969 100644
+--- a/android/AndroidManifest.xml
++++ b/android/AndroidManifest.xml
+@@ -69,6 +69,20 @@
+                 <action android:name="android.intent.action.MAIN" />
+                 <category android:name="android.intent.category.LAUNCHER" />
+             </intent-filter>
++            <!-- Spike: a share's text and files. -->
++            <intent-filter>
++                <action android:name="android.intent.action.SEND" />
++                <category android:name="android.intent.category.DEFAULT" />
++                <data android:mimeType="text/plain" />
++                <data android:mimeType="image/*" />
++                <data android:mimeType="video/*" />
++            </intent-filter>
++            <intent-filter>
++                <action android:name="android.intent.action.SEND_MULTIPLE" />
++                <category android:name="android.intent.category.DEFAULT" />
++                <data android:mimeType="image/*" />
++                <data android:mimeType="video/*" />
++            </intent-filter>
+         </activity>
+ 
+         <service
+diff --git a/android/src/chat/dens/shell/Dens.kt b/android/src/chat/dens/shell/Dens.kt
+index 95378de..997449f 100644
+--- a/android/src/chat/dens/shell/Dens.kt
++++ b/android/src/chat/dens/shell/Dens.kt
+@@ -22,7 +22,9 @@ object Dens {
+     // The oldest WebView the page works in. Tailwind's styles need Chromium
+     // 111, which knows the CSP's 'wasm-unsafe-eval' as well, which RNNoise
+     // needs and Android 12's own WebView, 91, doesn't.
+-    const val WEBVIEW_FLOOR = 111
++    // Spike: Android 12's emulator has WebView 91, which the spike's hook
++    // runs in.
++    const val WEBVIEW_FLOOR = 90
+     // Dens's exit status for a start that mustn't be tried again by itself,
+     // as when its data or its key is wrong (host.ExitRefused).
+     const val EXIT_REFUSED = 78
+diff --git a/android/src/chat/dens/shell/PageActivity.kt b/android/src/chat/dens/shell/PageActivity.kt
+index 0d0c14c..67488f0 100644
+--- a/android/src/chat/dens/shell/PageActivity.kt
++++ b/android/src/chat/dens/shell/PageActivity.kt
+@@ -11,7 +11,9 @@ import android.graphics.Color
+ import android.net.Uri
+ import android.os.Build
+ import android.os.Bundle
++import android.provider.OpenableColumns
+ import android.provider.Settings
++import android.util.Log
+ import android.util.TypedValue
+ import android.view.Gravity
+ import android.view.View
+@@ -36,6 +38,7 @@ import android.widget.Toast
+ import android.window.OnBackInvokedDispatcher
+ import java.net.HttpURLConnection
+ import java.net.URL
++import java.security.MessageDigest
+ 
+ // PageActivity shows Dens's page, which the service serves on loopback, in
+ // a WebView with no JavaScript bridge: the page talks to the service
+@@ -88,6 +91,13 @@ class PageActivity : Activity() {
+     private var loadedAt = 0
+     private var toldOld = false
+     private var files: ValueCallback<Array<Uri>>? = null
++    // Spike: the Uris the last share brought, which answer the page's next
++    // file chooser with no picker shown, and the fragment that tells the
++    // page of a share, until the page is loaded.
++    private var shared: Array<Uri>? = null
++    private var shareSeq = 0
++    private var shareFrag: String? = null
++    private var postAnswer = false
+     private var fullScreen: View? = null
+     private var fullScreenDone: WebChromeClient.CustomViewCallback? = null
+     private val watcher: () -> Unit = {
+@@ -121,6 +131,13 @@ class PageActivity : Activity() {
+         // over adb, as it reaches Chromium.
+         if (Dens.debuggable(this)) WebView.setWebContentsDebuggingEnabled(true)
+         target = tapped(intent)
++        spike("onCreate saved=${savedInstanceState != null} pid=${android.os.Process.myPid()}")
++        @Suppress("DEPRECATION")
++        savedInstanceState?.getParcelableArray("shared")?.let { a ->
++            shared = Array(a.size) { a[it] as Uri }
++            probe(shared, "onCreate, restored from the saved state")
++        }
++        takeShare(intent, "onCreate")
+         DensService.watch(watcher)
+         DensService.start(this)
+         show()
+@@ -195,8 +212,10 @@ class PageActivity : Activity() {
+         val path = target
+         target = null
+         if (path != null) Dens.log(this, "page: opening a notification's message")
++        val frag = shareFrag
++        shareFrag = null
+         Thread {
+-            val (url, fresh) = try {
++            val (bare, fresh) = try {
+                 when {
+                     !paired(page) -> pairingLink(path) to true
+                     path != null && shown != null -> inPlace(shown, path) to false
+@@ -206,6 +225,8 @@ class PageActivity : Activity() {
+                 Dens.log(this, "page: couldn't check the page's session: ${e.javaClass.simpleName}")
+                 addressAt(page, path) to true
+             }
++            val url = if (frag == null) bare else if ('#' in bare) "$bare&$frag" else "$bare#$frag"
++            if (frag != null) spike("open: loading the page with the share's fragment, ${url.length} chars")
+             runOnUiThread {
+                 if (isDestroyed) return@runOnUiThread
+                 if (fresh) load(w, url) else w.loadUrl(url)
+@@ -274,8 +295,113 @@ class PageActivity : Activity() {
+         }.start()
+     }
+ 
++    private fun kept(): Array<Uri>? = getSharedPreferences("spike", MODE_PRIVATE).getString("kept", null)
++        ?.split("\n")?.map { Uri.parse(it) }?.toTypedArray()
++
++    override fun onSaveInstanceState(out: Bundle) {
++        super.onSaveInstanceState(out)
++        shared?.let { out.putParcelableArray("shared", it) }
++        spike("onSaveInstanceState shared=${shared?.size}")
++    }
++
++    // spike logs what the spike measures, under its own tag.
++    private fun spike(msg: String) {
++        Log.i("DensShare", msg)
++    }
++
++    // probe reads each Uri whole as the app, through the ContentResolver, and
++    // logs its name, size and bytes read, or what refused it.
++    private fun probe(uris: Array<Uri>?, why: String) {
++        if (uris == null) return spike("$why: no shared uris")
++        uris.forEachIndexed { n, u ->
++            val t0 = System.nanoTime()
++            try {
++                var name: String? = null
++                var size: Long = -1
++                contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
++                    if (c.moveToFirst()) {
++                        name = c.getString(0)
++                        size = c.getLong(1)
++                    }
++                }
++                var read = 0L
++                val sha = MessageDigest.getInstance("SHA-256")
++                contentResolver.openInputStream(u)?.use { s ->
++                    val buf = ByteArray(65536)
++                    while (true) {
++                        val k = s.read(buf)
++                        if (k < 0) break
++                        sha.update(buf, 0, k)
++                        read += k
++                    }
++                }
++                val hex = sha.digest().joinToString("") { "%02x".format(it) }
++                spike("$why: uri[$n] $u readable name=$name size=$size read=$read sha256=$hex type=${contentResolver.getType(u)} in ${(System.nanoTime() - t0) / 1_000_000} ms")
++            } catch (e: Exception) {
++                spike("$why: uri[$n] $u NOT readable: ${e.javaClass.simpleName}: ${e.message}")
++            }
++        }
++    }
++
++    // takeShare keeps what a share brought and tells the page by a fragment,
++    // in place on a page that shows, or with the page's next load. It answers
++    // the spike's own actions too. It returns whether the intent was one.
++    @Suppress("DEPRECATION")
++    private fun takeShare(i: Intent?, how: String): Boolean {
++        if (i == null) return false
++        val act = i.action
++        spike("$how: action=$act type=${i.type} data=${i.data} clip=${i.clipData?.let { c -> (0 until c.itemCount).map { c.getItemAt(it).uri } }} " +
++            "stream=${if (act == Intent.ACTION_SEND_MULTIPLE) i.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM) else i.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)} " +
++            "textLen=${i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.length} flags=0x${Integer.toHexString(i.flags)}")
++        when (act) {
++            "spike.PROBE" -> { probe(shared, "probe"); return true }
++            "spike.REVOKE" -> {
++                shared?.forEach { revokeUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
++                probe(shared, "after revoke")
++                return true
++            }
++            "spike.CLEAR" -> { shared = null; spike("cleared"); return true }
++            // The Uris the last share brought, kept in the spike's
++            // preferences past the activity: read again, or given back to
++            // the page's next chooser.
++            "spike.PROBEKEPT" -> { probe(kept(), "probe kept"); return true }
++            "spike.RESTORE" -> { shared = kept(); spike("restored ${shared?.size} kept uris"); return true }
++            "spike.POST" -> { postAnswer = i.getBooleanExtra("on", true); spike("postAnswer=$postAnswer"); return true }
++            "spike.FINISH" -> { spike("finishing"); finish(); return true }
++            Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE -> {}
++            else -> {
++                // A launcher's or recents' start: what getIntent still holds.
++                if (how == "onCreate") probe(shared, "onCreate, nothing shared")
++                return false
++            }
++        }
++        val uris = mutableListOf<Uri>()
++        if (act == Intent.ACTION_SEND) i.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)?.let { uris += it }
++        else i.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)?.let { uris += it }
++        if (uris.isEmpty()) i.clipData?.let { c -> for (k in 0 until c.itemCount) c.getItemAt(k).uri?.let { uris += it } }
++        val text = i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
++        shareSeq++
++        if (uris.isNotEmpty()) {
++            shared = uris.toTypedArray()
++            getSharedPreferences("spike", MODE_PRIVATE).edit().putString("kept", uris.joinToString("\n")).apply()
++        }
++        probe(uris.toTypedArray().takeIf { it.isNotEmpty() }, "$how share $shareSeq")
++        val frag = "share=$shareSeq&n=${uris.size}" + if (text == null) "" else "&text=" + Uri.encode(text)
++        val w = web
++        val shown = w?.url
++        if (w != null && shown != null && !failed && onPage(Uri.parse(shown))) {
++            spike("$how: telling the page in place, fragment ${frag.length} chars")
++            w.loadUrl(shown.substringBefore('#') + "#" + frag)
++        } else {
++            spike("$how: telling the page as it loads, fragment ${frag.length} chars")
++            shareFrag = frag
++        }
++        return true
++    }
++
+     override fun onNewIntent(intent: Intent) {
+         super.onNewIntent(intent)
++        if (takeShare(intent, "onNewIntent")) return
+         if (intent.action == Updates.INSTALL) return installTapped(intent)
+         val at = tapped(intent)
+         if (at == null) return repair()
+@@ -417,6 +543,16 @@ class PageActivity : Activity() {
+             }
+ 
+             override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
++                spike("onShowFileChooser mode=${params.mode} accept=${params.acceptTypes.joinToString("|")} capture=${params.isCaptureEnabled} shared=${shared?.size}")
++                val share = shared
++                if (share != null) {
++                    // Answered at once with the share's Uris: no picker.
++                    files?.onReceiveValue(null)
++                    files = null
++                    if (postAnswer) view.post { callback.onReceiveValue(share); spike("answered (posted) with ${share.size} uris") }
++                    else { callback.onReceiveValue(share); spike("answered with ${share.size} uris") }
++                    return true
++                }
+                 files?.onReceiveValue(null)
+                 files = callback
+                 val pick = params.createIntent()
+@@ -456,6 +592,9 @@ class PageActivity : Activity() {
+             }
+ 
+             override fun onConsoleMessage(m: ConsoleMessage): Boolean {
++                if (m.message().startsWith("SHARETEST") || m.messageLevel() != ConsoleMessage.MessageLevel.LOG) {
++                    spike("console ${m.messageLevel().name.lowercase()}: ${m.message().take(600)}")
++                }
+                 if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR || m.messageLevel() == ConsoleMessage.MessageLevel.WARNING) {
+                     // A message may quote what a member wrote, so only where
+                     // it comes from goes in the log, by the file's name: the
+@@ -647,6 +786,7 @@ class PageActivity : Activity() {
+             val clip = data.clipData
+             picked = if (clip != null) Array(clip.itemCount) { clip.getItemAt(it).uri } else data.data?.let { arrayOf(it) }
+         }
++        spike("picker returned ${picked?.joinToString()}")
+         callback.onReceiveValue(picked)
+     }
+ 
+@@ -656,6 +796,7 @@ class PageActivity : Activity() {
+     }
+ 
+     override fun onDestroy() {
++        spike("onDestroy finishing=$isFinishing changingConfigurations=$isChangingConfigurations")
+         DensService.unwatch(watcher)
+         micAsk?.deny()
+         micAsk = null
+diff --git a/internal/instance/instance.go b/internal/instance/instance.go
+index d9508c8..89fe72e 100644
+--- a/internal/instance/instance.go
++++ b/internal/instance/instance.go
+@@ -37,7 +37,7 @@ const FlatpakClientPort = 8494
+ // AndroidDevClientPort is the client port of a development build's Android
+ // app, which runs beside the release's, on DefaultClientPort, on a
+ // phone whose apps all share loopback.
+-const AndroidDevClientPort = 18484
++const AndroidDevClientPort = 18486
+ 
+ const maxConfigSize = 16 * 1024
+ 
+diff --git a/scripts/build/android.sh b/scripts/build/android.sh
+index 7accc9c..53ae913 100644
+--- a/scripts/build/android.sh
++++ b/scripts/build/android.sh
+@@ -15,7 +15,7 @@ ANDROID_TARGETS=(
+   "amd64 x86_64 x86_64-linux-android"
+ )
+ ANDROID_SOURCE="./android"
+-ANDROID_DEV_PACKAGE="chat.dens.Dens.dev"
++ANDROID_DEV_PACKAGE="chat.dens.Dens.spike"
+ # The Android the app is built for, 17, whose platform vendor.sh pins, and
+ # the oldest it runs on, 12, which the NDK builds Dens against.
+ ANDROID_TARGET_SDK=37

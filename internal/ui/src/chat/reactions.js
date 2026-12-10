@@ -1,15 +1,17 @@
 // Reactions on the page: the chips under a message, each emoji with
 // how many reacted with it, marked where the member did; the events that
 // change them, each applied to its emoji's set, so applying one twice
-// changes nothing; a DM's sets, each member's, kept by their revision; and
-// the tip that says who. It's kept apart from the components so the page's
-// tests check it without a browser.
+// changes nothing; a DM's sets, each member's, kept by their revision;
+// what a chip's label and its card say of who and of its emoji; and where
+// the card goes. It's kept apart from the components so the page's tests
+// check it without a browser.
 
-import { validName } from './emoji.js';
+import { TONE_NAMES, validName } from './emoji.js';
 import { compareIds } from '../core/ids.js';
 
 // MAX_EMOJI is how many different emoji a message holds, and NAMES how
-// many names a chip's tip lists before saying how many more.
+// many names a chip's label, and its card while only shown, list before
+// saying how many more; a kept card lists everyone.
 export const MAX_EMOJI = 20;
 export const NAMES = 15;
 
@@ -136,11 +138,57 @@ export function keptReactions(held, d, response) {
     return next;
 }
 
-/** whoReacted says who reacted with an emoji, for its chip's tip: You
-    first, then names, up to NAMES, then how many more */
-export function whoReacted(members, me, nameOf) {
+/** reactedNames lists everyone who reacted with an emoji, for its card:
+    You first, then the others' names in the order they reacted */
+export function reactedNames(members, me, nameOf) {
     const names = members.includes(me) ? ['You'] : [];
     for (const id of members) if (id !== me) names.push(nameOf(id));
+    return names;
+}
+
+/** whoReacted says who reacted with an emoji, for its chip's label: You
+    first, then names, up to NAMES, then how many more */
+export function whoReacted(members, me, nameOf) {
+    const names = reactedNames(members, me, nameOf);
     if (names.length > NAMES) return `${names.slice(0, NAMES).join(', ')} and ${names.length - NAMES} more`;
     return names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/** emojiName names a chip's emoji on its card: one of Unicode's by the
+    emoji list's name, in its skin tone, or null while the list isn't
+    loaded or where it hasn't the emoji; one of the den's as :name:, by
+    denEmoji, the den's by ID, or by the name a DM's set holds */
+export function emojiName(chip, denEmoji, list) {
+    if (chip.emoji) {
+        const e = list?.byEmoji.get(chip.emoji);
+        if (!e) return null;
+        const tone = e.tones ? e.tones.indexOf(chip.emoji) : -1;
+        return tone < 0 ? e.name : `${e.name}: ${TONE_NAMES[tone + 1].toLowerCase()}`;
+    }
+    const name = chip.emoji_id ? denEmoji?.get(chip.emoji_id)?.name : chip.name;
+    return name ? `:${name}:` : null;
+}
+
+// A chip's card sits CARD_GAP pixels from it, and CARD_EDGE or more from
+// the window's edges.
+const CARD_GAP = 6;
+const CARD_EDGE = 8;
+
+/** placeCard places a chip's card, fixed to the window: below the chip,
+    or above it where there's no room below, centered on it and moved in
+    from the window's edges. Where neither side has room for all of it, it
+    takes the side with more, held to that room, which its list scrolls
+    in. chip is the chip's rectangle, card the card's size and view the
+    window's; it returns the card's left and top, and maxHeight, the height
+    it's held to, or null. */
+export function placeCard(chip, card, view) {
+    const width = Math.max(0, Math.min(card.width, view.width - 2 * CARD_EDGE));
+    const below = view.height - CARD_EDGE - (chip.bottom + CARD_GAP);
+    const above = chip.top - CARD_GAP - CARD_EDGE;
+    const down = card.height <= below || (card.height > above && below >= above);
+    const height = Math.min(card.height, Math.max(0, down ? below : above));
+    const left = Math.max(CARD_EDGE, Math.min(chip.left + chip.width / 2 - width / 2, view.width - CARD_EDGE - width));
+    // A chip scrolled out of the window keeps its card inside it.
+    const top = Math.max(CARD_EDGE, Math.min(down ? chip.bottom + CARD_GAP : chip.top - CARD_GAP - height, view.height - CARD_EDGE - height));
+    return { left: Math.round(left), top: Math.round(top), maxHeight: height < card.height ? Math.floor(height) : null };
 }

@@ -142,6 +142,22 @@ try {
     await B.b.eval(`${COVER(rick, RICK)}.scrollIntoView({ block: 'center' }), true`);
     await B.b.shot(`${HOME}/shot-youtube-${B.browser}-cover.png`);
 
+    // The cover's picture doesn't drag: held by it, dragged and let go over
+    // the message box, it once went up as a file. A mouse does it here, so
+    // nothing starts a drag, nothing plays, and the box holds no file.
+    await B.b.eval(`(window.__drags = 0, addEventListener('dragstart', () => window.__drags++, true), true)`);
+    const hold = JSON.parse(await B.b.eval(`(() => { const r = ${COVER(rick, RICK)}.querySelector('img').getBoundingClientRect(), t = document.querySelector('textarea').getBoundingClientRect();
+        return JSON.stringify({ x: r.left + r.width / 2, y: r.top + r.height / 3, tx: t.left + t.width / 2, ty: t.top + t.height / 2 }); })()`));
+    // Chromium hands a drag that starts to the protocol, where a headless
+    // one would otherwise hold the mouse.
+    if (B.b.name === 'chromium') await B.b.cdp('Input.setInterceptDrags', { enabled: true });
+    await B.b.drag(hold.x, hold.y, hold.tx, hold.ty);
+    await sleep(600);
+    if (B.b.name === 'chromium') await B.b.cdp('Input.setInterceptDrags', { enabled: false });
+    const dragged = await B.b.eval(`JSON.stringify({ draggable: ${COVER(rick, RICK)}.querySelector('img').draggable, drags: window.__drags,
+        playing: !!${COVER(rick, RICK)}.querySelector('iframe'), held: !!document.querySelector('button[aria-label^="Remove "]') })`);
+    report(dragged === '{"draggable":false,"drags":0,"playing":false,"held":false}', `${B.browser}: the cover, held by its picture and dragged to the message box, starts no drag and attaches nothing: ${dragged}`);
+
     // The cover's title links to the video and its channel's name to the
     // channel, each opening a tab of its own, outside the button
     // that plays it, and underlined only on hover and keyboard focus.

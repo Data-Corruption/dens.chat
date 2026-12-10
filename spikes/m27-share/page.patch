@@ -1,0 +1,155 @@
+diff --git a/internal/ui/src/main.jsx b/internal/ui/src/main.jsx
+index bd50214..e3daf90 100644
+--- a/internal/ui/src/main.jsx
++++ b/internal/ui/src/main.jsx
+@@ -1,6 +1,7 @@
+ // Entry point. The theme applies immediately, before the first paint; the
+ // app renders once the document has loaded.
+ 
++import './sharetest.js';
+ import { render } from 'preact';
+ import { setPageVersion } from './core/api.js';
+ import { initTheme, tellBars } from './appearance/theme.js';
+diff --git a/internal/ui/src/sharetest.js b/internal/ui/src/sharetest.js
+new file mode 100644
+index 0000000..0fc097e
+--- /dev/null
++++ b/internal/ui/src/sharetest.js
+@@ -0,0 +1,137 @@
++// Spike: a bare hook over the page that answers whether a share's files
++// reach the page's file chooser. It draws two file inputs and buttons that
++// open them, opens the first by itself when a share's fragment arrives, and
++// writes what each input got to the console, which the spike's shell logs.
++// Plain old JavaScript, run first, so it works in Android 12's WebView 91.
++
++(function () {
++    var st = (window.__st = { log: [], files: [], seen: {}, firstHash: location.hash });
++    function log(what, data) {
++        var line = { t: Math.round(performance.now()), what: what, active: !!(navigator.userActivation && navigator.userActivation.isActive) };
++        if (data) for (var k in data) line[k] = data[k];
++        st.log.push(line);
++        console.log('SHARETEST ' + JSON.stringify(line));
++        var s = document.getElementById('st-status');
++        if (s) s.textContent = what;
++    }
++    function hex(buf) {
++        return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
++    }
++    function readAll(files, why) {
++        files.forEach(function (f, n) {
++            var t0 = performance.now();
++            f.arrayBuffer().then(function (buf) {
++                return crypto.subtle.digest('SHA-256', buf).then(function (d) {
++                    log(why, { n: n, name: f.name, size: f.size, type: f.type, read: buf.byteLength, sha256: hex(d), ms: Math.round(performance.now() - t0) });
++                });
++            }).catch(function (e) {
++                log(why + '-failed', { n: n, name: f.name, size: f.size, error: e.name + ': ' + e.message });
++            });
++        });
++    }
++    function auto() {
++        try { return localStorage.getItem('ST_AUTO') !== '0'; } catch (e) { return true; }
++    }
++    function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
++    function input() { return document.getElementById('st-input'); }
++
++    // nav.js's popstate takes an unknown fragment out of the address before
++    // the hashchange, so the hook reads the event's newURL.
++    function onShare(ev) {
++        var h = (ev && ev.newURL ? new URL(ev.newURL).hash : st.firstHash).slice(1);
++        if (h.indexOf('share=') < 0) return;
++        var p = new URLSearchParams(h);
++        var id = p.get('share');
++        var text = p.get('text');
++        log('share-arrived', { id: id, n: p.get('n'), textLen: text == null ? null : text.length, textHead: text == null ? null : text.slice(0, 40), hashLen: h.length, by: ev ? ev.type : 'load' });
++        if (st.seen[id] || !auto()) return;
++        st.seen[id] = true;
++        log('no-gesture click');
++        input().click();
++        setTimeout(function () { log('no-gesture click, from a timer'); input().click(); }, 500);
++    }
++
++    function button(label, run) {
++        var b = document.createElement('button');
++        b.textContent = label;
++        b.style.minHeight = '48px';
++        b.style.margin = '2px';
++        b.style.padding = '4px 8px';
++        b.style.background = '#fff';
++        b.style.color = '#000';
++        b.style.border = '1px solid #000';
++        b.addEventListener('click', run);
++        return b;
++    }
++    function opener(label, wait) {
++        return button(label, function () {
++            log(label + ' tapped');
++            wait().then(function () {
++                log(label + ' clicking');
++                input().click();
++            });
++        });
++    }
++
++    function draw() {
++        var box = document.createElement('div');
++        box.id = 'st-box';
++        var s = box.style;
++        s.position = 'fixed';
++        s.left = '0';
++        s.right = '0';
++        s.bottom = '0';
++        s.zIndex = '2147483647';
++        s.background = '#ffeb3b';
++        s.color = '#000';
++        s.font = '14px sans-serif';
++        s.padding = '6px';
++        var i = document.createElement('input');
++        i.type = 'file';
++        i.multiple = true;
++        i.id = 'st-input';
++        i.addEventListener('change', function () {
++            var files = Array.prototype.slice.call(i.files);
++            st.files = files;
++            log('change', { count: files.length });
++            readAll(files, 'read');
++            i.value = '';
++        });
++        var e = document.createElement('input');
++        e.type = 'file';
++        e.accept = 'image/*';
++        e.id = 'st-emoji';
++        e.addEventListener('change', function () {
++            var files = Array.prototype.slice.call(e.files);
++            log('emoji-change', { count: files.length });
++            readAll(files, 'emoji-read');
++            e.value = '';
++        });
++        var status = document.createElement('div');
++        status.id = 'st-status';
++        status.textContent = 'sharetest';
++        box.appendChild(status);
++        box.appendChild(i);
++        box.appendChild(e);
++        box.appendChild(document.createElement('br'));
++        box.appendChild(opener('ST sync', function () { return { then: function (f) { f(); } }; }));
++        box.appendChild(opener('ST await0', function () { return Promise.resolve(); }));
++        box.appendChild(opener('ST fetch', function () { return fetch('/api/status').then(function (r) { return r.text(); }); }));
++        box.appendChild(opener('ST await1s', function () { return sleep(1000); }));
++        box.appendChild(opener('ST await4s', function () { return sleep(4000); }));
++        box.appendChild(opener('ST await6s', function () { return sleep(6000); }));
++        box.appendChild(button('ST emoji', function () { log('ST emoji tapped'); e.click(); }));
++        box.appendChild(button('ST reread', function () { log('reread', { count: st.files.length }); readAll(st.files, 'reread'); }));
++        box.appendChild(button('ST auto', function () {
++            try { localStorage.setItem('ST_AUTO', auto() ? '0' : '1'); } catch (x) { /* none */ }
++            log('auto', { on: auto() });
++        }));
++        document.body.appendChild(box);
++        log('hook ready', { ua: navigator.userAgent, auto: auto() });
++        onShare();
++    }
++
++    window.addEventListener('hashchange', onShare);
++    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', draw);
++    else draw();
++})();

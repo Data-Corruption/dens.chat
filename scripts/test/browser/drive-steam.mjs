@@ -146,6 +146,8 @@ try {
         && /^Very Positive\s*93% of 148\.5K$/.test(sale.reviews) && sale.players === '7,694 playing' && /^Windows · Linux\s*·\s*Steam Deck\s*Verified$/.test(sale.systems)
         && /^-67%\s*\$59\.99\s*\$19\.79$/.test(sale.price) && /^Sale ends /.test(sale.when), `the sale's card says it all: ${q(sale)}`);
     c.report(loaded.w === 400 && loaded.stacked && !loaded.beside, `Small is 400 pixels wide, stacked: ${q(loaded)}`);
+    // A screenshot dragged and let go over the channel would go up as a file.
+    c.report(await b.eval(`${CARD(first, 1771300)}.querySelector('[data-steam-picture] img').draggable === false`), "a card's screenshot doesn't drag");
     await shot('sale-small');
 
     step('its arrows step through the screenshots, each asked for as it shows, play button only on header');

@@ -287,7 +287,7 @@ scripts/test/android/bg.sh SERIAL [SECONDS]   # a phone's call with its screen o
 ./scripts/test.sh -windows     # from WSL: the Go tests, run natively on the Windows host. 5 min
 scripts/test/browser/setup.sh  # the browser checks' Incus container, with this tree's build, v1.17.0's and the site's in it
 scripts/test/browser/run.sh CHECK [ARGS...]  # one check, with the arguments its header lists, mostly browsers. Under a minute for most, 8 for a mode of phone
-scripts/test/browser/all.sh    # every browser check in Chromium and Firefox, one at a time, summed up under out/browser-pass, before a manual test. 1 h 50 min, or 1 h with a second container taking a pass
+scripts/test/browser/all.sh    # every browser check in Chromium and Firefox, one at a time, summed up under out/browser-pass, before a manual test. 1 h 40 to 1 h 50, or 1 h with a second container taking a pass
 ./scripts/build.sh             # dev binary: runs a development instance as you, -dev storage, debug logs. 10 s, 2 s again
 ./scripts/build.sh --prod      # production-mode binary for this architecture, after the Go tests. 1 min with them cached
 ./scripts/build.sh --prod-all  # all release binaries, after the Go tests. 80 s with them cached
@@ -377,8 +377,8 @@ here and on GitHub.
 ## Style
 
 Explicit errors wrapped with `%w`, `errors.Join` for cleanup, `sync.Once` for
-idempotent close, context cancellation as the cooperative stop everywhere
-(doesn't need handling *everywhere*, e.g. database txns. Just try not to block
+idempotent close, context cancellation as the cooperative stop (not every
+call needs to check it, database transactions among them, but nothing blocks
 forever). Comments explain why an ordering or check exists, not what the next
 line does. Tests use only the standard `testing` package, open real SQLite in
 `t.TempDir()`, and spawn real subprocesses for cross-process claims. The page's

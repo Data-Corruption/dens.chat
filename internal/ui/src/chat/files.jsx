@@ -1,5 +1,5 @@
-// Files: uploading them, showing them in messages, and the viewer that
-// shows an image whole.
+// Files: uploading them, showing them in messages, a video's or a sound's
+// turn among the page's players, and the viewer that shows an image whole.
 //
 // Every file comes through the local service, which serves only real
 // images, and video and audio in containers Dens writes, as what they are,
@@ -15,6 +15,7 @@ import { useLayer, useNarrow } from '../core/nav.js';
 import { canCopy, followUpload } from './copier.js';
 import { dismisses } from '../core/touch.js';
 import { useFileNames } from '../appearance/filenames.js';
+import { claimPlay, onPlayChange, oneAtATime, releasePlay } from './playback.js';
 import { MEDIA, mediaBox, useShownSize } from '../appearance/sizes.js';
 import { fitted, isFitted, maxScale, useZoom } from '../ui/zoom.js';
 
@@ -342,6 +343,36 @@ export function useVideoControls({ frame, video, initialDuration = 0, active = t
     return { paused, started, time, duration, muted, volume, waiting, stirred, full, stir, rest, toggle, toggleMute, setLevel, seek, toggleFull, videoProps };
 }
 
+// useTurn gives an uploaded video or sound its turn among the page's
+// players while One at a time is on: started claims a token of its own,
+// and stop runs once another player claims one; its token goes as it
+// stops or leaves the page. Off, it claims nothing and stops for nothing.
+export function useTurn(stop) {
+    const token = useRef(null);
+    if (!token.current) token.current = {};
+    const stopping = useRef(stop);
+    stopping.current = stop;
+    useEffect(() => {
+        const off = onPlayChange((now) => now !== null && now !== token.current && oneAtATime() && stopping.current());
+        return () => {
+            off();
+            releasePlay(token.current);
+        };
+    }, []);
+    return {
+        started: () => oneAtATime() && claimPlay(token.current),
+        stopped: () => releasePlay(token.current),
+    };
+}
+
+// pauses pauses the media element ref holds, if it plays. One that never
+// played is left alone: pausing it would load it, which preload="none"
+// holds back.
+const pauses = (ref) => () => {
+    const el = ref.current;
+    if (el && !el.paused) el.pause();
+};
+
 // VideoControlsBar is the overlay controls bar shared by uploaded videos
 // and Steam trailers.
 export function VideoControlsBar({ controls, shown, class: cls = '' }) {
@@ -395,6 +426,8 @@ export function VideoControlsBar({ controls, shown, class: cls = '' }) {
 // gives the video itself. A thin video keeps its full screen button, where
 // every control shows, as the rest give way to the width: the time first,
 // then the mute, the seek bar, and play, which a click on the video does.
+// It takes its turn as it starts (useTurn), and paused for another, keeps
+// its place.
 function VideoTile({ denID, at, file, box }) {
     const size = fitBox(file.width, file.height, box.w, box.h);
     const named = useFileNames();
@@ -402,6 +435,7 @@ function VideoTile({ denID, at, file, box }) {
     const video = useRef(null);
     const [failed, setFailed] = useState(null);
     const vc = useVideoControls({ frame, video, initialDuration: (file.duration_ms || 0) / 1000 });
+    const turn = useTurn(pauses(video));
 
     return (
         <div ref={frame} onPointerMove={vc.stir} onPointerDown={vc.stir} onPointerLeave={vc.rest}
@@ -409,6 +443,15 @@ function VideoTile({ denID, at, file, box }) {
             style={vc.full ? undefined : { width: `${size.width}px`, aspectRatio: `${size.width} / ${size.height}` }}>
             <video ref={video} src={fileURL(denID, file.id, at)} poster={file.thumb ? thumbURL(denID, file.id, at) : undefined} preload="none"
                 title={named ? file.name : undefined} aria-label={file.name} class="h-full w-full object-contain" {...vc.videoProps}
+                onPlay={(e) => {
+                    vc.videoProps.onPlay(e);
+                    turn.started();
+                }}
+                onPause={(e) => {
+                    vc.videoProps.onPause(e);
+                    turn.stopped();
+                }}
+                onEnded={turn.stopped}
                 onError={(e) => setFailed(e.currentTarget.error?.code === 2 ? "The video couldn't be loaded." : "This page can't play this video.")} />
             {failed ? (
                 <div class="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/70 p-2 text-center text-xs text-white">
@@ -456,7 +499,11 @@ export function FullIcon({ full }) {
     );
 }
 
+// AudioCard plays a sound in the browser's own player, taking its turn as
+// it starts, as a video does.
 function AudioCard({ denID, at, file }) {
+    const audio = useRef(null);
+    const turn = useTurn(pauses(audio));
     return (
         <div class="flex w-full max-w-sm flex-col gap-2 rounded border border-base-300 bg-base-200 p-2">
             <div class="flex items-center gap-3">
@@ -468,7 +515,8 @@ function AudioCard({ denID, at, file }) {
                 </div>
                 <a class="btn btn-ghost btn-sm" href={downloadURL(denID, file, at)} download={file.name}>Download</a>
             </div>
-            <audio src={fileURL(denID, file.id, at)} controls preload="none" aria-label={file.name} class="w-full" />
+            <audio ref={audio} src={fileURL(denID, file.id, at)} controls preload="none" aria-label={file.name} class="w-full"
+                onPlay={turn.started} onPause={turn.stopped} onEnded={turn.stopped} />
         </div>
     );
 }

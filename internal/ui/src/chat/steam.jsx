@@ -316,7 +316,7 @@ function Pictures({ app, card, size, notice }) {
             ) : (
                 <>
                     {card && !covered && broken !== at && (
-                        <img key={src} src={src} alt="" class="size-full object-cover" onError={() => setBroken(at)} />
+                        <img key={src} src={src} alt="" class="size-full object-cover" draggable={false} onError={() => setBroken(at)} />
                     )}
                     {covered && (
                         <button type="button" class="absolute inset-0 flex flex-col items-center justify-center gap-1 text-sm" data-steam-cover onClick={() => setShown(true)}>

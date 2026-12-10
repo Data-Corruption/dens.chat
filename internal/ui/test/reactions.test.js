@@ -1,14 +1,15 @@
 // Reactions, checked without a browser: the chips a message shows,
 // each event applied to its emoji's set, so applying one twice changes
 // nothing; a DM's sets kept by their revision; what an edit's answer keeps;
-// a load's replay; the tip that says who; a message's room; and the quick
-// row while the den's emoji are off.
+// a load's replay; what a chip's label and its card say of who and of its
+// emoji; where the card goes; a message's room; and the quick row while
+// the den's emoji are off.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { QUICK, denKey, noteUses, quickRow, setEmojiList, unicodeKey } from '../src/chat/emoji.js';
+import { QUICK, denKey, emojiList, noteUses, quickRow, setEmojiList, unicodeKey } from '../src/chat/emoji.js';
 import { replayed, withUpdate } from '../src/core/paging.js';
-import { MAX_EMOJI, chipsOf, keptReactions, reacted, room, whoReacted, withReaction } from '../src/chat/reactions.js';
+import { MAX_EMOJI, chipsOf, emojiName, keptReactions, placeCard, reacted, reactedNames, room, whoReacted, withReaction } from '../src/chat/reactions.js';
 import list from '../assets/emoji.json';
 
 setEmojiList(list);
@@ -101,13 +102,49 @@ test("a load's replay applies the reactions' events that came while it was out",
     assert.equal(withReaction(page, 'reaction.added', events[3].d), page, "another message's event leaves the run as it was");
 });
 
-test('a tip says who reacted: You first, then names, up to 15, then how many more', () => {
+test("a chip's label says who reacted: You first, then names, up to 15, then how many more", () => {
     const nameOf = (id) => `M${id}`;
     assert.equal(whoReacted(['3'], '3', nameOf), 'You');
     assert.equal(whoReacted(['4', '3'], '3', nameOf), 'You and M4');
     assert.equal(whoReacted(['4', '5', '6'], '3', nameOf), 'M4, M5 and M6');
     const many = Array.from({ length: 20 }, (_, i) => String(i + 1));
     assert.equal(whoReacted(many, '20', nameOf), `You, ${many.slice(0, 14).map(nameOf).join(', ')} and 5 more`);
+});
+
+test('a card lists everyone who reacted, You first, then the others in the order they reacted', () => {
+    const nameOf = (id) => `M${id}`;
+    const many = Array.from({ length: 20 }, (_, i) => String(i + 1));
+    assert.deepEqual(reactedNames(many, '7', nameOf), ['You', ...many.filter((id) => id !== '7').map(nameOf)]);
+    assert.deepEqual(reactedNames(['4', '5'], '3', nameOf), ['M4', 'M5']);
+    assert.deepEqual(reactedNames([], '3', nameOf), []);
+});
+
+test("a card names Unicode's emoji by the list, in its skin tone, and the den's as :name:", () => {
+    const l = emojiList();
+    const den = new Map([['12', { id: '12', name: 'party' }]]);
+    assert.equal(emojiName({ emoji: '👍' }, den, l), 'thumbs up');
+    assert.equal(emojiName({ emoji: '👍🏽' }, den, l), 'thumbs up: medium skin tone');
+    assert.equal(emojiName({ emoji: '👍' }, den, null), null, 'none until the list loads');
+    assert.equal(emojiName({ emoji: '🫨🫨' }, den, l), null, 'none for what the list has not');
+    assert.equal(emojiName({ emoji_id: '12' }, den, l), ':party:');
+    assert.equal(emojiName({ emoji_id: '99' }, den, l), null);
+    assert.equal(emojiName({ name: 'wave' }, den, l), ':wave:', "a DM's by the name its set holds");
+});
+
+test('a card goes below its chip, above with no room below, in from the edges, and held to the room a short window has', () => {
+    const view = { width: 1280, height: 768 };
+    const card = { width: 256, height: 200 };
+    const chip = (left, top) => ({ left, top, right: left + 40, bottom: top + 28, width: 40, height: 28 });
+    assert.deepEqual(placeCard(chip(400, 100), card, view), { left: 292, top: 134, maxHeight: null }, 'below, centered');
+    assert.deepEqual(placeCard(chip(400, 600), card, view), { left: 292, top: 394, maxHeight: null }, 'above, with no room below');
+    assert.deepEqual(placeCard(chip(10, 100), card, view), { left: 8, top: 134, maxHeight: null }, 'in from the left edge');
+    assert.deepEqual(placeCard(chip(1235, 100), card, view), { left: 1016, top: 134, maxHeight: null }, 'in from the right edge');
+    assert.deepEqual(placeCard(chip(400, 120), { width: 256, height: 250 }, { width: 1280, height: 300 }), { left: 292, top: 154, maxHeight: 138 },
+        'a short window: below, with more room there, held to it');
+    assert.deepEqual(placeCard(chip(400, 160), { width: 256, height: 250 }, { width: 1280, height: 300 }), { left: 292, top: 8, maxHeight: 146 },
+        'and above, with more room there');
+    assert.deepEqual(placeCard(chip(100, 100), card, { width: 200, height: 768 }), { left: 8, top: 134, maxHeight: null }, 'a window narrower than the card');
+    assert.deepEqual(placeCard(chip(400, -200), card, view), { left: 292, top: 8, maxHeight: null }, 'a chip scrolled out keeps its card in the window');
 });
 
 test("a message has room for an emoji it holds, or a new one under 20", () => {
