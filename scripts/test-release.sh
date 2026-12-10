@@ -370,6 +370,7 @@ EOF
   pr_plan true false false internal/ui/src/app.jsx
   pr_plan true false false internal/ui/src/chat/chat.jsx internal/ui/css/input.css internal/ui/templates/app.html internal/ui/test/chat.test.js
   pr_plan true false false internal/ui/assets/js/voice.worklet.js internal/ui/assets/js/sframe.worker.js internal/ui/assets/sounds/joined.ogg internal/ui/assets/emoji.json
+  pr_plan true false false internal/ui/assets/whatsnew/v1.20.0.gif
   pr_plan true false false scripts/test/browser/drive-site.mjs scripts/test/android/walk.mjs
   pr_plan true false false docs/content/docs/join.md internal/ui/src/app.jsx scripts/test/browser/drive-site.mjs
   pr_plan true true false internal/ui/ui.go
