@@ -1,17 +1,21 @@
 // Makes an image for the den's emoji, as staff would add one: a
 // PNG of a face, a yellow circle on a transparent ground, of any size,
 // which the page draws at an emoji's; or, named .gif, an animated GIF of
-// a dot crossing a square, over six frames, looping forever.
+// a dot crossing a square, over six frames, looping forever. With FRAMES,
+// the GIF is that many frames of noise, the same each time it's made, which
+// no writer makes small: one that comes out over a den's limit at an
+// emoji's full size, or at every size.
 //
-//   node make-emoji.mjs FILE WIDTH HEIGHT
+//   node make-emoji.mjs FILE WIDTH HEIGHT [FRAMES]
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 
-const [, , file, width, height] = process.argv;
+const [, , file, width, height, count] = process.argv;
 const w = Number(width);
 const h = Number(height);
+const noisy = Number(count) || 0;
 if (!file || !(w > 0) || !(h > 0)) {
-    console.error('usage: node make-emoji.mjs FILE WIDTH HEIGHT');
+    console.error('usage: node make-emoji.mjs FILE WIDTH HEIGHT [FRAMES]');
     process.exit(2);
 }
 
@@ -76,14 +80,21 @@ function lzw(indexes) {
 function gif() {
     const b = [...Buffer.from('GIF89a'), w & 0xff, w >> 8, h & 0xff, h >> 8, 0xf7, 0, 0];
     const colors = [[90, 30, 150], [250, 200, 40]];
-    for (let i = 0; i < 256; i++) b.push(...(colors[i] || [0, 0, 0]));
+    // Noise takes a palette of every color's worth: 6 levels of red and
+    // green and 7 of blue.
+    for (let i = 0; i < 256; i++) b.push(...(noisy ? [(i % 6) * 51, (Math.floor(i / 6) % 6) * 51, Math.floor(i / 36) * 36] : colors[i] || [0, 0, 0]));
     b.push(0x21, 0xff, 11, ...Buffer.from('NETSCAPE2.0'), 3, 1, 0, 0, 0);
-    const frames = 6;
+    const frames = noisy || 6;
+    let seed = 1;
+    const random = () => {
+        seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+        return (seed >>> 16) & 0xff;
+    };
     for (let f = 0; f < frames; f++) {
         const cx = ((f + 0.5) * w) / frames;
         const pix = [];
         for (let y = 0; y < h; y++) {
-            for (let x = 0; x < w; x++) pix.push((x - cx) ** 2 + (y - h / 2) ** 2 < (Math.min(w, h) / 6) ** 2 ? 1 : 0);
+            for (let x = 0; x < w; x++) pix.push(noisy ? random() % 252 : (x - cx) ** 2 + (y - h / 2) ** 2 < (Math.min(w, h) / 6) ** 2 ? 1 : 0);
         }
         b.push(0x21, 0xf9, 4, 1 << 2, 12, 0, 0, 0, 0x2c, 0, 0, 0, 0, w & 0xff, w >> 8, h & 0xff, h >> 8, 0, 8);
         const data = lzw(pix);

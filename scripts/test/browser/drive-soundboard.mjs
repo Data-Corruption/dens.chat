@@ -1,10 +1,15 @@
 // The soundboard check: alice, who owns the den, in
 // Chromium, and bob in the browser named. With no sounds, bob has no
 // soundboard and alice's opens on adding them, in Manage, which the den's
-// name opens too. Alice adds sounds from an MP3 and a WAV, each prepared by
-// her page, and a sound too long is refused; she raises the longest, and
-// makes bob a moderator, whose page prepares a video's sound and one of two
-// minutes. In the call, bob plays sounds from the call's block, behind its
+// name opens too. Alice adds sounds from an MP3 and a WAV, each through the
+// editor that opens on its file and prepared by her page. A recording
+// longer than the den's longest opens there with Add off: she selects by a
+// drag on its waveform and by the fields, mutes, cuts and undoes, keeps its
+// three seconds of sound, turns part of them down, plays them, and adds
+// them, three seconds long and sounding; the same file kept to a silent
+// part is refused, and one over ten minutes never opens. She raises the
+// longest, and makes bob a moderator, whose page prepares a video's sound
+// and one of two minutes. In the call, bob plays sounds from the call's block, behind its
 // arrow, up and to the right of it, in the den's list and in the DMs
 // list, and at 390 pixels from the phone's bar, as a sheet, beside its
 // mute; each time alice's page
@@ -62,8 +67,9 @@ const board = async (s) => JSON.parse(await s.b.eval(BOARD));
 
 // wav writes a WAV file of tones summed, seconds long, at 8 kHz: in one
 // channel, or in channel into of 5.1's six (FL, FR, FC, LFE, BL, BR, as
-// FFmpeg writes them), the rest silent.
-function wav(file, seconds, tones = [440], into = -1) {
+// FFmpeg writes them), the rest silent; and with sounding, [from, to] in
+// seconds, silent outside it.
+function wav(file, seconds, tones = [440], into = -1, sounding = null) {
     const rate = 8000;
     const channels = into < 0 ? 1 : 6;
     const n = Math.round(rate * seconds);
@@ -90,6 +96,7 @@ function wav(file, seconds, tones = [440], into = -1) {
     b.write('data', 20 + fmt);
     b.writeUInt32LE(n * 2 * channels, 24 + fmt);
     for (let i = 0; i < n; i++) {
+        if (sounding && (i < sounding[0] * rate || i >= sounding[1] * rate)) continue;
         const v = tones.reduce((sum, hz) => sum + Math.sin((2 * Math.PI * hz * i) / rate), 0) / tones.length;
         b.writeInt16LE(Math.round(v * 8000), head + (i * channels + Math.max(into, 0)) * 2);
     }
@@ -141,21 +148,70 @@ async function soundboardSection(s) {
     await waitFor(() => s.b.eval(`!!document.querySelector('[data-add-sound], [data-board-count]')`), `${s.name}'s Soundboard section`);
 }
 
+// The clip editor, which opens as staff choose a sound's file: how long
+// what's left is, the den's longest, the selection, and whether Add is on.
+const EDITOR = `document.querySelector('[role=dialog] [data-clip-editor]')`;
+const editor = (s) => s.b.eval(`(() => {
+    const e = ${EDITOR};
+    if (!e) return 'null';
+    const [from, to] = (e.dataset.selection || '').split('-').map(Number);
+    return JSON.stringify({ length: Number(e.dataset.lengthMs), max: Number(e.dataset.maxMs), selection: e.dataset.selection ? [from, to] : null,
+        add: !e.querySelector('button[type=submit]')?.disabled });
+})()`).then(JSON.parse);
+// said is what the page says went wrong, in the editor or under the picker.
+const said = (s) => s.b.eval(`(document.querySelector('[data-clip-editor] [role=alert]') || document.querySelector('[data-add-sound] [role=alert]'))?.textContent || ''`);
+const act = (s, action) => click(s, `document.querySelector('[data-clip-editor] button[data-clip-action="${action}"]')`);
+// until waits for the editor to be as ok says, and returns it as it is then
+// or, on running out of time, as it is.
+const until = (s, what, ok) => waitFor(async () => {
+    const e = await editor(s);
+    return e && ok(e) ? e : null;
+}, what, 5000).catch(() => editor(s));
+// selects sets the selection's ends by its fields, in seconds.
+async function selects(s, from, to) {
+    await setValue(s, '[data-clip-editor] input[data-clip-start]', from);
+    await setValue(s, '[data-clip-editor] input[data-clip-end]', to);
+    return until(s, `${s.name}'s selection of ${from} to ${to} s`, (e) => e.selection?.[0] === from * 1000 && e.selection?.[1] === to * 1000);
+}
+
+// chooses picks a sound's file in Manage's Soundboard and waits for the
+// editor to open on it, decoded; it returns the editor, or what the page
+// said in refusing the file.
+async function chooses(s, file) {
+    await s.b.attach('[data-add-sound] input[type=file]', [file]);
+    return waitFor(async () => {
+        const e = await editor(s);
+        if (e?.length > 0) return e;
+        const refused = await said(s);
+        return refused ? { refused } : null;
+    }, `${s.name}'s editor on ${file}`, 60000);
+}
+
+// adds presses the editor's Add, and returns 'added' once the den's sounds
+// gain a row, or what the page said in refusing it.
+async function adds(s, count) {
+    const pressed = await click(s, `document.querySelector('[data-clip-editor] button[type=submit]')`);
+    if (pressed !== 'clicked') return `Add is ${pressed}`;
+    return waitFor(async () => {
+        if ((await s.b.eval(`document.querySelectorAll('[data-manage-sound]').length`)) > count) return 'added';
+        const busy = await s.b.eval(`!!document.querySelector('[data-clip-editor] .loading')`);
+        const error = await said(s);
+        return !busy && error ? `refused: ${error}` : '';
+    }, `${s.name} adding the sound`, 90000).catch((e) => `timed out: ${e.message}`);
+}
+
 // addSound adds a sound from a file in Manage's Soundboard, as staff do,
-// named name, or as the page suggests from the file when name is empty,
-// and returns what the page said, if it refused it.
+// through the editor with nothing edited, named name, or as the page
+// suggests from the file when name is empty, and returns what the page
+// said, if it refused it.
 async function addSound(s, file, name) {
     const count = await s.b.eval(`document.querySelectorAll('[data-manage-sound]').length`);
-    await s.b.attach('[data-add-sound] input[type=file]', [file]);
-    await waitFor(() => s.b.eval(`!!document.querySelector('[data-add-sound] input[aria-label="The sound\\'s name"]').value`), `${s.name}'s name for ${file}`, 5000);
-    if (name) await setValue(s, `[data-add-sound] input[aria-label="The sound's name"]`, name);
-    await click(s, `document.querySelector('[data-add-sound] button[type=submit]')`);
-    const done = await waitFor(async () => {
-        if ((await s.b.eval(`document.querySelectorAll('[data-manage-sound]').length`)) > count) return 'added';
-        const busy = await s.b.eval(`!!document.querySelector('[data-add-sound] .loading')`);
-        const error = await s.b.eval(`document.querySelector('[data-add-sound] [role=alert]')?.textContent || ''`);
-        return !busy && error ? `refused: ${error}` : '';
-    }, `${s.name} adding ${file}`, 90000).catch((e) => `timed out: ${e.message}`);
+    const opened = await chooses(s, file);
+    if (opened.refused) return `refused: ${opened.refused}`;
+    await waitFor(() => s.b.eval(`!!document.querySelector('[data-clip-editor] input[aria-label="The sound\\'s name"]').value`), `${s.name}'s name for ${file}`, 5000);
+    if (name) await setValue(s, `[data-clip-editor] input[aria-label="The sound's name"]`, name);
+    const done = await adds(s, count);
+    if (done === 'added') await waitFor(async () => !(await s.b.eval(`!!${EDITOR}`)), `${s.name}'s editor closed`, 5000);
     return done;
 }
 
@@ -180,7 +236,10 @@ try {
     }
     const tone = '/home/tester/sounds/tone.mp3';
     const chord = wav(`${HOME}/sounds/chord.wav`, 1, [440, 554, 659]);
-    const twelve = wav(`${HOME}/sounds/twelve.wav`, 12, [330]);
+    // Twelve seconds, silent but for the three from 5 to 8; and eleven
+    // minutes.
+    const twelve = wav(`${HOME}/sounds/twelve.wav`, 12, [330], -1, [5, 8]);
+    const eleven = wav(`${HOME}/sounds/eleven-minutes.wav`, 660, [330]);
     const long = wav(`${HOME}/sounds/two-minutes.wav`, 120, [262, 392]);
     const middle = wav(`${HOME}/sounds/middle.wav`, 1, [440], 2);
     const video = '/home/tester/videos/late-sound.mp4';
@@ -199,7 +258,7 @@ try {
     await click(A, `${MANAGE}.querySelector('button[aria-label=Close]')`);
     await waitFor(async () => !(await A.b.eval(`!!${MANAGE}`)), "Manage closed");
 
-    step("Manage, from the den's name: alice adds an MP3 and a WAV; one too long is refused");
+    step("Manage, from the den's name: alice adds an MP3 and a WAV, each through the editor");
     const name = await A.b.eval(`${DEN_NAME}?.textContent.trim() || ''`);
     await manageFromName(A.b);
     const general = await waitFor(() => A.b.eval(`${MANAGE}?.querySelector('nav [aria-current=page]')?.textContent.trim() || false`), "Manage from the den's name", 5000).catch(() => false);
@@ -207,12 +266,112 @@ try {
     await soundboardSection(A);
     report(await addSound(A, tone, 'Tone') === 'added', 'alice adds an MP3, which her page prepares');
     report(await addSound(A, chord, 'Chord') === 'added', 'and a WAV');
-    const refused = await addSound(A, twelve, '');
-    report(/lasts 12 s.*at most 10 s/.test(refused), `a sound longer than the den's longest is refused: ${refused}`);
     const toneSound = await soundNamed(A, 'Tone');
     const chordSound = await soundNamed(A, 'Chord');
     report(Math.abs(toneSound?.duration_ms - 1500) <= 60 && Math.abs(chordSound?.duration_ms - 1000) <= 60,
         `the sounds last what their files did: ${toneSound?.duration_ms} ms and ${chordSound?.duration_ms} ms`);
+
+    // The editor's steps keep their names to themselves.
+    {
+        step("a recording longer than the den's longest opens in the editor, Add off: a drag and the fields select, and Mute, Cut and Undo do as they say");
+        const near = (a, b, by = 60) => Math.abs(a - b) <= by;
+        const rows = await A.b.eval(`document.querySelectorAll('[data-manage-sound]').length`);
+        const whole = await chooses(A, twelve);
+        report(near(whole.length, 12000) && whole.max === 10000 && !whole.add && !whole.selection,
+            `twelve seconds open with Add off and nothing selected, the den's longest 10 s: ${q(whole)}`);
+        await A.b.shot(`${HOME}/shot-soundboard-${which}-editor.png`);
+        const wave = await rect(A, '[data-clip-editor] canvas[data-clip-wave]');
+        const y = (wave.top + wave.bottom) / 2;
+        const across = wave.right - wave.left;
+        await A.b.drag(wave.left + across * 0.25, y, wave.left + across * 0.75, y);
+        const dragged = await until(A, 'a selection by a drag', (e) => !!e.selection);
+        // The waveform starts with the whole recording across it.
+        report(dragged.selection && near(dragged.selection[0], 3000, 600) && near(dragged.selection[1], 9000, 600),
+            `a drag across the waveform's middle half selects its middle six seconds or so: ${q(dragged.selection)}`);
+        const typed = await selects(A, 5, 8);
+        report(typed.selection?.[0] === 5000 && typed.selection?.[1] === 8000, `the fields set the selection to the second: ${q(typed.selection)}`);
+        await act(A, 'mute');
+        const muted = await editor(A);
+        await act(A, 'undo');
+        await selects(A, 0, 2);
+        await act(A, 'cut');
+        const cut = await until(A, 'two seconds cut', (e) => near(e.length, 10000));
+        await act(A, 'undo');
+        const uncut = await until(A, 'the cut undone', (e) => near(e.length, 12000));
+        report(near(muted.length, 12000) && near(cut.length, 10000) && cut.add && near(uncut.length, 12000) && !uncut.add,
+            `Mute leaves the length (${muted.length} ms); Cut takes two seconds off, which fits the den and turns Add on (${cut.length} ms, ${cut.add}); Undo puts them back, Add off again (${uncut.length} ms, ${uncut.add})`);
+
+        step('she keeps its three seconds of sound, turns the first of them down, plays them, and adds them');
+        await selects(A, 5, 8);
+        await act(A, 'keep');
+        const keptClip = await until(A, 'the three seconds kept', (e) => near(e.length, 3000));
+        await selects(A, 0, 1);
+        await setValue(A, '[data-clip-editor] input[data-clip-volume]', await A.b.eval(`document.querySelector('[data-clip-editor] input[data-clip-volume]').min`));
+        await A.b.eval(`document.querySelector('[data-clip-editor] input[data-clip-volume]').dispatchEvent(new Event('change', { bubbles: true })), true`);
+        const quieter = await editor(A);
+        const played = await act(A, 'play');
+        await sleep(500);
+        const playing = await said(A);
+        await act(A, 'play');
+        report(near(keptClip.length, 3000) && keptClip.add && near(quieter.length, 3000) && played === 'clicked' && !playing,
+            `Keep leaves the three seconds (${keptClip.length} ms), a volume changes no length (${quieter.length} ms), and Play plays them: ${played}${playing ? `, ${playing}` : ''}`);
+        await setValue(A, `[data-clip-editor] input[aria-label="The sound's name"]`, 'Clip');
+        const clipped = await adds(A, rows);
+        const clip = await soundNamed(A, 'Clip');
+        // Its first second was turned all the way down, and the rest sounds.
+        const levels = clip ? JSON.parse(await A.b.eval(`(async () => {
+            const data = await (await fetch('/api/dens/${den}/files/${clip.file_id}')).arrayBuffer();
+            const d = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(data);
+            const x = d.getChannelData(0);
+            const rms = (from, to) => Math.sqrt(x.subarray(from * 48000, to * 48000).reduce((s, v) => s + v * v, 0) / ((to - from) * 48000));
+            return JSON.stringify({ first: rms(0.1, 0.9), rest: rms(1.1, 2.9) });
+        })()`)) : null;
+        report(clipped === 'added' && near(clip?.duration_ms, 3000) && levels?.rest > 0.01 && levels.first < levels.rest / 2,
+            `the den has Clip, three seconds long, its first second quieter than the rest: ${clipped}, ${clip?.duration_ms} ms, ${q(levels)}`);
+
+        step('the same recording kept to a silent part is refused, and one over ten minutes never opens');
+        await chooses(A, twelve);
+        await selects(A, 0, 3);
+        await act(A, 'keep');
+        await until(A, 'three silent seconds kept', (e) => near(e.length, 3000));
+        const silent = await adds(A, rows + 1);
+        report(/silent/i.test(silent), `three seconds of its silence are refused: ${silent}`);
+        await act(A, 'cancel');
+        const canceled = await waitFor(async () => !(await A.b.eval(`!!${EDITOR}`)), 'the editor closed by Cancel', 5000).catch(() => false);
+        // Manage hears Escape too, and closes: the editor hears it first.
+        await chooses(A, twelve);
+        await A.b.key('Escape');
+        const escaped = await waitFor(async () => !(await A.b.eval(`!!${EDITOR}`)), 'the editor closed by Escape', 5000).catch(() => false);
+        const stays = await A.b.eval(`!!document.querySelector('[data-add-sound]')`);
+        report(escaped === true && stays, `Escape closes the editor (${escaped}) and leaves Manage open (${stays})`);
+        const tooLong = await chooses(A, eleven);
+        report(canceled === true && /10 minutes/.test(tooLong.refused || ''), `Cancel closes the editor (${canceled}), and eleven minutes are refused: ${q(tooLong)}`);
+        if (await A.b.eval(`!!${EDITOR}`)) await act(A, 'cancel');
+        lib('api', 'alice', 'DELETE', `/api/dens/${den}/soundboard/${clip?.id}`);
+        await waitFor(async () => !(await soundNamed(A, 'Clip')), 'Clip deleted', 10000).catch(() => {});
+
+        step('at 390 pixels the editor is a sheet with every control within the screen');
+        // Manage lists its sections as pages at this width, so the section
+        // is opened again, there and back.
+        const section = async () => {
+            if (!(await A.b.eval(`!!document.querySelector('[data-add-sound]')`))) await soundboardSection(A);
+        };
+        await A.b.cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+        await waitFor(() => A.b.eval(`window.innerWidth <= 400`), "a phone's width");
+        await section();
+        const sheet = await chooses(A, twelve);
+        await sleep(500);
+        const phone = JSON.parse(await A.b.eval(`(() => {
+            const past = [...${EDITOR}.querySelectorAll('button, input, canvas')].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && (r.left < -1 || r.right > window.innerWidth + 1); });
+            return JSON.stringify({ wide: window.innerWidth, scroll: document.documentElement.scrollWidth, past: past.map((el) => el.getAttribute('data-clip-action') || el.getAttribute('aria-label') || el.tagName) });
+        })()`));
+        await A.b.shot(`${HOME}/shot-soundboard-${which}-editor-phone.png`);
+        await act(A, 'cancel');
+        await A.b.cdp('Emulation.clearDeviceMetricsOverride');
+        await waitFor(() => A.b.eval(`window.innerWidth > 400`), "the desktop's width again");
+        await section();
+        report(near(sheet.length, 12000) && phone.past.length === 0 && phone.scroll <= phone.wide + 1, `the editor opens there and keeps every control within the screen: ${q(sheet)}, ${q(phone)}`);
+    }
 
     step('alice raises the longest to 130 seconds, and makes bob a moderator, who adds a video\'s sound and two minutes');
     // The soundboard's limits are in its own section, open here.

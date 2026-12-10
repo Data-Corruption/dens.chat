@@ -8,14 +8,20 @@
 // alice does one of Unicode's; both pages show each, large where alone,
 // and alice's mention highlighted. Bob's picker then leads with what he
 // used, in the skin tone he picks; his page plays the animated emoji
-// under Hover only while the pointer is over its message. Alice
+// under Hover only while the pointer is over its message. Alice adds a
+// GIF that comes out over the den's limit at an emoji's full size, which
+// her service makes smaller until it fits; one that fits at no size is
+// refused, saying what it came out as and what the den takes, until she
+// raises the den's size for an animated emoji, in the limits, which say
+// every member's device keeps every emoji; a phone's video becomes an
+// emoji, upright, and a WebM is refused by its kind. Alice
 // renames one, and the messages that wrote its old name show it as text;
 // lowers the den's count to what it holds, which takes the Add form away
 // and refuses another; and deletes the animated one.
 //
 //   run.sh emoji chromium|firefox
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ALICE, BOB, HOME, checks, closeSettings, launch, manageFromName, openAppearance, pair, waitFor } from './browsers.mjs';
+import { ALICE, BOB, HOME, checks, closeSettings, launch, lib, manageFromName, openAppearance, pair, waitFor } from './browsers.mjs';
 
 const [, , which] = process.argv;
 const { DEN: den, GENERAL: general, DM: dm, ALICE_MSG: aliceMsg } = process.env;
@@ -91,6 +97,22 @@ async function addEmoji(file, name) {
     await waitFor(() => A.b.eval(`!!document.querySelector('[data-manage-emoji="${name}"]')`), `:${name}: in Manage`, 30000);
     return suggested;
 }
+
+// refusedEmoji tries to add an emoji from a file, and returns what the form
+// says in refusing it.
+async function refusedEmoji(file, name) {
+    await A.b.attach('form[data-add-emoji] input[type=file]', [file]);
+    await waitFor(() => A.b.eval(`${NAME}?.value || ''`), 'the suggested name');
+    await A.b.eval(setValue(NAME, name));
+    await A.b.eval(`document.querySelector('form[data-add-emoji] button[type=submit]').click(), true`);
+    return waitFor(async () => {
+        if (await A.b.eval(`!!document.querySelector('[data-manage-emoji="${name}"]')`)) return 'added';
+        return A.b.eval(`document.querySelector('form[data-add-emoji] [role=alert]')?.textContent || ''`);
+    }, `the form's word on ${file}`, 60000).catch((e) => `timed out: ${e.message}`);
+}
+
+// sizeOf is how many bytes one of the den's files is.
+const sizeOf = (id) => A.b.eval(`fetch('/api/dens/${den}/files/${id}').then((r) => r.blob()).then((b) => b.size)`);
 
 async function openManage(section) {
     if (!(await A.b.eval(`!!${MANAGE}`))) {
@@ -291,6 +313,55 @@ try {
     const always = await showsOn(B, fromPicker.id, ':dance: always', (x) => dancing(x)?.what === 'file');
     report(dancing(always)?.what === 'file', `Always plays it without the pointer: ${q(dancing(always))}`);
 
+    step("a GIF over the den's limit at an emoji's full size is made smaller until it fits");
+    await openManage('Emoji');
+    await waitFor(() => A.b.eval(`!!document.querySelector('form[data-add-emoji]')`), 'the Add form');
+    const accept = await A.b.eval(`document.querySelector('form[data-add-emoji] input[type=file]').accept`);
+    report(['image/*', 'video/mp4', 'video/quicktime', 'video/x-matroska'].every((k) => accept.includes(k)), `the form takes images and a phone's videos: ${q(accept)}`);
+    await addEmoji(`${HOME}/fits.gif`, 'fits');
+    const fits = (await state(A)).emoji.find((e) => e.name === 'fits');
+    const fitsSize = fits ? await sizeOf(fits.image.id) : 0;
+    report(fits?.image.animated && [112, 96, 80, 64].includes(fits.image.width) && fits.image.width === fits.image.height && fitsSize > 0 && fitsSize <= 512 * 1024,
+        `sixty frames of noise come out under 512 KB at a smaller side than 128: ${q(fits?.image)}, ${fitsSize} bytes`);
+
+    step('one that fits at no size is refused in numbers, until alice raises the size the den takes');
+    const never = await refusedEmoji(`${HOME}/never.gif`, 'never');
+    const sizes = never.match(/[0-9][0-9.,]* (?:KB|MB)/g) || [];
+    report(sizes.length === 2 && sizes[1] === '512 KB' && sizes[0] !== sizes[1], `the form says what it came out as and what the den takes: ${q(never)}`);
+    const limit = `document.querySelector('[data-limits-emoji] input[data-limit-animated]')`;
+    await waitFor(() => A.b.eval(`!!${limit}`), "the size's limit");
+    const card = JSON.parse(await A.b.eval(`JSON.stringify({ size: ${limit}.value, min: ${limit}.min, max: ${limit}.max,
+        kept: document.querySelector('[data-limits-emoji] [data-limit-kept]')?.textContent || '' })`));
+    report(card.size === '512' && card.min === '128' && card.max === '2048' && /every member's device/i.test(card.kept),
+        `the limits hold an animated emoji's size, 512 KB of 128 to 2,048, and say who keeps every emoji: ${q(card)}`);
+    await A.b.eval(setValue(limit, '2048'));
+    const saveSize = `[...${MANAGE}.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Save changes')`;
+    await waitFor(() => A.b.eval(`!!${saveSize}`), 'the bar');
+    await A.b.eval(`${saveSize}.click(), true`);
+    const raised = await waitFor(async () => (await state(A)).emoji_limits?.animated_size === 2048 * 1024, 'the size raised', 10000).catch(() => false);
+    await openManage('Emoji');
+    await waitFor(() => A.b.eval(`!!document.querySelector('form[data-add-emoji]')`), 'the Add form again');
+    const taken = await refusedEmoji(`${HOME}/never.gif`, 'never');
+    const neverNow = (await state(A)).emoji.find((e) => e.name === 'never');
+    const neverSize = neverNow ? await sizeOf(neverNow.image.id) : 0;
+    report(raised === true && taken === 'added' && neverSize > 512 * 1024 && neverSize <= 2048 * 1024,
+        `at 2,048 KB the den takes it: ${raised}, ${q(taken)}, ${neverSize} bytes at ${q(neverNow?.image)}`);
+
+    step("a phone's video becomes an emoji, upright, and a WebM is refused by its kind");
+    await addEmoji('/home/tester/videos/iphone-x-h264.mov', 'clip');
+    const clip = (await state(A)).emoji.find((e) => e.name === 'clip');
+    const clipSize = clip ? await sizeOf(clip.image.id) : 0;
+    report(clip?.image.animated && clip.image.width === 96 && clip.image.height === 128 && clipSize > 0 && clipSize <= 2048 * 1024,
+        `an iPhone's clip, held upright, is a GIF of 96 × 128: ${q(clip?.image)}, ${clipSize} bytes`);
+    const clipShown = await A.b.eval(`(() => { const i = document.querySelector('[data-manage-emoji="clip"] img'); return !!i && i.complete && i.naturalWidth > 0; })()`);
+    report(clipShown, "and its row in Manage draws it");
+    const webm = await refusedEmoji('/home/tester/videos/vp9.webm', 'webm');
+    report(/MP4/.test(webm) && /MOV/.test(webm) && webm !== 'added', `a WebM is refused, naming what a video can be: ${q(webm)}`);
+    await A.b.shot(`${HOME}/shot-emoji-fitted.png`);
+    // The rest of the check counts the two emoji it began with.
+    for (const e of [fits, neverNow, clip]) if (e) lib('api', 'alice', 'DELETE', `/api/dens/${den}/emoji/${e.id}`);
+    await waitFor(async () => (await state(B)).emoji?.length === 2, "the den's emoji back at two", 15000);
+
     step('alice renames :party:, and the messages that wrote it show its old name as text');
     await openManage('Emoji');
     const partyRow = `document.querySelector('[data-manage-emoji="party"]')`;
@@ -304,7 +375,7 @@ try {
 
     step("alice lowers the den's count to what it holds");
     // Emoji's limit is in its own section.
-    const field = `document.querySelector('[data-limits-emoji] input[type=number]')`;
+    const field = `document.querySelector('[data-limits-emoji] input[data-limit-emojis]')`;
     await waitFor(() => A.b.eval(`!!${field}`), "Emoji's limit");
     await A.b.eval(setValue(field, '2'));
     const save = `[...${MANAGE}.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Save changes')`;

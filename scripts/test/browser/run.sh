@@ -100,6 +100,10 @@
 #                               a file of the member's own, quieted and off, and a DM's sound, once
 #                               with the browser's popup, alone with DMs off, none muted or on screen
 #   soundboard BROWSER          sounds staff add from Manage, opened from the den's name's menu, each
+#                               through the clip editor, where a recording longer than the den's longest
+#                               is selected by a drag and by the fields, muted, cut, undone, kept to its
+#                               three seconds, turned down in part, played and added, a silent part of
+#                               it refused and eleven minutes never opened; each
 #                               prepared by the page, played in a call from the call's block, in the den's
 #                               list and in the DMs list, and the phone's bar, received by the other page, one at a time, its
 #                               player's ring lit, the rest heard by who joins partway, 0 muting it
@@ -110,6 +114,9 @@
 #   emoji BROWSER               a still emoji and an animated one added in Manage, written by name,
 #                               picked and completed, with @ for members, shown on both pages, in a DM too,
 #                               and large alone; the picker led by the most used, in a skin tone; On hover;
+#                               a GIF over the den's limit made smaller until it fits, one that fits at
+#                               no size refused in numbers until the owner raises the size, a phone's
+#                               video as an emoji and a WebM refused by its kind;
 #                               a renamed one's old name as text, the den's count full, and one deleted
 #   reactions BROWSER           reactions from the smiley beside a message's ⋯, its menu's Add
 #                               reaction, a chip's click and the row's +, through the picker; the chips'
@@ -299,6 +306,12 @@
 #                               until a pick; and Start over everywhere from System with Second Den
 #                               offline, its result naming no link, finished from the notices strip
 #                               once it connects
+#   drafts BROWSER              bob's half-written message kept as he goes between channels, its
+#                               row marked with a pencil and nothing of it in the browser's storage; a
+#                               reply and a photo kept; a video's upload going on after he leaves, and
+#                               sent with its message, which takes the pencil; a poll kept; a DM's
+#                               draft and the notes' in Direct messages; the pencil at 390 pixels; and
+#                               a reload emptying them all
 # BROWSER is chromium or firefox.
 
 set -euo pipefail
