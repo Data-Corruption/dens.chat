@@ -29,6 +29,7 @@ import { SettingsDialog, onOpenSettings } from './settings.jsx';
 import { Frame } from './frame.jsx';
 import { UpdateNotice } from './update.jsx';
 import { dens, useDensList } from './chat/denstore.js';
+import { forgetAll } from './chat/drafts.js';
 import { placeOf } from './chat/dmsplace.js';
 import { openAt } from './chat/messages.jsx';
 import { EVENTS } from './chat/denevents.js';
@@ -377,6 +378,11 @@ export function App({ instance, version, pair, pairLink }) {
             clearInterval(timer);
         };
     }, [open]);
+    // A page that outlives its Dens being locked, or its pairing, keeps
+    // none of what its member was writing.
+    useEffect(() => {
+        if (locked || state.phase === 'unpaired') forgetAll();
+    }, [locked, state.phase]);
     // The keyring may open a locked Flatpak while the page waits for the
     // password.
     useEffect(() => {

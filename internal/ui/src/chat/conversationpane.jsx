@@ -14,7 +14,7 @@ import { EmojiContext } from './denemoji.jsx';
 import { DENSITY_COMPACT, useDensity } from '../appearance/density.js';
 import { useStaffMarks } from '../ui/staffmarks.js';
 import { Viewer } from './files.jsx';
-import { compareIds, newNonce } from '../core/ids.js';
+import { compareIds } from '../core/ids.js';
 import { channelLinkTo, linkTo } from './links.js';
 import { OFFLINE_NOTE } from '../core/offline.js';
 import { REACTIONS, WINDOW, repliesTo, withDelete, withUpdate } from '../core/paging.js';
@@ -40,9 +40,12 @@ import { SavePicker } from './collections.jsx';
 import { NOT_SHOWN, NOT_THERE, READ_EVERY, continues, dividerAt, editable, jumpers, rowsIn, takeJump, viewed } from './messagelist.js';
 import { name } from './messageparts.jsx';
 import { DayDivider, DeleteDialog, EditorsDialog, MessageRow, PendingRow, ReactingPicker } from './messagerow.jsx';
-import { Composer } from './composer.jsx';
+import { DraftComposer } from './composer.jsx';
 import {
-    NO_ROOM, attachments, edges, noteReaction, postMessage, roomFor, useAnchor, useDrop, useDue, useEndPinned, useFoot, useOverlays, useScroll,
+    addDraftFiles, changeDraft, changeFile, draftOf, hasDraft, moveDraft, refreshDraft, removeFile, switchVersions, takeDraft, useDraft,
+} from './drafts.js';
+import {
+    NO_ROOM, discard, edges, noteReaction, outgoing, postMessage, roomFor, useAnchor, useDrop, useDue, useEndPinned, useFoot, useOverlays, useScroll,
 } from './pane.jsx';
 
 const EMPTY_VIEW = {
@@ -67,6 +70,19 @@ function useHeld(initial) {
         setValue(ref.current);
     };
     return [value, set, ref];
+}
+
+// boxParts is what of the box's draft the pane draws: whether it holds text,
+// and the rest, which are its own; the text and the poll are the box's.
+const boxParts = (d) => ({ wrote: d.text !== '', reply: d.reply, files: d.files, editors: d.editors });
+
+// startVia is where the box starts as the pane opens: at a draft its
+// threads hold, the address's thread's first, which a share lands in, and
+// a box aimed somewhere comes back there; or else where via.js starts it.
+function startVia(threads, at) {
+    const home = threads.find((t) => t.den === at);
+    const t = [home, ...threads.filter((x) => x !== home)].find((x) => x && hasDraft(x.den, x.channel.id));
+    return t ? { den: t.den, channel: t.channel.id, picked: false, stranded: false } : viaStart(threads, at);
 }
 
 // ConversationPane shows a conversation, kind 'dm' or 'notes': one or more
@@ -111,18 +127,20 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
     const error = errorOf.text;
     const setError = (text, den = '') => setErrorOf({ text, den });
     const clearErrorOf = (den) => setErrorOf((e) => (e.den === den ? { text: '', den: '' } : e));
-    // What the box holds: its text, its files, the reply, the other editors
-    // picked and whether they're being picked. The stream's handler decides
-    // where the box goes, maybe before the next draw, so each is read from
-    // its ref.
-    const [text, setText, textRef] = useHeld('');
-    const [files, setFiles, filesRef] = useHeld([]);
-    const [replyTo, setReplyTo, replyRef] = useHeld(null);
-    const [editors, setEditors, editorsRef] = useHeld([]);
+    // What the box holds is the draft of the thread it sends through, by
+    // den and channel, which outlasts the pane: its text, its files, the
+    // reply and the other editors picked; and whether they're being picked,
+    // the pane's own. The stream's handler decides where the box goes,
+    // maybe before the next draw, so each is read from the store, the
+    // thread from its ref.
+    const [via, setVia, viaRef] = useHeld(() => startVia(threads, at));
     const [picking, setPicking, pickingRef] = useHeld(false);
-    const holding = () => textRef.current !== '' || filesRef.current.length > 0 || !!replyRef.current || editorsRef.current.length > 0 || pickingRef.current;
-    const [via, setVia, viaRef] = useHeld(() => viaStart(threads, at));
-    const uploads = attachments(filesRef, setFiles, setError);
+    const inBox = () => draftOf(viaRef.current.den, viaRef.current.channel);
+    const holding = () => hasDraft(viaRef.current.den, viaRef.current.channel) || pickingRef.current;
+    const draft = useDraft(via.den, via.channel, boxParts);
+    const { reply: replyTo, files } = draft;
+    const setReplyTo = (r) => changeDraft(viaRef.current.den, viaRef.current.channel, { reply: r });
+    const setEditors = (ids) => changeDraft(viaRef.current.den, viaRef.current.channel, { editors: ids });
     // Files dragged over the pane attach to the message being written,
     // while the box is its thread's to write in.
     const drop = useDrop(() => !stranded && !vt.closed && vt.gate === '', addFiles);
@@ -166,15 +184,14 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
     // drawn is the run the list shows.
     const drawn = useRef(null);
 
-    // moveVia moves the box by one of via.js's rules, and only so. The other
-    // editors picked are members of the thread it named, so they don't go
-    // with it.
+    // moveVia moves the box by one of via.js's rules, and only so, its
+    // draft's text with it (see moveDraft).
     function moveVia(rule) {
         const was = viaRef.current;
         const next = rule(was);
         if (next === was) return;
         setVia(next);
-        if (next.den !== was.den || next.channel !== was.channel) setEditors([]);
+        if (next.den !== was.den || next.channel !== was.channel) moveDraft(was, next);
     }
 
     // kept is the anchor that holds what the member reads where it is as
@@ -589,6 +606,9 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
     const foot = useFoot();
 
     useEffect(() => {
+        // Coming back to a draft whose files waited near the den's hour
+        // sends them again.
+        refreshDraft(viaRef.current.den, viaRef.current.channel);
         // A jump names a den's channel and its message: any of the
         // conversation's threads is this pane's.
         const ours = (d, c) => threadsRef.current.some((t) => t.den === d && t.channel.id === c);
@@ -623,7 +643,6 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
             clearTimeout(readTimer.current);
             sendRead();
             clearTimeout(overlays.highlightTimer.current);
-            filesRef.current.forEach((f) => f.abort?.());
         };
     }, []);
 
@@ -643,15 +662,21 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
         const joined = [...now].some((k) => !was.has(k));
         conv.current.setThreads(threads.map(idsOf));
         moveVia((v) => viaThreads(v, threads, at, holding()));
-        // A den whose state landed after the pane opened may be the one the
-        // newest message came through.
-        if (joined) moveVia((v) => viaJoined(v, threads, at, holding()));
+        // A den whose state landed after the pane opened may hold a draft,
+        // where an empty box the member never aimed goes as it does when the
+        // pane opens, or be the one the newest message came through.
+        if (joined) {
+            moveVia((v) => {
+                const drafted = !v.picked && !v.stranded && !holding() && threads.some((t) => hasDraft(t.den, t.channel.id));
+                return drafted ? startVia(threads, at) : viaJoined(v, threads, at, holding());
+            });
+        }
         if (left.size) closeRows((uid) => left.has(denOfUid(uid)), false);
         draw(staying() || undefined);
     }, [threadsKey]);
 
     // A box that holds nothing again starts again where it was stranded.
-    const holdsNow = text !== '' || files.length > 0 || !!replyTo || editors.length > 0 || picking;
+    const holdsNow = draft.wrote || files.length > 0 || !!replyTo || draft.editors.length > 0 || picking;
     const heldBefore = useRef(holdsNow);
     useLayoutEffect(() => {
         if (heldBefore.current && !holdsNow) moveVia((v) => viaEmptied(v, threadsRef.current, at));
@@ -776,7 +801,7 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
         setForwarding((m) => (of(m) ? null : m));
         setSharing((m) => (of(m) ? null : m));
         setHighlight((h) => (h && gone(h.uid) ? null : h));
-        if (box && of(replyRef.current)) setReplyTo(null);
+        if (box && of(inBox().reply)) setReplyTo(null);
     }
 
     // expired drops what a den's retention pass deleted: its messages up to
@@ -853,14 +878,13 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
     // channel, and keeps the text.
     function pick(den) {
         const was = viaRef.current;
-        const next = viaPicked(was, den, threadsRef.current, !!replyRef.current || filesRef.current.length > 0);
+        const now = inBox();
+        const next = viaPicked(was, den, threadsRef.current, !!now.reply || now.files.length > 0);
         if (next === was) return;
         if (was.stranded) {
             const theirs = (d, c) => d === next.den && c === next.channel;
-            if (replyRef.current && !theirs(replyRef.current.den, replyRef.current.channel_id)) setReplyTo(null);
-            const off = filesRef.current.filter((f) => !theirs(f.den, f.channel));
-            off.forEach((f) => uploads.drop(f));
-            if (off.length) setFiles((cur) => cur.filter((f) => !off.includes(f)));
+            if (now.reply && !theirs(now.reply.den, now.reply.channel_id)) setReplyTo(null);
+            for (const f of now.files) if (!theirs(f.den, f.channel)) removeFile(was.den, was.channel, f.key);
         }
         moveVia(() => next);
     }
@@ -869,7 +893,7 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
     // there, unless files for another den are in it.
     function reply(t, m) {
         const v = viaRef.current;
-        const attached = filesRef.current.length > 0;
+        const attached = inBox().files.length > 0;
         if (!mayReply(v, t.den, attached)) {
             if (!v.stranded) setError(`Remove the files to reply through ${t.name}.`);
             return;
@@ -885,9 +909,9 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
         const v = viaRef.current;
         const t = viaSends(v) ? threadOf(v.den) : null;
         if (!t || t.channel.id !== v.channel) return null;
-        const reply = replyRef.current;
+        const { reply, files: attached } = inBox();
         if (reply && (reply.den !== t.den || reply.channel_id !== t.channel.id)) return null;
-        if (filesRef.current.some((f) => f.den !== t.den || f.channel !== t.channel.id)) return null;
+        if (attached.some((f) => f.den !== t.den || f.channel !== t.channel.id)) return null;
         return t;
     }
 
@@ -896,25 +920,20 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
     function addFiles(picked) {
         const t = boxThread();
         if (!t || t.closed || t.gate !== '') return;
-        uploads.add(picked, t.den, t.channel.id, t.limits);
+        const why = addDraftFiles(t.den, t.channel.id, picked, t.limits);
+        if (why) setError(why);
     }
 
-    // trySend sends what the box holds through its den, or says false,
-    // keeping it, where the box may not send.
+    // trySend sends what the box holds through its den, its draft emptied
+    // as it goes, or says false, keeping it, where the box may not send, or
+    // while a file near the den's hour goes up again: the message waits
+    // for it as for any upload.
     function trySend(words, poll) {
         const t = boxThread();
-        if (!t) return false;
-        const reply = replyRef.current;
-        const held = filesRef.current;
-        const entry = {
-            nonce: newNonce(), den: t.den, channel: t.channel.id, text: words, reply_to: reply?.id || '', reply_shown: reply?.shown,
-            attachments: held.map((f) => f.result), editors: editorsRef.current, poll, failed: false,
-            spoilers: notes ? [] : held.filter((f) => f.spoiler && f.result).map((f) => f.result.id),
-        };
-        setReplyTo(null);
-        setFiles([]);
-        setEditors([]);
-        send(entry);
+        if (!t || refreshDraft(t.den, t.channel.id, true)) return false;
+        const sent = takeDraft(t.den, t.channel.id);
+        const editors = sent.editors.filter((id) => candidatesOf(t).some((c) => c.id === id));
+        send({ ...outgoing(words, poll, sent, editors, !notes), den: t.den, channel: t.channel.id });
         return true;
     }
 
@@ -929,8 +948,9 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
         if (listRef.current.hasNewer) loadNewest();
         setPending((p) => [...p.filter((x) => x.nonce !== entry.nonce), { ...entry, failed: false }]);
         anchor.current = { bottom: true };
+        const uploaded = (got) => setPending((p) => p.map((x) => (x.nonce === entry.nonce ? { ...x, files: got, attachments: got.map((f) => f.result) } : x)));
         try {
-            const m = await postMessage(entry.den, entry.channel, entry);
+            const m = await postMessage(entry.den, entry.channel, entry, uploaded);
             // The answer places it, so the den is left no nonce to send later.
             sentHere.current.delete(entry.nonce);
             setPending((p) => p.filter((x) => x.nonce !== entry.nonce));
@@ -1120,7 +1140,10 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
             sending.push(
                 <InDen key={p.nonce} t={t}>
                     <PendingRow p={p} me={t.me} line={line} onToggle={toggled} onRetry={byDen.get(p.den)?.channel.id === p.channel ? () => send(p) : null}
-                        onDiscard={() => setPending((ps) => ps.filter((x) => x.nonce !== p.nonce))} />
+                        onDiscard={() => {
+                            discard(p);
+                            setPending((ps) => ps.filter((x) => x.nonce !== p.nonce));
+                        }} />
                 </InDen>,
             );
         }
@@ -1252,7 +1275,9 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
                     {!stranded && vt.closed ? (
                         <div class="cursor-default select-none border-t border-base-300 px-4 py-3 text-sm text-base-content/60">{vt.closed}</div>
                     ) : !stranded && vt.gate !== '' ? null : (
-                        <Composer
+                        <DraftComposer
+                            den={via.den}
+                            channel={via.channel}
                             denID={vt.den}
                             limits={vt.limits}
                             placeholder={notes ? 'Write a note' : vt.dm ? `Message @${vt.dm.username}` : 'Message'}
@@ -1261,9 +1286,9 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
                             typing={typers}
                             files={files}
                             onAddFiles={addFiles}
-                            onRemoveFile={uploads.remove}
+                            onRemoveFile={(key) => removeFile(via.den, via.channel, key)}
                             canSpoil={!notes}
-                            onSpoiler={(key, on) => uploads.update(key, { spoiler: on })}
+                            onSpoiler={(key, on) => changeFile(via.den, via.channel, key, { spoiler: on })}
                             onCompare={setComparing}
                             onCancelReply={() => setReplyTo(null)}
                             candidates={candidatesOf(vt)}
@@ -1273,15 +1298,13 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
                             polls={false}
                             everyone={false}
                             shares={!notes}
-                            editors={editors}
+                            editors={draft.editors}
                             onEditors={setEditors}
                             onSend={trySend}
                             onEditLast={editLast}
                             onTyping={() => viaSends(viaRef.current) && onTyping?.(viaRef.current.den)}
                             narrow={narrow}
                             touch={touch}
-                            text={text}
-                            onText={setText}
                             sharing={picking}
                             onSharing={setPicking}
                         />
@@ -1312,7 +1335,7 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
             ))}
             {comparing !== null && comparingFiles.some((f) => f.key === comparing) && inDen(comparingFiles[0].den, (t) => (
                 <Compare denID={t.den} files={comparingFiles} index={comparingFiles.findIndex((f) => f.key === comparing)} limits={t.limits}
-                    onIndex={(i) => setComparing(comparable(filesRef.current)[i]?.key ?? null)} onSwitch={uploads.switchVersions}
+                    onIndex={(i) => setComparing(comparable(inBox().files)[i]?.key ?? null)} onSwitch={switchVersions}
                     onClose={() => setComparing(null)} />
             ))}
         </div>

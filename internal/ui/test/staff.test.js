@@ -29,6 +29,10 @@ test("the den's icon, a change the den keeps no values of, reads as changed", ()
     assert.equal(changeText({ field: 'icon' }, 'den.updated', 'en-US'), 'Icon changed');
 });
 
+test("an animated emoji's size reads as a size", () => {
+    assert.equal(changeText({ field: 'emoji_animated_size', from: '524288', to: '1048576' }, 'den.updated', 'en-US'), 'Max animated emoji size: 512 KB → 1 MB');
+});
+
 test("a line that lacks what its sentence names reads as its kind, and a call's without a channel in words", () => {
     const nameOf = (id) => `@${cases.members[id]}`;
     const text = (line) => auditText({ id: '1', at: 1, by: '3', member_id: '2', ...line }, nameOf);

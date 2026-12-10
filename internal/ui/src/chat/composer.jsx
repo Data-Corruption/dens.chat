@@ -7,6 +7,7 @@ import { api } from '../core/api.js';
 import { Button, DocsLink, Tip } from '../ui/components.jsx';
 import { progressLabel, sentLabel } from '../private/compare.jsx';
 import { EmojiContext } from './denemoji.jsx';
+import { changeDraft, useDraft } from './drafts.js';
 import {
     completeChannel, completeEmoji, completeMention, completionAt, denKey, emojiList, inTone, loadEmoji, noteSent, noteUses, skinTone, unicodeKey,
 } from './emoji.js';
@@ -58,16 +59,19 @@ export function boxHeight(text, room, least = BOX_LEAST) {
 // name or a mention may start, lists what completes it: mentionable are
 // the members a mention may name, none in a DM, and with everyone, staff's
 // @everyone first. With polls, the + makes the message a poll,
-// whose question is its text. With onText, the text is the pane's (text),
-// as with onSharing whether other editors are being picked (sharing), and
-// onSend returning false keeps what the box holds.
-export function Composer({ denID, limits, placeholder, replyTo, replyAuthor, typing, files, candidates, mentionable, everyone, channels = null, channelLink, polls, shares = true, editors, onEditors, onAddFiles, onRemoveFile, canSpoil, onSpoiler, onCompare, onCancelReply, onSend, onEditLast, onTyping, narrow, touch, text: heldText = '', onText, sharing: heldSharing = false, onSharing }) {
+// whose question is its text. With onText, the text is held outside
+// (text), as with onPoll the poll being written (poll) and with onSharing
+// whether other editors are being picked (sharing), and onSend returning
+// false keeps what the box holds.
+export function Composer({ denID, limits, placeholder, replyTo, replyAuthor, typing, files, candidates, mentionable, everyone, channels = null, channelLink, polls, shares = true, editors, onEditors, onAddFiles, onRemoveFile, canSpoil, onSpoiler, onCompare, onCancelReply, onSend, onEditLast, onTyping, narrow, touch, text: heldText = '', onText, poll: heldPoll = null, onPoll, sharing: heldSharing = false, onSharing }) {
     const [ownText, setOwnText] = useState('');
     const text = onText ? heldText : ownText;
     const setText = onText || setOwnText;
     // poll is the poll being written, which goes without files or other
     // editors, and problem what kept it from going.
-    const [poll, setPoll] = useState(null);
+    const [ownPoll, setOwnPoll] = useState(null);
+    const poll = onPoll ? heldPoll : ownPoll;
+    const setPoll = onPoll || setOwnPoll;
     const [problem, setProblem] = useState('');
     const emoji = useContext(EmojiContext);
     const den = emoji?.on ? emoji.list : [];
@@ -81,9 +85,10 @@ export function Composer({ denID, limits, placeholder, replyTo, replyAuthor, typ
     // last message went, which count as they go in, not again as it goes.
     const picked = useRef(new Map());
     // caret is where the caret goes once the text that put it there shows,
-    // and refocus has the box take the focus back once the picker's sheet,
-    // which gives it back to its opener, has closed.
-    const caret = useRef(null);
+    // a draft's text coming back among it, after which the member goes on
+    // writing; and refocus has the box take the focus back once the
+    // picker's sheet, which gives it back to its opener, has closed.
+    const caret = useRef(text ? text.length : null);
     const refocus = useRef(false);
     const [ownSharing, setOwnSharing] = useState(false);
     const sharing = onSharing ? heldSharing : ownSharing;
@@ -502,6 +507,18 @@ export function Composer({ denID, limits, placeholder, replyTo, replyAuthor, typ
             {guide && <WritingGuide touch={touch} onClose={() => setGuide(false)} />}
         </div>
     );
+}
+
+// written is what of a draft the box draws itself.
+const written = (d) => ({ text: d.text, poll: d.poll });
+
+// DraftComposer is the box over a place's draft (drafts.js), by den and
+// channel: its text and its poll are the draft's, drawn again here alone
+// as they change, so a key pressed draws the box again and not the list
+// above it. The rest of what it takes is Composer's.
+export function DraftComposer({ den, channel, ...props }) {
+    const { text, poll } = useDraft(den, channel, written);
+    return <Composer {...props} text={text} onText={(t) => changeDraft(den, channel, { text: t })} poll={poll} onPoll={(p) => changeDraft(den, channel, { poll: p })} />;
 }
 
 // SendIcon is a paper plane, flying right.

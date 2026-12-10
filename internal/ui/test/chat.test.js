@@ -39,13 +39,14 @@ test('the browser keeps folded groups by ID, and reads anything else as none', (
     assert.deepEqual([...readFolded('["g1",2,null]')], ['g1']);
 });
 
-test('a folded group shows the open channel and calls in progress, and marks what it hides', () => {
+test('a folded group shows the open channel, calls in progress and channels with a draft, and marks what it hides', () => {
     const channels = listed(view).groups[0].channels;
     const calls = new Map([['20', { channel_id: '20', members: [{ id: '1' }] }]]);
     assert.deepEqual(foldedShows(channels, '', new Map()).map((c) => c.id), []);
     assert.deepEqual(foldedShows(channels, '21', new Map()).map((c) => c.id), ['21']);
     assert.deepEqual(foldedShows(channels, '', calls).map((c) => c.id), ['20']);
     assert.deepEqual(foldedShows(channels, '', new Map([['20', { channel_id: '20', members: [] }]])), [], 'a call that emptied');
+    assert.deepEqual(foldedShows(channels, '', new Map(), (c) => c.id === '21').map((c) => c.id), ['21'], 'a channel whose draft holds something');
 
     const reads = new Map([
         ['21', { channel_id: '21', message_id: '5', last_message_id: '7', mention_count: 2 }],

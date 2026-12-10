@@ -56,6 +56,7 @@ import { ownRowNote } from '../core/hosting.js';
 import { isGone } from '../core/tile.js';
 import { stepInDMs } from './dmsplace.js';
 import { dens as denStore, useDen, useDensList } from './denstore.js';
+import { draftKey, useDraftMarks } from './drafts.js';
 import { threadKey } from './threads.js';
 import {
     ConversationSide, DenScope, HeaderDens, candidates, conversationNow, dmsElsewhere, headerLabel, useConversation, usePaneThreads,
@@ -160,9 +161,10 @@ export function readFolded(text) {
 }
 
 // foldedShows is what a folded group still shows of its channels: the one
-// that's open, and voice channels with a call in them.
-export function foldedShows(channels, open, calls) {
-    return channels.filter((c) => c.id === open || (c.kind === 'voice' && calls.get(c.id)?.members.length > 0));
+// that's open, voice channels with a call in them, and those whose draft
+// holds something, as drafted says, each with its pencil.
+export function foldedShows(channels, open, calls, drafted = () => false) {
+    return channels.filter((c) => c.id === open || (c.kind === 'voice' && calls.get(c.id)?.members.length > 0) || drafted(c));
 }
 
 // hiddenMarks is what a folded group's row says of the channels it hides:
@@ -566,7 +568,8 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
                             ) : live && view.state !== 'connected' && <StatusText kind="warning" class="mt-1">{view.error || 'Reconnecting…'}</StatusText>}
                         </div>
                         <div class="flex min-h-0 flex-1 flex-col overflow-y-auto" data-list-scroll>
-                            <ChannelList key={denID} denID={denID} view={view} reads={reads} members={members} open={channel?.id} staff={staff} gone={gone}
+                            <ChannelList key={denID} denID={denID} view={view} reads={reads} members={members} open={channel?.id} alone={at === 'list'}
+                                staff={staff} gone={gone}
                                 muted={muted} bells={bells} onOpen={openChannel} onDialog={setDialog}
                                 events={view.event_limits ? { open: eventsOpen, onOpen: () => openChannel(EVENTS) } : null} />
                             {/* Room for the call's button over the list's end, so
@@ -1020,6 +1023,16 @@ export const ROW = 'group relative flex min-h-8 select-none items-center gap-0.5
 export const rowShade = (here) => (here ? 'bg-base-300' : 'hover:bg-base-300/60');
 export const ROW_BUTTON = 'flex min-w-0 flex-1 items-center gap-2 self-stretch rounded px-2 text-left after:absolute after:inset-0 after:rounded';
 
+// DraftMark is a pencil on a row whose draft holds something, which its
+// button's label says too.
+export function DraftMark() {
+    return (
+        <span class="flex shrink-0 text-base-content/60" title="Draft" data-draft-mark>
+            <MenuIcon name="edit" size="h-3.5 w-3.5" />
+        </span>
+    );
+}
+
 // UnreadPill marks a row with messages unread at its left edge, which tells
 // it from one read in any theme, at a glance on a phone too.
 export function UnreadPill() {
@@ -1056,7 +1069,7 @@ export function staffMuted(view, call) {
 // rows mark while bells says anything notifies.
 // events, while the den has them, puts its events' row at the list's top,
 // open while their pane shows, which events.onOpen opens.
-function ChannelList({ denID, view, reads, members, open, staff, gone, muted, bells, onOpen, onDialog, events }) {
+function ChannelList({ denID, view, reads, members, open, alone, staff, gone, muted, bells, onOpen, onDialog, events }) {
     const { ungrouped, groups } = listed(view);
     const calls = new Map((view.calls || []).map((c) => [c.channel_id, c]));
     const [folded, setFolded] = useState(() => readFolded(stored(FOLDED + denID)));
@@ -1072,6 +1085,7 @@ function ChannelList({ denID, view, reads, members, open, staff, gone, muted, be
     // A text channel's opens for every member, a voice channel's and a
     // group's for staff alone, as does one on the list's empty space.
     const { menu, setMenu, presses, dots, touch } = useRowMenu();
+    const drafted = useDraftMarks();
     const managed = staff && !gone;
     const [dragError, setDragError] = useState('');
     const patch = (path, body) => api.patch(`/api/dens/${denID}/${path}`, body).catch((err) => setDragError(err.message));
@@ -1240,25 +1254,29 @@ function ChannelList({ denID, view, reads, members, open, staff, gone, muted, be
         const isMuted = bells && muted.channels.has(c.id);
         const isAll = bells && muted.all.has(c.id);
         const mentions = c.id !== open ? r?.mention_count || 0 : 0;
+        // The pane open shows its own draft, but for the phone layout's
+        // list on screen alone, where no pane's box is in sight.
+        const draft = (c.id !== open || alone) && drafted.has(draftKey(denID, c.id));
         return (
             <li key={c.id}>
                 {/* The row's button reaches across it, under its marks, whose
                     tips say on a tap what they mean. */}
                 <div class={`${ROW} ${hasMenu ? 'pr-8 pointer-coarse:pr-1' : ''} ${rowShade(c.id === open || inCall)} ${dropMark(c.id)}`}
-                    data-channel-row={c.id} {...(hasMenu ? presses(`channel:${c.id}`) : {})} {...rowDrag(c)}>
+                    data-channel-row={c.id} data-draft={draft ? '' : undefined} {...(hasMenu ? presses(`channel:${c.id}`) : {})} {...rowDrag(c)}>
                     <button
                         type="button"
                         class={ROW_BUTTON}
                         onClick={() => (voice ? openCall(denID, c.id, label) : onOpen(c.id))}
                         disabled={voice && gone}
                         title={voice ? (canCall() ? 'Join the call' : NO_CALLS) : undefined}
-                        aria-label={rowLabel(c.name, state, c.staff_only && 'staff only', c.role_ids?.length && 'role-restricted', isMuted && 'muted', isAll && 'all messages', mentions && `${mentions} mentions`)}
+                        aria-label={rowLabel(c.name, state, draft && 'draft', c.staff_only && 'staff only', c.role_ids?.length && 'role-restricted', isMuted && 'muted', isAll && 'all messages', mentions && `${mentions} mentions`)}
                     >
                         <span class={!inCall ? 'text-base-content/50' : state === 'connected' ? 'text-success' : 'text-warning'} data-call-state={state || undefined}>
                             {voice ? <SpeakerIcon size="h-4 w-4" /> : <HashIcon />}
                         </span>
                         <span class={`truncate ${readStyle(isUnread, c.id === open || inCall)}`}>{c.name}</span>
                     </button>
+                    {draft && <DraftMark />}
                     {isUnread && <UnreadPill />}
                     {c.staff_only && <Tip id={`staff-${c.id}`} label="Staff only" trigger={<ShieldIcon />}>{STAFF_ONLY}</Tip>}
                     {c.role_ids?.length > 0 && <Tip id={`roles-${c.id}`} label="Role-restricted" trigger={<TagIcon />}>{roleTipText(c.role_ids, view.roles)}</Tip>}
@@ -1294,7 +1312,7 @@ function ChannelList({ denID, view, reads, members, open, staff, gone, muted, be
                 // A folded group keeps what's open or busy in sight, and its
                 // row says what waits in the rest.
                 const isFolded = folded.has(g.id);
-                const shown = isFolded ? foldedShows(channels, open, calls) : channels;
+                const shown = isFolded ? foldedShows(channels, open, calls, (c) => drafted.has(draftKey(denID, c.id))) : channels;
                 const marks = isFolded ? hiddenMarks(channels.filter((c) => !shown.includes(c)), reads) : null;
                 return (
                     <div key={g.id}>

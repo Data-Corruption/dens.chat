@@ -42,16 +42,29 @@ export function hasEvents(d) {
     return 'memberEvents' in d;
 }
 
-// emojiFields are a den's limit for its emoji as a draft's field, or none
-// for a den older than emoji, which has no limit for them.
+// emojiFields are a den's limits for its emoji as a draft's fields: how
+// many, and the most an animated one takes, in KB, from a den that sends
+// it, as one older than v1.20.0 doesn't; or none for a den older than
+// emoji, which has no limit for them.
 export function emojiFields(l) {
-    return l ? { emojis: String(l.emojis) } : {};
+    if (!l) return {};
+    return { emojis: String(l.emojis), ...(l.animated_size > 0 ? { animated: String(Math.round(l.animated_size / 1024)) } : {}) };
 }
 
 // hasEmoji says whether a draft has the limit for emoji.
 export function hasEmoji(d) {
     return 'emojis' in d;
 }
+
+// hasAnimatedSize says whether a draft has the limit for an animated
+// emoji's size, which a den older than v1.20.0 doesn't take.
+export function hasAnimatedSize(d) {
+    return 'animated' in d;
+}
+
+// ANIMATED_KB are the least and the most an owner lets an animated emoji
+// take, in KB, as the den takes them.
+export const ANIMATED_KB = { min: 128, max: 2048 };
 
 // soundFields are a den's limits for its soundboard as a draft's fields,
 // or none for a den older than the soundboard, which has no limits for it.
@@ -145,10 +158,21 @@ export function changesOf(draft, base) {
         }
     }
 
-    if (hasEmoji(draft) && Number(draft.emojis) !== Number(base.emojis)) {
-        const emojis = Number(draft.emojis);
+    // The size goes only to a den that sent one, and always with the
+    // count, whose absence would turn emoji off. Its field goes as emoji
+    // turn off, so a size typed changes nothing then, and goes as they
+    // turn on, changed or not.
+    const emojis = Number(draft.emojis);
+    const animatedChanged = hasAnimatedSize(base) && emojis > 0 &&
+        (Number(draft.animated) !== Number(base.animated) || !(Number(base.emojis) > 0));
+    if (hasEmoji(draft) && (emojis !== Number(base.emojis) || animatedChanged)) {
         if (!whole(emojis, 0, 500)) return refuse('Max emoji is 1 to 500.');
         body.emoji_limits = { emojis };
+        if (animatedChanged) {
+            const kb = Number(draft.animated);
+            if (!whole(kb, ANIMATED_KB.min, ANIMATED_KB.max)) return refuse('Max animated emoji size is 128 to 2,048 KB.');
+            body.emoji_limits.animated_size = kb * 1024;
+        }
     }
 
     if (hasEvents(draft) && Number(draft.memberEvents) !== Number(base.memberEvents)) {

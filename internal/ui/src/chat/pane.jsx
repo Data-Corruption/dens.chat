@@ -1,15 +1,16 @@
 // What a channel's pane and a conversation's are both made of: the list
-// as it's scrolled and put back where it was, the files waiting to go
-// with a message, a drag of files from another program over the pane,
-// what's open over the rows, the watch for messages whose time to
-// disappear came, and what both say to the service. Each pane keeps its
-// own list, read positions and rows, and gives these what differs.
+// as it's scrolled and put back where it was, a drag of files from another
+// program over the pane, what's open over the rows, the watch for messages
+// whose time to disappear came, and what both say to the service, a
+// message sent from a draft among it. Each pane keeps its own list, read
+// positions and rows, and gives these what differs; what the box holds is
+// its place's draft's (drafts.js).
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../core/api.js';
-import { mayGoSmaller, progressKey, sendSmaller } from '../private/compare.jsx';
+import { newNonce } from '../core/ids.js';
+import { freeUpload, uploadAgain } from './drafts.js';
 import { denKey, keyOf, loadEmoji, noteUses } from './emoji.js';
-import { MAX_ATTACHMENTS, addPreview, formatSize, needsPreview, upload } from './files.jsx';
 import { PAGE } from '../core/paging.js';
 import { room } from './reactions.js';
 import { dueBy, nextDue } from '../private/private.js';
@@ -112,92 +113,6 @@ export function useFoot() {
         };
     }, []);
     return foot;
-}
-
-let nextKey = 1;
-
-// attachments is what a pane does with the files the member is getting
-// ready to send. The pane keeps them, read through filesRef and set by
-// setFiles, and each is its den's and channel's from the moment it's
-// added: its upload goes there, and it's switched and dropped there.
-export function attachments(filesRef, setFiles, setError) {
-    function update(key, changes) {
-        setFiles((cur) => cur.map((f) => (f.key === key ? { ...f, ...changes } : f)));
-    }
-
-    // add starts uploading files the member picked, dropped or pasted, up
-    // to what a message holds. Uploads go ahead while they write. A photo
-    // or video goes as a smaller copy unless the member turned copies off,
-    // and one over the den's limit may still go as its copy. Each upload
-    // has a key the chip follows it by while a video's copy is made.
-    function add(picked, den, channel, limits) {
-        const all = [...picked];
-        const space = MAX_ATTACHMENTS - filesRef.current.length;
-        if (all.length > space) setError(`A message holds at most ${MAX_ATTACHMENTS} files.`);
-        const added = all.slice(0, Math.max(0, space)).map((file) => {
-            const entry = {
-                key: nextKey++, den, channel, file, name: file.name || 'pasted image.png', size: file.size, progress: 0, progressKey: progressKey(),
-            };
-            if (limits?.file_size && file.size > limits.file_size && !mayGoSmaller(file)) {
-                entry.error = `This file is larger than this den allows (${formatSize(limits.file_size)}).`;
-            }
-            return entry;
-        });
-        setFiles((cur) => [...cur, ...added]);
-        const send = sendSmaller() ? 'smaller' : 'full';
-        for (const entry of added) {
-            if (entry.error) continue;
-            const up = upload(den, channel, entry.file, entry.name, (progress) => update(entry.key, { progress }), '', send,
-                entry.progressKey, (following) => update(entry.key, { following }));
-            entry.abort = up.abort;
-            up.done.then(
-                async (result) => {
-                    // The message waits for the preview, which the den takes
-                    // only while the upload waits to be sent.
-                    if (needsPreview(result)) result = await addPreview(den, result);
-                    update(entry.key, { result, progress: 1 });
-                },
-                (e) => update(entry.key, { error: e.message }),
-            );
-        }
-    }
-
-    // switchVersions sends photos on the message being written as the
-    // other version, to, which the local service uploads, dropping the one
-    // waiting. The message waits for it, as for an upload. A photo taken
-    // off meanwhile drops what it switched to.
-    function switchVersions(entries, to) {
-        for (const f of entries) {
-            const from = f.result;
-            update(f.key, { switching: true, switchError: '' });
-            api.post(`/api/dens/${f.den}/uploads/${from.id}/switch`, { to }).then(
-                (result) => {
-                    if (!filesRef.current.some((x) => x.key === f.key)) {
-                        api.del(`/api/dens/${f.den}/uploads/${result.id}`).catch(() => {});
-                        return;
-                    }
-                    update(f.key, { result, switching: false });
-                },
-                (e) => update(f.key, { switching: false, switchError: e.message }),
-            );
-        }
-    }
-
-    // drop stops a file's upload, or frees what it took at its den, so its
-    // space is free at once.
-    function drop(f) {
-        f.abort?.();
-        if (f.result) api.del(`/api/dens/${f.den}/uploads/${f.result.id}`).catch(() => {});
-    }
-
-    // remove takes a file off the message being written.
-    function remove(key) {
-        const f = filesRef.current.find((x) => x.key === key);
-        if (f) drop(f);
-        setFiles((cur) => cur.filter((x) => x.key !== key));
-    }
-
-    return { add, update, switchVersions, drop, remove };
 }
 
 // A drag begun in the page carries this type, which no drag from another
@@ -327,15 +242,47 @@ export function useDue(list, listRef, gone) {
 }
 
 // postMessage sends a den's channel a message waiting to go, as its entry
-// holds it.
-export function postMessage(den, channel, entry) {
+// holds it: its files are its draft's (drafts.js), and spoil says the
+// place takes spoilers. The service answers 410 where a file of the
+// message may be waiting to be sent no longer, a DM's it forgot as it
+// started again or one the den dropped after its hour. Then each file
+// goes up again from the page's copy, once, and the message is posted
+// again; onFiles hears the files as they are then, for a retry.
+export async function postMessage(den, channel, entry, onFiles = () => {}) {
+    try {
+        return await post(den, channel, entry, entry.files);
+    } catch (e) {
+        if (!entry.files.length || e.status !== 410) throw e;
+    }
+    const again = await uploadAgain(entry.files);
+    onFiles(again.files);
+    if (again.error) throw again.error;
+    return post(den, channel, entry, again.files);
+}
+
+function post(den, channel, entry, files) {
+    const spoilers = entry.spoil ? files.filter((f) => f.spoiler).map((f) => f.result.id) : [];
     return api.post(`/api/dens/${den}/channels/${channel}/messages`, {
         nonce: entry.nonce, text: entry.text, reply_to: entry.reply_to || undefined, reply_shown: entry.reply_shown,
-        attachments: entry.attachments.length ? entry.attachments.map((f) => f.id) : undefined,
+        attachments: files.length ? files.map((f) => f.result.id) : undefined,
         editors: entry.editors.length ? entry.editors : undefined,
         poll: entry.poll || undefined,
-        spoilers: entry.spoilers?.length ? entry.spoilers : undefined,
+        spoilers: spoilers.length ? spoilers : undefined,
     });
+}
+
+// outgoing is a message the box sends, as a pane's pending row holds it,
+// from what its draft held: held, as takeDraft gave it.
+export function outgoing(text, poll, held, editors, spoil) {
+    return {
+        nonce: newNonce(), text, reply_to: held.reply?.id || '', reply_shown: held.reply?.shown, files: held.files,
+        attachments: held.files.map((f) => f.result), editors, poll, spoil, failed: false,
+    };
+}
+
+// discard frees the uploads of a message that didn't go and won't.
+export function discard(entry) {
+    for (const f of entry.files || []) if (f.result) freeUpload(f.den, f.result.id);
 }
 
 // NO_ROOM is what a pane says where a message has no room for the emoji

@@ -12,7 +12,7 @@ import { EmojiContext } from './denemoji.jsx';
 import { DENSITY_COMPACT, useDensity } from '../appearance/density.js';
 import { useStaffMarks } from '../ui/staffmarks.js';
 import { Viewer } from './files.jsx';
-import { compareIds, newNonce } from '../core/ids.js';
+import { compareIds } from '../core/ids.js';
 import { channelLinkTo, linkTo } from './links.js';
 import { canSeeChannel } from '../core/roles.js';
 import { OFFLINE_NOTE } from '../core/offline.js';
@@ -32,10 +32,15 @@ import { SavePicker } from './collections.jsx';
 import { NOT_THERE, READ_EVERY, continues, dividerAt, editable, jumpers, readTarget, takeJump, viewed } from './messagelist.js';
 import { name } from './messageparts.jsx';
 import { DayDivider, DeleteDialog, EditorsDialog, MessageRow, PendingRow, ReactingPicker } from './messagerow.jsx';
-import { Composer } from './composer.jsx';
+import { DraftComposer } from './composer.jsx';
+import { addDraftFiles, changeDraft, changeFile, draftOf, refreshDraft, removeFile, switchVersions, takeDraft, useDraft } from './drafts.js';
 import {
-    NO_ROOM, attachments, edges, noteReaction, postMessage, roomFor, useAnchor, useDrop, useDue, useEndPinned, useFoot, useOverlays, useScroll,
+    NO_ROOM, discard, edges, noteReaction, outgoing, postMessage, roomFor, useAnchor, useDrop, useDue, useEndPinned, useFoot, useOverlays, useScroll,
 } from './pane.jsx';
+
+// boxParts is what of a draft the pane draws: the box's text and poll are the
+// box's own to draw.
+const boxParts = (d) => ({ reply: d.reply, files: d.files, editors: d.editors });
 
 // ChannelPane shows a text channel, or one den's DM given as a channel. dm
 // is the other member of a DM, and keys the DM's keys; typing lists who is
@@ -48,7 +53,13 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
     const [list, setList] = useState({ messages: [], hasOlder: false, hasNewer: false, loaded: false });
     const [pending, setPending] = useState([]);
     const [newCount, setNewCount] = useState(0);
-    const [replyTo, setReplyTo] = useState(null);
+    // What the box holds is the channel's draft, which outlasts the pane:
+    // the reply being written, its files, each this channel's, and the
+    // other editors picked.
+    const draft = useDraft(denID, channel.id, boxParts);
+    const replyTo = draft.reply;
+    const files = draft.files;
+    const setReplyTo = (r) => changeDraft(denID, channel.id, (d) => ({ reply: typeof r === 'function' ? r(d.reply) : r }));
     // What's open over the rows names its message by its ID and, in a DM,
     // its ref.
     const overlays = useOverlays();
@@ -77,16 +88,11 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
     // A photo or video goes as a spoiler in a DM, inside its seal, and in a
     // channel where the den keeps which files are.
     const canSpoil = !notes && (sealed || !!spoilers);
-    // editors may edit the message being written, besides its author.
-    const [editors, setEditors] = useState([]);
     const [error, setError] = useState('');
-    // files are the attachments the member is getting ready to send, each
-    // this channel's.
-    const [files, setFiles] = useState([]);
-    const filesRef = useRef(files);
-    filesRef.current = files;
-    const uploads = attachments(filesRef, setFiles, setError);
-    const addFiles = (picked) => uploads.add(picked, denID, channel.id, limits);
+    const addFiles = (picked) => {
+        const why = addDraftFiles(denID, channel.id, picked, limits);
+        if (why) setError(why);
+    };
     // Files dragged over the pane attach to the message being written.
     const drop = useDrop(() => !closed, addFiles);
     const [divider] = useState(() => dividerAt(readPosition, lastMessage));
@@ -122,6 +128,10 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
     const candidates = notes ? [] : [...members.values()]
         .filter((x) => x.id !== me.id && !x.left_at && (dm ? x.id === dm.id : canSeeChannel(channel, x)))
         .sort((a, b) => name(a).localeCompare(name(b)));
+    // editors may edit the message being written, besides its author: those
+    // picked who still could, as a draft can outlast a member's place here.
+    const editors = draft.editors.filter((id) => candidates.some((c) => c.id === id));
+    const setEditors = (ids) => changeDraft(denID, channel.id, { editors: ids });
 
     // captureAnchor remembers where the topmost visible message sits, so
     // content added or trimmed around it doesn't move what's being read.
@@ -269,6 +279,9 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
     const foot = useFoot();
 
     useEffect(() => {
+        // Coming back to a draft whose files waited near the den's hour
+        // sends them again.
+        refreshDraft(denID, channel.id);
         const asked = takeJump();
         const jump = asked?.denID === denID && asked.channelID === channel.id ? asked.messageID : '';
         if (jump) jumpTo(jump, true);
@@ -293,7 +306,6 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
             clearTimeout(readTimer.current);
             sendRead();
             clearTimeout(overlays.highlightTimer.current);
-            filesRef.current.forEach((f) => f.abort?.());
         };
     }, []);
 
@@ -424,24 +436,24 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
         if (l.hasNewer && l.messages.length && l.messages.every((m) => gone(m.id))) loadNewest();
     }
 
-    async function send(text, poll, pendingEntry) {
+    // trySend sends what the box holds, its draft emptied as it goes, or
+    // says false, keeping it, while a file near the den's hour goes up
+    // again: the message waits for it as for any upload. reply_shown is the
+    // target as the member chose it, which a retry sends again.
+    function trySend(text, poll) {
+        if (refreshDraft(denID, channel.id, true)) return false;
+        const sent = takeDraft(denID, channel.id);
+        send(outgoing(text, poll, sent, sent.editors.filter((id) => candidates.some((c) => c.id === id)), canSpoil));
+        return true;
+    }
+
+    async function send(entry) {
         if (listRef.current.hasNewer) loadNewest();
-        // reply_shown is the target as the member chose it, which a retry
-        // sends again.
-        const entry = pendingEntry || {
-            nonce: newNonce(), text, reply_to: replyTo?.id || '', reply_shown: replyTo?.shown, attachments: files.map((f) => f.result), editors, poll,
-            failed: false,
-            spoilers: canSpoil ? files.filter((f) => f.spoiler && f.result).map((f) => f.result.id) : [],
-        };
         setPending((p) => [...p.filter((x) => x.nonce !== entry.nonce), { ...entry, failed: false }]);
-        if (!pendingEntry) {
-            setReplyTo(null);
-            setFiles([]);
-            setEditors([]);
-        }
         anchor.current = { bottom: true };
+        const uploaded = (files) => setPending((p) => p.map((x) => (x.nonce === entry.nonce ? { ...x, files, attachments: files.map((f) => f.result) } : x)));
         try {
-            const m = await postMessage(denID, channel.id, entry);
+            const m = await postMessage(denID, channel.id, entry, uploaded);
             setPending((p) => p.filter((x) => x.nonce !== entry.nonce));
             if (compareIds(m.id, readUpTo.current) > 0) readUpTo.current = m.id;
             if (!listRef.current.hasNewer) {
@@ -604,7 +616,10 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
                     {list.hasOlder && !offline && <div class="py-3 text-center"><span class="loading loading-dots loading-sm"></span></div>}
                     {!list.loaded && !error && <span class="loading loading-spinner"></span>}
                     {rows}
-                    {!list.hasNewer && pending.map((p) => <PendingRow key={p.nonce} p={p} me={me} line={line} onToggle={toggled} onRetry={() => send(p.text, p.poll, p)} onDiscard={() => setPending((ps) => ps.filter((x) => x.nonce !== p.nonce))} />)}
+                    {!list.hasNewer && pending.map((p) => <PendingRow key={p.nonce} p={p} me={me} line={line} onToggle={toggled} onRetry={() => send(p)} onDiscard={() => {
+                        discard(p);
+                        setPending((ps) => ps.filter((x) => x.nonce !== p.nonce));
+                    }} />)}
                     {list.hasNewer && <div class="py-3 text-center"><span class="loading loading-dots loading-sm"></span></div>}
                 </div>
             </div>
@@ -628,7 +643,9 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
                 {closed ? (
                     <div class="cursor-default select-none border-t border-base-300 px-4 py-3 text-sm text-base-content/60">{closed}</div>
                 ) : !canSend ? null : (
-                    <Composer
+                    <DraftComposer
+                        den={denID}
+                        channel={channel.id}
                         denID={denID}
                         limits={limits}
                         placeholder={notes ? 'Write a note' : dm ? `Message @${dm.username}` : `Message #${channel.name}`}
@@ -637,9 +654,9 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
                         typing={typing}
                         files={files}
                         onAddFiles={addFiles}
-                        onRemoveFile={uploads.remove}
+                        onRemoveFile={(key) => removeFile(denID, channel.id, key)}
                         canSpoil={canSpoil}
-                        onSpoiler={(key, on) => uploads.update(key, { spoiler: on })}
+                        onSpoiler={(key, on) => changeFile(denID, channel.id, key, { spoiler: on })}
                         onCompare={setComparing}
                         onCancelReply={() => setReplyTo(null)}
                         candidates={candidates}
@@ -651,7 +668,7 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
                         shares={!notes}
                         editors={editors}
                         onEditors={setEditors}
-                        onSend={(text, poll) => send(text, poll)}
+                        onSend={trySend}
                         onEditLast={editLast}
                         onTyping={onTyping}
                         narrow={narrow}
@@ -687,7 +704,7 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
             )}
             {comparing !== null && comparable(files).some((f) => f.key === comparing) && (
                 <Compare denID={denID} files={comparable(files)} index={comparable(files).findIndex((f) => f.key === comparing)} limits={limits}
-                    onIndex={(i) => setComparing(comparable(filesRef.current)[i]?.key ?? null)} onSwitch={uploads.switchVersions}
+                    onIndex={(i) => setComparing(comparable(draftOf(denID, channel.id).files)[i]?.key ?? null)} onSwitch={switchVersions}
                     onClose={() => setComparing(null)} />
             )}
         </div>

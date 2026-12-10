@@ -1,12 +1,16 @@
 // The den's soundboard: the Ogg file the page writes a sound in,
 // whose file for a fixed set of packets the Go tests read too, loudness
-// evened, and the soundboard's search, waits and refusals.
+// evened, a file decoded once for the clip editor and what's left of it
+// prepared, with each refusal, and the soundboard's search, waits and
+// refusals.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import cases from '../../media/testdata/ogg.json';
+import { whole } from '../src/voice/clip.js';
 import {
-    CEILING, RATE, TARGET, boardWhy, even, evenGain, fold, loudness, matching, nameOf, oggOpus, opusSamples, peakOf, preSkipOf, seconds, soundRefusal, tooLong,
+    CANT_PLAY, CEILING, LEFT_SILENT, NO_ENCODER, OUT_OF_MEMORY, RATE, Refusal, SILENT, TARGET, boardWhy, decodeSound, even, evenGain, fileLength, fileTooLong, fold, lengthMs, loudness,
+    matching, nameOf, oggOpus, openFailure, opusSamples, peakOf, preSkipOf, prepareSound, seconds, soundRefusal, tooLong,
 } from '../src/voice/soundboard.js';
 
 const bytes = (b64) => new Uint8Array(Buffer.from(b64, 'base64'));
@@ -140,4 +144,229 @@ test("an encoder's Opus head gives its pre-skip, and without one it's libopus's"
     assert.equal(preSkipOf(new DataView(head.buffer, 0, 19)), 120);
     assert.equal(preSkipOf(null), 312);
     assert.equal(preSkipOf(new Uint8Array(4)), 312);
+});
+
+// The browser's parts a sound goes through, which Node lacks: an encoder
+// that makes a packet of 20 ms for each 20 ms it's given, or part of them,
+// and one more as it's flushed, for its pre-skip, which its first output's
+// head says, keeping what it was fed; the data it takes; and a decoder,
+// whose buffer a test gives.
+const fed = [];
+const encoders = { constant: true, opus: true };
+class FakeEncoder {
+    static async isConfigSupported(config) {
+        return { supported: encoders.opus && (encoders.constant || config.bitrateMode !== 'constant') };
+    }
+
+    constructor({ output }) {
+        this.output = output;
+    }
+
+    configure(config) {
+        this.config = config;
+    }
+
+    encode(data) {
+        fed.push(data);
+        const head = new Uint8Array(19);
+        head.set(new TextEncoder().encode('OpusHead'), 0);
+        head[10] = 120;
+        for (let i = 0; i < Math.ceil(data.numberOfFrames / 960); i++) {
+            this.output({ byteLength: 3, copyTo: (p) => p.set([0xfc, 0xff, 0xfe]) }, fed.length === 1 && i === 0 ? { decoderConfig: { description: head } } : undefined);
+        }
+    }
+
+    async flush() {
+        this.output({ byteLength: 3, copyTo: (p) => p.set([0xfc, 0xff, 0xfe]) });
+    }
+
+    close() {}
+}
+class FakeData {
+    constructor(init) {
+        Object.assign(this, init);
+    }
+
+    close() {}
+}
+let decoded = null;
+class FakeOffline {
+    async decodeAudioData() {
+        if (decoded instanceof Error) throw decoded;
+        return decoded;
+    }
+}
+const browser = (on) => {
+    for (const [name, fake] of Object.entries({ AudioEncoder: FakeEncoder, AudioData: FakeData, OfflineAudioContext: FakeOffline })) {
+        if (on) globalThis[name] = fake;
+        else delete globalThis[name];
+    }
+};
+// buffer is a decoded file of channels, as decodeAudioData gives it.
+const buffer = (channels) => ({ length: channels[0].length, numberOfChannels: channels.length, getChannelData: (c) => channels[c] });
+
+// pages reads each Ogg page's granule position, and the channels its head
+// names.
+function pages(ogg) {
+    const v = new DataView(ogg.buffer, ogg.byteOffset, ogg.byteLength);
+    const out = { granules: [], channels: ogg[28 + 9] };
+    for (let at = 0; at < ogg.length;) {
+        out.granules.push(v.getUint32(at + 6, true) + v.getUint32(at + 10, true) * 2 ** 32);
+        const segments = ogg[at + 26];
+        let size = 27 + segments;
+        for (let i = 0; i < segments; i++) size += ogg[at + 27 + i];
+        at += size;
+    }
+    return out;
+}
+
+test("what's left of a sound is prepared as a sound was: its spans' samples at their gains, evened, encoded and in Ogg", async () => {
+    const left = (channels, spans, name = 'air horn.final.wav') => ({ channels, spans, name });
+    browser(false);
+    await assert.rejects(prepareSound(left([sine(440, 0.1, 0.1)], whole(4800)), 10), { message: NO_ENCODER });
+    browser(true);
+    try {
+        // Too long, before a sample of it is rendered: the spans run past a source of one sample.
+        await assert.rejects(prepareSound(left([new Float32Array(1)], [{ from: 0, to: RATE * 11, gain: 1 }]), 10), { message: "This sound lasts 11 s, and this den's sounds are at most 10 s." });
+        // A part of a millisecond over is the millisecond it rounds to, as the editor shows it.
+        assert.equal(lengthMs(RATE * 10 + 23), 10000);
+        assert.equal(lengthMs(RATE * 10 + 24), 10001);
+        await assert.rejects(prepareSound(left([new Float32Array(RATE * 10 + 30)], [{ from: 0, to: RATE * 10 + 30, gain: 1 }]), 10), { message: /10\.1 s/ });
+        await assert.rejects(prepareSound(left([sine(440, 0.5, 0.5)], [{ from: 0, to: RATE / 2, gain: 0 }]), 10), { message: LEFT_SILENT }, 'muted throughout');
+        await assert.rejects(prepareSound(left([new Float32Array(RATE)], whole(RATE)), 10), { message: LEFT_SILENT });
+        await assert.rejects(prepareSound(left([new Float32Array(0)], []), 10), { message: LEFT_SILENT }, 'nothing left');
+
+        // Half a second of stereo, its second half at half the gain.
+        const l = sine(440, 0.1, 0.5);
+        const r = sine(660, 0.1, 0.5);
+        const kept = [Float32Array.from(l), Float32Array.from(r)];
+        const half = RATE / 4;
+        fed.length = 0;
+        const out = await prepareSound(left([l, r], [{ from: 0, to: half, gain: 1 }, { from: half, to: RATE / 2, gain: 0.5 }]), 10);
+        assert.equal(out.ms, 500);
+        assert.equal(out.file.name, 'air horn.final.ogg');
+        assert.equal(out.file.type, 'audio/ogg');
+        assert.deepEqual([l, r], kept, 'the decoded channels are left as they were');
+        assert.equal(fed.reduce((n, d) => n + d.numberOfFrames, 0), RATE / 2);
+        assert.ok(fed.every((d) => d.numberOfChannels === 2 && d.sampleRate === RATE && d.format === 'f32-planar'));
+        // What the encoder was given, put back together, channel by channel.
+        const given = [new Float32Array(RATE / 2), new Float32Array(RATE / 2)];
+        let at = 0;
+        for (const d of fed) {
+            for (let c = 0; c < 2; c++) given[c].set(d.data.subarray(c * d.numberOfFrames, (c + 1) * d.numberOfFrames), at);
+            at += d.numberOfFrames;
+        }
+        assert.ok(Math.abs(loudness(given) - TARGET) < 0.3, String(loudness(given)));
+        const ratio = peakOf([given[0].subarray(half)]) / peakOf([given[0].subarray(0, half)]);
+        assert.ok(Math.abs(ratio - 0.5) < 0.01, `the second half against the first: ${ratio}`);
+        const ogg = pages(new Uint8Array(await out.file.arrayBuffer()));
+        assert.equal(ogg.channels, 2);
+        assert.equal(ogg.granules.at(-1), 120 + RATE / 2, "the last page ends at the pre-skip and what's left");
+
+        // A mono source stays mono, and a constant bitrate the browser lacks is its own.
+        encoders.constant = false;
+        fed.length = 0;
+        const mono = await prepareSound(left([sine(440, 0.1, 0.2)], whole(RATE / 5), ''), 10);
+        assert.equal(mono.file.name, 'sound.ogg');
+        assert.equal(pages(new Uint8Array(await mono.file.arrayBuffer())).channels, 1);
+        encoders.opus = false;
+        await assert.rejects(prepareSound(left([sine(440, 0.1, 0.2)], whole(RATE / 5)), 10), { message: NO_ENCODER });
+    } finally {
+        Object.assign(encoders, { constant: true, opus: true });
+        browser(false);
+    }
+});
+
+test('a file is decoded once for the editor, its one or two channels its own, more folded, and each refusal says why', async () => {
+    const file = new File(['sound'], 'a.wav');
+    browser(false);
+    await assert.rejects(decodeSound(file), { message: NO_ENCODER });
+    browser(true);
+    try {
+        const one = sine(440, 0.1, 0.1);
+        decoded = buffer([one]);
+        const [got] = await decodeSound(file);
+        assert.equal(got, one, "one channel is the decoder's own, not a copy");
+        const two = [sine(440, 0.1, 0.1), sine(660, 0.1, 0.1)];
+        decoded = buffer(two);
+        assert.deepEqual(await decodeSound(file), two);
+        assert.equal((await decodeSound(file))[1], two[1]);
+        const six = Array.from({ length: 6 }, (_, c) => new Float32Array(10).fill(c + 1));
+        decoded = buffer(six);
+        const folded = await decodeSound(file);
+        assert.equal(folded.length, 2);
+        assert.deepEqual(folded.map((c) => Number(c[0].toFixed(4))), fold(six).map((c) => Number(c[0].toFixed(4))));
+        assert.equal(six[0][0], 1, "folding leaves the decoder's channels");
+
+        decoded = new DOMException('Unable to decode audio data', 'EncodingError');
+        await assert.rejects(decodeSound(file), { message: CANT_PLAY });
+        decoded = new RangeError('Array buffer allocation failed');
+        await assert.rejects(decodeSound(file), { message: OUT_OF_MEMORY });
+        await assert.rejects(decodeSound({ arrayBuffer: async () => { throw new RangeError('Array buffer allocation failed'); } }), { message: OUT_OF_MEMORY });
+        // Over ten minutes, refused before its samples are read.
+        decoded = { length: RATE * 601, numberOfChannels: 2, getChannelData: () => assert.fail('read the samples of a file too long') };
+        await assert.rejects(decodeSound(file), { message: fileTooLong(601000) });
+        assert.equal(fileTooLong(601000), 'This file lasts 10:01, and the editor opens files of at most 10 minutes.');
+        decoded = { length: RATE * 600, numberOfChannels: 1, getChannelData: () => new Float32Array(0) };
+        assert.equal((await decodeSound(file)).length, 1, 'ten minutes exactly opens');
+        decoded = buffer([new Float32Array(0)]);
+        await assert.rejects(decodeSound(file), { message: SILENT }, 'a file of no samples');
+        encoders.opus = false;
+        decoded = buffer([one]);
+        await assert.rejects(decodeSound(file), { message: NO_ENCODER }, 'one the browser has no Opus encoder for');
+        // Each refusal is the member's words; anything else the browser
+        // throws says it can't play the file, or ran out of memory.
+        await assert.rejects(decodeSound(file), Refusal);
+        assert.equal(openFailure(new Refusal(SILENT)), SILENT);
+        assert.equal(openFailure(new TypeError("Cannot read properties of undefined (reading 'length')")), CANT_PLAY);
+        assert.equal(openFailure(new RangeError('Invalid typed array length: 28800000')), OUT_OF_MEMORY);
+        assert.equal(openFailure(undefined), CANT_PLAY);
+    } finally {
+        encoders.opus = true;
+        decoded = null;
+        browser(false);
+    }
+});
+
+test("a file's length is read from its metadata where an <audio> element can, and is unknown where it can't", async () => {
+    const file = new File(['sound'], 'a.mp3');
+    assert.ok(Number.isNaN(await fileLength(file)), 'no element to read it');
+    const revoked = [];
+    const revoke = URL.revokeObjectURL;
+    URL.revokeObjectURL = (url) => {
+        revoked.push(url);
+        revoke(url);
+    };
+    const said = { duration: 601, fails: false, silent: false };
+    globalThis.Audio = class {
+        removeAttribute(name) {
+            if (name === 'src') this.removed = true;
+        }
+
+        load() {}
+
+        set src(url) {
+            this.url = url;
+            if (said.silent) return;
+            setTimeout(() => {
+                this.duration = said.duration;
+                if (said.fails) this.onerror?.();
+                else this.onloadedmetadata?.();
+            }, 0);
+        }
+    };
+    try {
+        assert.equal(await fileLength(file), 601);
+        said.duration = Infinity;
+        assert.ok(Number.isNaN(await fileLength(file)), 'a recording that names no length');
+        said.fails = true;
+        assert.ok(Number.isNaN(await fileLength(file)), 'a file the element cannot read');
+        said.silent = true;
+        assert.ok(Number.isNaN(await fileLength(file, 20)), 'an element that never says');
+        assert.equal(revoked.length, 4, 'every address it made is let go');
+        assert.ok(revoked.every((u) => u.startsWith('blob:')));
+    } finally {
+        delete globalThis.Audio;
+        URL.revokeObjectURL = revoke;
+    }
 });

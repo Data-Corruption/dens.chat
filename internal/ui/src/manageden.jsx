@@ -10,7 +10,7 @@ import { api } from './core/api.js';
 import {
     Button, Card, CopyButton, ErrorText, Field, PLAIN, StatusText, SubmitButton, TILE, TextInput, Tip, Toggle, day, dayTime, useAction,
 } from './ui/components.jsx';
-import { MAX_RETENTION, callFields, callLimitsOf, changed, changesOf, draftOf, hasBoard, hasEmoji, hasEvents } from './dendraft.js';
+import { ANIMATED_KB, MAX_RETENTION, callFields, callLimitsOf, changed, changesOf, draftOf, hasAnimatedSize, hasBoard, hasEmoji, hasEvents } from './dendraft.js';
 import { ManageEmoji } from './chat/emoji.jsx';
 import { upload } from './chat/files.jsx';
 import { CropDialog } from './ui/crop.jsx';
@@ -517,8 +517,9 @@ function SoundboardLimits({ draft, base, onEdit }) {
     );
 }
 
-// EmojiLimits are the owner's limit for the den's emoji, in their
-// section.
+// EmojiLimits are the owner's limits for the den's emoji, in their
+// section: how many, and for a den that takes one, the most an animated
+// one may take, which each member's device keeps.
 function EmojiLimits({ draft, base, onEdit }) {
     const on = Number(draft.emojis) > 0;
     return (
@@ -528,11 +529,18 @@ function EmojiLimits({ draft, base, onEdit }) {
             {on && (
                 <div class="grid gap-x-3 sm:grid-cols-3">
                     <Field label="Max emoji">
-                        <Unit unit="emoji" min="1" max="500" step="1" value={draft.emojis} onInput={(v) => onEdit({ emojis: v })} required />
+                        <Unit unit="emoji" min="1" max="500" step="1" value={draft.emojis} onInput={(v) => onEdit({ emojis: v })} required data-limit-emojis />
                     </Field>
+                    {hasAnimatedSize(draft) && (
+                        <Field label="Max animated emoji size">
+                            <Unit unit="KB" min={String(ANIMATED_KB.min)} max={String(ANIMATED_KB.max)} step="1" value={draft.animated}
+                                onInput={(v) => onEdit({ animated: v })} required data-limit-animated />
+                        </Field>
+                    )}
                 </div>
             )}
-            <p class="text-sm text-base-content/70">Lowering it or turning emoji off keeps the emoji already added.</p>
+            {on && <p class="text-sm text-base-content/70" data-limit-kept>Every member's device keeps every emoji.</p>}
+            <p class="text-sm text-base-content/70">Lowering these or turning emoji off keeps the emoji added.</p>
         </Card>
     );
 }

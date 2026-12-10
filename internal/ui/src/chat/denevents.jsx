@@ -404,12 +404,12 @@ export function EventDialog({ denID, view, event, onClose }) {
     const shownBadge = willHaveBadge(form, event, badge) ? (badge === undefined ? event?.badge?.image : badge) : null;
 
     // cropped takes a picture the crop dialog framed: the banner's, or the
-    // badge's, which goes as an emoji's would.
+    // badge's, which is made as an emoji's is, at the size a badge takes.
     function cropped(blob, rect) {
         const forBadge = cropping.shape === 'badge';
         picture.run(async () => {
             const name = `${forBadge ? 'badge' : 'banner'}.${blob.type === 'image/webp' ? 'webp' : 'png'}`;
-            const up = rect ? await uploadAnimated(denID, forBadge ? 'emoji' : 'banner', blob, rect) : await upload(denID, '', blob, name).done;
+            const up = rect ? await uploadAnimated(denID, forBadge ? 'badge' : 'banner', blob, rect) : await upload(denID, '', blob, name).done;
             const image = { id: up.id, width: up.width, height: up.height, animated: up.animated };
             if (forBadge) setBadge(image);
             else setBanner(image);
