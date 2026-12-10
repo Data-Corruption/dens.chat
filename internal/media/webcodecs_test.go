@@ -82,6 +82,11 @@ func TestPageDecoding(t *testing.T) {
 	if dec, _ = PageDecoding(ffmpeg.Demuxed{Codec: "vp8", Width: 64, Height: 48, Crop: [4]int{30, 30, 0, 0}}); dec.Crop != [4]int{} {
 		t.Errorf("a crop of everything: %v", dec.Crop)
 	}
+	// Sides each within the frame and past it together, as a crop whose
+	// sum wraps in 32 bits.
+	if dec, _ = PageDecoding(ffmpeg.Demuxed{Codec: "vp8", Width: 1920, Height: 1080, Crop: [4]int{0, 0, 1000, 1<<32 - 999}}); dec.Crop != [4]int{} {
+		t.Errorf("a crop that wraps: %v", dec.Crop)
+	}
 }
 
 // The module's own demux and copies name themselves as the page decodes

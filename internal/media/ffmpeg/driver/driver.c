@@ -287,20 +287,34 @@ static void stretch(int *w, int *h, AVRational sar) {
     }
 }
 
+// stored_crop reads the cropping rectangle a stream's container stores, as
+// top, bottom, left and right, and says whether it leaves something of a
+// picture w × h. Each pair is summed in 64 bits: a 32-bit size_t, as the
+// module's, sums a left of 1,000 and a right of 2^32 - 999 to 1, and
+// av_frame_apply_cropping would move the planes 1,000 bytes. One that
+// doesn't fit is no crop at all, for the shown size, the frames and the
+// page's copy alike.
+static int stored_crop(const AVPacketSideData *sd, int nb, int w, int h, uint32_t crop[4]) {
+    const AVPacketSideData *c = side_data(sd, nb, AV_PKT_DATA_FRAME_CROPPING);
+    if (!c || c->size < 16 || w < 1 || h < 1) {
+        return 0;
+    }
+    for (int i = 0; i < 4; i++) {
+        crop[i] = AV_RL32(c->data + 4 * i);
+    }
+    return (uint64_t)crop[0] + crop[1] < (uint64_t)h && (uint64_t)crop[2] + crop[3] < (uint64_t)w;
+}
+
 // shown_size gives the size a video stream shows at before its turn:
 // cropped as its container asks, then stretched by its sample aspect ratio.
 static void shown_size(const AVStream *st, int *w, int *h) {
     const AVCodecParameters *par = st->codecpar;
+    uint32_t crop[4];
     *w = par->width;
     *h = par->height;
-    const AVPacketSideData *crop = side_data(par->coded_side_data, par->nb_coded_side_data, AV_PKT_DATA_FRAME_CROPPING);
-    if (crop && crop->size >= 16) {
-        uint64_t t = AV_RL32(crop->data), b = AV_RL32(crop->data + 4);
-        uint64_t l = AV_RL32(crop->data + 8), r = AV_RL32(crop->data + 12);
-        if (l + r < (uint64_t)*w && t + b < (uint64_t)*h) {
-            *w -= (int)(l + r);
-            *h -= (int)(t + b);
-        }
+    if (stored_crop(par->coded_side_data, par->nb_coded_side_data, *w, *h, crop)) {
+        *w -= (int)(crop[2] + crop[3]);
+        *h -= (int)(crop[0] + crop[1]);
     }
     stretch(w, h, stream_sar(st));
 }
@@ -854,15 +868,17 @@ static AVCodecContext *open_decoder(const AVCodecParameters *par) {
 
 // crop_as_stored crops a decoded frame as its container asks, as the ffmpeg
 // command does: phone videos store a cropping rectangle beside the stream.
+// The crop must fit the frame itself, whose size may not be the one the
+// stream's parameters give.
 static int crop_as_stored(AVFrame *frame, const AVPacketSideData *sd, int nb) {
-    const AVPacketSideData *crop = side_data(sd, nb, AV_PKT_DATA_FRAME_CROPPING);
-    if (!crop || crop->size < 16) {
+    uint32_t crop[4];
+    if (!stored_crop(sd, nb, frame->width, frame->height, crop)) {
         return 0;
     }
-    frame->crop_top = AV_RL32(crop->data);
-    frame->crop_bottom = AV_RL32(crop->data + 4);
-    frame->crop_left = AV_RL32(crop->data + 8);
-    frame->crop_right = AV_RL32(crop->data + 12);
+    frame->crop_top = crop[0];
+    frame->crop_bottom = crop[1];
+    frame->crop_left = crop[2];
+    frame->crop_right = crop[3];
     return av_frame_apply_cropping(frame, AV_FRAME_CROP_UNALIGNED);
 }
 
@@ -1596,6 +1612,21 @@ end:
 // first frame's (i64), then its RGBA pixels, row by row.
 #define FRAME_HEADER 16
 
+// counted_buffer allocates a decoder's pictures from the pixels left that
+// its opaque points to, and once one doesn't fit, refuses it and every one
+// after, leaving -1: a decoder decodes every picture a packet holds,
+// however many a file puts in one, and hands out one of them.
+static int counted_buffer(AVCodecContext *dec, AVFrame *frame, int flags) {
+    int64_t *left = dec->opaque;
+    int64_t n = (int64_t)frame->width * frame->height;
+    if (n > *left) {
+        *left = -1;
+        return AVERROR(ENOMEM);
+    }
+    *left -= n;
+    return avcodec_default_get_buffer2(dec, frame, flags);
+}
+
 // dm_frames decodes a video's frames from its start, cropped, stretched and
 // turned as its container asks, scaled to fit max_side, never enlarged, and
 // writes them as records (see Frames). It keeps fps a second at most: the
@@ -1608,12 +1639,14 @@ end:
 // the time: a video whose container says it takes more is refused before a
 // frame is decoded, and one that understates it stops there ("heavy"). A
 // decoder also decodes pictures it never hands out, as those before a
-// stream's first key frame, so each packet counts as a frame of the size
-// it's coded at, to three times max_work: a video with every other frame
-// skipped comes to twice, and one cut to length carries the packets from
-// the key frame before its start. fits_us says how long a video of its
-// size and rate may be within max_work, as its container says, or how far
-// into it the work reached.
+// stream's first key frame and all but one of those a packet holds, so
+// each picture counts as the decoder allocates it, to three times
+// max_work, and so does each packet, those of the frames it skips among
+// them, as a frame of the size it's coded at: a video with every other
+// frame skipped comes to twice, and one cut to length carries the packets
+// from the key frame before its start. fits_us says how long a video of
+// its size and rate may be within max_work, as its container says, or how
+// far into it the work reached.
 DM_EXPORT(dm_frames)
 int32_t dm_frames(int32_t max_side, int32_t fps, int32_t max_frames, int64_t max_us, int64_t max_work) {
     AVFormatContext *ic = NULL;
@@ -1624,7 +1657,7 @@ int32_t dm_frames(int32_t max_side, int32_t fps, int32_t max_frames, int64_t max
     AVFrame *frame = av_frame_alloc();
     uint8_t *rgba = NULL, *turned = NULL;
     int kept = 0, decoded = 0, longer = 0, heavy = 0, skip = 0, sw_w = 0, sw_h = 0, sw_fmt = AV_PIX_FMT_NONE;
-    int64_t pos = 0, first = 0, last_slot = -1, last_at = 0, work = 0, sent = 0, fits_us = 0;
+    int64_t pos = 0, first = 0, last_slot = -1, last_at = 0, work = 0, fits_us = 0;
     AVBPrint b;
     av_bprint_init(&b, 0, AV_BPRINT_SIZE_UNLIMITED);
     int ret = pkt && frame ? 0 : AVERROR(ENOMEM);
@@ -1690,6 +1723,9 @@ int32_t dm_frames(int32_t max_side, int32_t fps, int32_t max_frames, int64_t max
         ret = AVERROR(ENOMEM);
         goto end;
     }
+    int64_t packets_left = max_work * 3, pictures_left = packets_left;
+    dec->opaque = &pictures_left;
+    dec->get_buffer2 = counted_buffer;
     for (int eof = heavy; !eof && !longer && !heavy;) {
         int r = av_read_frame(ic, pkt);
         if (r < 0) {
@@ -1701,16 +1737,16 @@ int32_t dm_frames(int32_t max_side, int32_t fps, int32_t max_frames, int64_t max
         } else {
             avcodec_send_packet(dec, pkt);
             av_packet_unref(pkt);
-            sent += (int64_t)dec->coded_width * dec->coded_height;
-            if (sent > max_work * 3) {
-                heavy = 1;
-                fits_us = last_at;
-            }
+            packets_left -= (int64_t)dec->coded_width * dec->coded_height;
+        }
+        if (packets_left < 0 || pictures_left < 0) {
+            heavy = 1;
+            fits_us = last_at;
         }
         while (!longer && !heavy && avcodec_receive_frame(dec, frame) >= 0) {
             decoded++;
             work += (int64_t)frame->width * frame->height;
-            if (work > max_work) {
+            if (work > max_work || pictures_left < 0) {
                 // The work reached the last frame kept, whatever the
                 // container said it would.
                 heavy = 1;
@@ -2129,8 +2165,9 @@ end:
 // them, for the page to decode with WebCodecs and make the video's copy
 // itself (M5.5). It says what decoding them takes: the codec, its
 // configuration record, the frames' size and the crop the container asks
-// for, and the codec's profile, level and depth, which name it. Packets
-// without a time can't be placed, and aren't written.
+// for, if it fits them as stored_crop checks, and the codec's profile,
+// level and depth, which name it. Packets without a time can't be placed,
+// and aren't written.
 DM_EXPORT(dm_demux) int32_t dm_demux(void) {
     AVFormatContext *ic = NULL;
     AVIOContext *io = NULL;
@@ -2177,12 +2214,12 @@ DM_EXPORT(dm_demux) int32_t dm_demux(void) {
         goto end;
     }
     ret = 0;
+    // The page crops its copy by the same check the module's jobs crop by.
+    uint32_t stored[4];
     int crop[4] = {0};
-    const AVPacketSideData *c = side_data(par->coded_side_data, par->nb_coded_side_data, AV_PKT_DATA_FRAME_CROPPING);
-    if (c && c->size >= 16) {
+    if (stored_crop(par->coded_side_data, par->nb_coded_side_data, par->width, par->height, stored)) {
         for (int i = 0; i < 4; i++) {
-            uint32_t v = AV_RL32(c->data + 4 * i);
-            crop[i] = v < 1u << 16 ? (int)v : 0;
+            crop[i] = (int)stored[i];
         }
     }
     const AVPixFmtDescriptor *desc = av_pix_fmt_desc_get(par->format);
