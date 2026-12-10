@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../core/api.js';
 import { Slider, StatusText, useBackdrop } from '../ui/components.jsx';
 import { useLayer, useNarrow } from '../core/nav.js';
-import { fitBox, formatSize, step } from '../chat/files.jsx';
+import { fitBox, formatSize, step, useTurn } from '../chat/files.jsx';
 import { useCoarse } from '../core/touch.js';
 import { fitted, isFitted, useZoom, zoomAt } from '../ui/zoom.js';
 
@@ -296,20 +296,29 @@ export function Compare({ denID, files, index, limits, onIndex, onSwitch, onClos
         }
     }, [visible]);
 
-    // playing is what the member asked for, whichever version shows.
+    // playing is what the member asked for, whichever version shows. The
+    // two take one turn, as one video, so another player's start pauses
+    // both.
+    const turn = useTurn(() => playing && pause());
     function togglePlay() {
         const now = players.current[visible];
         if (!now) return;
         if (!playing) {
             setPlaying(true);
+            turn.started();
             play(now);
             return;
         }
+        pause();
+        turn.stopped();
+    }
+    function pause() {
         for (const p of Object.values(players.current)) p?.pause();
         setPlaying(false);
         // Paused, both show the same moment.
+        const now = players.current[visible];
         const before = players.current[other(visible)];
-        if (before) before.currentTime = now.currentTime;
+        if (now && before) before.currentTime = now.currentTime;
     }
     function seek(t) {
         for (const p of Object.values(players.current)) {

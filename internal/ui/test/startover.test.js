@@ -48,7 +48,7 @@ mount(h(SettingsDialog, {
 }), root);
 
 test('the settings have no Linking section, and System holds Lost a device? under the local password, its one button Start over everywhere', async () => {
-    assert.deepEqual(SECTIONS.map(([id]) => id), ['appearance', 'chat', 'notifications', 'voice', 'relay', 'system']);
+    assert.deepEqual(SECTIONS.map(([id]) => id), ['appearance', 'chat', 'notifications', 'voice', 'share', 'relay', 'system']);
     await until(() => lost(), 'the card');
     const at = titles();
     assert.equal(at.indexOf('Lost a device?'), at.indexOf('Local password') + 1, `after Local password, in ${at.join(', ')}`);

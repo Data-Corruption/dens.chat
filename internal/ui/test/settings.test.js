@@ -7,7 +7,9 @@ import './dom.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { h, render as mount } from 'preact';
-import { RelaySettings, SECTIONS, SettingsDialog, VoiceSettings, onOpenSettings, openSettings, relayState } from '../src/settings.jsx';
+import { RelaySettings, SECTIONS, SettingsDialog, VoiceSettings, onOpenSettings, openSettings, relayState, sections } from '../src/settings.jsx';
+import { oneAtATime, setOneAtATime } from '../src/chat/playback.js';
+import { setVoice, voiceSettings } from '../src/voice/voice.js';
 import { keepTheme, ownChoice, setTheme } from '../src/appearance/theme.js';
 import { cleanTheme, variables } from '../src/appearance/themes.js';
 
@@ -43,15 +45,92 @@ function all(node, match, found = []) {
     return found;
 }
 
-test('the sections are Appearance, Chat, Notifications, Voice, Relay and System, and openSettings opens each', () => {
-    assert.deepEqual(SECTIONS.map(([, name]) => name), ['Appearance', 'Chat', 'Notifications', 'Voice', 'Relay', 'System']);
+test('the sections are Appearance, Chat, Notifications, Voice, Screen share, Relay and System, and openSettings opens each', () => {
+    assert.deepEqual(SECTIONS.map(([, name]) => name), ['Appearance', 'Chat', 'Notifications', 'Voice', 'Screen share', 'Relay', 'System']);
     const opened = [];
     const off = onOpenSettings(({ section, denID }) => opened.push(denID ? `${section} of ${denID}` : section));
     for (const [id] of SECTIONS) openSettings(id);
     openSettings();
     openSettings('password', 'd1');
     off();
-    assert.deepEqual(opened, ['appearance', 'chat', 'notifications', 'voice', 'relay', 'system', '', 'password of d1']);
+    assert.deepEqual(opened, ['appearance', 'chat', 'notifications', 'voice', 'share', 'relay', 'system', '', 'password of d1']);
+});
+
+// A desktop browser can share a screen; Android's WebView has WebRTC but
+// no getDisplayMedia.
+const pc = function RTCPeerConnection() {};
+const desktop = { RTCPeerConnection: pc, navigator: { mediaDevices: { getUserMedia() {}, getDisplayMedia() {} } } };
+const webView = { RTCPeerConnection: pc, navigator: { mediaDevices: { getUserMedia() {} } } };
+
+test('Screen share is listed after Voice where the browser can share, and nowhere else', () => {
+    assert.deepEqual(sections(desktop).map(([id]) => id), ['appearance', 'chat', 'notifications', 'voice', 'share', 'relay', 'system']);
+    assert.deepEqual(sections(webView).map(([id]) => id), ['appearance', 'chat', 'notifications', 'voice', 'relay', 'system']);
+    assert.deepEqual(sections({}).map(([id]) => id), ['appearance', 'chat', 'notifications', 'voice', 'relay', 'system']);
+});
+
+// sharing has the page's browser one that can share a screen while fn
+// runs.
+async function sharing(fn) {
+    const before = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    globalThis.RTCPeerConnection = pc;
+    Object.defineProperty(globalThis, 'navigator', {
+        value: { userAgent: 'test', mediaDevices: { getUserMedia() {}, getDisplayMedia() {}, enumerateDevices: async () => [] } }, configurable: true,
+    });
+    try {
+        await fn();
+    } finally {
+        delete globalThis.RTCPeerConnection;
+        Object.defineProperty(globalThis, 'navigator', before);
+    }
+}
+
+// shown renders the settings at section, and reads the list down their
+// side and the cards' titles, and whether the share's choices show.
+async function shown(section) {
+    document.addEventListener ||= () => {};
+    document.removeEventListener ||= () => {};
+    globalThis.fetch = async () => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => '{}' });
+    const root = document.createElement('div');
+    mount(h(SettingsDialog, { section, onSection() {}, onClose() {}, instance: 'main', version: 'v0', pair: '' }), root);
+    try {
+        for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 5));
+        const nav = all(root, (n) => n.localName === 'nav' && n.attributes['aria-label'] === 'Sections')[0];
+        return {
+            list: all(nav, (n) => n.localName === 'button').map((b) => b.textContent.trim() + (b.attributes['aria-current'] ? '*' : '')),
+            cards: all(root, (n) => n.localName === 'h2' && /\bcard-title\b/.test(n.attributes.class || '')).map((t) => t.textContent.trim()).slice(1),
+            share: [
+                ...all(root, (n) => n.attributes.id === 'share-audio').map((i) => i.attributes.id),
+                ...all(root, (n) => n.localName === 'input' && n.attributes.name === 'hint').map((i) => i.attributes.value),
+            ],
+            selects: all(root, (n) => n.localName === 'select').length,
+        };
+    } finally {
+        mount(null, root);
+    }
+}
+
+test("where the browser can share, Screen share is a section of its own after Voice, holding what Voice's card held", async () => {
+    await sharing(async () => {
+        const list = ['Appearance', 'Chat', 'Notifications', 'Voice', 'Screen share', 'Relay', 'System'];
+        const share = await shown('share');
+        assert.deepEqual(share.list, list.map((name) => (name === 'Screen share' ? `${name}*` : name)));
+        assert.deepEqual(share.cards, ['Screen share'], 'its one card');
+        assert.deepEqual(share.share, ['share-audio', 'detail', 'motion'], 'its sound, and Optimize for');
+        assert.equal(share.selects, 2, 'its resolution and frame rate');
+        const voice = await shown('voice');
+        assert.ok(!voice.cards.includes('Screen share'), `Voice holds no share: ${voice.cards.join(', ')}`);
+        assert.deepEqual(voice.share, [], 'nor its choices');
+    });
+});
+
+test("where the browser can't share, the list and Voice are as they were, and the share's section opens Chat", async () => {
+    const list = ['Appearance', 'Chat', 'Notifications', 'Voice', 'Relay', 'System'];
+    const voice = await shown('voice');
+    assert.deepEqual(voice.list, list.map((name) => (name === 'Voice' ? `${name}*` : name)));
+    assert.ok(!voice.cards.includes('Screen share'), voice.cards.join(', '));
+    const share = await shown('share');
+    assert.deepEqual(share.list, list.map((name) => (name === 'Chat' ? `${name}*` : name)));
+    assert.deepEqual(share.cards, ['Photos and videos', 'Links']);
 });
 
 test("a device's row says how its link stands, or what it offers", () => {
@@ -287,5 +366,48 @@ test('Voice shows the keys the service sent between its first render and its eff
         assert.deepEqual(shown, ['V'], 'push to talk on V');
     } finally {
         mount(null, root);
+    }
+});
+
+// toggled renders the settings at section, turns the switch with id on
+// or off as a click does, and says whether it shows on once drawn again.
+async function toggled(section, id, on) {
+    const root = document.createElement('div');
+    const show = () => mount(h(SettingsDialog, { section, onSection() {}, onClose() {}, instance: 'main', version: 'v0', pair: '' }), root);
+    show();
+    try {
+        for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 5));
+        const input = () => all(root, (n) => n.localName === 'input' && n.attributes.id === id)[0];
+        input().dispatch('change', { currentTarget: { checked: on } });
+        mount(null, root);
+        show();
+        for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 5));
+        return 'checked' in input().attributes;
+    } finally {
+        mount(null, root);
+    }
+}
+
+test("Chat's One at a time and Voice's rings while deafened keep what they're set to, off until set", async () => {
+    const kept = new Map();
+    globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
+    globalThis.fetch = async () => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => '{}' });
+    try {
+        assert.equal(oneAtATime(), false);
+        assert.equal(await toggled('chat', 'one-at-a-time', true), true, 'One at a time, on');
+        assert.deepEqual([oneAtATime(), kept.get('DENS_ONE_AT_A_TIME')], [true, '1']);
+        assert.equal(await toggled('chat', 'one-at-a-time', false), false, 'and off');
+        assert.deepEqual([oneAtATime(), kept.has('DENS_ONE_AT_A_TIME')], [false, false]);
+
+        assert.equal(voiceSettings().ringsDeafened, false);
+        assert.equal(await toggled('voice', 'rings-deafened', true), true, 'the rings while deafened, on');
+        assert.equal(voiceSettings().ringsDeafened, true);
+        assert.equal(JSON.parse(kept.get('DENS_VOICE')).ringsDeafened, true, 'kept with the rest of the voice settings');
+        assert.equal(await toggled('voice', 'rings-deafened', false), false, 'and off');
+        assert.equal(JSON.parse(kept.get('DENS_VOICE')).ringsDeafened, false);
+    } finally {
+        setOneAtATime(false);
+        setVoice({ ringsDeafened: false });
+        delete globalThis.localStorage;
     }
 });

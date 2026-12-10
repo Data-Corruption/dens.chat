@@ -129,13 +129,16 @@ test('RNNoise runs unless the member turned it off', () => {
 });
 
 test('voice settings fall back to their defaults, piece by piece', () => {
-    const defaults = { mode: 'voice', auto: true, threshold: -50, button: 'toggleMute', releaseDelay: 0 };
+    const defaults = { mode: 'voice', auto: true, threshold: -50, button: 'toggleMute', releaseDelay: 0, ringsDeafened: false };
     assert.deepEqual(readVoice(''), defaults);
     assert.deepEqual(readVoice('not json'), defaults);
     assert.deepEqual(readVoice('[1]'), { ...defaults });
     // Keys the browser kept before the service kept them are left behind.
     const v = readVoice(JSON.stringify({ mode: 'ptt', auto: false, threshold: -63.4, keys: { ptt: { code: 'KeyV', label: 'V' } } }));
-    assert.deepEqual(v, { mode: 'ptt', auto: false, threshold: -63, button: 'ptt', releaseDelay: 0 });
+    assert.deepEqual(v, { mode: 'ptt', auto: false, threshold: -63, button: 'ptt', releaseDelay: 0, ringsDeafened: false });
+    // Rings while deafened is on only for a true kept as one.
+    assert.equal(readVoice('{"ringsDeafened": true}').ringsDeafened, true);
+    for (const kept of ['"yes"', '1', 'null', '"true"']) assert.equal(readVoice(`{"ringsDeafened": ${kept}}`).ringsDeafened, false, kept);
     assert.equal(readVoice('{"threshold": 20}').threshold, 0);
     assert.equal(readVoice('{"threshold": -500}').threshold, -100);
     assert.equal(readVoice('{"mode": "shout", "auto": "yes"}').mode, 'voice');
@@ -407,6 +410,20 @@ test('nobody rings for a deafened member', () => {
     assert.equal(rings({ id: '2' }, '1', loud, '', true), false, 'by the meters or push to talk');
     assert.equal(rings({ id: '3', muted: true }, '1', new Set(), '3', true), false, 'by a sound');
     assert.equal(rings({ id: '1' }, '1', loud, '1', true), false, "the member's own");
+    assert.equal(rings({ id: '2' }, '1', loud, '', true, false), false, 'with Show who\'s talking while deafened off');
+});
+
+// A deafened member who chose to see who's talking sees the rings an
+// undeafened one does, and a muted member still rings for nobody.
+test('a deafened member who turned on the rings sees them as one not deafened does', () => {
+    const loud = new Set(['2', '4', 'self']);
+    assert.equal(rings({ id: '2' }, '1', loud, '', true, true), true, 'by the meters or push to talk');
+    assert.equal(rings({ id: '1' }, '1', loud, '', true, true), true, "the member's own");
+    assert.equal(rings({ id: '3', muted: true }, '1', new Set(), '3', true, true), true, 'by a sound');
+    assert.equal(rings({ id: '4', muted: true }, '1', loud, '', true, true), false, 'never while muted');
+    assert.equal(rings({ id: '4', staff_muted: true }, '1', loud, '', true, true), false, 'or staff muted');
+    assert.equal(rings({ id: '5' }, '1', loud, '', true, true), false, 'nor one nobody hears');
+    assert.equal(rings({ id: '2' }, '1', loud, '', false, true), true, 'and not deafened, as ever');
 });
 
 test("a den's soundboard limits read as they are, and a den older than it has none", () => {

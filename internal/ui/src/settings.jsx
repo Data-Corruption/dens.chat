@@ -2,11 +2,12 @@
 // a call stay in view, its sections listed down the side as Manage's are,
 // or on the phone layout a list of them, each a page. Appearance is a page
 // of its own (see appearance.jsx); Chat holds compressing photos and
-// videos and what happens to links; Notifications what notifies the
-// member and the page's sounds; Voice the microphone and speaker, noise
-// suppression, how the member sends their voice, their shortcuts and their
-// screen share; Relay this install's links with the member's other devices,
-// and the computer's sound shared and listened to; and
+// videos, playing one at a time, and what happens to links; Notifications
+// what notifies the member and the page's sounds; Voice the microphone and
+// speaker, noise suppression, how the member sends their voice and their
+// shortcuts; Screen share, where the browser can share, how the member
+// shares their screen; Relay this install's links with the member's other
+// devices, and the computer's sound shared and listened to; and
 // System hosting a den, the cache, updates, backups, the local
 // password, Start over everywhere, for a lost device, the logs, signing
 // this browser out, and the version.
@@ -24,6 +25,7 @@ import { formatSize } from './chat/files.jsx';
 import { rememberNote } from './core/flatpak.js';
 import { hostingAsk, hostingNote, hostingOnWarning, moving } from './core/hosting.js';
 import { oldReddit, setOldReddit, setSteamCards, setYouTubePlayers, steamCards, youTubePlayers } from './chat/links.js';
+import { oneAtATime, setOneAtATime } from './chat/playback.js';
 import { PlayIcon } from './ui/icons.jsx';
 import { useLayer, useNarrow } from './core/nav.js';
 import { askToNotify, notifying, permission, setQuiet, tell, untilWords, whereTheyShow } from './core/notify.js';
@@ -48,17 +50,25 @@ import {
 
 export { onOpenSettings, openSettings } from './ui/dialogs.js';
 
-// SECTIONS are the settings' sections, by the id openSettings takes and
-// the name the list shows. The browser checks name them too, in
-// drive-settings.mjs, drive-calls.mjs and screens.mjs.
+// SECTIONS are every one of the settings' sections, by the id openSettings
+// takes and the name the list shows; sections says which a page lists. The
+// browser checks name them too, in drive-settings.mjs, drive-calls.mjs and
+// screens.mjs, and drive-share.mjs opens Screen share.
 export const SECTIONS = [
     ['appearance', 'Appearance'],
     ['chat', 'Chat'],
     ['notifications', 'Notifications'],
     ['voice', 'Voice'],
+    ['share', 'Screen share'],
     ['relay', 'Relay'],
     ['system', 'System'],
 ];
+
+// sections are the sections a page lists and opens: all but Screen share
+// where the browser can't share, as in Android's app.
+export function sections(win = globalThis) {
+    return canShare(win) ? SECTIONS : SECTIONS.filter(([id]) => id !== 'share');
+}
 
 // SettingsDialog shows a section of the settings. It closes with its ✕,
 // Escape, a click outside it, or Back. On the phone layout it takes the
@@ -77,8 +87,9 @@ export function SettingsDialog({ section, denID, onSection, onClose, instance, v
     const yours = den ? yourSections(den) : [];
     // A den's section waits for the den, which may not show it after all.
     const waiting = denID && YOUR_SECTIONS.includes(section) && !den;
+    const listed = sections();
     let at = narrow ? '' : 'chat';
-    if (SECTIONS.some(([id]) => id === section) || yours.some(([id]) => id === section) || waiting) at = section;
+    if (listed.some(([id]) => id === section) || yours.some(([id]) => id === section) || waiting) at = section;
     const full = at === 'appearance';
     // before is the section Appearance was opened from, which Back goes
     // to, and guard what asks before leaving Appearance with a theme's
@@ -119,14 +130,15 @@ export function SettingsDialog({ section, denID, onSection, onClose, instance, v
     else if (at === 'chat') panel = <ChatSettings />;
     else if (at === 'notifications') panel = <><NotificationSettings /><SoundSettings /></>;
     else if (at === 'voice') panel = <VoiceSettings />;
+    else if (at === 'share') panel = <ShareSettings />;
     else if (at === 'relay') panel = <RelaySettings />;
     // An update's notice shows here whatever the member dismissed in the
     // notices strip, and before the section's own settings load.
     else if (at === 'system') panel = <SystemPanel status={status} instance={instance} version={version} pair={pair} />;
     else if (full) panel = <AppearancePage guard={guard} />;
     const groups = den
-        ? [[den.name, yours.filter(([, , danger]) => !danger), hostOf(den.url)], ['App', SECTIONS], ['', yours.filter(([, , danger]) => danger)]]
-        : [['', SECTIONS]];
+        ? [[den.name, yours.filter(([, , danger]) => !danger), hostOf(den.url)], ['App', listed], ['', yours.filter(([, , danger]) => danger)]]
+        : [['', listed]];
     return (
         <SectionsFrame label="Settings" title="Settings" groups={groups} at={at} narrow={narrow} full={full} onPick={pick}
             onList={() => !asked(back) && back()} onClose={close}>
@@ -136,9 +148,11 @@ export function SettingsDialog({ section, denID, onSection, onClose, instance, v
 }
 
 // ChatSettings holds whether this browser sends photos and videos
-// compressed, and what happens to links.
+// compressed, whether it plays one video or sound at a time, and what
+// happens to links.
 function ChatSettings() {
     const [compress, setCompress] = useState(sendSmaller);
+    const [one, setOne] = useState(oneAtATime);
     const [old, setOld] = useState(oldReddit);
     const [players, setPlayers] = useState(youTubePlayers);
     const [steam, setSteam] = useState(steamCards);
@@ -151,6 +165,11 @@ function ChatSettings() {
                     onChange={(on) => {
                         setSendSmaller(on);
                         setCompress(on);
+                    }} />
+                <Toggle id="one-at-a-time" label="Play one video or sound at a time" checked={one}
+                    hint="A YouTube or Steam video stopped by another starts over." onChange={(on) => {
+                        setOneAtATime(on);
+                        setOne(on);
                     }} />
             </Card>
             <Card title="Links">
@@ -344,14 +363,13 @@ function SoundRow({ name, label, s, volume, busy, onOn, onMove, onVolume, onRepl
 }
 
 // VoiceSettings chooses the microphone and speaker, how loud calls play,
-// the noise suppression, how the member sends their voice, their
-// shortcuts, and how they share their screen. Its meter shows what the
-// voice processor hears and whether it sends it: in the call while there
-// is one, and otherwise in a test the member starts. What the page can't
-// use leaves it, as on a phone: the shortcuts where the service
-// says there are no keys, and sharing where the browser can't share. Where
-// the page has the call's button, its role takes the place of how the
-// member sends.
+// whether the rings light while the member is deafened, the noise
+// suppression, how the member sends their voice, and their shortcuts. Its
+// meter shows what the voice processor hears and whether it sends it: in
+// the call while there is one, and otherwise in a test the member starts.
+// The shortcuts leave it where the service says there are no keys, as on
+// a phone. Where the page has the call's button, its role takes the place
+// of how the member sends.
 export function VoiceSettings() {
     const [v, setV] = useState(voiceSettings);
     const holds = useHoldsButton();
@@ -487,6 +505,8 @@ export function VoiceSettings() {
                         <span class="w-10 text-right text-sm tabular-nums">{Math.round(loud * 100)}%</span>
                     </div>
                 </Field>
+                <Toggle id="rings-deafened" label="Show who's talking while deafened" checked={v.ringsDeafened}
+                    onChange={(ringsDeafened) => change({ ringsDeafened })} />
                 <Toggle id="noise" label="Noise suppression" checked={suppression.rnnoise} onChange={pickSuppression}
                     hint="Removes keyboard, fan and background noise."
                     tip="It adds 30 ms of delay and uses a little of this device's processor. Off, the built-in suppression takes out only steady noise, such as a fan's." />
@@ -570,7 +590,6 @@ export function VoiceSettings() {
                 {capturing && <p class="text-sm text-base-content/70">Press a key, or a mouse's side button. Escape cancels.</p>}
                 <KeysNote elsewhere={elsewhere} onDesktop={desktop} />
             </Card>}
-            {canShare() && <ShareSettings />}
             {error && <ErrorText message={error} />}
         </>
     );
@@ -676,10 +695,11 @@ function Meter({ report, threshold }) {
     );
 }
 
-// ShareSettings chooses how the member shares their screen: its
-// resolution and frame rate, whether it keeps detail or motion, and
-// whether it takes its audio along, which only some browsers can. A den's
-// lower limits show while a call in that den holds them to them.
+// ShareSettings, the Screen share section, chooses how the member shares
+// their screen: its resolution and frame rate, whether it keeps detail or
+// motion, and whether it takes its audio along, which only some browsers
+// can. A den's lower limits show while a call in that den holds them to
+// them.
 function ShareSettings() {
     const [s, setS] = useState(shareSettings);
     const [limits, setLimits] = useState(callLimits);

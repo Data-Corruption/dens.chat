@@ -27,7 +27,7 @@ import { createPress, useCoarse, useHoldsButton } from '../core/touch.js';
 import {
     HeadphonesIcon, LeaveIcon, MemberMarks, MicIcon, ScreenIcon, notices, setFoot, shareWhy, useCall, useMemberMenu,
 } from './voice.jsx';
-import { byName, leaveCall, rings, setAway, setDeafened, setMuted, setPreview, startShare, stopShare, watchShare } from './voice.js';
+import { byName, deafenedRings, leaveCall, rings, setAway, setDeafened, setMuted, setPreview, startShare, stopShare, watchShare } from './voice.js';
 
 // WORDS says how a call stands while it isn't connected, in the header.
 const WORDS = { joining: 'Joining…', connecting: 'Connecting…', reconnecting: 'Reconnecting…' };
@@ -54,6 +54,9 @@ function Pane({ denID, view, members, channel, staffMuted, lead, onProfile, movi
     const [focus, setFocus] = useState('');
     const [windows, setWindows] = useState(poppedOut);
     const me = view.me;
+    // A change to the voice settings tells the call's listeners, so the
+    // rings follow it at once.
+    const ringsDeafened = deafenedRings();
     const menu = useMemberMenu({ denID, members, me, volumes, moving });
     useLayoutEffect(() => {
         const el = room.current;
@@ -94,7 +97,7 @@ function Pane({ denID, view, members, channel, staffMuted, lead, onProfile, movi
         <>
             {inIt.map((m) => (
                 <MemberTile key={m.id} m={m} member={members.get(m.id)} me={me} box={box} big={layout.tiles.h >= 132}
-                    talking={rings(m, me.id, speaking, sounding, !!call.deafened)} identities={view.keeps_identities ? view.identities : null}
+                    talking={rings(m, me.id, speaking, sounding, !!call.deafened, ringsDeafened)} identities={view.keeps_identities ? view.identities : null}
                     since={call.since} menu={menu} onProfile={onProfile} />
             ))}
             {shares.map((m) => <ShareTile key={`share-${m.id}`} m={m} name={members.get(m.id)?.display_name || 'Someone'} mine={m.id === me.id} box={box} />)}

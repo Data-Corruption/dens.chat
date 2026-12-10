@@ -16,6 +16,7 @@ import { HoverRow } from '../appearance/animations.js';
 import { Name } from '../appearance/names.jsx';
 import { api } from '../core/api.js';
 import { copyText } from '../core/clipboard.js';
+import { conversationPlace, forgetConversation } from '../core/lastplace.js';
 import { chatRoute, nav, pathOf, useNarrow } from '../core/nav.js';
 import { mutedIn, notifying } from '../core/notify.js';
 import { hostOf, shownCount, tileState } from '../core/tile.js';
@@ -161,14 +162,15 @@ export function DMsList({ dens, open }) {
     }
 
     // close closes every thread of a row; closing the one open opens no
-    // other in its place. Where the page is once the dens answered says
-    // whether it's still open: the member may have gone elsewhere
-    // meanwhile.
+    // other in its place, and Direct messages reopens none of them. Where
+    // the page is once the dens answered says whether it's still open:
+    // the member may have gone elsewhere meanwhile.
     async function close(r) {
         setError('');
         const done = await Promise.allSettled(r.threads.map((t) => api.post(`/api/dens/${t.denID}/dms/${t.channel.id}/close`)));
         const refused = done.find((d) => d.status === 'rejected');
         if (refused) return failed(refused.reason);
+        forgetConversation(...r.threads.map((t) => conversationPlace(t.denID, t.channel.id)));
         const at = chatRoute(pathOf(nav().trail));
         if (at && r.threads.some((t) => t.denID === at.denID && t.channel.id === at.channelID)) nav().home();
         return undefined;

@@ -1,9 +1,9 @@
 // What a channel's pane and a conversation's are both made of: the list
 // as it's scrolled and put back where it was, the files waiting to go
-// with a message, a drag of files over the pane, what's open over the
-// rows, the watch for messages whose time to disappear came, and what
-// both say to the service. Each pane keeps its own list, read positions
-// and rows, and gives these what differs.
+// with a message, a drag of files from another program over the pane,
+// what's open over the rows, the watch for messages whose time to
+// disappear came, and what both say to the service. Each pane keeps its
+// own list, read positions and rows, and gives these what differs.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../core/api.js';
@@ -200,12 +200,26 @@ export function attachments(filesRef, setFiles, setError) {
     return { add, update, switchVersions, drop, remove };
 }
 
-// useDrop takes files dragged over a pane for the message being written,
-// add, while the pane's box takes files, as takes says when asked. on are
-// the pane's handlers, and veil what it shows while a drag is over it.
+// A drag begun in the page carries this type, which no drag from another
+// program does: a picture dragged in the page lists Files too. It goes
+// with the drag, so a drag whose end the page never hears leaves nothing
+// behind.
+export const DRAG_OWN = 'application/x-dens-page';
+globalThis.window?.addEventListener?.('dragstart', (e) => e.dataTransfer?.setData(DRAG_OWN, '1'), true);
+
+// fromOutside says a drag carries files from another program.
+export function fromOutside(e) {
+    const types = [...(e.dataTransfer?.types || [])];
+    return types.includes('Files') && !types.includes(DRAG_OWN);
+}
+
+// useDrop takes files dragged over a pane from another program for the
+// message being written, add, while the pane's box takes files, as takes
+// says when asked. on are the pane's handlers, and veil what it shows
+// while a drag is over it.
 export function useDrop(takes, add) {
     const [dragging, setDragging] = useState(false);
-    const withFiles = (e) => takes() && [...(e.dataTransfer?.types || [])].includes('Files');
+    const withFiles = (e) => takes() && fromOutside(e);
     const on = {
         onDragOver: (e) => {
             if (!withFiles(e)) return;

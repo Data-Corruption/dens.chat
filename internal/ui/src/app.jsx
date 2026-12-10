@@ -36,6 +36,7 @@ import { showEvent } from './chat/denevents.jsx';
 import { setupNeeded } from './core/hosting.js';
 import { keptPlace, startAt } from './core/lastplace.js';
 import { chatRoute, nav, pathOf, useNarrow, useTrail } from './core/nav.js';
+import { sweepStoredKeys } from './core/storedkeys.js';
 import { startNotifications } from './core/notify.js';
 import { DockedPlayer, SharePlayer } from './voice/player.jsx';
 import { CallBox, CallButton } from './voice/voice.jsx';
@@ -139,6 +140,11 @@ export function Opened({ status, trail, navigate, start }) {
         start.current = null;
         if (to && !nav().went && pathOf(nav().trail) === '/') nav().send(to);
     }, [!!list]);
+    // What the browser keeps that nothing reads goes, once the service's
+    // list says which dens this device is in.
+    useEffect(() => {
+        if (list) sweepStoredKeys(list);
+    }, [list]);
 
     const joined = list?.dens || [];
     useEffect(() => {
