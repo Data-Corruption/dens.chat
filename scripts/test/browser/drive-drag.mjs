@@ -15,7 +15,9 @@
 // the list's empty space among them, a channel in a group from the group's
 // menu, and one from the den's name by the keyboard alone, and moves a
 // channel down and back up from its menu; and Move to opens its channels
-// beside the menu.
+// beside the menu. Before any of it, the message pane takes a file dragged
+// from another program and refuses one from a drag begun in the page, by
+// the page's own events; and takes one still after the list's drags.
 //
 //   run.sh drag chromium|firefox chromium|firefox
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -69,6 +71,38 @@ async function dragOnto(b, from, to, where) {
         return took;
     })()`);
     if (!dropped) throw new Error('the page took no drop');
+}
+
+// fileDrag drags a file over the message pane and lets it go, by the
+// page's own events: begun in the page where own, on the rail, as a
+// picture dragged in the page is, or from another program, which starts
+// nothing in the page. It says what the drag carried, whether the pane
+// took it, showed its veil and holds the file after.
+async function fileDrag(b, own, name) {
+    const PANE = `document.querySelector('[data-message-pane]')`;
+    await waitFor(() => b.eval(`!!${PANE}?.querySelector('textarea')`), 'a channel open');
+    const seen = JSON.parse(await b.eval(`(async () => {
+        const pane = ${PANE}, from = document.querySelector('[data-rail-dms]');
+        const dt = new DataTransfer();
+        dt.items.add(new File(['dragged'], ${JSON.stringify(name)}, { type: 'text/plain' }));
+        const r = pane.getBoundingClientRect();
+        const fire = (el, type) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
+        if (${own}) fire(from, 'dragstart');
+        fire(pane, 'dragenter');
+        const over = !fire(pane, 'dragover');
+        await new Promise((done) => setTimeout(done, 300));
+        const veil = pane.innerText.includes('Drop to attach');
+        const took = !fire(pane, 'drop');
+        if (${own}) fire(from, 'dragend');
+        return JSON.stringify({ types: [...dt.types], over, veil, took });
+    })()`));
+    const REMOVE = `document.querySelector('button[aria-label=${JSON.stringify(`Remove ${name}`)}]')`;
+    seen.held = await waitFor(() => b.eval(`!!${REMOVE}`), 'the file in the box', seen.took ? 5000 : 1500).catch(() => false);
+    if (seen.held) {
+        await b.eval(`${REMOVE}.click(), true`);
+        await waitFor(async () => !(await b.eval(`!!${REMOVE}`)), 'the file taken out of the box');
+    }
+    return seen;
 }
 
 // hoverOver moves the mouse over what x names, where its menu's flyout
@@ -199,6 +233,15 @@ try {
         await waitFor(() => b.eval(`!!${row(news)}`), `${b.name}'s channel list`);
     }
 
+    // The message pane takes a file dragged from another program, and
+    // nothing from a drag begun in the page, which carries the page's type.
+    const own = await fileDrag(alice, true, 'own.txt');
+    const outside = await fileDrag(alice, false, 'outside.txt');
+    c.report(own.types.includes('Files') && own.types.includes('application/x-dens-page') && !own.over && !own.veil && !own.took && !own.held,
+        `${aliceBrowser}: a file dragged from inside the page is refused, with no veil and nothing in the box: ${JSON.stringify(own)}`);
+    c.report(!outside.types.includes('application/x-dens-page') && outside.over && outside.veil && outside.took && outside.held,
+        `${aliceBrowser}: a file dragged from another program is taken, under the veil, into the box: ${JSON.stringify(outside)}`);
+
     // A channel into the channels in no group, below general.
     await dragOnto(alice, row(news), row(general), 'foot');
     await waitFor(() => !channel(news).group_id && channel(news).position === channel(general).position + 1, 'news in no group, after general');
@@ -214,6 +257,9 @@ try {
     // A group above another.
     await dragOnto(alice, heading(play), heading(talk), 'top');
     await waitFor(() => state().groups.find((g) => g.id === play).position === 0, 'Play above Talk');
+    // The page's own drags done, a file from another program still lands.
+    const after = await fileDrag(alice, false, 'after.txt');
+    c.report(after.over && after.took && after.held, `${aliceBrowser}: after the list's own drags, a file from another program is still taken: ${JSON.stringify(after)}`);
     const order = `[...document.querySelectorAll('[data-group-row]')].map((g) => g.dataset.groupRow).join(' ')`;
     await waitFor(async () => (await alice.eval(order)) === `${play} ${talk}`, "Play above Talk on alice's page");
     ok(`${aliceBrowser}: Play dragged above Talk`);

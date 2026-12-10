@@ -996,7 +996,7 @@ try {
     const tabs = await waitFor(async () => ((await listed()).includes('Leave den') ? listed() : ''), `${B.browser} settings' sections of the den`, 5000).catch(listed);
     await closeSettings(B, 'close');
     // On a den's page they list the member's own sections of it first.
-    report(tabs === 'Devices|Password and recovery|Your code|Your files|Appearance|Chat|Notifications|Voice|Relay|System|Leave den',
+    report(tabs === 'Devices|Password and recovery|Your code|Your files|Appearance|Chat|Notifications|Voice|Screen share|Relay|System|Leave den',
         `${B.browser} settings sections: ${tabs}`);
 
     // A join that waits on the microphone, as while the browser asks for

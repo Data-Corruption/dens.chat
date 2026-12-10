@@ -151,8 +151,13 @@ run_windows_tests() {
 # --external-sources follows them through `source` from the scripts that
 # define their variables.
 run_lint() {
-  local files unformatted
-  mapfile -d '' files < <(git ls-files -z '*.go')
+  local files=() unformatted
+  # Untracked files too, so a step's new Go is format-checked before its
+  # first commit; and none that the tree has deleted.
+  local file
+  while IFS= read -r -d '' file; do
+    [[ -e $file ]] && files+=("$file")
+  done < <(git ls-files -z --cached --others --exclude-standard '*.go')
   unformatted=$(go_fmt -l "${files[@]}")
   if [[ -n "$unformatted" ]]; then
     printf "error: gofmt would change:\n%s\n" "$unformatted" >&2

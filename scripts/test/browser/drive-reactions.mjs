@@ -4,7 +4,8 @@
 // from its menu's Add reaction, each through the picker, one of Unicode's
 // emoji and one of the den's; each page shows the chips, its own marked;
 // a click on a chip adds the member's or takes it back; the row's + opens
-// the picker; a chip's tip says who, You first; and the menu, by keyboard,
+// the picker; a chip's card says who, You first, under its emoji and its
+// name, and a long click keeps it open; and the menu, by keyboard,
 // opens the picker in its search, where Enter picks the first found and
 // Escape gives the focus back to the ⋯. In their DM, which the
 // den can't read, each reacts, the den's emoji going by name, and the other
@@ -77,15 +78,29 @@ async function menu(s, id, item) {
     await clickOn(s, it);
 }
 
-// tip says what a chip's tip says, once the pointer is over it.
-async function tip(s, id, key) {
+// CARD is a chip's card, and read what it says and where it is: its
+// emoji, its name, who reacted, whether it's kept open, and whether it
+// lies whole in the window with nothing drawn over its corners.
+const CARD = (key) => `document.querySelector('[data-reaction-card="${key}"]')`;
+const read = (key) => `(() => { const k = ${CARD(key)}; if (!k?.querySelector('[data-card-name]')) return ''; const r = k.getBoundingClientRect();
+    const top = (x, y) => { const e = document.elementFromPoint(x, y); return !e || k.contains(e) || getComputedStyle(k).pointerEvents === 'none'; };
+    return JSON.stringify({ who: [...k.querySelectorAll('[data-card-who] li:not([data-card-more])')].map((li) => li.textContent.trim()),
+        more: k.querySelector('[data-card-more]')?.textContent.trim() || '', name: k.querySelector('[data-card-name]').textContent.trim(),
+        emoji: k.querySelector('[data-card-emoji]').textContent.trim() || k.querySelector('[data-card-emoji] img')?.alt || '',
+        big: Math.round(Math.max(...[...k.querySelectorAll('[data-card-emoji], [data-card-emoji] *')].map((e) => e.getBoundingClientRect().height))),
+        kept: k.hasAttribute('data-kept'), takes: getComputedStyle(k).pointerEvents !== 'none', fixed: getComputedStyle(k).position === 'fixed',
+        within: r.left >= 0 && r.top >= 0 && r.right <= document.documentElement.clientWidth && r.bottom <= innerHeight,
+        over: top(r.left + 4, r.top + 4) && top(r.right - 4, r.bottom - 4), left: Math.round(r.left), pane: Math.round(document.querySelector('[data-pane=chan]').getBoundingClientRect().left) }); })()`;
+
+// card shows a chip's card by the pointer over it, and says what it reads.
+async function card(s, id, key) {
     const chip = `${row(id)}.querySelector('[data-reaction="${key}"]')`;
     const [x, y] = await at(s, chip);
     await s.b.move(x, y);
-    const text = await waitFor(() => s.b.eval(`(() => { const t = ${chip}.parentElement.querySelector('[role=tooltip]');
-        return t && !t.hidden ? t.textContent : ''; })()`), `${key}'s tip`, 5000).catch(() => '');
+    const text = await waitFor(() => s.b.eval(read(key)), `${key}'s card`, 5000).catch(() => '');
     await s.b.move(5, 5);
-    return text;
+    await waitFor(async () => !(await s.b.eval(`!!${CARD(key)}`)), `${key}'s card going with the pointer`, 3000).catch(() => {});
+    return text ? JSON.parse(text) : null;
 }
 
 // react reacts as a member's page does, through its service's API.
@@ -144,9 +159,29 @@ try {
     report(said(v) === `u:👍=2* ${P}=1* u:🎉=1`, `the row's + opens the picker, and bob's 🎉 joins the row: ${said(v)}`);
     await B.b.shot(`${HOME}/shot-reactions-row-${which}.png`);
 
-    step("the chips' tips say who, You first");
-    const tips = { bob: await tip(B, msg, 'u:👍'), alice: await tip(A, msg, P) };
-    report(tips.bob === 'You and Alice reacted with 👍' && tips.alice === 'You reacted with :party:', `the tips: ${q(tips)}`);
+    step("a chip's card says who, You first, under the emoji drawn large, and a long click keeps it open");
+    const cards = { bob: await card(B, msg, 'u:👍'), alice: await card(A, msg, P) };
+    report(cards.bob?.who.join() === 'You,Alice' && cards.bob.name === 'thumbs up' && cards.bob.emoji === '👍' && cards.alice?.who.join() === 'You' && cards.alice.name === ':party:',
+        `the cards name their emoji and who reacted: ${q(cards)}`);
+    report([cards.bob, cards.alice].every((k) => k && k.fixed && k.within && k.over && k.big >= 40 && !k.kept && !k.takes),
+        'each is drawn over the page, whole in the window, its emoji 40 pixels or more, and takes no pointer until kept');
+    // Held on the chip, the card stays, takes the pointer, and the click
+    // that ends the hold reacts with nothing; Escape closes it.
+    const thumb = `${row(msg)}.querySelector('[data-reaction="u:👍"]')`;
+    const [hx, hy] = await at(B, thumb);
+    const counted = await B.b.eval(`${thumb}.dataset.count + ${thumb}.getAttribute('aria-pressed')`);
+    await B.b.hold(hx, hy);
+    const keptOpen = await waitFor(() => B.b.eval(`!!${CARD('u:👍')}?.hasAttribute('data-kept')`), 'the card kept by a long click', 3000).catch(() => false);
+    await sleep(400);
+    await B.b.move(5, 5);
+    await sleep(400);
+    const stays = keptOpen && JSON.parse((await B.b.eval(read('u:👍'))) || 'null');
+    const same = (await B.b.eval(`${thumb}.dataset.count + ${thumb}.getAttribute('aria-pressed')`)) === counted;
+    await B.b.shot(`${HOME}/shot-reactions-card-${which}.png`);
+    await B.b.key('Escape');
+    const closed = await waitFor(async () => !(await B.b.eval(`!!${CARD('u:👍')}`)), 'the kept card closing on Escape', 3000).then(() => true, () => false);
+    report(!!stays && stays.kept && stays.takes && same && closed,
+        `a long click keeps bob's card open with the pointer gone from the chip, taking the pointer, the reaction as it was (${same}), until Escape (${closed}): ${q(stays)}`);
 
     step('bob takes his 👍 back with a click');
     await clickOn(B, `${row(msg)}.querySelector('[data-reaction="u:👍"]')`);

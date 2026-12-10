@@ -478,18 +478,32 @@ try {
         await waitFor(() => b.eval(`!!document.querySelector('[data-dms-list]')`), 'the DMs list');
         await openSettings(b);
         await waitFor(() => b.eval(`!!${SETTINGS}?.querySelector('nav [aria-current=page]')`), 'the settings');
-        c.report((await sections('[role=dialog][aria-label="Settings"]')) === 'Appearance|Chat*|Notifications|Voice|Relay|System',
+        c.report((await sections('[role=dialog][aria-label="Settings"]')) === 'Appearance|Chat*|Notifications|Voice|Screen share|Relay|System',
             `the settings list their sections down the side, open at Chat, Appearance taking the window: ${await sections('[role=dialog][aria-label="Settings"]')}`);
         const ready = {
-            Chat: `document.getElementById('compress')`,
+            Chat: `document.getElementById('compress') && document.getElementById('one-at-a-time')`,
             Notifications: `document.getElementById('notify-dms') && document.querySelector('[data-sound]')`,
-            Voice: `document.getElementById('noise') && document.querySelector('select')`,
+            Voice: `document.getElementById('noise') && document.getElementById('rings-deafened') && document.querySelector('select')`,
+            'Screen share': `document.getElementById('share-audio') && document.querySelector('[data-share-hint]')`,
             Relay: `document.getElementById('relay-keys') && document.getElementById('relay-sound') && document.querySelector('[data-docs-link]')`,
             System: `document.querySelector('a[href="/api/logs"]') && document.getElementById('hosting')`,
         };
-        for (const name of ['Chat', 'Notifications', 'Voice', 'Relay', 'System']) {
+        for (const name of ['Chat', 'Notifications', 'Voice', 'Screen share', 'Relay', 'System']) {
             await openSettings(b, name);
             await waitFor(() => b.eval(`!!(${ready[name]})`), `${name}'s cards`);
+            if (name === 'Chat' || name === 'Voice') {
+                // The two switches a browser new to Dens has off.
+                const id = name === 'Chat' ? 'one-at-a-time' : 'rings-deafened';
+                c.report((await b.eval(`document.getElementById('${id}').checked`)) === false, `${name}'s #${id} starts off`);
+            }
+            if (name === 'Screen share') {
+                const cards = await b.eval(`[...${SETTINGS}.querySelectorAll('h2')].map((x) => x.textContent.trim()).join('|')`);
+                c.report(cards.split('|').includes('Screen share'), `Screen share is a section of its own, holding its card: ${cards}`);
+            }
+            if (name === 'Voice') {
+                const cards = await b.eval(`[...${SETTINGS}.querySelectorAll('h2')].map((x) => x.textContent.trim()).join('|')`);
+                c.report(!cards.split('|').includes('Screen share'), `Voice holds no Screen share card: ${cards}`);
+            }
             await sleep(400);
             await h.snap(`settings-${slug(name)}`, { scroll: PANEL, max: 6 });
             const wrapped = await b.eval(WRAPPED);
@@ -544,7 +558,7 @@ try {
         }
         await b.eval(`${SETTINGS}.querySelector('[data-back]').click(), true`);
         await waitFor(() => b.eval(`!${APPEARANCE}`), 'back from Appearance');
-        c.report((await sections('[role=dialog][aria-label="Settings"]')) === 'Appearance|Chat|Notifications|Voice*|Relay|System', `← goes back to Voice, open before it: ${await sections('[role=dialog][aria-label="Settings"]')}`);
+        c.report((await sections('[role=dialog][aria-label="Settings"]')) === 'Appearance|Chat|Notifications|Voice*|Screen share|Relay|System', `← goes back to Voice, open before it: ${await sections('[role=dialog][aria-label="Settings"]')}`);
         await b.eval(`${SETTINGS}.querySelector('[data-section=appearance]').click(), true`);
         await waitFor(() => b.eval(`!!${APPEARANCE}`), 'Appearance again');
         await b.key('Escape');
@@ -552,7 +566,7 @@ try {
         const escaped = await sections('[role=dialog][aria-label="Settings"]');
         await b.key('Escape');
         await waitFor(async () => !(await b.eval(`!!${SETTINGS}`)), 'the settings closing');
-        c.report(escaped === 'Appearance|Chat|Notifications|Voice*|Relay|System', `Escape goes back to Voice too, and again closes the settings: ${escaped}`);
+        c.report(escaped === 'Appearance|Chat|Notifications|Voice*|Screen share|Relay|System', `Escape goes back to Voice too, and again closes the settings: ${escaped}`);
 
         step("every section of Manage, the owner's");
         await openManage(b, den, 'General');
@@ -649,7 +663,7 @@ try {
         // The den's address's host, on a line of its own under the name
         // the den chose.
         const host = await b.eval(`(async () => new URL((await (await fetch('/api/dens')).json()).dens.find((d) => d.den_id === ${JSON.stringify(den)}).url).host)()`);
-        c.report(/^\[[^\]]+\]\|\[[^\]]+\]\|Devices\|Password and recovery\|Your code\|Your files\|\[App\]\|Appearance\|Chat\|Notifications\|Voice\|Relay\|System$/.test(listedSections)
+        c.report(/^\[[^\]]+\]\|\[[^\]]+\]\|Devices\|Password and recovery\|Your code\|Your files\|\[App\]\|Appearance\|Chat\|Notifications\|Voice\|Screen share\|Relay\|System$/.test(listedSections)
             && listedSections.split('|')[1] === `[${host}]`,
             `on the den's page the settings list her own sections of it first, under its name and its address's host (${host}), then the app's; the den she hosts has no Leave den: ${listedSections}`);
         for (const name of ['Devices', 'Password and recovery', 'Your code', 'Your files']) {

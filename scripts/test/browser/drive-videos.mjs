@@ -4,10 +4,11 @@
 // same moment. Alice, in the other browser, gets the copy, which plays.
 // Then an iPhone's HEVC video, whose full size neither browser here plays,
 // and a third sent full size while its copy is made. Then the setting's
-// name.
+// name, and One at a time beside it: off, two uploaded videos play side by
+// side, and on, one that starts pauses the other.
 //
 //   run.sh videos chromium|firefox
-import { ALICE, BOB, HOME, SETTINGS, checks, launch, lib, openSettings, pair, waitFor } from './browsers.mjs';
+import { ALICE, BOB, HOME, SETTINGS, checks, closeSettings, launch, lib, openSettings, pair, waitFor } from './browsers.mjs';
 
 const [, , bobIn] = process.argv;
 const aliceIn = bobIn === 'chromium' ? 'firefox' : 'chromium';
@@ -164,6 +165,52 @@ try {
     await waitFor(() => bob.eval(`[...${SETTINGS}.querySelectorAll('label')].some((l) => l.textContent.includes('Compress photos and videos'))`), 'the setting');
     await shot(bob, 'setting');
     ok('the setting reads "Compress photos and videos"');
+
+    // One at a time, in the same card, off until turned on: two uploaded
+    // videos play side by side; on, one that starts pauses the other, which
+    // keeps its place; and off again they play together.
+    const ONE = `document.getElementById('one-at-a-time')`;
+    const startsOff = (await bob.eval(`${ONE}?.checked`)) === false && (await bob.eval(`localStorage.getItem('DENS_ONE_AT_A_TIME')`)) === null;
+    const flip = async () => {
+        await openSettings(bob, 'Chat');
+        await waitFor(() => bob.eval(`!!${ONE}`), 'the switch');
+        await bob.eval(`${ONE}.click(), true`);
+        const kept = await bob.eval(`localStorage.getItem('DENS_ONE_AT_A_TIME')`);
+        await closeSettings(bob);
+        return kept;
+    };
+    await closeSettings(bob);
+    lib('send', 'bob', general, 'Two clips', lib('upload', 'bob', `${HOME}/clip.mp4`, 'one.mp4'), lib('upload', 'bob', `${HOME}/clip.mp4`, 'two.mp4'));
+    const clip = (name) => `document.querySelector('video[aria-label="${name}"]')`;
+    await waitFor(() => bob.eval(`!!${clip('one.mp4')} && !!${clip('two.mp4')}`), "the two clips on bob's page", 20000);
+    // start plays a clip, paused first where it was playing, so its start
+    // is a start, and looping, so it's still playing when the other is
+    // asked; once it moves, it says how both stand.
+    const start = (name) => bob.eval(`(async () => { const v = ${clip(name)}; v.muted = true; v.loop = true;
+        if (!v.paused) v.pause();
+        await new Promise((r) => setTimeout(r, 100));
+        const from = v.currentTime;
+        await v.play().catch(() => {});
+        for (let i = 0; i < 80 && !(v.currentTime > from + 0.05 || v.currentTime < from); i++) await new Promise((r) => setTimeout(r, 100));
+        await new Promise((r) => setTimeout(r, 300));
+        const at = (n) => { const x = document.querySelector('video[aria-label="' + n + '"]'); return { playing: !x.paused, time: +x.currentTime.toFixed(2), loaded: x.readyState >= 2 }; };
+        return JSON.stringify({ one: at('one.mp4'), two: at('two.mp4') }); })()`).then(JSON.parse);
+    await start('one.mp4');
+    const beside = await start('two.mp4');
+    const on = await flip();
+    // Turning it on pauses nothing by itself.
+    const still = await bob.eval(`!${clip('one.mp4')}.paused && !${clip('two.mp4')}.paused`);
+    const first = await start('one.mp4');
+    const second = await start('two.mp4');
+    const off = await flip();
+    await start('one.mp4');
+    const again = await start('two.mp4');
+    await bob.eval(`(${clip('one.mp4')}.pause(), ${clip('two.mp4')}.pause(), true)`);
+    // The clip is a fraction of a second, looping, so a paused one may
+    // stand at its start: it keeps its place by staying loaded where it is.
+    c.report(startsOff && beside.one.playing && beside.two.playing && on === '1' && still && first.one.playing && !first.two.playing && first.two.loaded
+        && second.two.playing && !second.one.playing && second.one.loaded && off === null && again.one.playing && again.two.playing,
+    `${bobIn}: One at a time starts off (${startsOff}), two uploaded videos playing side by side; on (${on}), which pauses nothing by itself (${still}), each that starts pauses the other, which stays loaded where it is; off again (${off}), both play: ${JSON.stringify({ beside, first, second, again })}`);
 } catch (e) {
     c.fail(e);
 } finally {
