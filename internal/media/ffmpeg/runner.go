@@ -140,6 +140,29 @@ func (r *Runner) Demux(ctx context.Context, in Input, out Output) (Demuxed, erro
 	return d, r.run(ctx, Job{Op: OpDemux}, files{in: in, out: out}, &d)
 }
 
+// FrameHeader is the size of a frame's header in what Frames writes.
+const FrameHeader = 16
+
+// FrameLimits are what Frames may write and decode: frames fitting MaxSide,
+// at most FPS a second, up to MaxFrames of them and MaxUS from the first,
+// decoding MaxWork pixels at most.
+type FrameLimits struct {
+	MaxSide, FPS, MaxFrames int
+	MaxUS, MaxWork          int64
+}
+
+// Frames writes in's video frames to out as records, upright, as l allows:
+// each a header of FrameHeader bytes, little-endian, the frame's width and
+// height (u32 each) and its time in microseconds from the first frame's
+// (i64), then its RGBA pixels. A video that goes on past l's frames or
+// time is Longer, and one that takes more work Heavy, its frames up to
+// there written.
+func (r *Runner) Frames(ctx context.Context, in Input, out Output, l FrameLimits) (Framed, error) {
+	var f Framed
+	job := Job{Op: OpFrames, MaxSide: l.MaxSide, FPS: l.FPS, MaxFrames: l.MaxFrames, MaxUS: l.MaxUS, MaxWork: l.MaxWork}
+	return f, r.run(ctx, job, files{in: in, out: out}, &f)
+}
+
 // timeoutFor gives a job time in proportion to its file: stripping runs at
 // the disk's pace, several hundred MB/s, and this allows 5. A chunk of a
 // video's copy gets a minute for each second it lasts: one runs a few

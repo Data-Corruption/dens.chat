@@ -1016,6 +1016,17 @@ func newMigrator(buildInfo build.BuildInfo) *migrator.Migrator {
 		return nil
 	})
 
+	// An animated emoji's size, the den's limit its owner sets, which
+	// starts at the size every den held to before. The den's code holds it
+	// to its bounds, as it does the count of emoji.
+	m.Add("Animated emoji size", func(ctx context.Context, tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx,
+			`ALTER TABLE den ADD COLUMN emoji_animated_size INTEGER NOT NULL DEFAULT 524288 CHECK (emoji_animated_size > 0)`); err != nil {
+			return fmt.Errorf("add the animated emoji's size: %w", err)
+		}
+		return nil
+	})
+
 	return m
 }
 

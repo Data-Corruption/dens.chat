@@ -45,8 +45,9 @@ func (rt *router) mountFiles(r chi.Router) {
 // follows its progress by while a video's copy is made. An animated
 // GIF or WebP for a profile names its picture, and comes as it is, with
 // the part of it the member framed, which this service makes into a GIF of
-// the picture's size; one for the den's emoji names "emoji", and
-// becomes a GIF of an emoji's size.
+// the picture's size; one for the den's emoji names "emoji", and one for
+// an event's badge "badge", and becomes a GIF of the size the den takes. A
+// video for an emoji comes with no part framed, and takes the whole of it.
 func (rt *router) handleUpload(w http.ResponseWriter, r *http.Request) {
 	name, err := url.PathUnescape(r.Header.Get(denproto.HeaderFilename))
 	if err != nil {
@@ -63,7 +64,7 @@ func (rt *router) handleUpload(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case q.Has("picture"):
 		var crop image.Rectangle
-		if crop, err = parseCrop(q.Get("crop")); err == nil {
+		if crop, err = pictureCrop(q); err == nil {
 			up, err = rt.a.Dens.UploadAnimated(r.Context(), den, q.Get("picture"), crop, name, r.ContentLength, r.Body, replaces)
 		}
 	case send != "":
@@ -89,6 +90,15 @@ func (rt *router) handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, up)
+}
+
+// pictureCrop is the part of an animated picture the member framed, or
+// none where the page sends none.
+func pictureCrop(q url.Values) (image.Rectangle, error) {
+	if !q.Has("crop") {
+		return image.Rectangle{}, nil
+	}
+	return parseCrop(q.Get("crop"))
 }
 
 // parseCrop reads the part of an image a member framed, as

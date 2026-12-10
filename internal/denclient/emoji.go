@@ -131,8 +131,9 @@ func (c *conn) keptEmoji(fileID string) bool {
 // what that would tell the den is which emoji showed, in a DM too. They
 // come whenever the list arrives or changes, and whenever a page asks for
 // one the cache let go of, all of those it lacks at once. The owner's count
-// bounds what it takes. One fill runs at a time, and the next finds what
-// the last fetched.
+// bounds how many it takes, and the largest size an owner can set how much
+// of each. One fill runs at a time, and the next finds what the last
+// fetched.
 func (c *conn) fillEmoji(ctx context.Context) error {
 	if !c.cached() {
 		return nil
@@ -152,18 +153,38 @@ func (c *conn) fillEmoji(ctx context.Context) error {
 			return err
 		}
 		h, err := c.m.Cache.File(c.j.denID, f.file, f.thumb, cache.Owner{}, cache.Owner{Named: f.emoji}, func() (cache.Source, error) {
-			return c.fileSource(ctx, ref)
+			src, err := c.fileSource(ctx, ref)
+			if err != nil {
+				return nil, err
+			}
+			return emojiSource(src)
 		})
-		if err != nil {
-			return err
+		if err == nil {
+			_, err = io.Copy(io.Discard, io.NewSectionReader(h, 0, h.Size()))
+			h.Close()
 		}
-		_, err = io.Copy(io.Discard, io.NewSectionReader(h, 0, h.Size()))
-		h.Close()
-		if err != nil {
+		// One too large to be an emoji stays at the den, and the rest
+		// still come.
+		if err != nil && !errors.Is(err, errEmojiTooLarge) {
 			return err
 		}
 	}
 	return nil
+}
+
+// errEmojiTooLarge is an emoji's file larger than any den may take one.
+var errEmojiTooLarge = errors.New("an emoji's file is larger than an emoji can be")
+
+// emojiSource holds an emoji's file, as the den gives it, to the most any
+// owner can let an emoji be: these are fetched unasked, every one a den
+// lists, so a den says how much a device fetches and keeps for it only up
+// to that. One that's larger is closed.
+func emojiSource(src cache.Source) (cache.Source, error) {
+	if src.Size() > denproto.MaxAnimatedEmojiSize {
+		src.Close()
+		return nil, errEmojiTooLarge
+	}
+	return src, nil
 }
 
 // kickFill wakes the cache's worker to fetch the den's emoji.

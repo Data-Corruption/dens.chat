@@ -52,33 +52,59 @@ type EmojiUpdate struct {
 }
 
 // EmojiLimits are a den's limits for its emoji, which its owner sets: how
-// many it keeps, 0 turning them off and keeping them.
+// many it keeps, 0 turning them off and keeping them, and the most an
+// animated one takes, in bytes. A den older than v1.20.0 sends no
+// AnimatedSize and takes none, and holds to DefaultAnimatedEmojiSize; an
+// owner's update without one leaves the den's as it is.
 type EmojiLimits struct {
-	Emojis int `json:"emojis"`
+	Emojis       int `json:"emojis"`
+	AnimatedSize int `json:"animated_size,omitempty"`
 }
 
 // DefaultEmojiLimits are a new den's.
-var DefaultEmojiLimits = EmojiLimits{Emojis: 50}
+var DefaultEmojiLimits = EmojiLimits{Emojis: 50, AnimatedSize: DefaultAnimatedEmojiSize}
 
 // MaxEmojis is the most emoji an owner lets a den keep.
 const MaxEmojis = 500
 
-// CheckEmojiLimits checks limits an owner sets, or a den sends.
+// CheckEmojiLimits checks limits an owner sets, or a den sends. No
+// AnimatedSize is an older den's, or an older client's update.
 func CheckEmojiLimits(l EmojiLimits) error {
 	if l.Emojis < 0 || l.Emojis > MaxEmojis {
 		return fmt.Errorf("a den keeps 0 to %d emoji", MaxEmojis)
 	}
+	if l.AnimatedSize != 0 && (l.AnimatedSize < MinAnimatedEmojiSize || l.AnimatedSize > MaxAnimatedEmojiSize) {
+		return fmt.Errorf("an animated emoji's limit is %d to %d KiB", MinAnimatedEmojiSize>>10, MaxAnimatedEmojiSize>>10)
+	}
 	return nil
+}
+
+// AnimatedEmojiSize is the most an animated emoji takes in a den with
+// these limits, in bytes: its owner's, or DefaultAnimatedEmojiSize where
+// the den sends none. The den's check, the client's fit and what each
+// says of a refusal all read it here.
+func AnimatedEmojiSize(l *EmojiLimits) int {
+	if l == nil || l.AnimatedSize == 0 {
+		return DefaultAnimatedEmojiSize
+	}
+	return l.AnimatedSize
 }
 
 // An emoji shows at 48 pixels at most, so its image is at most 128 on its
 // longer side, for dense screens: a still image, which the page draws as a
 // PNG of that size, or an animated GIF, which the member's local service
-// makes as it makes an animated picture, of a size of its own.
+// makes as it makes an animated picture, of a size of its own. A still's
+// size and the side are fixed, since a released client refuses an emoji of
+// a larger side; an animated one's size is the owner's to set, between
+// MinAnimatedEmojiSize and MaxAnimatedEmojiSize. A badge's picture is
+// checked as an emoji's image, and holds to DefaultAnimatedEmojiSize
+// whatever the owner set.
 const (
-	MaxEmojiSide         = 128
-	MaxEmojiSize         = 256 << 10
-	MaxAnimatedEmojiSize = 512 << 10
+	MaxEmojiSide             = 128
+	MaxEmojiSize             = 256 << 10
+	DefaultAnimatedEmojiSize = 512 << 10
+	MinAnimatedEmojiSize     = 128 << 10
+	MaxAnimatedEmojiSize     = 2 << 20
 )
 
 // NormalizeEmojiName lowercases and trims an emoji's name and checks it, as

@@ -13,6 +13,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -455,6 +456,29 @@ func TestLimitedOutputStopsTheJob(t *testing.T) {
 	}
 	if out.Output.Size() > 100_000 {
 		t.Fatalf("%d bytes written past the limit", out.Output.Size())
+	}
+}
+
+// The module names the offset it writes at, so one that would wrap past a
+// limit is refused, in a Buffer too, and writes nothing.
+func TestAnOffsetCantWrapPastALimit(t *testing.T) {
+	for _, off := range []int64{math.MaxInt64, math.MaxInt64 - 1, 1 << 62, 101, -1} {
+		var buf Buffer
+		out := &Limited{Output: &buf, Max: 100}
+		if n, err := out.WriteAt([]byte{1, 2}, off); err == nil || n != 0 || buf.Size() != 0 {
+			t.Errorf("a write at %d: %d bytes, %v, the buffer %d", off, n, err, buf.Size())
+		}
+		if off >= 0 && !out.Over() {
+			t.Errorf("a write at %d isn't over the limit", off)
+		}
+		if n, err := (&Buffer{}).WriteAt([]byte{1, 2}, math.MaxInt64-1); err == nil || n != 0 {
+			t.Errorf("a buffer took a write at the largest offset: %d bytes, %v", n, err)
+		}
+	}
+	var buf Buffer
+	out := &Limited{Output: &buf, Max: 100}
+	if n, err := out.WriteAt([]byte{1, 2}, 98); err != nil || n != 2 || out.Over() || buf.Size() != 100 {
+		t.Errorf("a write up to the limit: %d bytes, %v, over %v", n, err, out.Over())
 	}
 }
 

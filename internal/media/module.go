@@ -86,8 +86,14 @@ func StripMedia(ctx context.Context, m *ffmpeg.Runner, in ffmpeg.Input, out ffmp
 // Poster makes a video's preview with the media module: its first frame,
 // upright, fitting ThumbSize.
 func Poster(ctx context.Context, m *ffmpeg.Runner, in ffmpeg.Input) (Thumb, error) {
+	// The module names where it writes, so its poster is held to what a
+	// preview may be at most, far past any JPEG of ThumbSize.
 	var buf ffmpeg.Buffer
-	img, err := m.Poster(ctx, in, &buf, ThumbSize, posterQuality)
+	out := &ffmpeg.Limited{Output: &buf, Max: denproto.MaxPreviewUpload}
+	img, err := m.Poster(ctx, in, out, ThumbSize, posterQuality)
+	if out.Over() {
+		return Thumb{}, malformed(JPEG, "a poster past the most a preview is")
+	}
 	if err != nil {
 		return Thumb{}, err
 	}

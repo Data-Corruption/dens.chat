@@ -13,6 +13,7 @@
 //   dm_encode  makes a chunk of a video's smaller copy, in AV1.
 //   dm_mux     puts a video's copy together from its chunks and its sound.
 //   dm_demux   hands a video's packets out, for the page to make its copy.
+//   dm_frames  hands a short video's frames out, for an animated emoji.
 //
 // Each answers with JSON through host_result, and returns 0 or a negative
 // FFmpeg error, which dm_error describes.
@@ -1584,6 +1585,227 @@ end:
     av_packet_free(&out);
     avcodec_free_context(&dec);
     avcodec_free_context(&enc);
+    avformat_close_input(&ic);
+    close_io(&io);
+    return finish(&b, ret);
+}
+
+// Frames, for an animated emoji's GIF. dm_frames writes a video's frames to
+// the output as records: a header of FRAME_HEADER bytes, little-endian, the
+// frame's width and height (u32 each) and its time in microseconds from the
+// first frame's (i64), then its RGBA pixels, row by row.
+#define FRAME_HEADER 16
+
+// dm_frames decodes a video's frames from its start, cropped, stretched and
+// turned as its container asks, scaled to fit max_side, never enlarged, and
+// writes them as records (see Frames). It keeps fps a second at most: the
+// first frame in each 1/fps of a second from the first frame's time, so
+// frames a little apart can't add up to more. A frame without a time can't
+// be placed, and goes. It stops at a frame past max_frames, or max_us or
+// more after the first, and says the video goes on ("longer"), for the host
+// to refuse rather than cut short: the frames sit in the host's memory. It
+// decodes frames of max_work pixels at most, since decoding is what takes
+// the time: a video whose container says it takes more is refused before a
+// frame is decoded, and one that understates it stops there ("heavy"). A
+// decoder also decodes pictures it never hands out, as those before a
+// stream's first key frame, so each packet counts as a frame of the size
+// it's coded at, to three times max_work: a video with every other frame
+// skipped comes to twice, and one cut to length carries the packets from
+// the key frame before its start. fits_us says how long a video of its
+// size and rate may be within max_work, as its container says, or how far
+// into it the work reached.
+DM_EXPORT(dm_frames)
+int32_t dm_frames(int32_t max_side, int32_t fps, int32_t max_frames, int64_t max_us, int64_t max_work) {
+    AVFormatContext *ic = NULL;
+    AVIOContext *io = NULL;
+    AVCodecContext *dec = NULL;
+    struct SwsContext *sws = NULL;
+    AVPacket *pkt = av_packet_alloc();
+    AVFrame *frame = av_frame_alloc();
+    uint8_t *rgba = NULL, *turned = NULL;
+    int kept = 0, decoded = 0, longer = 0, heavy = 0, skip = 0, sw_w = 0, sw_h = 0, sw_fmt = AV_PIX_FMT_NONE;
+    int64_t pos = 0, first = 0, last_slot = -1, last_at = 0, work = 0, sent = 0, fits_us = 0;
+    AVBPrint b;
+    av_bprint_init(&b, 0, AV_BPRINT_SIZE_UNLIMITED);
+    int ret = pkt && frame ? 0 : AVERROR(ENOMEM);
+    if (ret < 0) {
+        goto end;
+    }
+    if (fps < 1 || fps > 60 || max_side < 16 || max_side > 512 || max_frames < 1 || max_frames > 1000 || max_us < 1 ||
+        max_us > INT64_C(600000000) || max_work < 1 || max_work > INT64_C(1) << 40) {
+        ret = AVERROR(EINVAL);
+        goto end;
+    }
+    if ((ret = open_input(&ic, &io, NULL, 1)) < 0) {
+        goto end;
+    }
+    int st = picture_stream(ic);
+    if (st < 0) {
+        ret = st;
+        goto end;
+    }
+    AVStream *ist = ic->streams[st];
+    const AVCodecParameters *par = ist->codecpar;
+    if (!(dec = open_decoder(par))) {
+        ret = AVERROR_DECODER_NOT_FOUND;
+        goto end;
+    }
+    dec->pkt_timebase = ist->time_base;
+    // A video of more than three times the frames kept doesn't decode those
+    // nothing refers to: a phone's 60-frame video carries every other frame
+    // as one, and what's left still fills each slot.
+    AVRational rate = ist->avg_frame_rate;
+    double decoding = rate.num > 0 && rate.den > 0 ? av_q2d(rate) : 0;
+    if (decoding > fps * 3.0) {
+        dec->skip_frame = AVDISCARD_NONREF;
+        skip = 1;
+        decoding /= 2;
+    }
+    int64_t area = (int64_t)par->width * par->height;
+    if (decoding > 0 && area > 0) {
+        fits_us = (int64_t)FFMIN((double)max_work / area / decoding * 1e6, (double)MAX_TIME);
+        int64_t duration = ist->duration != AV_NOPTS_VALUE ? av_rescale_q(ist->duration, ist->time_base, AV_TIME_BASE_Q)
+                                                           : ic->duration;
+        if (duration != AV_NOPTS_VALUE && duration > fits_us) {
+            heavy = 1;
+        }
+    }
+    for (unsigned i = 0; i < ic->nb_streams; i++) {
+        if ((int)i != st) {
+            ic->streams[i]->discard = AVDISCARD_ALL;
+        }
+    }
+    enum turn t = turn_for(display_matrix(par->coded_side_data, par->nb_coded_side_data));
+    int sw, sh;
+    shown_size(ist, &sw, &sh);
+    if (sw < 1 || sh < 1) {
+        ret = AVERROR_INVALIDDATA;
+        goto end;
+    }
+    // The frame is scaled to its shown shape, then turned.
+    double k = FFMAX(sw, sh) > max_side ? (double)max_side / FFMAX(sw, sh) : 1;
+    int ow = FFMAX(1, (int)lround(sw * k)), oh = FFMAX(1, (int)lround(sh * k));
+    int tw = turn_swaps(t) ? oh : ow, th = turn_swaps(t) ? ow : oh;
+    if (!(rgba = av_malloc((size_t)ow * oh * 4)) || !(turned = av_malloc((size_t)ow * oh * 4))) {
+        ret = AVERROR(ENOMEM);
+        goto end;
+    }
+    for (int eof = heavy; !eof && !longer && !heavy;) {
+        int r = av_read_frame(ic, pkt);
+        if (r < 0) {
+            eof = 1;
+            avcodec_send_packet(dec, NULL);
+        } else if (pkt->stream_index != st) {
+            av_packet_unref(pkt);
+            continue;
+        } else {
+            avcodec_send_packet(dec, pkt);
+            av_packet_unref(pkt);
+            sent += (int64_t)dec->coded_width * dec->coded_height;
+            if (sent > max_work * 3) {
+                heavy = 1;
+                fits_us = last_at;
+            }
+        }
+        while (!longer && !heavy && avcodec_receive_frame(dec, frame) >= 0) {
+            decoded++;
+            work += (int64_t)frame->width * frame->height;
+            if (work > max_work) {
+                // The work reached the last frame kept, whatever the
+                // container said it would.
+                heavy = 1;
+                fits_us = last_at;
+                av_frame_unref(frame);
+                continue;
+            }
+            int64_t ts = frame->best_effort_timestamp;
+            int64_t us = ts == AV_NOPTS_VALUE ? INT64_MIN : av_rescale_q(ts, ist->time_base, AV_TIME_BASE_Q);
+            if (us <= -MAX_TIME || us >= MAX_TIME) {
+                av_frame_unref(frame);
+                continue;
+            }
+            if (!kept) {
+                first = us;
+            }
+            int64_t at = us - first;
+            if (at >= max_us) {
+                longer = 1;
+            }
+            // A time is rounded to the microsecond, from a first frame's
+            // rounded too, so a frame at a slot's start, as 2/15 of a
+            // second is, can come a microsecond short of it.
+            int64_t slot = at < 0 ? -1 : (at + 1) * fps / 1000000;
+            if (longer || slot <= last_slot) {
+                av_frame_unref(frame);
+                continue;
+            }
+            if (kept == max_frames) {
+                longer = 1;
+                av_frame_unref(frame);
+                continue;
+            }
+            last_slot = slot;
+            last_at = at;
+            if ((ret = crop_as_stored(frame, par->coded_side_data, par->nb_coded_side_data)) < 0) {
+                goto end;
+            }
+            if (!sws || frame->width != sw_w || frame->height != sw_h || frame->format != sw_fmt) {
+                sws_freeContext(sws);
+                sws = sws_getContext(frame->width, frame->height, frame->format, ow, oh, AV_PIX_FMT_RGBA, SWS_BICUBIC, NULL,
+                                     NULL, NULL);
+                if (!sws) {
+                    ret = AVERROR(EINVAL);
+                    goto end;
+                }
+                sws_setColorspaceDetails(
+                    sws,
+                    sws_getCoefficients(frame->colorspace == AVCOL_SPC_UNSPECIFIED ? SWS_CS_DEFAULT : frame->colorspace),
+                    frame->color_range == AVCOL_RANGE_JPEG, sws_getCoefficients(SWS_CS_DEFAULT), 1, 0, 1 << 16, 1 << 16);
+                sw_w = frame->width;
+                sw_h = frame->height;
+                sw_fmt = frame->format;
+            }
+            uint8_t *dst[4] = {rgba, NULL, NULL, NULL};
+            int dst_stride[4] = {ow * 4, 0, 0, 0};
+            if ((ret = sws_scale(sws, (const uint8_t *const *)frame->data, frame->linesize, 0, frame->height, dst,
+                                 dst_stride)) < 0) {
+                goto end;
+            }
+            av_frame_unref(frame);
+            uint8_t *px = rgba;
+            if (t != TURN_NONE) {
+                turn_plane(rgba, ow * 4, ow, oh, turned, tw * 4, 4, t);
+                px = turned;
+            }
+            uint8_t h[FRAME_HEADER];
+            AV_WL32(h, (uint32_t)tw);
+            AV_WL32(h + 4, (uint32_t)th);
+            AV_WL64(h + 8, (uint64_t)at);
+            if (host_write(HOST_OUTPUT, h, FRAME_HEADER, pos) != FRAME_HEADER ||
+                host_write(HOST_OUTPUT, px, tw * th * 4, pos + FRAME_HEADER) != tw * th * 4) {
+                ret = AVERROR(EIO);
+                goto end;
+            }
+            pos += FRAME_HEADER + (int64_t)tw * th * 4;
+            kept++;
+        }
+    }
+    if (!kept && !heavy) {
+        ret = AVERROR_INVALIDDATA;
+        goto end;
+    }
+    av_bprintf(&b,
+               "{\"frames\":%d,\"decoded\":%d,\"width\":%d,\"height\":%d,\"longer\":%s,\"heavy\":%s,\"fits_us\":%" PRId64
+               ",\"skip\":%s}",
+               kept, decoded, tw, th, longer ? "true" : "false", heavy ? "true" : "false", fits_us, skip ? "true" : "false");
+
+end:
+    sws_freeContext(sws);
+    av_free(rgba);
+    av_free(turned);
+    av_frame_free(&frame);
+    av_packet_free(&pkt);
+    avcodec_free_context(&dec);
     avformat_close_input(&ic);
     close_io(&io);
     return finish(&b, ret);

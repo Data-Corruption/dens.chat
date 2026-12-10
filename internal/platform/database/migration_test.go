@@ -45,6 +45,8 @@ var releasedSchema = []struct {
 	// v1.17.0 added channel roles, forward links and collections, and
 	// v1.18.0 nothing more.
 	{"v1.18.0", 25, m26Tables},
+	// v1.19.0 added person links and collection links.
+	{"v1.19.0", 27, nil},
 }
 
 // m16Tables are the tables v1.9.0's steps add that stay: identities and
@@ -137,7 +139,10 @@ var retiredKeys = []string{"den_dm_keys", "den_dm_key_members"}
 // and their items; a database v1.18.0 left, with a role, a forward's link
 // and a collection, keeps them. Person links adds the member's person links,
 // which start empty, and each joined den's start over, which waits at none,
-// and Collection links a personal collection's links, which start empty.
+// and Collection links a personal collection's links, which start empty; a
+// database v1.19.0 left, with a link of each kind and a den waiting, keeps
+// them. Animated emoji size adds the den's limit for an animated emoji's
+// size, which starts at the 512 KiB every den held to.
 func TestMigrationFromReleasedSchemasKeepsEveryRow(t *testing.T) {
 	bi := build.BuildInfo{DefaultLogLevel: "warn"}
 	for _, released := range releasedSchema {
@@ -226,6 +231,18 @@ func TestMigrationFromReleasedSchemasKeepsEveryRow(t *testing.T) {
 				var emojis int
 				if err := db.QueryRow(`SELECT emojis FROM den`).Scan(&emojis); err != nil || (released.version < 4 && emojis != 50) {
 					t.Errorf("%s's den keeps %d emoji, %v, not the default", what, emojis, err)
+				}
+				// An animated emoji takes what every release let it until
+				// the owner says otherwise, and never nothing.
+				var animated int
+				if err := db.QueryRow(`SELECT emoji_animated_size FROM den`).Scan(&animated); err != nil || animated != 512<<10 {
+					t.Errorf("%s's den lets an animated emoji take %d, %v, not 512 KiB", what, animated, err)
+				}
+				if _, err := db.Exec(`UPDATE den SET emoji_animated_size = 0`); err == nil {
+					t.Errorf("%s takes an animated emoji's size of 0", what)
+				}
+				if _, err := db.Exec(`UPDATE den SET emoji_animated_size = 2097152`); err != nil {
+					t.Errorf("%s takes no size for an animated emoji after the migration: %v", what, err)
 				}
 				var marked, messages int
 				if err := db.QueryRow(`SELECT count(*) FILTER (WHERE everyone != 0), count(*) FROM den_messages`).Scan(&marked, &messages); err != nil ||
@@ -501,7 +518,7 @@ func TestMigrationFromReleasedSchemasKeepsEveryRow(t *testing.T) {
 				// that names a den by its 32 bytes and a channel and message
 				// by positive IDs, once, and its links go with it.
 				var saved int
-				if err := db.QueryRow(`SELECT count(*) FROM den_collection_links`).Scan(&saved); err != nil || saved != 0 {
+				if err := db.QueryRow(`SELECT count(*) FROM den_collection_links`).Scan(&saved); err != nil || (released.version < 27 && saved != 0) {
 					t.Errorf("%s holds %d collection links after the migration, %v", what, saved, err)
 				}
 				if _, err := db.Exec(`INSERT INTO den_collection_links (collection_id, den_id, channel_id, message_id, added_at)
@@ -522,7 +539,7 @@ func TestMigrationFromReleasedSchemasKeepsEveryRow(t *testing.T) {
 				if _, err := db.Exec(`DELETE FROM den_collections WHERE id IN (8, 9)`); err != nil {
 					t.Errorf("%s failed deleting collections: %v", what, err)
 				}
-				if err := db.QueryRow(`SELECT count(*) FROM den_collection_links`).Scan(&saved); err != nil || saved != 0 {
+				if err := db.QueryRow(`SELECT count(*) FROM den_collection_links WHERE collection_id IN (8, 9)`).Scan(&saved); err != nil || saved != 0 {
 					t.Errorf("%s kept %d collection links after their collection's delete, %v", what, saved, err)
 				}
 				if err := db.QueryRow(`SELECT count(*) FROM den_collection_items WHERE collection_id IN (8, 9)`).Scan(&leftovers); err != nil || leftovers != 0 {
@@ -532,7 +549,7 @@ func TestMigrationFromReleasedSchemasKeepsEveryRow(t *testing.T) {
 				// over everywhere waits at no den.
 				var links, waiting int
 				if err := db.QueryRow(`SELECT (SELECT count(*) FROM person_links),
-					(SELECT count(*) FROM joined_dens WHERE start_over != 0)`).Scan(&links, &waiting); err != nil || links+waiting != 0 {
+					(SELECT count(*) FROM joined_dens WHERE start_over != 0)`).Scan(&links, &waiting); err != nil || (released.version < 26 && links+waiting != 0) {
 					t.Errorf("%s holds %d person links and %d dens waiting after the migration, %v", what, links, waiting, err)
 				}
 				// An account is in one group, and a group holds one account a
@@ -639,8 +656,10 @@ func dumpColumns(t *testing.T, db *sql.DB, table, columns string) string {
 // notes, an event of staff's with a member interested, its badge and a
 // hidden award, and the den's limit for members' events; from version 16,
 // v1.12.0's, the chat's background and a member's name style; and from
-// version 17, v1.14.0's, a voice channel's longest call; and from version
-// 18, v1.15.0's, a line of the audit log.
+// version 17, v1.14.0's, a voice channel's longest call; from version
+// 18, v1.15.0's, a line of the audit log; and from versions 26 and 27,
+// v1.19.0's, a person link with the joined den waiting to start over, and
+// a personal collection's link.
 func fillEveryTable(t *testing.T, db *sql.DB, version int) {
 	t.Helper()
 	rows := []string{
@@ -772,6 +791,15 @@ func fillEveryTable(t *testing.T, db *sql.DB, version int) {
 			`INSERT INTO den_collections (id, owner_id, name, created_by, created_at) VALUES (2, 3, x'b4', 3, 17)`,
 			`INSERT INTO den_collection_items (collection_id, message_id, added_by, added_at) VALUES (1, 1, 1, 18), (2, 3, 3, 19)`,
 		)
+	}
+	if version >= 26 {
+		rows = append(rows,
+			`INSERT INTO person_links (group_id, den_id, member_id) VALUES (7, x'0a', '2')`,
+			`UPDATE joined_dens SET start_over = 1`,
+		)
+	}
+	if version >= 27 {
+		rows = append(rows, `INSERT INTO den_collection_links (collection_id, den_id, channel_id, message_id, added_at) VALUES (2, zeroblob(32), 8, 9, 20)`)
 	}
 	for _, q := range rows {
 		if _, err := db.Exec(q); err != nil {
@@ -981,11 +1009,14 @@ func TestCollectionsMigration(t *testing.T) {
 // A den before v1.19.0 wrote a device's last-seen time alone, so one whose
 // clock stepped back left a row seen before it was made, which from
 // v1.19.0 is how a key that never signed in reads. Collection links' step
-// puts such a row's last-seen time at its making, from every release's
-// schema, and leaves every other device as it was.
+// puts such a row's last-seen time at its making, from the schema of every
+// release before the step, and leaves every other device as it was.
 func TestMigrationLeavesNoDeviceSeenBeforeItWasMade(t *testing.T) {
 	bi := build.BuildInfo{DefaultLogLevel: "warn"}
 	for _, released := range releasedSchema {
+		if released.version >= 27 {
+			continue
+		}
 		t.Run(released.release, func(t *testing.T) {
 			dir := t.TempDir()
 			log, err := xlog.New(filepath.Join(t.TempDir(), "logs"), "error")

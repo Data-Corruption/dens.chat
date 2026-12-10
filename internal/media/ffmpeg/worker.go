@@ -29,8 +29,14 @@ type Job struct {
 	FPS     int   `json:"fps,omitempty"`
 	KBPS    int   `json:"kbps,omitempty"`
 	// Width and Height are a video copy's, which Mux writes.
-	Width    int `json:"width,omitempty"`
-	Height   int `json:"height,omitempty"`
+	Width  int `json:"width,omitempty"`
+	Height int `json:"height,omitempty"`
+	// MaxFrames, MaxUS and MaxWork are the most frames Frames writes, how
+	// long after the first they may be, and the pixels it may decode.
+	MaxFrames int   `json:"max_frames,omitempty"`
+	MaxUS     int64 `json:"max_us,omitempty"`
+	MaxWork   int64 `json:"max_work,omitempty"`
+
 	MemoryMB int `json:"memory_mb"`
 	// Deadline is when the worker gives up on its own, in Unix
 	// milliseconds, so one whose Runner died can't run on.
@@ -116,6 +122,8 @@ func (h *host) run(job Job) (d done) {
 		ret = m.Xdm_mux(int32(job.Width), int32(job.Height))
 	case OpDemux:
 		ret = m.Xdm_demux()
+	case OpFrames:
+		ret = m.Xdm_frames(int32(job.MaxSide), int32(job.FPS), int32(job.MaxFrames), job.MaxUS, job.MaxWork)
 	default:
 		return done{Failed: fmt.Sprintf("no operation %q", job.Op)}
 	}
