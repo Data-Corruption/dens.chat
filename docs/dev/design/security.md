@@ -113,7 +113,7 @@ Before the first release an audit checked every item here against the code (2026
 - [x] A client takes a den's icon only by an ID as a den writes them, from a den that says it keeps one, and names it to the page only once it holds a copy it checked as the den checked the upload; it serves only bytes that check, read and checked again, and never the icon's preview.
 - [x] The page puts an icon's ID into an address only where it's digits alone, draws the icon with an `<img>` alone, and shows the tile's letters where it doesn't load.
 - [x] The icon's file opens to members alone, a join's preview naming none; its line in the audit log has no value, and nothing about it is logged but IDs.
-- [x] The last place the browser keeps is `/` or a den's address and is read as nothing else: anything else kept means the DMs place, and a den that left the list, signed this device out or removed its member isn't opened.
+- [x] The last place the browser keeps is `/` or a den's address and is read as nothing else: anything else kept means the DMs place, and a den that left the list, signed this device out or removed its member isn't opened. The last conversation it keeps is a DM's, the notes' or a den's collections' address, read as nothing else, and opened only by the member's click on the DMs slot, in a den the list holds that neither signed this device out nor removed its member, while that den's state says it's there.
 - [x] The DMs list draws each row from its own den's state on this install, in that den's context; the time a den gives for a channel's last message orders the member's DMs and does nothing else.
 
 ### One conversation
