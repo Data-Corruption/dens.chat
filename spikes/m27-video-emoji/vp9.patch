@@ -1,0 +1,13 @@
+diff --git a/scripts/ffmpeg.sh b/scripts/ffmpeg.sh
+index 4cd48de..8fc30cc 100755
+--- a/scripts/ffmpeg.sh
++++ b/scripts/ffmpeg.sh
+@@ -45,7 +45,7 @@ COMPONENTS=(
+   "--enable-muxer=mov,mp4,ipod,matroska,webm,mp3,flac,ogg,oga,opus,wav"
+   "--enable-parser=h264,hevc,aac,mpegaudio,opus,vorbis,flac,vp8,vp9,av1,mjpeg,ac3"
+   "--enable-bsf=aac_adtstoasc,vp9_superframe"
+-  "--enable-decoder=hevc,h264,mjpeg,tiff,jpeg2000,psd,png"
++  "--enable-decoder=hevc,h264,vp8,vp9,mjpeg,tiff,jpeg2000,psd,png"
+   "--enable-encoder=mjpeg,png,libaom_av1"
+   --enable-zlib --enable-libaom
+ )
