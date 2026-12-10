@@ -44,24 +44,27 @@ const fuzzJobTime = 4 * time.Second
 // down, as a photo's smaller copy is (stillArgs), and for a chunk of a
 // video's copy, where it starts (chunkArgs). A video's copy is muxed from
 // the input split in two: the video, and the packets of its copy
-// (splitMux).
+// (splitMux). A video's frames are an emoji's (fuzzFrames).
 func FuzzDriver(f *testing.F) {
 	if raceOn {
 		f.Skip("the race detector slows the module some fifty times over")
 	}
 	seeds := map[string][]Op{
-		"with-gps.mov": {OpStrip, OpPoster, OpScan, OpEncode, OpDemux},
-		"vp9.webm":     {OpDemux},
-		"with-gps.mp4": {OpStrip, OpPoster},
-		"rotated.heic": {OpStill},
-		"meta.mp4":     {OpProbe, OpStrip},
-		"meta.mkv":     {OpStrip},
-		"meta.webm":    {OpStrip},
-		"meta.mp3":     {OpStrip},
-		"meta.m4a":     {OpStrip},
-		"meta.flac":    {OpStrip},
-		"meta.ogg":     {OpStrip},
-		"meta.wav":     {OpStrip},
+		"with-gps.mov":    {OpStrip, OpPoster, OpScan, OpEncode, OpDemux, OpFrames},
+		"late-sound.mp4":  {OpFrames},
+		"quick-60fps.mp4": {OpFrames},
+		"no-key.mp4":      {OpFrames},
+		"vp9.webm":        {OpDemux},
+		"with-gps.mp4":    {OpStrip, OpPoster},
+		"rotated.heic":    {OpStill},
+		"meta.mp4":        {OpProbe, OpStrip},
+		"meta.mkv":        {OpStrip},
+		"meta.webm":       {OpStrip},
+		"meta.mp3":        {OpStrip},
+		"meta.m4a":        {OpStrip},
+		"meta.flac":       {OpStrip},
+		"meta.ogg":        {OpStrip},
+		"meta.wav":        {OpStrip},
 	}
 	for name, want := range seeds {
 		data, err := os.ReadFile(filepath.Join("testdata", name))
@@ -122,6 +125,8 @@ func FuzzDriver(f *testing.F) {
 			_, err = r.Mux(ctx, &memFile{data: video}, &memFile{data: packets}, out, 64, 36)
 		case OpDemux:
 			_, err = r.Demux(ctx, in, out)
+		case OpFrames:
+			_, err = r.Frames(ctx, in, out, fuzzFrames)
 		}
 		var job *JobError
 		if err != nil && !errors.As(err, &job) {
@@ -134,7 +139,12 @@ func FuzzDriver(f *testing.F) {
 }
 
 // fuzzOps are the operations FuzzDriver runs, by which.
-var fuzzOps = []Op{OpProbe, OpStrip, OpStill, OpPoster, OpScan, OpEncode, OpMux, OpDemux}
+var fuzzOps = []Op{OpProbe, OpStrip, OpStill, OpPoster, OpScan, OpEncode, OpMux, OpDemux, OpFrames}
+
+// fuzzFrames are an emoji's frames, but for the work, which ends a large
+// video's job in a moment and still lets the seeds' frames through, the
+// turned one's 22 million pixels among them.
+var fuzzFrames = FrameLimits{MaxSide: 128, FPS: 15, MaxFrames: 150, MaxUS: 10_000_000, MaxWork: 1 << 25}
 
 // stillArgs reads a still's maximum side and orientation from the rest of
 // a fuzz input's which.
@@ -231,6 +241,8 @@ func runNative(t *testing.T, asan string, op Op, which uint8, data []byte) {
 		OpEncode: {"encode", in, out, itoa(c.StartUS), itoa(c.EndUS), strconv.Itoa(c.MaxSide), strconv.Itoa(c.FPS), strconv.Itoa(c.KBPS)},
 		OpMux:    {"mux", in, packets, out, "64", "36"},
 		OpDemux:  {"demux", in, out},
+		OpFrames: {"frames", in, out, strconv.Itoa(fuzzFrames.MaxSide), strconv.Itoa(fuzzFrames.FPS), strconv.Itoa(fuzzFrames.MaxFrames),
+			itoa(fuzzFrames.MaxUS), itoa(fuzzFrames.MaxWork)},
 	}[op]
 	ctx, cancel := context.WithTimeout(context.Background(), fuzzJobTime)
 	defer cancel()

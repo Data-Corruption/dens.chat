@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { day, dayTime } from '../src/ui/components.jsx';
-import { callFields, changed, changesOf, draftOf, hasBoard, hasEmoji } from '../src/dendraft.js';
+import { callFields, changed, changesOf, draftOf, hasAnimatedSize, hasBoard, hasEmoji } from '../src/dendraft.js';
 import { CALL_PRESETS } from '../src/voice/share.js';
 
 const MB = 1 << 20;
@@ -82,6 +82,36 @@ test("the den's limit for emoji is the draft's too, where the den has emoji", ()
     const problem = (changes) => changesOf({ ...base, ...changes }, base).problem;
     assert.equal(problem({ emojis: '501' }), 'Max emoji is 1 to 500.');
     assert.equal(problem({ emojis: '1.5' }), 'Max emoji is 1 to 500.');
+});
+
+// A den from v1.20.0 on sends the most an animated emoji takes, which the
+// draft holds in KB; one older sends none, and the draft has none to send.
+// The size goes with the count, whose absence would turn emoji off.
+test("an animated emoji's size is the draft's too, where the den sends one", () => {
+    assert.equal(hasAnimatedSize(draftOf(den, { ...view, emoji_limits: { emojis: 50 } })), false);
+    const base = draftOf(den, { ...view, emoji_limits: { emojis: 50, animated_size: 512 << 10 } });
+    assert.equal(hasAnimatedSize(base), true);
+    assert.deepEqual([base.emojis, base.animated], ['50', '512']);
+    assert.equal(changed(base, base), false);
+    assert.deepEqual(changesOf({ ...base, animated: '2048' }, base).body, { emoji_limits: { emojis: 50, animated_size: 2048 << 10 } });
+    assert.deepEqual(changesOf({ ...base, emojis: '60', animated: '128' }, base).body, { emoji_limits: { emojis: 60, animated_size: 128 << 10 } });
+    assert.deepEqual(changesOf({ ...base, emojis: '60' }, base).body, { emoji_limits: { emojis: 60 } }, "an unchanged size isn't sent");
+    const problem = (animated) => changesOf({ ...base, animated }, base).problem;
+    for (const bad of ['127', '2049', '300.5', '']) assert.equal(problem(bad), 'Max animated emoji size is 128 to 2,048 KB.', bad);
+    for (const good of ['128', '2048']) assert.equal(problem(good), '', good);
+    const older = draftOf(den, { ...view, emoji_limits: { emojis: 50 } });
+    assert.deepEqual(changesOf({ ...older, animated: '1024' }, older).body, {}, 'an older den is sent no size');
+
+    // The field goes as emoji turn off, so what was typed in it changes
+    // nothing then, and goes, checked, as they turn on again.
+    const off = changesOf({ ...base, emojis: '0', animated: '5000' }, base);
+    assert.deepEqual([off.body, off.problem], [{ emoji_limits: { emojis: 0 } }, '']);
+    assert.deepEqual(changesOf({ ...base, emojis: '0', animated: '5000' }, { ...base, emojis: '0' }).body, {}, 'and nothing while they stay off');
+    const saved = { ...base, emojis: '0', animated: '5000' };
+    assert.equal(changesOf({ ...saved, emojis: '50' }, saved).problem, 'Max animated emoji size is 128 to 2,048 KB.');
+    assert.deepEqual(changesOf({ ...saved, emojis: '50', animated: '1024' }, saved).body, { emoji_limits: { emojis: 50, animated_size: 1024 << 10 } });
+    assert.deepEqual(changesOf({ ...base, emojis: '50' }, { ...base, emojis: '0' }).body, { emoji_limits: { emojis: 50, animated_size: 512 << 10 } },
+        'the size goes as emoji turn on, typed or not');
 });
 
 test('dates take one form, with the time where it matters', () => {

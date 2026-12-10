@@ -44,6 +44,19 @@ ffmpeg -f lavfi -i "testsrc2=size=160x120:rate=30:duration=1" -itsoffset 0.05 -f
   -map_metadata -1 -fflags +bitexact -flags:v +bitexact -flags:a +bitexact -movflags +faststart late-sound.mp4
 ```
 
+`quick-60fps.mp4` is made the same way, for an emoji's frames: H.264 at 160 × 120 and 60 frames a second for half a second, of the test pattern, with no sound. At four times the frames an emoji keeps, the frames job tells the decoder to skip what nothing refers to.
+
+```sh
+ffmpeg -f lavfi -i "testsrc2=size=160x120:rate=60:duration=0.5" -c:v libopenh264 -b:v 200k -g 30 \
+  -map_metadata -1 -fflags +bitexact -flags:v +bitexact -movflags +faststart quick-60fps.mp4
+```
+
+`no-key.mp4` is `late-sound.mp4`'s video with its one key frame dropped, so a decoder decodes its 29 pictures and hands none out, and with its track's length, the fourth field of its `mdhd`, then written by hand as 9,000 where it was 87,000: a tenth of a second, a tenth of what its frames take. The frames job counts its packets against the work.
+
+```sh
+ffmpeg -i late-sound.mp4 -an -c copy -bsf:v noise=drop=key -map_metadata -1 -fflags +bitexact -movflags +faststart no-key.mp4
+```
+
 `tone.mp3` is made the same way, for the soundboard's browser check, whose page prepares sounds from the kinds of files members have: a 660 Hz tone for a second and a half, in MP3 at 64 kbps, with no tags.
 
 ```sh

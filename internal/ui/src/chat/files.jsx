@@ -120,12 +120,15 @@ export function upload(denID, channelID, file, name, onProgress, replaces, send,
 }
 
 // uploadAnimated sends an animated GIF or WebP as it is, to be a profile's
-// picture or banner, with the part of it the member framed, in its pixels,
-// which the local service makes into a GIF of the picture's size before it
-// goes to the den; replaces is the picture it takes the place of,
-// if any. Making it takes a moment, and its answer is the upload.
+// picture or banner, an emoji or a badge, with the part of it the member
+// framed, in its pixels, which the local service makes into a GIF of the
+// picture's size before it goes to the den; or a video for an emoji, with
+// no rect, which takes the whole of it. replaces is the picture it takes
+// the place of, if any. Making it takes a moment, and its answer is the
+// upload.
 export async function uploadAnimated(denID, picture, file, rect, replaces) {
-    const query = new URLSearchParams({ picture, crop: [rect.x, rect.y, rect.w, rect.h].join(',') });
+    const query = new URLSearchParams({ picture });
+    if (rect) query.set('crop', [rect.x, rect.y, rect.w, rect.h].join(','));
     if (replaces) query.set('replaces', replaces);
     const res = await fetch(`/api/dens/${denID}/uploads?${query}`, {
         method: 'POST',

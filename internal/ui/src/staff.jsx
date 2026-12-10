@@ -233,6 +233,7 @@ const FIELDS = {
     sound_longest: ['Longest sound', (v) => `${Number(v)} seconds`],
     sound_wait: ['Wait between sounds', (v) => `${Number(v)} seconds`],
     emojis: ['Max emoji', count],
+    emoji_animated_size: ['Max animated emoji size', (v) => formatSize(Number(v))],
     member_events: ['Events per member', count],
     who_adds: ['Who can add', (v) => (v === 'everyone' ? 'Everyone' : 'Staff only')],
 };

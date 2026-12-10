@@ -3,7 +3,9 @@ package den
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -140,9 +142,10 @@ func TestStaffKeepTheEmoji(t *testing.T) {
 
 // TestTheDensEmojiChecks checks what an emoji the den takes is: a still
 // image at most 128 pixels on each side and 256 KiB, or an animated GIF of
-// those sides and 512 KiB, an upload of the staff member's own waiting to
-// be used, within the den's count while emoji are on; and that lowering the
-// count keeps the emoji already added.
+// those sides and the size its owner allows, 512 KiB in a new den, an
+// upload of the staff member's own waiting to be used, within the den's
+// count while emoji are on; and that lowering the count keeps the emoji
+// already added.
 func TestTheDensEmojiChecks(t *testing.T) {
 	f, owner, member := chatFixture(t)
 	ctx := context.Background()
@@ -168,7 +171,7 @@ func TestTheDensEmojiChecks(t *testing.T) {
 	}
 	// Frames of noise, too large for an emoji to move through, and fewer.
 	big := f.mustUpload(owner, "big.gif", testGIF(t, 128, 128, 40, true))
-	if !big.Animated || big.Size <= denproto.MaxAnimatedEmojiSize {
+	if !big.Animated || big.Size <= denproto.DefaultAnimatedEmojiSize {
 		t.Fatalf("the large GIF is %+v", big)
 	}
 	wantCode(t, add(big, "too_long"), denproto.CodeInvalidField)
@@ -221,6 +224,96 @@ func TestTheDensEmojiChecks(t *testing.T) {
 	}
 	if preview, err := f.d.Preview(ctx, f.invite(owner, 1).Code); err != nil || preview.EmojiLimits != nil {
 		t.Errorf("a join preview shows the emoji limits %+v, %v", preview.EmojiLimits, err)
+	}
+}
+
+// TestTheOwnerSetsAnAnimatedEmojisSize checks the owner's limit for an
+// animated emoji's size: 512 KiB in a new den, set from 128 KiB to 2 MiB,
+// and what the den then takes; that a refusal says what the file is and
+// what the den takes; that lowering it keeps the emoji already added; that
+// an update naming no size, as a client older than the limit sends, leaves
+// it; that it comes back as the den opens again and goes to members; and
+// that a badge's picture holds to 512 KiB whatever it is.
+func TestTheOwnerSetsAnAnimatedEmojisSize(t *testing.T) {
+	f, owner, member := chatFixture(t)
+	ctx := context.Background()
+	add := func(file denproto.File, name string) error {
+		_, err := f.d.AddEmoji(ctx, owner, denproto.EmojiRequest{Name: name, FileID: file.ID})
+		return err
+	}
+	size := func() int {
+		t.Helper()
+		info, _ := f.d.Info()
+		if info.EmojiLimits == nil {
+			t.Fatal("the den has no emoji limits")
+		}
+		return info.EmojiLimits.AnimatedSize
+	}
+	if size() != denproto.DefaultAnimatedEmojiSize {
+		t.Fatalf("a new den's animated emoji takes %d", size())
+	}
+	// Frames of noise: over 512 KiB, between 128 and 512, and under 128.
+	gifs := map[string][]byte{"big": testGIF(t, 128, 128, 40, true), "mid": testGIF(t, 128, 128, 16, true), "small": testGIF(t, 128, 128, 4, true)}
+	if b, m, s := len(gifs["big"]), len(gifs["mid"]), len(gifs["small"]); b <= denproto.DefaultAnimatedEmojiSize || b > 1<<20 ||
+		m <= denproto.MinAnimatedEmojiSize || m > denproto.DefaultAnimatedEmojiSize || s > denproto.MinAnimatedEmojiSize {
+		t.Fatalf("the GIFs are %d, %d and %d bytes", b, m, s)
+	}
+	up := func(name string) denproto.File { return f.mustUpload(owner, name+".gif", gifs[name]) }
+
+	err := add(up("big"), "big_at_512")
+	wantCode(t, err, denproto.CodeInvalidField)
+	if want := fmt.Sprintf("at most 512 KiB here, and this one is %d", (len(gifs["big"])+1023)>>10); err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the refusal reads %q, without %q", err, want)
+	}
+
+	f.setEmojiLimits(owner, denproto.EmojiLimits{Emojis: 50, AnimatedSize: 1 << 20})
+	if size() != 1<<20 {
+		t.Fatalf("the size set is %d", size())
+	}
+	if err := add(up("big"), "big_at_1024"); err != nil {
+		t.Errorf("a GIF within the size the owner raised: %v", err)
+	}
+	// A badge's picture stays an emoji of the size every den held to.
+	lounge := f.newChannel(owner, "lounge", denproto.ChannelRequest{Kind: denproto.KindVoice})
+	req := f.eventAt("Night", lounge.ID, time.Hour, time.Hour)
+	badge := up("big")
+	req.Badge, req.BadgeTitle = &badge.ID, ptr("Was there")
+	_, err = f.d.CreateEvent(ctx, owner, req)
+	wantCode(t, err, denproto.CodeInvalidField)
+	badge = up("mid")
+	req.Badge = &badge.ID
+	if _, err := f.d.CreateEvent(ctx, owner, req); err != nil {
+		t.Errorf("a badge's picture within 512 KiB: %v", err)
+	}
+
+	// An older client's update names the count alone.
+	f.setEmojiLimits(owner, denproto.EmojiLimits{Emojis: 30})
+	if info, _ := f.d.Info(); size() != 1<<20 || info.EmojiLimits.Emojis != 30 {
+		t.Errorf("an update naming no size left the limits %+v", info.EmojiLimits)
+	}
+
+	f.setEmojiLimits(owner, denproto.EmojiLimits{Emojis: 30, AnimatedSize: denproto.MinAnimatedEmojiSize})
+	wantCode(t, add(up("mid"), "mid_at_128"), denproto.CodeInvalidField)
+	if err := add(up("small"), "small_at_128"); err != nil {
+		t.Errorf("a GIF within the size the owner lowered: %v", err)
+	}
+	if got := f.emojiNames(owner); !slices.Contains(got, "big_at_1024") {
+		t.Errorf("lowering the size left the emoji %q", got)
+	}
+	for _, n := range []int{-1, 1, denproto.MinAnimatedEmojiSize - 1, denproto.MaxAnimatedEmojiSize + 1} {
+		if _, err := f.d.Update(ctx, owner, denproto.DenUpdateRequest{EmojiLimits: &denproto.EmojiLimits{Emojis: 30, AnimatedSize: n}}); !denproto.IsCode(err, denproto.CodeInvalidField) {
+			t.Errorf("a size of %d: %v", n, err)
+		}
+	}
+	f.setEmojiLimits(owner, denproto.EmojiLimits{Emojis: 30, AnimatedSize: denproto.MaxAnimatedEmojiSize})
+
+	f.open()
+	if size() != denproto.MaxAnimatedEmojiSize {
+		t.Errorf("the den opened with the size %d", size())
+	}
+	snap, err := f.d.snapshot(ctx, member.MemberID, false, 0, nil)
+	if err != nil || snap.Den.EmojiLimits == nil || snap.Den.EmojiLimits.AnimatedSize != denproto.MaxAnimatedEmojiSize {
+		t.Errorf("a member's snapshot has the emoji limits %+v, %v", snap.Den.EmojiLimits, err)
 	}
 }
 

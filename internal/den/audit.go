@@ -302,6 +302,7 @@ func denChanges(before, after denproto.Den) []denproto.AuditChange {
 		{"sound_longest", before.SoundLimits.Longest, after.SoundLimits.Longest},
 		{"sound_wait", before.SoundLimits.Wait, after.SoundLimits.Wait},
 		{"emojis", emojis(before), emojis(after)},
+		{"emoji_animated_size", denproto.AnimatedEmojiSize(before.EmojiLimits), denproto.AnimatedEmojiSize(after.EmojiLimits)},
 		{"member_events", events(before), events(after)},
 	} {
 		if from, to := fmt.Sprint(f.from), fmt.Sprint(f.to); from != to {

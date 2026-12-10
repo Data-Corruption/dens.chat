@@ -11,6 +11,7 @@ import { h, render as mount } from 'preact';
 browser.open('/');
 const { Rail } = await import('../src/rail.jsx');
 const { dens, useDensList } = await import('../src/chat/denstore.js');
+const { forgetAll, hasDraft, setDraftText } = await import('../src/chat/drafts.js');
 const { LONG_PRESS } = await import('../src/core/touch.js');
 const { onOpenAddDen, onOpenAddDevice, onOpenManage } = await import('../src/ui/dialogs.js');
 
@@ -264,12 +265,18 @@ test('a den this device was removed from has only the way out, which asks the se
     assert.equal(tile('d').attributes['aria-label'], 'Old <b>den</b>, d.example, Not a member');
     await menuOf('d');
     assert.deepEqual(items(), ['Remove from this device']);
+    // What the member was writing in another den stays; the den's own
+    // goes with it, once the service took it off.
+    setDraftText('a', '1', 'kept');
+    setDraftText('d', '1', 'gone with its den');
     answers['DELETE /api/dens/d'] = {};
     answers['GET /api/dens'] = list(3, rows[0], rows[1], rows[2]);
     click(item('Remove from this device'));
     await until(() => tiles().length === 3, 'the den gone from the rail');
     assert.equal(requests('DELETE /api/dens/d'), 1);
     assert.deepEqual(tiles().map((n) => n.attributes['data-rail-den']), ['a', 'b', 'c']);
+    assert.deepEqual([hasDraft('a', '1'), hasDraft('d', '1')], [true, false], "the removed den's draft alone went");
+    forgetAll();
 });
 
 const lined = (n) => n.childNodes.filter((c) => c.nodeType === 1);

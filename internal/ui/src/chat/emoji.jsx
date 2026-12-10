@@ -239,6 +239,20 @@ export function Completions({ items, index, tone, onPick, onIndex }) {
 // MAX_SIDE is the longest side of an emoji's image, in pixels.
 const MAX_SIDE = 128;
 
+// EMOJI_FILES are what the Add form offers: any image the browser draws,
+// and the videos phones record, which the local service makes into a GIF.
+export const EMOJI_FILES = 'image/*,video/mp4,video/quicktime,video/x-matroska';
+
+// isVideo says whether a file is a video, by its type, or where the
+// browser gives none, as some do for an MKV, by its first bytes: an ISO
+// media file's box or Matroska's header.
+export async function isVideo(file) {
+    if (file.type) return file.type.startsWith('video/');
+    const b = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+    const has = (at, s) => [...s].every((c, i) => b[at + i] === c.charCodeAt(0));
+    return has(4, 'ftyp') || (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3);
+}
+
 // stillEmoji draws an image into a PNG of an emoji's size: at most MAX_SIDE
 // on its longer side, its shape kept, and never enlarged. Drawing it anew
 // leaves its metadata behind, as for a picture.
@@ -257,13 +271,15 @@ async function stillEmoji(bitmap) {
 
 /** prepareEmoji makes a file an emoji's upload: a still image drawn into a
     PNG, or an animated GIF or WebP made into a GIF by the local service,
-    each at an emoji's size */
+    each at an emoji's size, or a video sent whole, which the local
+    service decodes, since no browser draws every kind a phone records */
 export async function prepareEmoji(denID, file) {
+    if (await isVideo(file)) return uploadAnimated(denID, 'emoji', file);
     let bitmap;
     try {
         bitmap = await createImageBitmap(file);
     } catch {
-        throw new Error("Your browser can't read this image. Try a PNG, GIF, JPEG or WebP.");
+        throw new Error("Your browser can't read this file. Try a PNG, GIF, JPEG or WebP, or a video as an MP4, MOV or MKV.");
     }
     try {
         if (animatedImage(new Uint8Array(await file.arrayBuffer()))) {
@@ -334,7 +350,8 @@ export function ManageEmoji({ denID, limits: owners }) {
 }
 
 // AddEmoji adds an emoji: an image of any kind the browser draws, which
-// this page makes an emoji's size, and its name, suggested from the file's.
+// this page makes an emoji's size, or a phone's video, and its name,
+// suggested from the file's.
 function AddEmoji({ denID, taken, onAdded }) {
     const [file, setFile] = useState(null);
     const [name, setName] = useState('');
@@ -362,7 +379,7 @@ function AddEmoji({ denID, taken, onAdded }) {
     return (
         <form class="flex flex-col gap-2 rounded-box bg-base-100 p-3 max-md:bg-base-200" onSubmit={submit} data-add-emoji>
             <p class="text-sm font-medium">Add an emoji</p>
-            <FilePick label="Choose an image" accept="image/*" file={file} inputProps={{ 'aria-label': "The emoji's image" }}
+            <FilePick label="Choose an image or video" accept={EMOJI_FILES} file={file} inputProps={{ 'aria-label': "The emoji's image" }}
                 onPick={(f) => {
                     setFile(f);
                     if (!name.trim()) setName(nameFromFile(f.name));

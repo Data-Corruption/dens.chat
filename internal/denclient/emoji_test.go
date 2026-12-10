@@ -6,7 +6,10 @@ import (
 	"errors"
 	"image"
 	"image/png"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Data-Corruption/dens.chat/internal/denclient"
@@ -50,7 +53,7 @@ func emojiNames(v denclient.View) []string {
 
 // An animated GIF or WebP becomes an emoji as a GIF this service makes, at
 // most 128 pixels on its longer side, its shape kept, never enlarged, and
-// at most 512 KiB.
+// smaller until it's within the 512 KiB the den takes.
 func TestAnimatedEmoji(t *testing.T) {
 	_, owner, _, denID, _ := chatDen(t)
 	ctx := context.Background()
@@ -74,12 +77,85 @@ func TestAnimatedEmoji(t *testing.T) {
 			t.Fatalf("%v: %v", c.crop, err)
 		}
 	}
-	var input *denclient.InputError
-	if _, err := send(image.Rect(0, 0, 128, 128), noisyGIF(t, 128, 128, 40)); !errors.As(err, &input) {
-		t.Errorf("an emoji past its 512 KB: %v", err)
+	// 548 KiB at 128 pixels, and 413 at 112.
+	up, err := send(image.Rect(0, 0, 128, 128), noisyGIF(t, 128, 128, 24))
+	if err != nil || up.Width != 112 || up.Height != 112 || up.Size > 512<<10 {
+		t.Errorf("an emoji past its 512 KB at 128 pixels: %+v %v", up, err)
 	}
+	var input *denclient.InputError
 	if _, err := send(image.Rect(0, 0, 0, 0), animatedGIF(t, 40, 40, 2)); !errors.As(err, &input) {
 		t.Errorf("an emoji of nothing: %v", err)
+	}
+}
+
+// An emoji is fitted to the size its den's owner sets. A badge holds to
+// 512 KiB whatever the owner set, and is square. A phone's video becomes an
+// emoji, and a WebM is refused by its kind.
+func TestAnEmojiIsFittedToItsDen(t *testing.T) {
+	_, owner, _, denID, _ := chatDen(t)
+	ctx := context.Background()
+	limit := func(size int) {
+		t.Helper()
+		l := denproto.EmojiLimits{Emojis: 50, AnimatedSize: size}
+		if err := owner.UpdateDen(ctx, denID, denproto.DenUpdateRequest{EmojiLimits: &l}); err != nil {
+			t.Fatal(err)
+		}
+		viewOf(t, owner, denID, "the den's limit", func(v denclient.View) bool { return v.EmojiLimits != nil && v.EmojiLimits.AnimatedSize == size })
+	}
+	send := func(picture string, crop image.Rectangle, data []byte) (denclient.Uploaded, error) {
+		return owner.UploadAnimated(ctx, denID, picture, crop, picture+".gif", int64(len(data)), bytes.NewReader(data), "")
+	}
+	add := func(name string, up denclient.Uploaded) {
+		t.Helper()
+		if _, err := owner.AddEmoji(ctx, denID, name, up.ID); err != nil {
+			t.Fatalf("the den takes :%s:: %v", name, err)
+		}
+	}
+	square := image.Rect(0, 0, 128, 128)
+	// 548 KiB at 128 pixels and 413 at 112; 182 at 128, 137 at 112 and 102
+	// at 96.
+	busy, lighter := noisyGIF(t, 128, 128, 24), noisyGIF(t, 128, 128, 8)
+
+	limit(128 << 10)
+	up, err := send("emoji", square, lighter)
+	if err != nil || up.Width != 96 || up.Size > 128<<10 {
+		t.Fatalf("at 128 KB: %+v %v", up, err)
+	}
+	add("lighter", up)
+	up, err = send("badge", square, lighter)
+	if err != nil || up.Width != 128 || up.Height != 128 || up.Size <= 128<<10 {
+		t.Errorf("a badge in a den of 128 KB: %+v %v", up, err)
+	}
+	if _, err := send("badge", image.Rect(0, 0, 128, 100), lighter); err == nil || !strings.Contains(err.Error(), "square") {
+		t.Errorf("a badge that isn't square: %v", err)
+	}
+
+	limit(1 << 20)
+	up, err = send("emoji", square, busy)
+	if err != nil || up.Width != 128 || up.Size <= 512<<10 || up.Size > 1<<20 {
+		t.Fatalf("at 1 MB: %+v %v", up, err)
+	}
+	add("busy", up)
+
+	clip, err := os.ReadFile(filepath.Join("..", "media", "ffmpeg", "testdata", "late-sound.mp4"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	up, err = send("emoji", image.Rectangle{}, clip)
+	if err != nil || up.Type != "image/gif" || !up.Animated || up.Width != 128 || up.Height != 96 {
+		t.Fatalf("a video: %+v %v", up, err)
+	}
+	add("clip", up)
+	if _, err := send("emoji", image.Rect(0, 0, 80, 60), clip); err == nil {
+		t.Error("a video with a part framed")
+	}
+	webm, err := os.ReadFile(filepath.Join("..", "media", "ffmpeg", "testdata", "vp9.webm"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := send("emoji", image.Rectangle{}, webm); err == nil || !strings.Contains(err.Error(), "WebM") ||
+		!strings.Contains(err.Error(), "MP4, MOV or MKV") {
+		t.Errorf("a WebM: %v", err)
 	}
 }
 

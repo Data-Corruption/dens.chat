@@ -174,7 +174,7 @@ first_release() {
     # 8 by 8 pixels; a message takes a reaction of it; and a
     # poll goes, takes a vote and shows it, in the tables their
     # migrations made.
-    api GET "/api/dens/$den_id/state" | grep -q '"emoji_limits":{"emojis":50}' ||
+    api GET "/api/dens/$den_id/state" | grep -q '"emoji_limits":{"emojis":50,"animated_size":524288}' ||
         fail "the den has no limit for emoji after the update: $(api GET "/api/dens/$den_id/state" | head -c 300)"
     image=/root/party.png
     printf '\211\120\116\107\015\012\032\012\000\000\000\015\111\110\104\122\000\000\000\010\000\000\000\010\010\006\000\000\000\304\017\276\213\000\000\000\022\111\104\101\124\170\332\143\370\337\300\360\037\037\146\030\031\012\000\123\326\237\201\351\361\021\213\000\000\000\000\111\105\116\104\256\102\140\202' >"$image"

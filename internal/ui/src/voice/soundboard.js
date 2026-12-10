@@ -6,14 +6,20 @@
 //
 // The den sends a sound's Opus packets as its file holds them, since it has
 // no audio encoder, so the page of the staff member adding one prepares it
-// before it goes up: it decodes the file, any audio the browser plays, a
-// video's sound too; evens its loudness to one level, its peaks under full
-// scale; encodes it as Opus at 64 kbps with WebCodecs; and writes it in
-// Ogg, as below. The one level takes the place of a volume for each sound,
-// and the one bitrate makes a file's size follow its length.
+// before it goes up: it decodes the file once, any audio the browser
+// plays, a video's sound too, for the clip editor (clip.js) to cut; then
+// evens what's left to one loudness, its peaks under full scale; encodes
+// it as Opus at 64 kbps with WebCodecs; and writes it in Ogg, as below. The
+// one level takes the place of a volume for each sound, and the one
+// bitrate makes a file's size follow its length.
+
+import { lengthOf, render } from './clip.js';
 
 // RATE is the rate Opus counts samples at, and the page decodes a sound at.
 export const RATE = 48000;
+// LONGEST_FILE is the longest file the clip editor opens, in seconds: ten
+// minutes of stereo at RATE is 230 MB of samples, which it holds once.
+export const LONGEST_FILE = 600;
 // BITRATE is the rate the den takes a sound at, in bits a second.
 export const BITRATE = 64000;
 // TARGET is the loudness every sound is evened to, in LUFS, about a call's
@@ -25,6 +31,23 @@ const SERIAL = 0x736e6544;
 const VENDOR = 'Dens';
 
 export const NO_ENCODER = "This browser can't prepare sounds for the soundboard. Add them in Chrome, Edge or Firefox 130 or later.";
+export const CANT_PLAY = "This browser can't play this file's sound, so it can't be a sound on the soundboard.";
+export const OUT_OF_MEMORY = 'This browser ran out of memory opening this file. Try a shorter one.';
+export const SILENT = 'This file is silent.';
+// What the editor's edits left, where the file itself isn't silent.
+export const LEFT_SILENT = "What's left is silent.";
+
+// Refusal is what's wrong with a file, in the member's words, as against
+// an error of the browser's, which says nothing a member can act on.
+export class Refusal extends Error {}
+
+// openFailure says why the clip editor couldn't open a file: a refusal's
+// words, or, for whatever else went wrong, out of memory or that the
+// browser can't play it.
+export function openFailure(e) {
+    if (e instanceof Refusal) return e.message;
+    return outOfMemory(e) ? OUT_OF_MEMORY : CANT_PLAY;
+}
 
 // opusSamples is how many samples at RATE an Opus packet holds, by its
 // table of contents (RFC 6716, 3.1), or 0 for one that isn't a packet.
@@ -128,22 +151,34 @@ export function oggOpus({ channels, preSkip, samples, packets, serial = SERIAL }
 // LUFS left out, and then those 10 LU under the rest.
 const SHELF = { b: [1.53512485958697, -2.69169618940638, 1.19839281085285], a: [-1.69065929318241, 0.73248077421585] };
 const HIGHPASS = { b: [1, -2, 1], a: [-1.99004745483398, 0.99007225036621] };
+const STEP = RATE / 10;
+const BLOCK = 4 * STEP;
 
-function biquad(x, { b, a }) {
-    const y = new Float64Array(x.length);
+// weigh adds each sample of a channel, K-weighted and squared, to the sum
+// of the step of 100 ms it falls in. The filters run as they go, so a
+// sound of minutes takes no copy of itself to measure.
+function weigh(x, steps) {
+    const [s0, s1, s2] = SHELF.b;
+    const [sa1, sa2] = SHELF.a;
+    const [h0, h1, h2] = HIGHPASS.b;
+    const [ha1, ha2] = HIGHPASS.a;
     let x1 = 0;
     let x2 = 0;
     let y1 = 0;
     let y2 = 0;
+    let z1 = 0;
+    let z2 = 0;
     for (let i = 0; i < x.length; i++) {
-        const v = b[0] * x[i] + b[1] * x1 + b[2] * x2 - a[0] * y1 - a[1] * y2;
+        const y = s0 * x[i] + s1 * x1 + s2 * x2 - sa1 * y1 - sa2 * y2;
         x2 = x1;
         x1 = x[i];
+        const z = h0 * y + h1 * y1 + h2 * y2 - ha1 * z1 - ha2 * z2;
         y2 = y1;
-        y1 = v;
-        y[i] = v;
+        y1 = y;
+        z2 = z1;
+        z1 = z;
+        steps[(i / STEP) | 0] += z * z;
     }
-    return y;
 }
 
 const lufsOf = (meanSquare) => -0.691 + 10 * Math.log10(meanSquare);
@@ -151,23 +186,13 @@ const lufsOf = (meanSquare) => -0.691 + 10 * Math.log10(meanSquare);
 // loudness is a sound's integrated loudness in LUFS, from its channels at
 // RATE, or -Infinity for silence. A sound shorter than a block is one.
 export function loudness(channels) {
-    const weighted = channels.map((c) => biquad(biquad(c, SHELF), HIGHPASS));
     const length = channels[0]?.length || 0;
-    const block = Math.round(RATE * 0.4);
-    const step = Math.round(RATE * 0.1);
-    const blocks = [];
-    const measure = (from, to) => {
-        let sum = 0;
-        for (const w of weighted) {
-            let s = 0;
-            for (let i = from; i < to; i++) s += w[i] * w[i];
-            sum += s / (to - from);
-        }
-        blocks.push(sum);
-    };
     if (length === 0) return -Infinity;
-    if (length < block) measure(0, length);
-    else for (let from = 0; from + block <= length; from += step) measure(from, from + block);
+    const steps = new Float64Array(Math.ceil(length / STEP));
+    for (const c of channels) weigh(c, steps);
+    const blocks = [];
+    if (length < BLOCK) blocks.push(steps.reduce((s, z) => s + z, 0) / length);
+    else for (let k = 0; (k + 4) * STEP <= length; k++) blocks.push((steps[k] + steps[k + 1] + steps[k + 2] + steps[k + 3]) / BLOCK);
     const loud = blocks.filter((z) => z > 0 && lufsOf(z) > -70);
     if (!loud.length) return -Infinity;
     const gate = lufsOf(loud.reduce((s, z) => s + z, 0) / loud.length) - 10;
@@ -259,27 +284,101 @@ async function encoderConfig(channels) {
     return null;
 }
 
-// prepareSound prepares a file as a sound for a den whose longest is
-// longest seconds: decoded at RATE, in mono or stereo, evened, encoded and
-// written in Ogg. It resolves to the file, and its length in milliseconds,
-// or throws what's wrong, for the member.
-export async function prepareSound(file, longest) {
-    if (typeof AudioEncoder !== 'function' || typeof OfflineAudioContext !== 'function') throw new Error(NO_ENCODER);
+// fileTooLong says why the clip editor won't open a file of ms.
+export function fileTooLong(ms) {
+    return `This file lasts ${seconds(ms)}, and the editor opens files of at most ${LONGEST_FILE / 60} minutes.`;
+}
+
+// lengthMs is a length in samples at RATE in whole milliseconds, which the
+// editor shows and Add holds to the den's longest, so what it shows and
+// what prepareSound refuses can't differ by a part of one. The part over
+// that rounding lets by is well within the last packet the den allows
+// past its longest.
+export function lengthMs(samples) {
+    return Math.round((samples / RATE) * 1000);
+}
+
+// outOfMemory says whether an error is the browser running out of room
+// for a file's bytes or its samples, rather than its sound being one it
+// can't play.
+export function outOfMemory(e) {
+    return e instanceof RangeError || e?.name === 'RangeError' || /out of memory|allocation failed/i.test(e?.message || '');
+}
+
+// fileLength is a file's length in seconds as an <audio> element reads it
+// from the file's metadata, without decoding it, or NaN where it can't say
+// within wait milliseconds, as for a recording that names no length.
+export function fileLength(file, wait = 5000) {
+    if (typeof Audio !== 'function' || typeof URL?.createObjectURL !== 'function') return Promise.resolve(NaN);
+    return new Promise((resolve) => {
+        const url = URL.createObjectURL(file);
+        const a = new Audio();
+        let timer = 0;
+        const done = (secs) => {
+            clearTimeout(timer);
+            a.onloadedmetadata = null;
+            a.onerror = null;
+            a.removeAttribute?.('src');
+            a.load?.();
+            URL.revokeObjectURL(url);
+            resolve(secs);
+        };
+        a.preload = 'metadata';
+        a.onloadedmetadata = () => done(Number.isFinite(a.duration) ? a.duration : NaN);
+        a.onerror = () => done(NaN);
+        timer = setTimeout(() => done(NaN), wait);
+        a.src = url;
+    });
+}
+
+// decodeSound decodes a file once, for the clip editor: at RATE, in its one
+// or two channels, or more folded into two. It refuses, in the member's
+// words, a browser that can't encode the sound, a file it can't play or
+// that runs it out of memory, and one longer than LONGEST_FILE.
+export async function decodeSound(file) {
+    if (typeof AudioEncoder !== 'function' || typeof OfflineAudioContext !== 'function') throw new Refusal(NO_ENCODER);
     let decoded;
     try {
         // A context's decoding resamples to its rate.
         decoded = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await file.arrayBuffer());
-    } catch {
-        throw new Error("This browser can't play this file's sound, so it can't be a sound on the soundboard.");
+    } catch (e) {
+        throw new Refusal(outOfMemory(e) ? OUT_OF_MEMORY : CANT_PLAY);
     }
     const ms = (decoded.length / RATE) * 1000;
+    if (ms > LONGEST_FILE * 1000) throw new Refusal(fileTooLong(ms));
+    if (!decoded.length) throw new Refusal(SILENT);
+    const raw = Array.from({ length: decoded.numberOfChannels }, (_, c) => decoded.getChannelData(c));
+    // One or two channels are the decoder's own, kept as they are: the
+    // editor never writes to them, and a copy would hold them twice.
+    let channels;
+    try {
+        channels = raw.length <= 2 ? raw : fold(raw);
+    } catch (e) {
+        throw new Refusal(outOfMemory(e) ? OUT_OF_MEMORY : CANT_PLAY);
+    }
+    if (!(await encoderConfig(channels.length))) throw new Refusal(NO_ENCODER);
+    return channels;
+}
+
+// prepareSound prepares what's left of a sound in the clip editor, left,
+// { channels, spans, name }: the decoded channels, the spans of them left,
+// and the file's name, for a den whose longest is longest seconds. It
+// refuses what's too long before rendering it, then evens, encodes and
+// writes it in Ogg, and resolves to the file, and its length in
+// milliseconds, or throws what's wrong, for the member. The encoder is
+// asked first, which waits on the browser, so what the page says it's
+// doing shows before the rendering and evening hold the page.
+export async function prepareSound(left, longest) {
+    if (typeof AudioEncoder !== 'function') throw new Error(NO_ENCODER);
+    const length = lengthOf(left.spans);
+    const ms = lengthMs(length);
     const long = tooLong(ms, longest);
     if (long) throw new Error(long);
-    const channels = fold(Array.from({ length: decoded.numberOfChannels }, (_, c) => decoded.getChannelData(c)));
-    const count = channels.length;
-    if (!even(channels)) throw new Error('This file is silent.');
+    const count = left.channels.length;
     const config = await encoderConfig(count);
     if (!config) throw new Error(NO_ENCODER);
+    const channels = render(left.channels, left.spans, 0, length);
+    if (!length || !even(channels)) throw new Error(LEFT_SILENT);
     const packets = [];
     let preSkip = 312;
     let failed = null;
@@ -296,8 +395,8 @@ export async function prepareSound(file, longest) {
     });
     encoder.configure(config);
     const frames = RATE / 10;
-    for (let at = 0; at < decoded.length; at += frames) {
-        const n = Math.min(frames, decoded.length - at);
+    for (let at = 0; at < length; at += frames) {
+        const n = Math.min(frames, length - at);
         const planar = new Float32Array(n * count);
         for (let c = 0; c < count; c++) planar.set(channels[c].subarray(at, at + n), c * n);
         const data = new AudioData({ format: 'f32-planar', sampleRate: RATE, numberOfFrames: n, numberOfChannels: count, timestamp: Math.round((at / RATE) * 1e6), data: planar });
@@ -307,8 +406,8 @@ export async function prepareSound(file, longest) {
     await encoder.flush();
     encoder.close();
     if (failed || !packets.length) throw new Error("This browser couldn't encode the sound.");
-    const name = file.name.replace(/\.[^.]*$/, '') || 'sound';
-    const ogg = oggOpus({ channels: count, preSkip, samples: decoded.length, packets });
+    const name = (left.name || '').replace(/\.[^.]*$/, '') || 'sound';
+    const ogg = oggOpus({ channels: count, preSkip, samples: length, packets });
     return { file: new File([ogg], `${name}.ogg`, { type: 'audio/ogg' }), ms };
 }
 

@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"sync"
 )
 
@@ -47,6 +48,8 @@ const (
 	// OpDemux hands a video's packets out, for the page to make its copy
 	// with WebCodecs.
 	OpDemux Op = "demux"
+	// OpFrames hands a short video's frames out, for an animated emoji.
+	OpFrames Op = "frames"
 )
 
 // Input is a file a job reads.
@@ -202,6 +205,24 @@ type Demuxed struct {
 	Bytes    int64 `json:"bytes"`
 }
 
+// Framed describes the frames Frames wrote. Longer says the video went on
+// past the frames or the time asked for, and Heavy that decoding it would
+// take more than the work allowed, as its container says or as it went;
+// the rest wasn't written. FitsUS is how long a video of its size and frame
+// rate may be within that work, as its container says, 0 where its rate
+// isn't known; or where the work ran out as it went, how far it reached.
+type Framed struct {
+	Frames  int   `json:"frames"`
+	Decoded int   `json:"decoded"`
+	Width   int   `json:"width"`
+	Height  int   `json:"height"`
+	Longer  bool  `json:"longer"`
+	Heavy   bool  `json:"heavy"`
+	FitsUS  int64 `json:"fits_us"`
+	// Skip says the frames nothing refers to went undecoded.
+	Skip bool `json:"skip"`
+}
+
 var (
 	// ErrUnreadable is a file FFmpeg can't read as what it seems to be:
 	// damaged, or in a codec or form the module doesn't take.
@@ -260,8 +281,8 @@ func (b *Buffer) ReadAt(p []byte, off int64) (int, error) {
 func (b *Buffer) WriteAt(p []byte, off int64) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if off < 0 {
-		return 0, errors.New("negative offset")
+	if off < 0 || off > math.MaxInt64-int64(len(p)) {
+		return 0, errors.New("offset out of range")
 	}
 	if end := off + int64(len(p)); end > int64(len(b.data)) {
 		b.data = append(b.data, make([]byte, end-int64(len(b.data)))...)
@@ -281,7 +302,9 @@ type Limited struct {
 var ErrLimit = errors.New("the output is larger than allowed")
 
 func (l *Limited) WriteAt(p []byte, off int64) (int, error) {
-	if off+int64(len(p)) > l.Max {
+	// Compared this way round, an offset near the largest can't wrap past
+	// the check: the module names it.
+	if off < 0 || int64(len(p)) > l.Max-off {
 		l.over = true
 		return 0, ErrLimit
 	}

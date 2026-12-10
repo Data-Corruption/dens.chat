@@ -186,7 +186,7 @@ func checkBadgePicture(ctx context.Context, tx *sql.Tx, member int64, id string,
 	if err != nil {
 		return 0, err
 	}
-	if err := checkEmojiImage(typ, w, h, size, animated); err != nil {
+	if err := checkEmojiImage(typ, w, h, size, animated, denproto.DefaultAnimatedEmojiSize); err != nil {
 		return 0, err
 	}
 	return fid, nil

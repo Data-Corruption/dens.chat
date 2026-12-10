@@ -2,11 +2,12 @@
 // which opens it, up from the list's block, where it's among the rest of
 // the controls, and down from a screen's box, and on the phone layout
 // as a sheet from the screen's foot; and its section in Manage, where
-// staff add sounds, and hear, rename or delete each.
+// staff add sounds, through the clip editor, and hear, rename or delete
+// each.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../core/api.js';
-import { Actions, Button, Card, ErrorText, Field, FilePick, Notice, Slider, SubmitButton, TextInput, buttonClass, useAction } from '../ui/components.jsx';
+import { Actions, Button, Card, ErrorText, FilePick, Notice, Slider, SubmitButton, buttonClass, useAction } from '../ui/components.jsx';
 import { openManage } from '../ui/dialogs.js';
 import { onEvent } from '../core/events.js';
 import { upload } from '../chat/files.jsx';
@@ -15,7 +16,8 @@ import { useNarrow } from '../core/nav.js';
 import { rank } from '../people.jsx';
 import { usePopup } from '../ui/popup.js';
 import { Sheet } from '../ui/sheet.jsx';
-import { boardWhy, matching, nameOf, prepareSound, seconds } from './soundboard.js';
+import { ClipEditor } from './clipeditor.jsx';
+import { boardWhy, matching, seconds } from './soundboard.js';
 import { boardVolume, clearBoardNotice, playBoardSound, readSoundLimits, setBoardVolume, speakerID } from './voice.js';
 
 // shows says whether the soundboard's button shows in a call: the den has
@@ -151,7 +153,7 @@ function Board({ den, board, sounding, deafened, sheet, onClose }) {
 
 // ManageSoundboard is the soundboard's section in Manage, for staff: the
 // den's sounds, with how many it keeps and how long each may be, a sound
-// added by a file and a name, prepared by this page, and each sound to
+// added by a file, cut, named and prepared in the clip editor, and each sound to
 // hear, rename or delete; and limits, the owner's limits for it, if given.
 export function ManageSoundboard({ denID, limits: owners }) {
     const [view, setView] = useState(null);
@@ -200,48 +202,31 @@ export function ManageSoundboard({ denID, limits: owners }) {
 }
 
 // AddSound adds a sound: a file of any kind the browser plays, a video's
-// sound too, which this page prepares, and its name, suggested from the
-// file's.
+// sound too, which opens in the clip editor, where it's cut, named and
+// prepared, then sent from here. The editor stands apart from the card,
+// whose markup holds no form for the editor's to sit inside. A sound whose
+// editor closed as it went up isn't added, and its upload is freed; open
+// says whether that editor is still the one open, since another may be.
 function AddSound({ denID, limits, onAdded }) {
     const [file, setFile] = useState(null);
-    const [name, setName] = useState('');
-    const [stage, setStage] = useState('');
-    const add = useAction();
-    function submit(e) {
-        e.preventDefault();
-        add.run(async () => {
-            try {
-                setStage('Preparing the sound…');
-                const prepared = await prepareSound(file, limits.longest);
-                setStage('Sending it…');
-                const up = await upload(denID, '', prepared.file, prepared.file.name).done;
-                await api.post(`/api/dens/${denID}/soundboard`, { name: name.trim() || nameOf(file.name), upload: up.id });
-            } finally {
-                setStage('');
-            }
-            setFile(null);
-            setName('');
-            onAdded();
-        });
+    async function send(prepared, name, open) {
+        const up = await upload(denID, '', prepared.file, prepared.file.name).done;
+        if (!open()) {
+            api.del(`/api/dens/${denID}/uploads/${up.id}`).catch(() => {});
+            return;
+        }
+        await api.post(`/api/dens/${denID}/soundboard`, { name, upload: up.id });
+        if (open()) setFile(null);
+        onAdded();
     }
     return (
-        <form class="flex flex-col gap-2 rounded-box bg-base-100 p-3 max-md:bg-base-200" onSubmit={submit} data-add-sound>
-            <p class="text-sm font-medium">Add a sound</p>
-            <FilePick label="Choose a file" accept="audio/*,video/*" file={file} inputProps={{ 'aria-label': "The sound's file" }}
-                onPick={(f) => {
-                    setFile(f);
-                    if (!name.trim()) setName(nameOf(f.name));
-                    add.setError('');
-                }} />
-            <Field label="Name">
-                <TextInput value={name} onInput={setName} maxlength="32" required placeholder="Air horn" aria-label="The sound's name" />
-            </Field>
-            <Actions>
-                <SubmitButton busy={add.busy} disabled={!file}>Add</SubmitButton>
-                {stage && <span role="status" class="text-sm text-base-content/70">{stage}</span>}
-            </Actions>
-            <ErrorText message={add.error} />
-        </form>
+        <>
+            <div class="flex flex-col gap-2 rounded-box bg-base-100 p-3 max-md:bg-base-200" data-add-sound>
+                <p class="text-sm font-medium">Add a sound</p>
+                <FilePick label="Choose a file" accept="audio/*,video/*" file={file} inputProps={{ 'aria-label': "The sound's file" }} onPick={setFile} />
+            </div>
+            {file && <ClipEditor file={file} longest={limits.longest} onAdd={send} onClose={() => setFile(null)} />}
+        </>
     );
 }
 

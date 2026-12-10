@@ -4,11 +4,12 @@
 // newest thread's den's context and naming its dens where more than one
 // is joined, with each address's host in the row's label, on each name and
 // heading its menu, since a den's name is its own choosing and can be
-// another's; then a line for each den whose DMs the list may lack, and one
-// for each den whose DM recovery key this device lacks. A row's menu links
-// its member with another account, and takes a row of several threads'
-// accounts apart. DMsFoot is its row of the pane's foot: Do not disturb and
-// the settings' cog.
+// another's, and a pencil on a row whose draft, any of its threads', holds
+// something, but the one open; then a line for each den whose DMs the list
+// may lack, and one for each den whose DM recovery key this device lacks.
+// A row's menu links its member with another account, and takes a row of
+// several threads' accounts apart. DMsFoot is its row of the pane's foot:
+// Do not disturb and the settings' cog.
 
 import { Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
@@ -30,10 +31,11 @@ import { MenuHead, RowMenu } from '../ui/menus.jsx';
 import { QuietButton } from '../ui/quiet.jsx';
 import { SwitcherButton } from '../ui/switcher.jsx';
 import { useCallButton } from '../voice/voice.jsx';
-import { MUTED, ROW_BUTTON, UnreadPill, dmMenu, markRead, readStyle, rowLabel, rowShade, useRowMenu } from './chat.jsx';
+import { DraftMark, MUTED, ROW_BUTTON, UnreadPill, dmMenu, markRead, readStyle, rowLabel, rowShade, useRowMenu } from './chat.jsx';
 import { COLLECTIONS } from './collections.js';
 import { CollectionsRow } from './collections.jsx';
 import { dens as denStore, useDenStates, useDensList } from './denstore.js';
+import { dropDraft, useDraftMarks } from './drafts.js';
 import { accountOf, collectionsDen, dmRows, mutedRow, separable } from './dmsplace.js';
 import { channelLinkTo } from './links.js';
 import { NotesIcon } from './notes.jsx';
@@ -94,20 +96,22 @@ function DenNames({ dens, data }) {
 const denWords = (dens) => dens.flatMap((d) => [d.name, hostOf(d.url)]);
 
 // NotesRow is the one row of every den's notes at the top of the list,
-// naming the dens that keep them where more than one den is joined.
-function NotesRow({ notes, named, onOpen }) {
+// naming the dens that keep them where more than one den is joined, and
+// marked where draft says a den's notes hold a draft.
+function NotesRow({ notes, named, draft, onOpen }) {
     const { open } = notes;
     return (
-        <HoverRow as="li" class={`relative flex min-h-8 items-center rounded pointer-coarse:min-h-11 ${open ? 'bg-base-300' : 'hover:bg-base-300/60'}`}
-            data-notes-row={notes.den.den_id}>
+        <HoverRow as="li" class={`relative flex min-h-8 items-center rounded pointer-coarse:min-h-11 ${open ? 'bg-base-300' : 'hover:bg-base-300/60'} ${draft ? 'pr-2' : ''}`}
+            data-notes-row={notes.den.den_id} data-draft={draft ? '' : undefined}>
             <button type="button" class={`flex min-w-0 flex-1 items-center gap-2 self-stretch rounded px-2 text-left after:absolute after:inset-0 after:rounded ${named ? 'py-1' : ''}`}
-                aria-label={named ? ['Notes', ...denWords(notes.dens)].filter(Boolean).join(', ') : undefined} onClick={onOpen}>
+                aria-label={rowLabel('Notes', ...(named ? denWords(notes.dens) : []), draft && 'draft')} onClick={onOpen}>
                 <NotesIcon />
                 <span class={`flex min-w-0 flex-col ${named ? 'leading-tight' : ''}`}>
                     <span class={`truncate ${open ? '' : 'text-base-content/85'}`}>Notes</span>
                     {named && <DenNames dens={notes.dens} data="data-notes-den" />}
                 </span>
             </button>
+            {draft && <DraftMark />}
         </HoverRow>
     );
 }
@@ -125,6 +129,10 @@ export function DMsList({ dens, open }) {
     const people = listed?.people;
     const { rows, notes, collections, keys, lines } = dmRows(dens, states, open, people, Date.now());
     const { menu, setMenu, presses, dots } = useRowMenu();
+    // A row whose draft holds something, of any of its threads, has a
+    // pencil, but the row open, whose pane shows it.
+    const drafted = useDraftMarks();
+    const hasDraft = (r) => !r.open && r.threads.some((t) => drafted.has(t.key));
     const [error, setError] = useState('');
     const narrow = useNarrow();
     // The call's button floats in the screen's corner, where the phone
@@ -161,13 +169,15 @@ export function DMsList({ dens, open }) {
         return undefined;
     }
 
-    // close closes every thread of a row; closing the one open opens no
+    // close closes every thread of a row, and drops the draft of each that
+    // closed, whatever another den answered; closing the one open opens no
     // other in its place, and Direct messages reopens none of them. Where
-    // the page is once the dens answered says whether it's still open:
-    // the member may have gone elsewhere meanwhile.
+    // the page is once the dens answered says whether it's still open: the
+    // member may have gone elsewhere meanwhile.
     async function close(r) {
         setError('');
         const done = await Promise.allSettled(r.threads.map((t) => api.post(`/api/dens/${t.denID}/dms/${t.channel.id}/close`)));
+        r.threads.forEach((t, i) => done[i].status === 'fulfilled' && dropDraft(t.denID, t.channel.id));
         const refused = done.find((d) => d.status === 'rejected');
         if (refused) return failed(refused.reason);
         forgetConversation(...r.threads.map((t) => conversationPlace(t.denID, t.channel.id)));
@@ -224,7 +234,7 @@ export function DMsList({ dens, open }) {
                 <nav aria-label="Direct messages" class="flex flex-col p-2" data-dms-list>
                     {(notes || collections.length > 0 || rows.length > 0) && (
                         <ul class="flex flex-col">
-                            {notes && <NotesRow notes={notes} named={named} onOpen={() => openNotes(notes)} />}
+                            {notes && <NotesRow notes={notes} named={named} draft={hasDraft(notes)} onOpen={() => openNotes(notes)} />}
                             {collections.length > 0 && (
                                 <CollectionsRow open={collectionsOpen} onOpen={() => nav().dm(collectionsDen(collections, collectionsShown), COLLECTIONS, 'chan')} />
                             )}
@@ -236,6 +246,7 @@ export function DMsList({ dens, open }) {
                                 const isUnread = r.unread && !isOpen;
                                 const isMuted = bells && mutedRow(r, (d, id) => mutedIn(notifications, d).channels.has(id));
                                 const mentions = isOpen ? 0 : r.mentions;
+                                const draft = hasDraft(r);
                                 const who = nameOf(r);
                                 const id = `${den.den_id}-${c.id}`;
                                 // The dot is the newest thread's den's word, which
@@ -244,11 +255,11 @@ export function DMsList({ dens, open }) {
                                 return (
                                     <DenContext.Provider key={r.key} value={den.den_id}>
                                         <HoverRow as="li" class={`group relative flex min-h-8 items-center gap-0.5 rounded pr-14 pointer-coarse:min-h-11 pointer-coarse:pr-8 ${rowShade(isOpen)}`}
-                                            data-dms-item={thread.key} {...presses(r.key)}>
+                                            data-dms-item={thread.key} data-draft={draft ? '' : undefined} {...presses(r.key)}>
                                             <button type="button" class={`${ROW_BUTTON} ${named ? 'py-1' : ''} ${other?.left_at || r.away ? 'opacity-60' : ''}`}
                                                 data-dms-row={thread.key} data-dms-threads={r.threads.map((t) => t.key).join(' ')}
                                                 onClick={() => nav().dm(den.den_id, c.id, 'chan')}
-                                                aria-label={rowLabel(who, ...(named ? denWords(r.dens) : []), r.verified && 'verified', isMuted && 'muted', mentions && `${mentions} mentions`,
+                                                aria-label={rowLabel(who, ...(named ? denWords(r.dens) : []), draft && 'draft', r.verified && 'verified', isMuted && 'muted', mentions && `${mentions} mentions`,
                                                     r.away && (several ? 'its dens are not connected' : 'its den is not connected'))}>
                                                 <Avatar member={other} size="sm" online={other && !other.left_at && live ? s.online.has(other.id) : undefined} />
                                                 <span class={`flex min-w-0 flex-col ${named ? 'leading-tight' : ''}`}>
@@ -256,6 +267,7 @@ export function DMsList({ dens, open }) {
                                                     {named && <DenNames dens={r.dens} data="data-dms-den" />}
                                                 </span>
                                             </button>
+                                            {draft && <DraftMark />}
                                             {isUnread && <UnreadPill />}
                                             {isMuted && <Tip id={`muted-${id}`} label="Muted" trigger={<BellIcon off size="h-3.5 w-3.5" />}>{MUTED}</Tip>}
                                             {r.verified && <VerifiedMark id={`verified-${id}`} name={who} where={several ? 'in each den' : undefined} />}

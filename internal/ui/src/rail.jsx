@@ -16,6 +16,7 @@ import { markD } from './core/platform.js';
 import { hostOf, railStep, shownCount, slotCount, tileCalls, tileIcon, tileLabel, tileLetters, tileMarks, tileMenu, tileState, whoThere } from './core/tile.js';
 import { useRowMenu } from './chat/chat.jsx';
 import { dens as denStore, useDen } from './chat/denstore.js';
+import { forgetDen } from './chat/drafts.js';
 import { MarkGlyph } from './ui/components.jsx';
 import { openAddDen, openAddDevice, openManage } from './ui/dialogs.js';
 import { ICON, MenuIcon, PlusIcon, SpeakerIcon } from './ui/icons.jsx';
@@ -200,7 +201,12 @@ export function Rail({ dens, shown, dms }) {
         signin: () => openAddDen({ den: d.url, username: d.username, name: d.name }),
         // The list comes over plain HTTP too, since a browser can hold the
         // stream back.
-        forget: () => api.del(`/api/dens/${d.den_id}`).then(() => denStore().refresh(), fail(d)),
+        // A den taken off this device takes its drafts, with nothing left
+        // to free at it.
+        forget: () => api.del(`/api/dens/${d.den_id}`).then(() => {
+            forgetDen(d.den_id, false);
+            return denStore().refresh();
+        }, fail(d)),
     });
     const tipID = menu ? '' : failed?.den || over || focused;
     const tipOf = tipID && dens.find((d) => d.den_id === tipID);

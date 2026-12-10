@@ -1,6 +1,7 @@
 package client
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -79,5 +80,41 @@ func TestChatActionsTakeTheToken(t *testing.T) {
 	rt.denError(w, httptest.NewRequest(http.MethodPatch, "/api/dens/x/messages/5", nil), denclient.ErrNotShown)
 	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "That isn't the message shown here anymore. Reload to see the conversation as it is now.") {
 		t.Errorf("an action on a message that isn't the one shown answered %d %q", w.Code, w.Body.String())
+	}
+}
+
+// A send refused because a file it names isn't waiting to be sent any more
+// reaches the page as 410, which it answers by sending the files again:
+// this service's own word that it forgot a DM's upload, and a den's
+// refusal of a detail of a message with files, which is how it refuses an
+// upload it dropped. Any other refusal, and a message with no files, is
+// answered as it was.
+func TestASendWhoseUploadIsGoneAnswersGone(t *testing.T) {
+	rt := &router{}
+	answer := func(err error, files bool) int {
+		w := httptest.NewRecorder()
+		rt.sendError(w, httptest.NewRequest(http.MethodPost, "/api/dens/x/channels/5/messages", nil), err, files)
+		return w.Code
+	}
+	den := func(status int, code string) error {
+		return &denproto.Error{Status: status, Code: code, Message: "attachments: no such upload waiting to be sent"}
+	}
+	for _, c := range []struct {
+		name  string
+		err   error
+		files bool
+		want  int
+	}{
+		{"a DM's upload this service forgot", &denclient.InputError{Err: denclient.ErrUploadGone}, true, http.StatusGone},
+		{"a detail the den refuses, with files", den(http.StatusBadRequest, denproto.CodeInvalidField), true, http.StatusGone},
+		{"a detail the den refuses, with none", den(http.StatusBadRequest, denproto.CodeInvalidField), false, http.StatusBadGateway},
+		{"a den that says slow down", den(http.StatusTooManyRequests, denproto.CodeRateLimited), true, http.StatusBadGateway},
+		{"a den that forbids it", den(http.StatusForbidden, denproto.CodeForbidden), true, http.StatusBadGateway},
+		{"another detail this service refuses", &denclient.InputError{Err: errors.New("a message has at most 10 files")}, true, http.StatusBadRequest},
+		{"a den out of reach", denclient.ErrOffline, true, http.StatusServiceUnavailable},
+	} {
+		if got := answer(c.err, c.files); got != c.want {
+			t.Errorf("%s: %d, want %d", c.name, got, c.want)
+		}
 	}
 }

@@ -133,6 +133,65 @@ func CropAnimation(ctx context.Context, data []byte, k Kind, p AnimatedPicture) 
 	return w.finish()
 }
 
+// FitSides are the longer sides an emoji's or a badge's GIF is made at in
+// turn, the first that fits its limit taken: each about three quarters of
+// the area of the one before, down to what still shows an emoji sharp at
+// its 48 pixels.
+var FitSides = [...]int{128, 112, 96, 80, 64}
+
+// FitError is an animation whose GIF comes out larger than it may be at
+// every side it's made at: Size is what it came out as at the smallest, and
+// Max what it may be.
+type FitError struct{ Size, Max int }
+
+func (e *FitError) Error() string {
+	return fmt.Sprintf("the animation comes out at %d bytes at its smallest, over %d", e.Size, e.Max)
+}
+
+func (e *FitError) Unwrap() error { return ErrAnimationTooLong }
+
+// maxMeasured bounds the GIF made at the smallest side to say what it came
+// out as: some thousand frames of 64 pixels come to a few MB.
+const maxMeasured = MaxAnimationInput
+
+// Fit makes a GIF of crop, the part framed, by makeGIF, at each of
+// FitSides on its longer side in turn, its shape kept and never enlarged,
+// and returns the first that's maxSize or less. The smallest is made
+// whole, so one that fits at none says what it came out as (FitError).
+func Fit(crop image.Rectangle, maxSize int, makeGIF func(AnimatedPicture) ([]byte, error)) ([]byte, error) {
+	w, h := crop.Dx(), crop.Dy()
+	if w < 1 || h < 1 {
+		return nil, ErrNotFramed
+	}
+	long := max(w, h)
+	var sides []int
+	for _, s := range FitSides {
+		if side := min(long, s); len(sides) == 0 || side != sides[len(sides)-1] {
+			sides = append(sides, side)
+		}
+	}
+	for i, side := range sides {
+		p := AnimatedPicture{Crop: crop, Width: max(1, (w*side+long/2)/long), Height: max(1, (h*side+long/2)/long), MaxSize: maxSize}
+		last := i == len(sides)-1
+		if last {
+			p.MaxSize = max(maxSize, maxMeasured)
+		}
+		gif, err := makeGIF(p)
+		switch {
+		case errors.Is(err, ErrAnimationTooLong) && !last:
+			continue
+		case errors.Is(err, ErrAnimationTooLong):
+			return nil, &FitError{Size: p.MaxSize + 1, Max: maxSize}
+		case err != nil:
+			return nil, err
+		case len(gif) > maxSize:
+			return nil, &FitError{Size: len(gif), Max: maxSize}
+		}
+		return gif, nil
+	}
+	return nil, ErrNotFramed
+}
+
 // decodeWebPFrame decodes a WebP frame. The decoder is another's code
 // reading a member's file, so a panic in it refuses the file.
 func decodeWebPFrame(f *animFrame) (img image.Image, err error) {

@@ -191,7 +191,8 @@ func TestStaffActsWriteTheLog(t *testing.T) {
 	do(carol, http.MethodDelete, "/api/soundboard/"+horn.ID, nil, http.StatusNoContent, nil)
 
 	retention := 30
-	update := denproto.DenUpdateRequest{Name: str("Den 2"), Retention: &retention, EventLimits: &denproto.EventLimits{MemberEvents: 2}}
+	update := denproto.DenUpdateRequest{Name: str("Den 2"), Retention: &retention, EventLimits: &denproto.EventLimits{MemberEvents: 2},
+		EmojiLimits: &denproto.EmojiLimits{Emojis: 50, AnimatedSize: 1 << 20}}
 	do(alice, http.MethodPatch, "/api/den", update, http.StatusOK, nil)
 	do(alice, http.MethodPatch, "/api/den", update, http.StatusOK, nil)
 
@@ -273,7 +274,7 @@ func TestStaffActsWriteTheLog(t *testing.T) {
 		"event.canceled by carol on bob ref " + night.ID + " name Quiz",
 		fmt.Sprintf("event.updated by carol on bob ref %s name Quiz name:Bob's night>Quiz place:The pier>The beach starts_at:%d>%d ends_at:%d>%d",
 			night.ID, night.StartsAt, night.StartsAt+30*60_000, night.EndsAt, night.EndsAt+3600_000),
-		"den.updated by alice name:Den>Den 2 retention:0>30 member_events:0>2",
+		"den.updated by alice name:Den>Den 2 retention:0>30 emoji_animated_size:524288>1048576 member_events:0>2",
 		"sound.deleted by carol ref " + horn.ID + " name Honk",
 		"sound.renamed by carol ref " + horn.ID + " name Honk name:Horn>Honk",
 		"sound.added by alice ref " + horn.ID + " name Horn",

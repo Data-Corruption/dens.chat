@@ -122,7 +122,7 @@ func (d *Den) AddEmoji(ctx context.Context, s *Session, req denproto.EmojiReques
 		if err != nil {
 			return err
 		}
-		if err := checkEmojiImage(typ, w, h, size, animated); err != nil {
+		if err := checkEmojiImage(typ, w, h, size, animated, denproto.AnimatedEmojiSize(&limits)); err != nil {
 			return err
 		}
 		var n int
@@ -162,19 +162,22 @@ var emojiTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/g
 
 // checkEmojiImage checks an upload as an emoji's image: a still image every
 // page draws, or an animated GIF, which only a member's own service makes;
-// at most MaxEmojiSide pixels on each side, and of an emoji's size.
-func checkEmojiImage(typ string, w, h sql.NullInt64, size int64, animated bool) error {
+// at most MaxEmojiSide pixels on each side, and of an emoji's size, an
+// animated one's being most bytes. A refusal for size says what the file
+// is and what the den takes.
+func checkEmojiImage(typ string, w, h sql.NullInt64, size int64, animated bool, most int) error {
 	if !w.Valid || !h.Valid || !emojiTypes[typ] || animated && typ != "image/gif" {
 		return invalid("an emoji is a still image or an animated GIF")
 	}
 	if w.Int64 < 1 || h.Int64 < 1 || w.Int64 > denproto.MaxEmojiSide || h.Int64 > denproto.MaxEmojiSide {
-		return invalid("an emoji is at most %d pixels on each side", denproto.MaxEmojiSide)
+		return invalid("an emoji is at most %d pixels on each side, and this one is %d by %d", denproto.MaxEmojiSide, w.Int64, h.Int64)
 	}
+	kib := func(n int64) int64 { return (n + 1023) >> 10 }
 	switch {
-	case animated && size > denproto.MaxAnimatedEmojiSize:
-		return invalid("an animated emoji is at most %d KiB", denproto.MaxAnimatedEmojiSize>>10)
+	case animated && size > int64(most):
+		return invalid("an animated emoji is at most %d KiB here, and this one is %d", most>>10, kib(size))
 	case !animated && size > denproto.MaxEmojiSize:
-		return invalid("an emoji is at most %d KiB", denproto.MaxEmojiSize>>10)
+		return invalid("an emoji is at most %d KiB, and this one is %d", denproto.MaxEmojiSize>>10, kib(size))
 	}
 	return nil
 }

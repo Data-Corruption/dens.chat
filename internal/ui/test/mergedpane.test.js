@@ -102,10 +102,14 @@ const writes = () => asked.filter((a) => !a.key.startsWith('GET ')).map((a) => a
 
 browser.open('/den/denA/5');
 const { MessagePane, openAt } = await import('../src/chat/messages.jsx');
+const { forgetAll } = await import('../src/chat/drafts.js');
 
 const root = document.createElement('div');
+// Each test opens a page of its own: what one left in a box, which a
+// draft would keep, isn't the next one's.
 afterEach(async () => {
     mount(null, root);
+    forgetAll();
     await settle(10);
 });
 
@@ -746,6 +750,8 @@ test("a den that joins after the pane opened, whose message is the newest, takes
     await redraw([thread('denA', { lastAt: T0 + 4 * MIN }), thread('denB', { lastAt: T0 + 5 * MIN })]);
     assert.equal(via(), 'denA');
     mount(null, root);
+    // The text is a draft, which the next pane would open on.
+    forgetAll();
     await settle(10);
 
     // Den B leaves and comes back newer: an empty box starts again, but not

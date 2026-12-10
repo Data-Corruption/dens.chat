@@ -4,7 +4,8 @@
 // photos get smaller copies; plans a video's copy to fit and makes it in
 // chunks, or hands the page what WebCodecs decodes it by when the page
 // makes it (webcodecs.go); makes an animated GIF's or WebP's frames again
-// as a picture's GIF; and reads Opus in Ogg packet by packet, for the
+// as a picture's GIF, or a short video's, decoded by the module, fitted to
+// the size its den takes; and reads Opus in Ogg packet by packet, for the
 // soundboard.
 //
 // The sending client and the den run the same code. The client strips a

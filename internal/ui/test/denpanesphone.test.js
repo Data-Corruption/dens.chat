@@ -15,6 +15,7 @@ browser.open('/den/a/11');
 const { Panes, got } = await import('./panes.js');
 const { dens } = await import('../src/chat/denstore.js');
 const { nav, paneOf } = await import('../src/core/nav.js');
+const { forgetAll, setDraftText } = await import('../src/chat/drafts.js');
 
 const root = document.createElement('div');
 after(() => {
@@ -88,6 +89,21 @@ test("Alt+↑ and Alt+↓ step through the den's channels, past voice, and never
     press('ArrowUp', { altKey: true });
     await at('/den/a/11', 'the channel before');
     assert.deepEqual(trail(), ['home', 'list', 'chan'], "a den's channel keeps its den's list beneath it");
+});
+
+test("the list on screen alone marks the open channel's draft too, which its own pane doesn't", async () => {
+    const marked = () => !!root.find(has('data-channel-row', '11'))?.find(has('data-draft-mark'));
+    setDraftText('a', '11', 'half a thought');
+    await settle(20);
+    assert.equal(marked(), false, "with the channel's box on screen");
+    got.panes.toPane('list');
+    await until(() => paneOf(nav().trail) === 'list', 'the list');
+    await until(marked, "the pencil on the channel's row");
+    got.panes.toPane('chan');
+    await until(() => paneOf(nav().trail) === 'chan', 'the channel again');
+    await until(() => !marked(), 'the pencil gone with the box back on screen');
+    forgetAll();
+    assert.deepEqual(trail(), ['home', 'list', 'chan']);
 });
 
 test('Message on a profile opens the DM in the DMs place, whichever the den made it, and its way back names the DMs list', async () => {

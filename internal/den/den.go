@@ -226,10 +226,10 @@ func Open(ctx context.Context, db *sql.DB, v *vault.Vault, log *xlog.Logger, sto
 	var retention int
 	err := db.QueryRowContext(ctx, `SELECT name, url, public_key, private_key, file_size, member_storage, den_storage,
 		call_members, den_callers, shares, share_viewers, share_bitrate, share_height, share_fps, retention,
-		sounds, sound_longest, sound_wait, emojis, member_events FROM den WHERE id = 1`).
+		sounds, sound_longest, sound_wait, emojis, emoji_animated_size, member_events FROM den WHERE id = 1`).
 		Scan(&name, &url, &pub, &sealed, &limits.FileSize, &limits.MemberStorage, &limits.DenStorage,
 			&calls.Members, &calls.Callers, &calls.Shares, &calls.ShareViewers, &calls.ShareBitrate, &calls.ShareHeight, &calls.ShareFPS,
-			&retention, &sounds.Sounds, &sounds.Longest, &sounds.Wait, &emoji.Emojis, &events.MemberEvents)
+			&retention, &sounds.Sounds, &sounds.Longest, &sounds.Wait, &emoji.Emojis, &emoji.AnimatedSize, &events.MemberEvents)
 	if errors.Is(err, sql.ErrNoRows) {
 		// A den erased here may have left files, had the service stopped
 		// before they went.
@@ -387,11 +387,12 @@ func (d *Den) Create(ctx context.Context, name, url string) ([]byte, error) {
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO den (id, name, url, public_key, private_key, created_at, file_size, member_storage, den_storage,
 				call_members, den_callers, shares, share_viewers, share_bitrate, share_height, share_fps, sync_epoch,
-				sounds, sound_longest, sound_wait, emojis, member_events)
-			VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				sounds, sound_longest, sound_wait, emojis, emoji_animated_size, member_events)
+			VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			name, url, []byte(pub), sealed, now.UnixMilli(), limits.FileSize, limits.MemberStorage, limits.DenStorage,
 			calls.Members, calls.Callers, calls.Shares, calls.ShareViewers, calls.ShareBitrate, calls.ShareHeight, calls.ShareFPS,
-			denproto.Random(denproto.SyncEpochSize), sounds.Sounds, sounds.Longest, sounds.Wait, emoji.Emojis, events.MemberEvents); err != nil {
+			denproto.Random(denproto.SyncEpochSize), sounds.Sounds, sounds.Longest, sounds.Wait, emoji.Emojis, emoji.AnimatedSize,
+			events.MemberEvents); err != nil {
 			return fmt.Errorf("store den: %w", err)
 		}
 		_, err := tx.ExecContext(ctx,
@@ -601,12 +602,17 @@ func (d *Den) Update(ctx context.Context, s *Session, req denproto.DenUpdateRequ
 		}
 		info.SoundLimits = *req.SoundLimits
 	}
-	// As for sounds, lowering the count leaves the emoji already added.
+	// As for sounds, lowering the count or the size leaves the emoji
+	// already added. An update that names no size is an older client's,
+	// which knows of none, so the den's stays.
 	if req.EmojiLimits != nil {
 		if err := denproto.CheckEmojiLimits(*req.EmojiLimits); err != nil {
 			return denproto.Den{}, denproto.Errorf(http.StatusBadRequest, denproto.CodeInvalidField, "emoji_limits: %v", err)
 		}
 		l := *req.EmojiLimits
+		if l.AnimatedSize == 0 {
+			l.AnimatedSize = denproto.AnimatedEmojiSize(info.EmojiLimits)
+		}
 		info.EmojiLimits = &l
 	}
 	// Lowering a member's limit leaves the events they made already, which
@@ -631,10 +637,10 @@ func (d *Den) Update(ctx context.Context, s *Session, req denproto.DenUpdateRequ
 	err = d.tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `UPDATE den SET name = ?, url = ?, file_size = ?, member_storage = ?, den_storage = ?,
 			call_members = ?, den_callers = ?, shares = ?, share_viewers = ?, share_bitrate = ?, share_height = ?, share_fps = ?,
-			retention = ?, sounds = ?, sound_longest = ?, sound_wait = ?, emojis = ?, member_events = ? WHERE id = 1`,
+			retention = ?, sounds = ?, sound_longest = ?, sound_wait = ?, emojis = ?, emoji_animated_size = ?, member_events = ? WHERE id = 1`,
 			info.Name, info.URL, info.Limits.FileSize, info.Limits.MemberStorage, info.Limits.DenStorage,
 			c.Members, c.Callers, c.Shares, c.ShareViewers, c.ShareBitrate, c.ShareHeight, c.ShareFPS, info.Retention,
-			sl.Sounds, sl.Longest, sl.Wait, el.Emojis, vl.MemberEvents); err != nil || len(changes) == 0 {
+			sl.Sounds, sl.Longest, sl.Wait, el.Emojis, denproto.AnimatedEmojiSize(&el), vl.MemberEvents); err != nil || len(changes) == 0 {
 			return err
 		}
 		return d.audit(ctx, tx, auditLine{kind: denproto.AuditDenUpdated, by: s.MemberID, details: denproto.AuditDetails{Changes: changes}})

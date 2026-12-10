@@ -10,6 +10,7 @@
 //   dm-native encode IN OUT START_US END_US MAX_SIDE FPS KBPS
 //   dm-native mux IN PACKETS OUT WIDTH HEIGHT
 //   dm-native demux IN OUT
+//   dm-native frames IN OUT MAX_SIDE FPS MAX_FRAMES MAX_US MAX_WORK
 
 #define _FILE_OFFSET_BITS 64
 #define _GNU_SOURCE
@@ -32,6 +33,7 @@ int32_t dm_scan(void);
 int32_t dm_encode(int64_t start_us, int64_t end_us, int32_t max_side, int32_t fps, int32_t kbps);
 int32_t dm_mux(int32_t width, int32_t height);
 int32_t dm_demux(void);
+int32_t dm_frames(int32_t max_side, int32_t fps, int32_t max_frames, int64_t max_us, int64_t max_work);
 int32_t dm_error(int32_t err, char *buf, int32_t size);
 
 static int fds[3] = {-1, -1, -1};
@@ -111,10 +113,17 @@ int main(int argc, char **argv) {
         fds[2] = open(argv[3], O_RDONLY);
         fds[1] = open_out(argv[4]);
         ret = fds[0] < 0 || fds[1] < 0 || fds[2] < 0 ? -1 : dm_mux(atoi(argv[5]), atoi(argv[6]));
+    } else if (argc == 9 && strcmp(argv[1], "frames") == 0) {
+        fds[0] = open(argv[2], O_RDONLY);
+        fds[1] = open_out(argv[3]);
+        ret = fds[0] < 0 || fds[1] < 0
+                  ? -1
+                  : dm_frames(atoi(argv[4]), atoi(argv[5]), atoi(argv[6]), atoll(argv[7]), atoll(argv[8]));
     } else {
         fprintf(stderr, "usage: dm-native probe IN | strip IN OUT | still IN OUT MAX_SIDE QUALITY ORIENTATION | "
                         "poster IN OUT MAX_SIDE QUALITY | scan IN | encode IN OUT START_US END_US MAX_SIDE FPS KBPS | "
-                        "mux IN PACKETS OUT WIDTH HEIGHT | demux IN OUT\n");
+                        "mux IN PACKETS OUT WIDTH HEIGHT | demux IN OUT | frames IN OUT MAX_SIDE FPS MAX_FRAMES MAX_US "
+                        "MAX_WORK\n");
         return 2;
     }
     if (ret < 0) {

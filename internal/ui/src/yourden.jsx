@@ -14,6 +14,7 @@ import {
 import { onEvent } from './core/events.js';
 import { addPreview, fileWhere, formatSize, needsPreview, thumbURL, upload } from './chat/files.jsx';
 import { openAt } from './chat/messages.jsx';
+import { forgetDen } from './chat/drafts.js';
 import { leaveOffer } from './core/offline.js';
 import { DMKey, RecoveryCodes } from './private/private.jsx';
 
@@ -72,7 +73,10 @@ export function YourDen({ den, view, at, onClose, navigate }) {
         }} />;
     }
     if (at === 'leave') {
+        // A den left, or taken off this device, takes its drafts, with
+        // nothing left to free at it.
         return <Leave den={den} onLeft={() => {
+            forgetDen(den.den_id, false);
             onClose();
             navigate('/');
         }} />;

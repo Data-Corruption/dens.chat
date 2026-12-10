@@ -319,6 +319,11 @@ func (c *conn) post(ctx context.Context, path string, body io.Reader, length int
 	return f, nil
 }
 
+// ErrUploadGone is a file a DM's message names that this service doesn't
+// hold as uploaded for that DM, as after it started again. The page hears
+// it apart from other refusals and sends the message's files again.
+var ErrUploadGone = errors.New("a file isn't ready to send in this DM any more; add it again")
+
 // takeUploads finds the files a DM message sends, as uploaded for that DM:
 // what it seals about them, and every blob it puts on the message.
 func (c *conn) takeUploads(channelID string, ids []string) ([]denproto.DMFile, []string, error) {
@@ -329,7 +334,7 @@ func (c *conn) takeUploads(channelID string, ids []string) ([]denproto.DMFile, [
 	for _, id := range ids {
 		u, ok := c.uploads[id]
 		if !ok || u.channel != channelID {
-			return nil, nil, inputError(errors.New("a file isn't ready to send in this DM any more; add it again"))
+			return nil, nil, inputError(ErrUploadGone)
 		}
 		files = append(files, u.file)
 		blobs = append(blobs, u.file.ID)

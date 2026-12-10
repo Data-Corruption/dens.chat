@@ -75,10 +75,29 @@ func (rt *router) handleSend(w http.ResponseWriter, r *http.Request) {
 	}
 	m, err := rt.a.Dens.Send(r.Context(), chi.URLParam(r, "den"), chi.URLParam(r, "channel"), req)
 	if err != nil {
-		rt.denError(w, r, err)
+		rt.sendError(w, r, err, len(req.Attachments) > 0)
 		return
 	}
 	writeJSON(w, m)
+}
+
+// sendError answers a send that failed, as denError does but for one whose
+// file may be waiting to be sent no longer: 410, which the page answers by
+// sending the message's files again. That's this service's word that it
+// forgot a DM's upload, as it does when it starts again, and a den's
+// refusal of a detail of a message with files: a den refuses an upload it
+// dropped after its hour as it does any detail, and its code is all that's
+// read of a refusal.
+func (rt *router) sendError(w http.ResponseWriter, r *http.Request, err error, files bool) {
+	var perr *denproto.Error
+	switch {
+	case errors.Is(err, denclient.ErrUploadGone):
+		jsonError(w, http.StatusGone, denclient.ErrUploadGone.Error())
+	case files && errors.As(err, &perr) && perr.Code == denproto.CodeInvalidField:
+		jsonError(w, http.StatusGone, denMessage(perr))
+	default:
+		rt.denError(w, r, err)
+	}
 }
 
 func (rt *router) handleEdit(w http.ResponseWriter, r *http.Request) {
