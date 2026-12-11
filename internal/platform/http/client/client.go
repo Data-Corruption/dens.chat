@@ -98,6 +98,7 @@ func (rt *router) routes(r chi.Router) {
 	r.Get("/", rt.handlePage)
 	r.Get("/settings", rt.handlePage)
 	r.Get("/den/*", rt.handlePage)
+	r.Get("/call-window", rt.handleCallWindow)
 	r.Post("/api/pair", rt.handlePair)
 	r.Group(func(r chi.Router) {
 		r.Use(rt.requireThisVersion)
@@ -309,6 +310,13 @@ func (rt *router) handlePage(w http.ResponseWriter, r *http.Request) {
 		title += " (" + instance + ")"
 	}
 	rt.render(w, r, "app.html", rt.pageData(title))
+}
+
+// handleCallWindow serves the call's window: an empty document, with no
+// script or stylesheet of its own, that the page opens and draws into. A
+// blank window's frames send no referrer, which YouTube's player refuses.
+func (rt *router) handleCallWindow(w http.ResponseWriter, r *http.Request) {
+	rt.render(w, r, "window.html", nil)
 }
 
 func (rt *router) handleSettings(w http.ResponseWriter, r *http.Request) {
