@@ -1,0 +1,3638 @@
+{
+ "scenario": "start-page-no-click-mute-playVideo",
+ "browser": "firefox",
+ "video": "dQw4w9WgXcQ",
+ "src": "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1",
+ "sent": [
+  {
+   "ms": 510,
+   "data": {
+    "event": "listening",
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 510,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onReady"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 510,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onStateChange"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 510,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onPlaybackQualityChange"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 510,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onPlaybackRateChange"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 510,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onError"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 510,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onApiChange"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 510,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onVideoProgress"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 510,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onAutoplayBlocked"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 765,
+   "data": {
+    "event": "command",
+    "func": "mute",
+    "args": [],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 766,
+   "data": {
+    "event": "command",
+    "func": "playVideo",
+    "args": [],
+    "id": 1,
+    "channel": "widget"
+   }
+  }
+ ],
+ "marks": [
+  {
+   "ms": 405,
+   "label": "frame load"
+  },
+  {
+   "ms": 765,
+   "label": "mute"
+  },
+  {
+   "ms": 766,
+   "label": "playVideo"
+  }
+ ],
+ "messages": [
+  {
+   "ms": 511,
+   "wall": 1797013745927,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "initialDelivery",
+    "info": {
+     "apiInterface": [
+      "cueVideoById",
+      "loadVideoById",
+      "cueVideoByUrl",
+      "loadVideoByUrl",
+      "playVideo",
+      "pauseVideo",
+      "stopVideo",
+      "clearVideo",
+      "getVideoBytesLoaded",
+      "getVideoBytesTotal",
+      "getVideoLoadedFraction",
+      "getVideoStartBytes",
+      "cuePlaylist",
+      "loadPlaylist",
+      "nextVideo",
+      "previousVideo",
+      "playVideoAt",
+      "setShuffle",
+      "setLoop",
+      "getPlaylist",
+      "getPlaylistIndex",
+      "getPlaylistId",
+      "loadModule",
+      "unloadModule",
+      "setOption",
+      "getOption",
+      "getOptions",
+      "mute",
+      "unMute",
+      "isMuted",
+      "setVolume",
+      "getVolume",
+      "seekTo",
+      "getPlayerMode",
+      "getPlayerState",
+      "getAvailablePlaybackRates",
+      "getPlaybackQuality",
+      "setPlaybackQuality",
+      "getAvailableQualityLevels",
+      "getCurrentTime",
+      "getDuration",
+      "addEventListener",
+      "removeEventListener",
+      "getDebugText",
+      "getVideoData",
+      "addCueRange",
+      "removeCueRange",
+      "setSize",
+      "getApiInterface",
+      "destroy",
+      "mutedAutoplay",
+      "getVideoEmbedCode",
+      "getVideoUrl",
+      "getMediaReferenceTime",
+      "getSize",
+      "setFauxFullscreen",
+      "setCenterCrop",
+      "logImaAdEvent",
+      "preloadVideoById",
+      "wakeUpControls",
+      "showVideoInfo",
+      "hideVideoInfo",
+      "isVideoInfoVisible",
+      "getPlaybackRate",
+      "setPlaybackRate",
+      "getSphericalProperties",
+      "setSphericalProperties"
+     ],
+     "videoBytesLoaded": 0,
+     "videoBytesTotal": 1,
+     "videoLoadedFraction": 0,
+     "videoStartBytes": 0,
+     "playlist": null,
+     "playlistIndex": -1,
+     "playlistId": null,
+     "option": null,
+     "options": [],
+     "muted": false,
+     "volume": 100,
+     "playerMode": {},
+     "playerState": 5,
+     "availablePlaybackRates": [
+      0.25,
+      0.5,
+      0.75,
+      1,
+      1.25,
+      1.5,
+      1.75,
+      2
+     ],
+     "playbackQuality": "unknown",
+     "availableQualityLevels": [],
+     "currentTime": 0,
+     "duration": 214,
+     "debugText": "{\n  \"debug_videoId\": \"dQw4w9WgXcQ\",\n  \"debug_playbackQuality\": \"unknown\",\n  \"debug_date\": \"Fri Dec 11 2026 18:29:05 GMT+0000 (Coordinated Universal Time)\",\n  \"origin\": \"https://www.youtube-nocookie.com\",\n  \"timestamp\": 1797013745926\n}",
+     "videoEmbedCode": "<iframe width=\"640\" height=\"360\" src=\"https://www.youtube.com/embed/dQw4w9WgXcQ\" title=\"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>",
+     "videoUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+     "mediaReferenceTime": 0,
+     "size": {
+      "width": 640,
+      "height": 360
+     },
+     "videoInfoVisible": false,
+     "playbackRate": 1,
+     "sphericalProperties": {},
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "author": "",
+      "title": "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)",
+      "isPlayable": true,
+      "errorCode": null,
+      "backgroundable": false,
+      "cpn": "rldw07E0qB_FrDP9",
+      "isLive": false,
+      "isWindowedLive": false,
+      "isManifestless": false,
+      "allowLiveDvr": false,
+      "isListed": false,
+      "isMultiChannelAudio": false,
+      "hasProgressBarBoundaries": false,
+      "isPremiere": false,
+      "itct": "CAAQru4BIhMIy5HS7_3LmAMVXNwtAB1uWCqjygEE6E0FPg==",
+      "playerResponseCpn": "",
+      "progressBarStartPositionUtcTimeMillis": null,
+      "progressBarEndPositionUtcTimeMillis": null,
+      "paidContentOverlayDurationMs": 0,
+      "isSeekable": null
+     },
+     "currentTimeLastUpdated_": 1797013745.927
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 511,
+   "wall": 1797013745927,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onReady",
+    "info": null,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 766,
+   "wall": 1797013746181,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "muted": true,
+     "volume": 100
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 781,
+   "wall": 1797013746196,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "playerState": -1,
+     "currentTime": 0,
+     "duration": 214,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "author": "",
+      "title": "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)",
+      "isPlayable": true,
+      "errorCode": null,
+      "backgroundable": false,
+      "cpn": "rldw07E0qB_FrDP9",
+      "isLive": false,
+      "isWindowedLive": false,
+      "isManifestless": false,
+      "allowLiveDvr": false,
+      "isListed": false,
+      "isMultiChannelAudio": false,
+      "hasProgressBarBoundaries": false,
+      "isPremiere": false,
+      "itct": "CAAQru4BIhMIy5HS7_3LmAMVXNwtAB1uWCqjygEE6E0FPg==",
+      "playerResponseCpn": "",
+      "progressBarStartPositionUtcTimeMillis": null,
+      "progressBarEndPositionUtcTimeMillis": null,
+      "paidContentOverlayDurationMs": 0,
+      "isSeekable": null
+     },
+     "videoStartBytes": 0,
+     "videoBytesTotal": 1,
+     "videoLoadedFraction": 0,
+     "playbackQuality": "unknown",
+     "availableQualityLevels": [],
+     "currentTimeLastUpdated_": 1797013746.196,
+     "playbackRate": 1,
+     "mediaReferenceTime": 0,
+     "videoUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+     "videoContentRect": {
+      "left": 0,
+      "top": 0,
+      "width": 640,
+      "height": 360
+     },
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 0,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 0,
+      "seekableStart": 0,
+      "seekableEnd": 214,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     },
+     "playlist": null,
+     "playlistIndex": -1
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 781,
+   "wall": 1797013746196,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onStateChange",
+    "info": -1,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 781,
+   "wall": 1797013746197,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "playerState": 3,
+     "currentTime": 0,
+     "duration": 214,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "author": "",
+      "title": "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)",
+      "isPlayable": true,
+      "errorCode": null,
+      "backgroundable": false,
+      "cpn": "rldw07E0qB_FrDP9",
+      "isLive": false,
+      "isWindowedLive": false,
+      "isManifestless": false,
+      "allowLiveDvr": false,
+      "isListed": false,
+      "isMultiChannelAudio": false,
+      "hasProgressBarBoundaries": false,
+      "isPremiere": false,
+      "itct": "CAAQru4BIhMIy5HS7_3LmAMVXNwtAB1uWCqjygEE6E0FPg==",
+      "playerResponseCpn": "",
+      "progressBarStartPositionUtcTimeMillis": null,
+      "progressBarEndPositionUtcTimeMillis": null,
+      "paidContentOverlayDurationMs": 0,
+      "isSeekable": null
+     },
+     "videoStartBytes": 0,
+     "videoBytesTotal": 1,
+     "videoLoadedFraction": 0,
+     "playbackQuality": "unknown",
+     "availableQualityLevels": [],
+     "currentTimeLastUpdated_": 1797013746.196,
+     "playbackRate": 1,
+     "mediaReferenceTime": 0,
+     "videoUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+     "videoContentRect": {
+      "left": 0,
+      "top": 0,
+      "width": 640,
+      "height": 360
+     },
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 0,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 0,
+      "seekableStart": 0,
+      "seekableEnd": 214,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     },
+     "playlist": null,
+     "playlistIndex": -1
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 791,
+   "wall": 1797013746207,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onStateChange",
+    "info": 3,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 930,
+   "wall": 1797013746347,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "muted": true,
+     "volume": 100
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 947,
+   "wall": 1797013746363,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "apiInfoDelivery",
+    "info": {
+     "namespaces": [
+      "captions"
+     ],
+     "captions": {
+      "options": [
+       "reload",
+       "fontSize",
+       "track",
+       "tracklist",
+       "translationLanguages",
+       "sampleSubtitle"
+      ],
+      "track": {
+       "languageCode": "en",
+       "languageName": "English",
+       "displayName": "English",
+       "kind": "",
+       "name": "",
+       "id": null,
+       "is_servable": false,
+       "is_default": false,
+       "is_translateable": true,
+       "vss_id": ".en"
+      },
+      "tracklist": [
+       {
+        "languageCode": "en",
+        "languageName": "English",
+        "displayName": "English",
+        "kind": "",
+        "name": "",
+        "id": null,
+        "is_servable": false,
+        "is_default": false,
+        "is_translateable": true,
+        "vss_id": ".en"
+       },
+       {
+        "languageCode": "de-DE",
+        "languageName": "German (Germany)",
+        "displayName": "German (Germany)",
+        "kind": "",
+        "name": "",
+        "id": null,
+        "is_servable": false,
+        "is_default": false,
+        "is_translateable": true,
+        "vss_id": ".de-DE"
+       },
+       {
+        "languageCode": "ja",
+        "languageName": "Japanese",
+        "displayName": "Japanese",
+        "kind": "",
+        "name": "",
+        "id": null,
+        "is_servable": false,
+        "is_default": false,
+        "is_translateable": true,
+        "vss_id": ".ja"
+       },
+       {
+        "languageCode": "pt-BR",
+        "languageName": "Portuguese (Brazil)",
+        "displayName": "Portuguese (Brazil)",
+        "kind": "",
+        "name": "",
+        "id": null,
+        "is_servable": false,
+        "is_default": false,
+        "is_translateable": true,
+        "vss_id": ".pt-BR"
+       },
+       {
+        "languageCode": "es-419",
+        "languageName": "Spanish (Latin America)",
+        "displayName": "Spanish (Latin America)",
+        "kind": "",
+        "name": "",
+        "id": null,
+        "is_servable": false,
+        "is_default": false,
+        "is_translateable": true,
+        "vss_id": ".es-419"
+       }
+      ],
+      "translationLanguages": [
+       {
+        "languageCode": "ab",
+        "languageName": "Abkhazian"
+       },
+       {
+        "languageCode": "aa",
+        "languageName": "Afar"
+       },
+       {
+        "languageCode": "af",
+        "languageName": "Afrikaans"
+       },
+       {
+        "languageCode": "ak",
+        "languageName": "Akan"
+       },
+       {
+        "languageCode": "sq",
+        "languageName": "Albanian"
+       },
+       {
+        "languageCode": "am",
+        "languageName": "Amharic"
+       },
+       {
+        "languageCode": "ar",
+        "languageName": "Arabic"
+       },
+       {
+        "languageCode": "hy",
+        "languageName": "Armenian"
+       },
+       {
+        "languageCode": "as",
+        "languageName": "Assamese"
+       },
+       {
+        "languageCode": "ay",
+        "languageName": "Aymara"
+       },
+       {
+        "languageCode": "az",
+        "languageName": "Azerbaijani"
+       },
+       {
+        "languageCode": "bn",
+        "languageName": "Bangla"
+       },
+       {
+        "languageCode": "ba",
+        "languageName": "Bashkir"
+       },
+       {
+        "languageCode": "eu",
+        "languageName": "Basque"
+       },
+       {
+        "languageCode": "be",
+        "languageName": "Belarusian"
+       },
+       {
+        "languageCode": "bho",
+        "languageName": "Bhojpuri"
+       },
+       {
+        "languageCode": "bs",
+        "languageName": "Bosnian"
+       },
+       {
+        "languageCode": "br",
+        "languageName": "Breton"
+       },
+       {
+        "languageCode": "bg",
+        "languageName": "Bulgarian"
+       },
+       {
+        "languageCode": "my",
+        "languageName": "Burmese"
+       },
+       {
+        "languageCode": "ca",
+        "languageName": "Catalan"
+       },
+       {
+        "languageCode": "ceb",
+        "languageName": "Cebuano"
+       },
+       {
+        "languageCode": "zh-Hans",
+        "languageName": "Chinese (Simplified)"
+       },
+       {
+        "languageCode": "zh-Hant",
+        "languageName": "Chinese (Traditional)"
+       },
+       {
+        "languageCode": "co",
+        "languageName": "Corsican"
+       },
+       {
+        "languageCode": "hr",
+        "languageName": "Croatian"
+       },
+       {
+        "languageCode": "cs",
+        "languageName": "Czech"
+       },
+       {
+        "languageCode": "da",
+        "languageName": "Danish"
+       },
+       {
+        "languageCode": "dv",
+        "languageName": "Divehi"
+       },
+       {
+        "languageCode": "nl",
+        "languageName": "Dutch"
+       },
+       {
+        "languageCode": "dz",
+        "languageName": "Dzongkha"
+       },
+       {
+        "languageCode": "en",
+        "languageName": "English"
+       },
+       {
+        "languageCode": "eo",
+        "languageName": "Esperanto"
+       },
+       {
+        "languageCode": "et",
+        "languageName": "Estonian"
+       },
+       {
+        "languageCode": "ee",
+        "languageName": "Ewe"
+       },
+       {
+        "languageCode": "fo",
+        "languageName": "Faroese"
+       },
+       {
+        "languageCode": "fj",
+        "languageName": "Fijian"
+       },
+       {
+        "languageCode": "fil",
+        "languageName": "Filipino"
+       },
+       {
+        "languageCode": "fi",
+        "languageName": "Finnish"
+       },
+       {
+        "languageCode": "fr",
+        "languageName": "French"
+       },
+       {
+        "languageCode": "gaa",
+        "languageName": "Ga"
+       },
+       {
+        "languageCode": "gl",
+        "languageName": "Galician"
+       },
+       {
+        "languageCode": "lg",
+        "languageName": "Ganda"
+       },
+       {
+        "languageCode": "ka",
+        "languageName": "Georgian"
+       },
+       {
+        "languageCode": "de",
+        "languageName": "German"
+       },
+       {
+        "languageCode": "el",
+        "languageName": "Greek"
+       },
+       {
+        "languageCode": "gn",
+        "languageName": "Guarani"
+       },
+       {
+        "languageCode": "gu",
+        "languageName": "Gujarati"
+       },
+       {
+        "languageCode": "ht",
+        "languageName": "Haitian Creole"
+       },
+       {
+        "languageCode": "ha",
+        "languageName": "Hausa"
+       },
+       {
+        "languageCode": "haw",
+        "languageName": "Hawaiian"
+       },
+       {
+        "languageCode": "iw",
+        "languageName": "Hebrew"
+       },
+       {
+        "languageCode": "hi",
+        "languageName": "Hindi"
+       },
+       {
+        "languageCode": "hmn",
+        "languageName": "Hmong"
+       },
+       {
+        "languageCode": "hu",
+        "languageName": "Hungarian"
+       },
+       {
+        "languageCode": "is",
+        "languageName": "Icelandic"
+       },
+       {
+        "languageCode": "ig",
+        "languageName": "Igbo"
+       },
+       {
+        "languageCode": "id",
+        "languageName": "Indonesian"
+       },
+       {
+        "languageCode": "iu",
+        "languageName": "Inuktitut"
+       },
+       {
+        "languageCode": "ga",
+        "languageName": "Irish"
+       },
+       {
+        "languageCode": "it",
+        "languageName": "Italian"
+       },
+       {
+        "languageCode": "ja",
+        "languageName": "Japanese"
+       },
+       {
+        "languageCode": "jv",
+        "languageName": "Javanese"
+       },
+       {
+        "languageCode": "kl",
+        "languageName": "Kalaallisut"
+       },
+       {
+        "languageCode": "kn",
+        "languageName": "Kannada"
+       },
+       {
+        "languageCode": "kk",
+        "languageName": "Kazakh"
+       },
+       {
+        "languageCode": "kha",
+        "languageName": "Khasi"
+       },
+       {
+        "languageCode": "km",
+        "languageName": "Khmer"
+       },
+       {
+        "languageCode": "rw",
+        "languageName": "Kinyarwanda"
+       },
+       {
+        "languageCode": "ko",
+        "languageName": "Korean"
+       },
+       {
+        "languageCode": "kri",
+        "languageName": "Krio"
+       },
+       {
+        "languageCode": "ku",
+        "languageName": "Kurdish"
+       },
+       {
+        "languageCode": "ky",
+        "languageName": "Kyrgyz"
+       },
+       {
+        "languageCode": "lo",
+        "languageName": "Lao"
+       },
+       {
+        "languageCode": "la",
+        "languageName": "Latin"
+       },
+       {
+        "languageCode": "lv",
+        "languageName": "Latvian"
+       },
+       {
+        "languageCode": "ln",
+        "languageName": "Lingala"
+       },
+       {
+        "languageCode": "lt",
+        "languageName": "Lithuanian"
+       },
+       {
+        "languageCode": "lua",
+        "languageName": "Luba-Lulua"
+       },
+       {
+        "languageCode": "luo",
+        "languageName": "Luo"
+       },
+       {
+        "languageCode": "lb",
+        "languageName": "Luxembourgish"
+       },
+       {
+        "languageCode": "mk",
+        "languageName": "Macedonian"
+       },
+       {
+        "languageCode": "mg",
+        "languageName": "Malagasy"
+       },
+       {
+        "languageCode": "ms",
+        "languageName": "Malay"
+       },
+       {
+        "languageCode": "ml",
+        "languageName": "Malayalam"
+       },
+       {
+        "languageCode": "mt",
+        "languageName": "Maltese"
+       },
+       {
+        "languageCode": "gv",
+        "languageName": "Manx"
+       },
+       {
+        "languageCode": "mi",
+        "languageName": "Māori"
+       },
+       {
+        "languageCode": "mr",
+        "languageName": "Marathi"
+       },
+       {
+        "languageCode": "mn",
+        "languageName": "Mongolian"
+       },
+       {
+        "languageCode": "mfe",
+        "languageName": "Morisyen"
+       },
+       {
+        "languageCode": "ne",
+        "languageName": "Nepali"
+       },
+       {
+        "languageCode": "new",
+        "languageName": "Newari"
+       },
+       {
+        "languageCode": "nso",
+        "languageName": "Northern Sotho"
+       },
+       {
+        "languageCode": "no",
+        "languageName": "Norwegian"
+       },
+       {
+        "languageCode": "ny",
+        "languageName": "Nyanja"
+       },
+       {
+        "languageCode": "oc",
+        "languageName": "Occitan"
+       },
+       {
+        "languageCode": "or",
+        "languageName": "Odia"
+       },
+       {
+        "languageCode": "om",
+        "languageName": "Oromo"
+       },
+       {
+        "languageCode": "os",
+        "languageName": "Ossetic"
+       },
+       {
+        "languageCode": "pam",
+        "languageName": "Pampanga"
+       },
+       {
+        "languageCode": "ps",
+        "languageName": "Pashto"
+       },
+       {
+        "languageCode": "fa",
+        "languageName": "Persian"
+       },
+       {
+        "languageCode": "pl",
+        "languageName": "Polish"
+       },
+       {
+        "languageCode": "pt",
+        "languageName": "Portuguese"
+       },
+       {
+        "languageCode": "pt-PT",
+        "languageName": "Portuguese (Portugal)"
+       },
+       {
+        "languageCode": "pa",
+        "languageName": "Punjabi"
+       },
+       {
+        "languageCode": "qu",
+        "languageName": "Quechua"
+       },
+       {
+        "languageCode": "ro",
+        "languageName": "Romanian"
+       },
+       {
+        "languageCode": "rn",
+        "languageName": "Rundi"
+       },
+       {
+        "languageCode": "ru",
+        "languageName": "Russian"
+       },
+       {
+        "languageCode": "sm",
+        "languageName": "Samoan"
+       },
+       {
+        "languageCode": "sg",
+        "languageName": "Sango"
+       },
+       {
+        "languageCode": "sa",
+        "languageName": "Sanskrit"
+       },
+       {
+        "languageCode": "gd",
+        "languageName": "Scottish Gaelic"
+       },
+       {
+        "languageCode": "sr",
+        "languageName": "Serbian"
+       },
+       {
+        "languageCode": "crs",
+        "languageName": "Seselwa Creole French"
+       },
+       {
+        "languageCode": "sn",
+        "languageName": "Shona"
+       },
+       {
+        "languageCode": "sd",
+        "languageName": "Sindhi"
+       },
+       {
+        "languageCode": "si",
+        "languageName": "Sinhala"
+       },
+       {
+        "languageCode": "sk",
+        "languageName": "Slovak"
+       },
+       {
+        "languageCode": "sl",
+        "languageName": "Slovenian"
+       },
+       {
+        "languageCode": "so",
+        "languageName": "Somali"
+       },
+       {
+        "languageCode": "st",
+        "languageName": "Southern Sotho"
+       },
+       {
+        "languageCode": "es",
+        "languageName": "Spanish"
+       },
+       {
+        "languageCode": "su",
+        "languageName": "Sundanese"
+       },
+       {
+        "languageCode": "sw",
+        "languageName": "Swahili"
+       },
+       {
+        "languageCode": "ss",
+        "languageName": "Swati"
+       },
+       {
+        "languageCode": "sv",
+        "languageName": "Swedish"
+       },
+       {
+        "languageCode": "tg",
+        "languageName": "Tajik"
+       },
+       {
+        "languageCode": "ta",
+        "languageName": "Tamil"
+       },
+       {
+        "languageCode": "tt",
+        "languageName": "Tatar"
+       },
+       {
+        "languageCode": "te",
+        "languageName": "Telugu"
+       },
+       {
+        "languageCode": "th",
+        "languageName": "Thai"
+       },
+       {
+        "languageCode": "bo",
+        "languageName": "Tibetan"
+       },
+       {
+        "languageCode": "ti",
+        "languageName": "Tigrinya"
+       },
+       {
+        "languageCode": "to",
+        "languageName": "Tongan"
+       },
+       {
+        "languageCode": "ts",
+        "languageName": "Tsonga"
+       },
+       {
+        "languageCode": "tn",
+        "languageName": "Tswana"
+       },
+       {
+        "languageCode": "tum",
+        "languageName": "Tumbuka"
+       },
+       {
+        "languageCode": "tr",
+        "languageName": "Turkish"
+       },
+       {
+        "languageCode": "tk",
+        "languageName": "Turkmen"
+       },
+       {
+        "languageCode": "uk",
+        "languageName": "Ukrainian"
+       },
+       {
+        "languageCode": "ur",
+        "languageName": "Urdu"
+       },
+       {
+        "languageCode": "ug",
+        "languageName": "Uyghur"
+       },
+       {
+        "languageCode": "uz",
+        "languageName": "Uzbek"
+       },
+       {
+        "languageCode": "ve",
+        "languageName": "Venda"
+       },
+       {
+        "languageCode": "vi",
+        "languageName": "Vietnamese"
+       },
+       {
+        "languageCode": "war",
+        "languageName": "Waray"
+       },
+       {
+        "languageCode": "cy",
+        "languageName": "Welsh"
+       },
+       {
+        "languageCode": "fy",
+        "languageName": "Western Frisian"
+       },
+       {
+        "languageCode": "wo",
+        "languageName": "Wolof"
+       },
+       {
+        "languageCode": "xh",
+        "languageName": "Xhosa"
+       },
+       {
+        "languageCode": "yi",
+        "languageName": "Yiddish"
+       },
+       {
+        "languageCode": "yo",
+        "languageName": "Yoruba"
+       },
+       {
+        "languageCode": "zu",
+        "languageName": "Zulu"
+       }
+      ]
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 947,
+   "wall": 1797013746363,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onApiChange",
+    "info": null,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 947,
+   "wall": 1797013746363,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "apiInfoDelivery",
+    "info": {
+     "namespaces": [
+      "captions"
+     ],
+     "captions": {
+      "options": [
+       "reload",
+       "fontSize",
+       "track",
+       "tracklist",
+       "translationLanguages",
+       "sampleSubtitle"
+      ],
+      "track": {
+       "languageCode": "en",
+       "languageName": "English",
+       "displayName": "English",
+       "kind": "",
+       "name": "",
+       "id": null,
+       "is_servable": false,
+       "is_default": false,
+       "is_translateable": true,
+       "vss_id": ".en"
+      },
+      "tracklist": [
+       {
+        "languageCode": "en",
+        "languageName": "English",
+        "displayName": "English",
+        "kind": "",
+        "name": "",
+        "id": null,
+        "is_servable": false,
+        "is_default": false,
+        "is_translateable": true,
+        "vss_id": ".en"
+       },
+       {
+        "languageCode": "de-DE",
+        "languageName": "German (Germany)",
+        "displayName": "German (Germany)",
+        "kind": "",
+        "name": "",
+        "id": null,
+        "is_servable": false,
+        "is_default": false,
+        "is_translateable": true,
+        "vss_id": ".de-DE"
+       },
+       {
+        "languageCode": "ja",
+        "languageName": "Japanese",
+        "displayName": "Japanese",
+        "kind": "",
+        "name": "",
+        "id": null,
+        "is_servable": false,
+        "is_default": false,
+        "is_translateable": true,
+        "vss_id": ".ja"
+       },
+       {
+        "languageCode": "pt-BR",
+        "languageName": "Portuguese (Brazil)",
+        "displayName": "Portuguese (Brazil)",
+        "kind": "",
+        "name": "",
+        "id": null,
+        "is_servable": false,
+        "is_default": false,
+        "is_translateable": true,
+        "vss_id": ".pt-BR"
+       },
+       {
+        "languageCode": "es-419",
+        "languageName": "Spanish (Latin America)",
+        "displayName": "Spanish (Latin America)",
+        "kind": "",
+        "name": "",
+        "id": null,
+        "is_servable": false,
+        "is_default": false,
+        "is_translateable": true,
+        "vss_id": ".es-419"
+       }
+      ],
+      "translationLanguages": [
+       {
+        "languageCode": "ab",
+        "languageName": "Abkhazian"
+       },
+       {
+        "languageCode": "aa",
+        "languageName": "Afar"
+       },
+       {
+        "languageCode": "af",
+        "languageName": "Afrikaans"
+       },
+       {
+        "languageCode": "ak",
+        "languageName": "Akan"
+       },
+       {
+        "languageCode": "sq",
+        "languageName": "Albanian"
+       },
+       {
+        "languageCode": "am",
+        "languageName": "Amharic"
+       },
+       {
+        "languageCode": "ar",
+        "languageName": "Arabic"
+       },
+       {
+        "languageCode": "hy",
+        "languageName": "Armenian"
+       },
+       {
+        "languageCode": "as",
+        "languageName": "Assamese"
+       },
+       {
+        "languageCode": "ay",
+        "languageName": "Aymara"
+       },
+       {
+        "languageCode": "az",
+        "languageName": "Azerbaijani"
+       },
+       {
+        "languageCode": "bn",
+        "languageName": "Bangla"
+       },
+       {
+        "languageCode": "ba",
+        "languageName": "Bashkir"
+       },
+       {
+        "languageCode": "eu",
+        "languageName": "Basque"
+       },
+       {
+        "languageCode": "be",
+        "languageName": "Belarusian"
+       },
+       {
+        "languageCode": "bho",
+        "languageName": "Bhojpuri"
+       },
+       {
+        "languageCode": "bs",
+        "languageName": "Bosnian"
+       },
+       {
+        "languageCode": "br",
+        "languageName": "Breton"
+       },
+       {
+        "languageCode": "bg",
+        "languageName": "Bulgarian"
+       },
+       {
+        "languageCode": "my",
+        "languageName": "Burmese"
+       },
+       {
+        "languageCode": "ca",
+        "languageName": "Catalan"
+       },
+       {
+        "languageCode": "ceb",
+        "languageName": "Cebuano"
+       },
+       {
+        "languageCode": "zh-Hans",
+        "languageName": "Chinese (Simplified)"
+       },
+       {
+        "languageCode": "zh-Hant",
+        "languageName": "Chinese (Traditional)"
+       },
+       {
+        "languageCode": "co",
+        "languageName": "Corsican"
+       },
+       {
+        "languageCode": "hr",
+        "languageName": "Croatian"
+       },
+       {
+        "languageCode": "cs",
+        "languageName": "Czech"
+       },
+       {
+        "languageCode": "da",
+        "languageName": "Danish"
+       },
+       {
+        "languageCode": "dv",
+        "languageName": "Divehi"
+       },
+       {
+        "languageCode": "nl",
+        "languageName": "Dutch"
+       },
+       {
+        "languageCode": "dz",
+        "languageName": "Dzongkha"
+       },
+       {
+        "languageCode": "en",
+        "languageName": "English"
+       },
+       {
+        "languageCode": "eo",
+        "languageName": "Esperanto"
+       },
+       {
+        "languageCode": "et",
+        "languageName": "Estonian"
+       },
+       {
+        "languageCode": "ee",
+        "languageName": "Ewe"
+       },
+       {
+        "languageCode": "fo",
+        "languageName": "Faroese"
+       },
+       {
+        "languageCode": "fj",
+        "languageName": "Fijian"
+       },
+       {
+        "languageCode": "fil",
+        "languageName": "Filipino"
+       },
+       {
+        "languageCode": "fi",
+        "languageName": "Finnish"
+       },
+       {
+        "languageCode": "fr",
+        "languageName": "French"
+       },
+       {
+        "languageCode": "gaa",
+        "languageName": "Ga"
+       },
+       {
+        "languageCode": "gl",
+        "languageName": "Galician"
+       },
+       {
+        "languageCode": "lg",
+        "languageName": "Ganda"
+       },
+       {
+        "languageCode": "ka",
+        "languageName": "Georgian"
+       },
+       {
+        "languageCode": "de",
+        "languageName": "German"
+       },
+       {
+        "languageCode": "el",
+        "languageName": "Greek"
+       },
+       {
+        "languageCode": "gn",
+        "languageName": "Guarani"
+       },
+       {
+        "languageCode": "gu",
+        "languageName": "Gujarati"
+       },
+       {
+        "languageCode": "ht",
+        "languageName": "Haitian Creole"
+       },
+       {
+        "languageCode": "ha",
+        "languageName": "Hausa"
+       },
+       {
+        "languageCode": "haw",
+        "languageName": "Hawaiian"
+       },
+       {
+        "languageCode": "iw",
+        "languageName": "Hebrew"
+       },
+       {
+        "languageCode": "hi",
+        "languageName": "Hindi"
+       },
+       {
+        "languageCode": "hmn",
+        "languageName": "Hmong"
+       },
+       {
+        "languageCode": "hu",
+        "languageName": "Hungarian"
+       },
+       {
+        "languageCode": "is",
+        "languageName": "Icelandic"
+       },
+       {
+        "languageCode": "ig",
+        "languageName": "Igbo"
+       },
+       {
+        "languageCode": "id",
+        "languageName": "Indonesian"
+       },
+       {
+        "languageCode": "iu",
+        "languageName": "Inuktitut"
+       },
+       {
+        "languageCode": "ga",
+        "languageName": "Irish"
+       },
+       {
+        "languageCode": "it",
+        "languageName": "Italian"
+       },
+       {
+        "languageCode": "ja",
+        "languageName": "Japanese"
+       },
+       {
+        "languageCode": "jv",
+        "languageName": "Javanese"
+       },
+       {
+        "languageCode": "kl",
+        "languageName": "Kalaallisut"
+       },
+       {
+        "languageCode": "kn",
+        "languageName": "Kannada"
+       },
+       {
+        "languageCode": "kk",
+        "languageName": "Kazakh"
+       },
+       {
+        "languageCode": "kha",
+        "languageName": "Khasi"
+       },
+       {
+        "languageCode": "km",
+        "languageName": "Khmer"
+       },
+       {
+        "languageCode": "rw",
+        "languageName": "Kinyarwanda"
+       },
+       {
+        "languageCode": "ko",
+        "languageName": "Korean"
+       },
+       {
+        "languageCode": "kri",
+        "languageName": "Krio"
+       },
+       {
+        "languageCode": "ku",
+        "languageName": "Kurdish"
+       },
+       {
+        "languageCode": "ky",
+        "languageName": "Kyrgyz"
+       },
+       {
+        "languageCode": "lo",
+        "languageName": "Lao"
+       },
+       {
+        "languageCode": "la",
+        "languageName": "Latin"
+       },
+       {
+        "languageCode": "lv",
+        "languageName": "Latvian"
+       },
+       {
+        "languageCode": "ln",
+        "languageName": "Lingala"
+       },
+       {
+        "languageCode": "lt",
+        "languageName": "Lithuanian"
+       },
+       {
+        "languageCode": "lua",
+        "languageName": "Luba-Lulua"
+       },
+       {
+        "languageCode": "luo",
+        "languageName": "Luo"
+       },
+       {
+        "languageCode": "lb",
+        "languageName": "Luxembourgish"
+       },
+       {
+        "languageCode": "mk",
+        "languageName": "Macedonian"
+       },
+       {
+        "languageCode": "mg",
+        "languageName": "Malagasy"
+       },
+       {
+        "languageCode": "ms",
+        "languageName": "Malay"
+       },
+       {
+        "languageCode": "ml",
+        "languageName": "Malayalam"
+       },
+       {
+        "languageCode": "mt",
+        "languageName": "Maltese"
+       },
+       {
+        "languageCode": "gv",
+        "languageName": "Manx"
+       },
+       {
+        "languageCode": "mi",
+        "languageName": "Māori"
+       },
+       {
+        "languageCode": "mr",
+        "languageName": "Marathi"
+       },
+       {
+        "languageCode": "mn",
+        "languageName": "Mongolian"
+       },
+       {
+        "languageCode": "mfe",
+        "languageName": "Morisyen"
+       },
+       {
+        "languageCode": "ne",
+        "languageName": "Nepali"
+       },
+       {
+        "languageCode": "new",
+        "languageName": "Newari"
+       },
+       {
+        "languageCode": "nso",
+        "languageName": "Northern Sotho"
+       },
+       {
+        "languageCode": "no",
+        "languageName": "Norwegian"
+       },
+       {
+        "languageCode": "ny",
+        "languageName": "Nyanja"
+       },
+       {
+        "languageCode": "oc",
+        "languageName": "Occitan"
+       },
+       {
+        "languageCode": "or",
+        "languageName": "Odia"
+       },
+       {
+        "languageCode": "om",
+        "languageName": "Oromo"
+       },
+       {
+        "languageCode": "os",
+        "languageName": "Ossetic"
+       },
+       {
+        "languageCode": "pam",
+        "languageName": "Pampanga"
+       },
+       {
+        "languageCode": "ps",
+        "languageName": "Pashto"
+       },
+       {
+        "languageCode": "fa",
+        "languageName": "Persian"
+       },
+       {
+        "languageCode": "pl",
+        "languageName": "Polish"
+       },
+       {
+        "languageCode": "pt",
+        "languageName": "Portuguese"
+       },
+       {
+        "languageCode": "pt-PT",
+        "languageName": "Portuguese (Portugal)"
+       },
+       {
+        "languageCode": "pa",
+        "languageName": "Punjabi"
+       },
+       {
+        "languageCode": "qu",
+        "languageName": "Quechua"
+       },
+       {
+        "languageCode": "ro",
+        "languageName": "Romanian"
+       },
+       {
+        "languageCode": "rn",
+        "languageName": "Rundi"
+       },
+       {
+        "languageCode": "ru",
+        "languageName": "Russian"
+       },
+       {
+        "languageCode": "sm",
+        "languageName": "Samoan"
+       },
+       {
+        "languageCode": "sg",
+        "languageName": "Sango"
+       },
+       {
+        "languageCode": "sa",
+        "languageName": "Sanskrit"
+       },
+       {
+        "languageCode": "gd",
+        "languageName": "Scottish Gaelic"
+       },
+       {
+        "languageCode": "sr",
+        "languageName": "Serbian"
+       },
+       {
+        "languageCode": "crs",
+        "languageName": "Seselwa Creole French"
+       },
+       {
+        "languageCode": "sn",
+        "languageName": "Shona"
+       },
+       {
+        "languageCode": "sd",
+        "languageName": "Sindhi"
+       },
+       {
+        "languageCode": "si",
+        "languageName": "Sinhala"
+       },
+       {
+        "languageCode": "sk",
+        "languageName": "Slovak"
+       },
+       {
+        "languageCode": "sl",
+        "languageName": "Slovenian"
+       },
+       {
+        "languageCode": "so",
+        "languageName": "Somali"
+       },
+       {
+        "languageCode": "st",
+        "languageName": "Southern Sotho"
+       },
+       {
+        "languageCode": "es",
+        "languageName": "Spanish"
+       },
+       {
+        "languageCode": "su",
+        "languageName": "Sundanese"
+       },
+       {
+        "languageCode": "sw",
+        "languageName": "Swahili"
+       },
+       {
+        "languageCode": "ss",
+        "languageName": "Swati"
+       },
+       {
+        "languageCode": "sv",
+        "languageName": "Swedish"
+       },
+       {
+        "languageCode": "tg",
+        "languageName": "Tajik"
+       },
+       {
+        "languageCode": "ta",
+        "languageName": "Tamil"
+       },
+       {
+        "languageCode": "tt",
+        "languageName": "Tatar"
+       },
+       {
+        "languageCode": "te",
+        "languageName": "Telugu"
+       },
+       {
+        "languageCode": "th",
+        "languageName": "Thai"
+       },
+       {
+        "languageCode": "bo",
+        "languageName": "Tibetan"
+       },
+       {
+        "languageCode": "ti",
+        "languageName": "Tigrinya"
+       },
+       {
+        "languageCode": "to",
+        "languageName": "Tongan"
+       },
+       {
+        "languageCode": "ts",
+        "languageName": "Tsonga"
+       },
+       {
+        "languageCode": "tn",
+        "languageName": "Tswana"
+       },
+       {
+        "languageCode": "tum",
+        "languageName": "Tumbuka"
+       },
+       {
+        "languageCode": "tr",
+        "languageName": "Turkish"
+       },
+       {
+        "languageCode": "tk",
+        "languageName": "Turkmen"
+       },
+       {
+        "languageCode": "uk",
+        "languageName": "Ukrainian"
+       },
+       {
+        "languageCode": "ur",
+        "languageName": "Urdu"
+       },
+       {
+        "languageCode": "ug",
+        "languageName": "Uyghur"
+       },
+       {
+        "languageCode": "uz",
+        "languageName": "Uzbek"
+       },
+       {
+        "languageCode": "ve",
+        "languageName": "Venda"
+       },
+       {
+        "languageCode": "vi",
+        "languageName": "Vietnamese"
+       },
+       {
+        "languageCode": "war",
+        "languageName": "Waray"
+       },
+       {
+        "languageCode": "cy",
+        "languageName": "Welsh"
+       },
+       {
+        "languageCode": "fy",
+        "languageName": "Western Frisian"
+       },
+       {
+        "languageCode": "wo",
+        "languageName": "Wolof"
+       },
+       {
+        "languageCode": "xh",
+        "languageName": "Xhosa"
+       },
+       {
+        "languageCode": "yi",
+        "languageName": "Yiddish"
+       },
+       {
+        "languageCode": "yo",
+        "languageName": "Yoruba"
+       },
+       {
+        "languageCode": "zu",
+        "languageName": "Zulu"
+       }
+      ]
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 947,
+   "wall": 1797013746363,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onApiChange",
+    "info": null,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 958,
+   "wall": 1797013746374,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "playbackQuality": "large",
+     "availableQualityLevels": [
+      "hd2160",
+      "hd1440",
+      "hd1080",
+      "hd720",
+      "large",
+      "medium",
+      "small",
+      "tiny",
+      "auto"
+     ],
+     "preferredQuality": "auto"
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 958,
+   "wall": 1797013746374,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onPlaybackQualityChange",
+    "info": "large",
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 966,
+   "wall": 1797013746382,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "muted": true,
+     "volume": 100
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 1011,
+   "wall": 1797013746427,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 0.000099,
+     "videoBytesLoaded": 0.08147901305259996,
+     "videoLoadedFraction": 0.08147901305259996,
+     "currentTimeLastUpdated_": 1797013746.426,
+     "playbackRate": 1,
+     "mediaReferenceTime": 0.000099,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 0.000099,
+      "displayedStart": -1,
+      "duration": 213.061,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 17.36,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 1013,
+   "wall": 1797013746428,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 0.000099,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 1069,
+   "wall": 1797013746484,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "playerState": 1,
+     "currentTime": 0.040327,
+     "duration": 213.061,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "author": "Rick Astley",
+      "title": "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)",
+      "isPlayable": true,
+      "errorCode": null,
+      "video_quality": "large",
+      "video_quality_features": [],
+      "backgroundable": false,
+      "eventId": "8kAca9eeDZeVt7EPmJ7wkAg",
+      "cpn": "rldw07E0qB_FrDP9",
+      "isLive": false,
+      "isWindowedLive": false,
+      "isManifestless": false,
+      "allowLiveDvr": false,
+      "isListed": true,
+      "isMultiChannelAudio": false,
+      "hasProgressBarBoundaries": false,
+      "isPremiere": false,
+      "itct": "CAAQu2kiEwjX3__v_cuYAxWXyi0AHRgPHILKAQToTQU-",
+      "playerResponseCpn": "",
+      "progressBarStartPositionUtcTimeMillis": null,
+      "progressBarEndPositionUtcTimeMillis": null,
+      "paidContentOverlayDurationMs": 0,
+      "isSeekable": null
+     },
+     "videoStartBytes": 0,
+     "videoBytesTotal": 1,
+     "videoLoadedFraction": 0.08147901305259996,
+     "playbackQuality": "large",
+     "availableQualityLevels": [
+      "hd2160",
+      "hd1440",
+      "hd1080",
+      "hd720",
+      "large",
+      "medium",
+      "small",
+      "tiny",
+      "auto"
+     ],
+     "currentTimeLastUpdated_": 1797013746.484,
+     "playbackRate": 1,
+     "mediaReferenceTime": 0.040327,
+     "videoUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+     "videoContentRect": {
+      "left": 0,
+      "top": 0,
+      "width": 640,
+      "height": 360
+     },
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 0.040327,
+      "displayedStart": -1,
+      "duration": 213.061,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 17.36,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     },
+     "playlist": null,
+     "playlistIndex": -1
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 1071,
+   "wall": 1797013746487,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onStateChange",
+    "info": 1,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 1293,
+   "wall": 1797013746709,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 0.281861,
+     "videoBytesLoaded": 0.08147901305259996,
+     "videoLoadedFraction": 0.08147901305259996,
+     "currentTimeLastUpdated_": 1797013746.708,
+     "playbackRate": 1,
+     "mediaReferenceTime": 0.281861,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 0.281861,
+      "displayedStart": -1,
+      "duration": 213.061,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 17.36,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 1295,
+   "wall": 1797013746710,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 0.281861,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 1406,
+   "wall": 1797013746821,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "muted": true,
+     "volume": 100
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 1575,
+   "wall": 1797013746990,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 0.563334,
+     "videoBytesLoaded": 0.08147901305259996,
+     "videoLoadedFraction": 0.08147901305259996,
+     "currentTimeLastUpdated_": 1797013746.989,
+     "playbackRate": 1,
+     "mediaReferenceTime": 0.563334,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 0.563334,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 17.36,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 1576,
+   "wall": 1797013746991,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 0.563334,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 1857,
+   "wall": 1797013747272,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 0.845927,
+     "videoBytesLoaded": 0.08147901305259996,
+     "videoLoadedFraction": 0.08147901305259996,
+     "currentTimeLastUpdated_": 1797013747.272,
+     "playbackRate": 1,
+     "mediaReferenceTime": 0.845927,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 0.845927,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 17.36,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 1858,
+   "wall": 1797013747273,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 0.845927,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 2139,
+   "wall": 1797013747555,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 1.128356,
+     "videoBytesLoaded": 0.08147901305259996,
+     "videoLoadedFraction": 0.08147901305259996,
+     "currentTimeLastUpdated_": 1797013747.555,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1.128356,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 1.128356,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 17.36,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 2140,
+   "wall": 1797013747557,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 1.128356,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 2422,
+   "wall": 1797013747838,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 1.411299,
+     "videoBytesLoaded": 0.08147901305259996,
+     "videoLoadedFraction": 0.08147901305259996,
+     "currentTimeLastUpdated_": 1797013747.838,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1.411299,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 1.411299,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 17.36,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 2423,
+   "wall": 1797013747839,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 1.411299,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 2704,
+   "wall": 1797013748120,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 1.693092,
+     "videoBytesLoaded": 0.08147901305259996,
+     "videoLoadedFraction": 0.08147901305259996,
+     "currentTimeLastUpdated_": 1797013748.119,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1.693092,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 1.693092,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 17.36,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 2705,
+   "wall": 1797013748121,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 1.693092,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 2985,
+   "wall": 1797013748401,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 1.974496,
+     "videoBytesLoaded": 0.08147901305259996,
+     "videoLoadedFraction": 0.08147901305259996,
+     "currentTimeLastUpdated_": 1797013748.401,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1.974496,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 1.974496,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 17.36,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 2986,
+   "wall": 1797013748402,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 1.974496,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 3269,
+   "wall": 1797013748684,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 2.257483,
+     "videoBytesLoaded": 0.08147901305259996,
+     "videoLoadedFraction": 0.08147901305259996,
+     "currentTimeLastUpdated_": 1797013748.684,
+     "playbackRate": 1,
+     "mediaReferenceTime": 2.257483,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 2.257483,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 17.36,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 3270,
+   "wall": 1797013748685,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 2.257483,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 3552,
+   "wall": 1797013748968,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 2.541119,
+     "videoBytesLoaded": 0.08147901305259996,
+     "videoLoadedFraction": 0.08147901305259996,
+     "currentTimeLastUpdated_": 1797013748.968,
+     "playbackRate": 1,
+     "mediaReferenceTime": 2.541119,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 2.541119,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 17.36,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 3553,
+   "wall": 1797013748970,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 2.541119,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 3834,
+   "wall": 1797013749250,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 2.822739,
+     "videoBytesLoaded": 0.08147901305259996,
+     "videoLoadedFraction": 0.08147901305259996,
+     "currentTimeLastUpdated_": 1797013749.248,
+     "playbackRate": 1,
+     "mediaReferenceTime": 2.822739,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 2.822739,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 17.36,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 3835,
+   "wall": 1797013749251,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 2.822739,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 4115,
+   "wall": 1797013749531,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 3.104175,
+     "videoBytesLoaded": 0.08147901305259996,
+     "videoLoadedFraction": 0.08147901305259996,
+     "currentTimeLastUpdated_": 1797013749.53,
+     "playbackRate": 1,
+     "mediaReferenceTime": 3.104175,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 3.104175,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 17.36,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 4116,
+   "wall": 1797013749532,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 3.104175,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 4396,
+   "wall": 1797013749812,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 3.385467,
+     "videoBytesLoaded": 0.1154598917680852,
+     "videoLoadedFraction": 0.1154598917680852,
+     "currentTimeLastUpdated_": 1797013749.812,
+     "playbackRate": 1,
+     "mediaReferenceTime": 3.385467,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 3.385467,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 24.6,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 4397,
+   "wall": 1797013749813,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 3.385467,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 4678,
+   "wall": 1797013750094,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 3.667104,
+     "videoBytesLoaded": 0.1154598917680852,
+     "videoLoadedFraction": 0.1154598917680852,
+     "currentTimeLastUpdated_": 1797013750.093,
+     "playbackRate": 1,
+     "mediaReferenceTime": 3.667104,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 3.667104,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 24.6,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 4679,
+   "wall": 1797013750095,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 3.667104,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 4961,
+   "wall": 1797013750377,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 3.950614,
+     "videoBytesLoaded": 0.1154598917680852,
+     "videoLoadedFraction": 0.1154598917680852,
+     "currentTimeLastUpdated_": 1797013750.376,
+     "playbackRate": 1,
+     "mediaReferenceTime": 3.950614,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 3.950614,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 24.6,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 4962,
+   "wall": 1797013750378,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 3.950614,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 5245,
+   "wall": 1797013750660,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 4.233124,
+     "videoBytesLoaded": 0.1154598917680852,
+     "videoLoadedFraction": 0.1154598917680852,
+     "currentTimeLastUpdated_": 1797013750.66,
+     "playbackRate": 1,
+     "mediaReferenceTime": 4.233124,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 4.233124,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 24.6,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 5245,
+   "wall": 1797013750661,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 4.233124,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 5531,
+   "wall": 1797013750947,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 4.520153,
+     "videoBytesLoaded": 0.1154598917680852,
+     "videoLoadedFraction": 0.1154598917680852,
+     "currentTimeLastUpdated_": 1797013750.946,
+     "playbackRate": 1,
+     "mediaReferenceTime": 4.520153,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 4.520153,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 24.6,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 5532,
+   "wall": 1797013750948,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 4.520153,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 5813,
+   "wall": 1797013751228,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 4.801717,
+     "videoBytesLoaded": 0.1154598917680852,
+     "videoLoadedFraction": 0.1154598917680852,
+     "currentTimeLastUpdated_": 1797013751.228,
+     "playbackRate": 1,
+     "mediaReferenceTime": 4.801717,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 4.801717,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 24.6,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 5814,
+   "wall": 1797013751229,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 4.801717,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 6095,
+   "wall": 1797013751510,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 5.083412,
+     "videoBytesLoaded": 0.1154598917680852,
+     "videoLoadedFraction": 0.1154598917680852,
+     "currentTimeLastUpdated_": 1797013751.51,
+     "playbackRate": 1,
+     "mediaReferenceTime": 5.083412,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 5.083412,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 24.6,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 6096,
+   "wall": 1797013751511,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 5.083412,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 6376,
+   "wall": 1797013751792,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 5.364857,
+     "videoBytesLoaded": 0.1154598917680852,
+     "videoLoadedFraction": 0.1154598917680852,
+     "currentTimeLastUpdated_": 1797013751.79,
+     "playbackRate": 1,
+     "mediaReferenceTime": 5.364857,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 5.364857,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 24.6,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 6377,
+   "wall": 1797013751793,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 5.364857,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 6661,
+   "wall": 1797013752077,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 5.650758,
+     "videoBytesLoaded": 0.1154598917680852,
+     "videoLoadedFraction": 0.1154598917680852,
+     "currentTimeLastUpdated_": 1797013752.077,
+     "playbackRate": 1,
+     "mediaReferenceTime": 5.650758,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 5.650758,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 24.6,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 6663,
+   "wall": 1797013752079,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 5.650758,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 6948,
+   "wall": 1797013752364,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 5.932537,
+     "videoBytesLoaded": 0.1154598917680852,
+     "videoLoadedFraction": 0.1154598917680852,
+     "currentTimeLastUpdated_": 1797013752.363,
+     "playbackRate": 1,
+     "mediaReferenceTime": 5.932537,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 5.932537,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 24.6,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 6949,
+   "wall": 1797013752365,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 5.932537,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 7228,
+   "wall": 1797013752644,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 6.217852,
+     "videoBytesLoaded": 0.1154598917680852,
+     "videoLoadedFraction": 0.1154598917680852,
+     "currentTimeLastUpdated_": 1797013752.643,
+     "playbackRate": 1,
+     "mediaReferenceTime": 6.217852,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 6.217852,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 24.6,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 7229,
+   "wall": 1797013752645,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 6.217852,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 7512,
+   "wall": 1797013752927,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 6.500812,
+     "videoBytesLoaded": 0.1154598917680852,
+     "videoLoadedFraction": 0.1154598917680852,
+     "currentTimeLastUpdated_": 1797013752.927,
+     "playbackRate": 1,
+     "mediaReferenceTime": 6.500812,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 6.500812,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 24.6,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 7513,
+   "wall": 1797013752929,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 6.500812,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 7793,
+   "wall": 1797013753208,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 6.782071,
+     "videoBytesLoaded": 0.1481265928536898,
+     "videoLoadedFraction": 0.1481265928536898,
+     "currentTimeLastUpdated_": 1797013753.207,
+     "playbackRate": 1,
+     "mediaReferenceTime": 6.782071,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 6.782071,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 31.56,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 7794,
+   "wall": 1797013753210,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 6.782071,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 8074,
+   "wall": 1797013753490,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 7.063533,
+     "videoBytesLoaded": 0.1481265928536898,
+     "videoLoadedFraction": 0.1481265928536898,
+     "currentTimeLastUpdated_": 1797013753.49,
+     "playbackRate": 1,
+     "mediaReferenceTime": 7.063533,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 7.063533,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 31.56,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 8075,
+   "wall": 1797013753491,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 7.063533,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 8357,
+   "wall": 1797013753773,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 7.34473,
+     "videoBytesLoaded": 0.1481265928536898,
+     "videoLoadedFraction": 0.1481265928536898,
+     "currentTimeLastUpdated_": 1797013753.772,
+     "playbackRate": 1,
+     "mediaReferenceTime": 7.34473,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 7.34473,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 31.56,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 8362,
+   "wall": 1797013753778,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 7.34473,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 8637,
+   "wall": 1797013754052,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 7.626096,
+     "videoBytesLoaded": 0.1481265928536898,
+     "videoLoadedFraction": 0.1481265928536898,
+     "currentTimeLastUpdated_": 1797013754.052,
+     "playbackRate": 1,
+     "mediaReferenceTime": 7.626096,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 7.626096,
+      "displayedStart": -1,
+      "duration": 214,
+      "ingestionTime": null,
+      "isAtLiveHead": false,
+      "loaded": 31.56,
+      "seekableStart": 0,
+      "seekableEnd": 213.04,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 8639,
+   "wall": 1797013754054,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 7.626096,
+    "channel": "widget",
+    "id": 1
+   }
+  }
+ ]
+}

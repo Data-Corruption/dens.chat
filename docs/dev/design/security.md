@@ -391,6 +391,7 @@ Before the first release an audit checked every item here against the code (2026
 - [x] Only members of a call watch its shares, and the den forwards a share only while its member shares, only VP9 from their screen's section, under its own headers, within the den's share bitrate.
 - [x] A staff mute ends a member's share, and the owner's limits cap the shares at once, a share's viewers and its bitrate, which the den enforces.
 - [x] A share's window of its own is a blank page of the page's origin that the page fills, under the page's CSP, and loads nothing but the page's stylesheet; it closes with the share, the call and the page.
+- [x] The call's window is `/call-window`, an empty document the client listener serves under the page's headers, as any visitor gets it, with no script or stylesheet of its own; the page fills it once it has loaded, with the call's pane and none of its menus, and loads nothing there but what the page does, from its own origin: the stylesheet, the name fonts and members' pictures. Its title is fixed, so no den's names reach the browser's history, and no share is asked from it. It closes with the call and the page, and as it reloads.
 
 ### Soundboard
 

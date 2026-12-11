@@ -148,11 +148,18 @@ export function useTip(side) {
         if (!pinned) return undefined;
         const away = (e) => !wrap.current?.contains(e.target) && setPinned(false);
         const escape = (e) => e.key === 'Escape' && setPinned(false);
-        document.addEventListener('pointerdown', away, true);
-        document.addEventListener('keydown', escape);
+        // A tip may be in another window of the page's, as the call's: the
+        // document it's in hears what closes it, and the page's too.
+        const docs = new Set([document, wrap.current?.ownerDocument || document]);
+        for (const doc of docs) {
+            doc.addEventListener('pointerdown', away, true);
+            doc.addEventListener('keydown', escape);
+        }
         return () => {
-            document.removeEventListener('pointerdown', away, true);
-            document.removeEventListener('keydown', escape);
+            for (const doc of docs) {
+                doc.removeEventListener('pointerdown', away, true);
+                doc.removeEventListener('keydown', escape);
+            }
         };
     }, [pinned]);
     // Where the tip goes is reckoned from its i, which stays put, rather

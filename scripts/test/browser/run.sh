@@ -312,6 +312,12 @@
 #                               sent with its message, which takes the pencil; a poll kept; a DM's
 #                               draft and the notes' in Direct messages; the pencil at 390 pixels; and
 #                               a reload emptying them all
+#   window BROWSER              the call's pane in a window of its own, its tiles fitted to it,
+#                               no share or menus, the page's line in its place; a share watched on
+#                               its stage, a mute pressed there and its tip closed there; the pane
+#                               back as it closes, by Bring it back and by its reload; a share's own
+#                               window playing on beside it; and leaving from it, or reloading the
+#                               page, closing it
 # BROWSER is chromium or firefox.
 
 set -euo pipefail

@@ -403,9 +403,11 @@ class Socket {
 //     shows. Chromium's touch emulation forgets it.
 //   camera: a Y4M file Chromium's camera plays, again and again, read
 //     each time the page opens the camera.
-// A launched browser's windows, windowEval, closeWindow and windowShot reach
-// the windows its page opens, as a share's own: how many there are,
-// and the newest.
+// A launched browser's windows, windowEval, closeWindow, windowShot,
+// windowSize and windowReload reach the windows its page opens, as a
+// share's own and the call's: how many there are, and the newest.
+// windowEval's gesture runs it as from a click in that window, and at
+// picks another window than the newest, as an array's at() does.
 // A browser that hasn't started and answered within LAUNCH_MS fails the
 // launch: it is left running, on its port, for the next check's start to
 // kill.
@@ -475,8 +477,8 @@ async function chromium(port, { media, screen, autoplay, preload, size = [1400, 
     // The page's own windows are the pages besides it, each attached once.
     const windows = async () => (await cdp('Target.getTargets', {}, null)).targetInfos.filter((t) => t.type === 'page' && t.targetId !== target.id);
     const sessions = new Map();
-    const newest = async () => {
-        const t = (await windows()).at(-1);
+    const newest = async (at = -1) => {
+        const t = (await windows()).at(at);
         if (!t) return null;
         if (!sessions.has(t.targetId)) sessions.set(t.targetId, (await browser.send('Target.attachToTarget', { targetId: t.targetId, flatten: true })).sessionId);
         return { target: t.targetId, session: sessions.get(t.targetId) };
@@ -484,10 +486,10 @@ async function chromium(port, { media, screen, autoplay, preload, size = [1400, 
     return {
         name: 'chromium',
         windows: async () => (await windows()).length,
-        async windowEval(expression) {
-            const w = await newest();
+        async windowEval(expression, gesture = false, at = -1) {
+            const w = await newest(at);
             if (!w) return null;
-            const r = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, w.session);
+            const r = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: gesture }, w.session);
             if (r.exceptionDetails) throw new Error(r.exceptionDetails.text + ' ' + (r.exceptionDetails.exception?.description || ''));
             return r.result.value;
         },
@@ -504,6 +506,15 @@ async function chromium(port, { media, screen, autoplay, preload, size = [1400, 
             const w = await newest();
             const r = await cdp('Page.captureScreenshot', { format: 'png' }, w.session);
             fs.writeFileSync(file, Buffer.from(r.data, 'base64'));
+        },
+        async windowSize(width, height) {
+            const w = await newest();
+            const { windowId } = await cdp('Browser.getWindowForTarget', { targetId: w.target }, null);
+            await cdp('Browser.setWindowBounds', { windowId, bounds: { width, height } }, null);
+        },
+        async windowReload() {
+            const w = await newest();
+            await cdp('Page.reload', {}, w.session);
         },
         cdp,
         events: browser.events,
@@ -711,9 +722,9 @@ async function firefox(port, { media, screen, preload, prefs = {}, size = [1400,
         bidi: (method, params) => bidi.send(method, params),
         context,
         windows: async () => (await windows()).length,
-        async windowEval(expression) {
-            const w = (await windows()).at(-1);
-            return w ? json(expression, w.context) : null;
+        async windowEval(expression, gesture = false, at = -1) {
+            const w = (await windows()).at(at);
+            return w ? json(expression, w.context, { userActivation: gesture }) : null;
         },
         async closeWindow() {
             const w = (await windows()).at(-1);
@@ -723,6 +734,14 @@ async function firefox(port, { media, screen, preload, prefs = {}, size = [1400,
             const w = (await windows()).at(-1);
             const r = await bidi.send('browsingContext.captureScreenshot', { context: w.context });
             fs.writeFileSync(file, Buffer.from(r.data, 'base64'));
+        },
+        async windowSize(width, height) {
+            const w = (await windows()).at(-1);
+            await bidi.send('browsingContext.setViewport', { context: w.context, viewport: { width, height } });
+        },
+        async windowReload() {
+            const w = (await windows()).at(-1);
+            await bidi.send('browsingContext.reload', { context: w.context });
         },
         async go(url) {
             await bidi.send('browsingContext.navigate', { context, url, wait: 'complete' });

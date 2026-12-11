@@ -1,0 +1,14 @@
+{
+ "scenario": "handshake-none",
+ "browser": "chromium",
+ "video": "dQw4w9WgXcQ",
+ "src": "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&enablejsapi=1",
+ "sent": [],
+ "marks": [
+  {
+   "ms": 581,
+   "label": "frame load"
+  }
+ ],
+ "messages": []
+}

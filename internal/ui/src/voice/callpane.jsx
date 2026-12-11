@@ -4,23 +4,27 @@
 // they talk, with their marks and their menu; a share is a tile marked
 // LIVE until the member watches it, which puts it on the stage, the
 // members' tiles in a row under it; and the call's controls stand along
-// its foot, labeled.
+// its foot, labeled. The pane can move to a window of its own, which
+// leaves to the main page the menus, dialogs and profiles, share and the
+// notices, while the main pane's place says where it went.
 
+import { render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Avatar } from '../ui/avatar.jsx';
+import { Avatar, DenContext } from '../ui/avatar.jsx';
 import { CallLength } from './calltimer.jsx';
 import { CallLock } from './calllock.jsx';
-import { StatusText } from '../ui/components.jsx';
+import { Button, StatusText } from '../ui/components.jsx';
 import { Name } from '../appearance/names.jsx';
-import { AwayIcon, CogIcon, ShieldIcon, SpeakerIcon, TagIcon } from '../ui/icons.jsx';
+import { AwayIcon, CogIcon, LockIcon, ShieldIcon, SpeakerIcon, TagIcon } from '../ui/icons.jsx';
 import { ownsMenu, rightClick, underOf } from '../ui/menus.jsx';
 import { useNarrow } from '../core/nav.js';
 import { RoleMark } from '../people.jsx';
-import { canShare } from '../core/platform.js';
+import { canPopOut, canShare } from '../core/platform.js';
 import { openSettings } from '../ui/dialogs.js';
-import { onPopOut, poppedOut } from './popout.js';
-import { GAP, ROW_ROOM, paneLayout } from './pane.js';
-import { PoppedOut, Tile, tilesOf } from './player.jsx';
+import { useDen } from '../chat/denstore.js';
+import { closeCallWindow, onPopOut, openCallWindow, poppedOut, useCallWindow } from './popout.js';
+import { GAP, ROW_ROOM, paneLayout, shownCall } from './pane.js';
+import { PoppedOut, Tile, WindowIcon, tilesOf } from './player.jsx';
 import { SoundboardButton } from './soundboard.jsx';
 import { useStaffMarks } from '../ui/staffmarks.js';
 import { createPress, useCoarse, useHoldsButton } from '../core/touch.js';
@@ -31,21 +35,75 @@ import { byName, deafenedRings, leaveCall, rings, setAway, setDeafened, setMuted
 
 // WORDS says how a call stands while it isn't connected, in the header.
 const WORDS = { joining: 'Joining…', connecting: 'Connecting…', reconnecting: 'Reconnecting…' };
+// BLOCKED says why the call's window didn't open, for a while.
+const BLOCKED = "This browser didn't open the window: allow pop-ups for Dens, and try again.";
 
 // CallPane is the pane of the page's call, in channel: view is the den's,
 // members its members by ID, and staffMuted whether staff muted this
 // member. lead is what starts the header, the phone layout's way to the
 // list. A member's name opens their profile through onProfile; moving
-// gives staff Move to in a member's menu, as the list's rows do.
+// gives staff Move to in a member's menu, as the list's rows do. While the
+// pane is in its window, a line holds its place.
 export function CallPane(props) {
     const state = useCall();
+    const win = useCallWindow();
     if (!state.call) return null;
+    if (win) return <CallWindowed lead={props.lead} />;
     return <Pane {...props} {...state} />;
 }
 
+// CallWindowed holds the pane's place while it's in its window: a line
+// saying so, after lead, and a button that brings it back.
+export function CallWindowed({ lead }) {
+    return (
+        <div class="flex min-h-12 items-center gap-2 border-b border-base-300 px-4 py-2 text-sm" data-call-windowed>
+            {lead}
+            <span class="min-w-0 flex-1">The call is in a window of its own</span>
+            <Button size="xs" onClick={closeCallWindow}>Bring it back</Button>
+        </div>
+    );
+}
+
+// drawCall draws the call's pane into win, the call's window, as a root of
+// its own, and returns what takes it away.
+function drawCall(win) {
+    const body = win.document.body;
+    render(<WindowPane win={win} />, body);
+    return () => render(null, body);
+}
+
+// WindowPane is the pane in the call's window. No den's page is around it
+// there, so it follows the page's call from the store, into the channel
+// and den a move takes it to, keeping what it drew while the store has
+// none of it, and gives its pictures their den.
+function WindowPane({ win }) {
+    const state = useCall();
+    const denID = state.call?.den || '';
+    const { view: stored } = useDen(denID);
+    const kept = useRef(null);
+    kept.current = shownCall(kept.current, stored, state.call);
+    if (!kept.current) return null;
+    const { view, channel } = kept.current;
+    const mine = (view.calls || []).find((c) => c.channel_id === channel.id);
+    const staffMuted = !!mine?.members.find((m) => m.id === view.me.id)?.staff_muted;
+    return (
+        <DenContext.Provider value={denID}>
+            <Pane key={denID} denID={denID} view={view} members={new Map(view.members.map((m) => [m.id, m]))} channel={channel}
+                staffMuted={staffMuted} win={win} {...state} />
+        </DenContext.Provider>
+    );
+}
+
+// observer is a ResizeObserver of the window el is in: the page's delivers
+// with the page's rendering, which stops while the page is hidden.
+function observer(el, fn) {
+    return new el.ownerDocument.defaultView.ResizeObserver(fn);
+}
+
 // Pane is the call's pane while the page's call is known, so what measures
-// it finds it from its first render.
-function Pane({ denID, view, members, channel, staffMuted, lead, onProfile, moving, call, notice, speaking, sounding, volumes, share, shareNotice, watched, den, board }) {
+// it finds it from its first render. win is the call's window, where the
+// pane draws in it.
+export function Pane({ denID, view, members, channel, staffMuted, lead, onProfile, moving, win, call, notice, speaking, sounding, volumes, share, shareNotice, watched, den, board }) {
     const narrow = useNarrow();
     const holds = useHoldsButton();
     const room = useRef(null);
@@ -53,6 +111,7 @@ function Pane({ denID, view, members, channel, staffMuted, lead, onProfile, movi
     const [size, setSize] = useState({ w: 0, h: 0 });
     const [focus, setFocus] = useState('');
     const [windows, setWindows] = useState(poppedOut);
+    const [blocked, setBlocked] = useState(false);
     const me = view.me;
     // A change to the voice settings tells the call's listeners, so the
     // rings follow it at once.
@@ -63,14 +122,16 @@ function Pane({ denID, view, members, channel, staffMuted, lead, onProfile, movi
         // Less the room's padding, 8 pixels a side.
         const measure = () => setSize({ w: Math.max(0, el.clientWidth - 16), h: Math.max(0, el.clientHeight - 16) });
         measure();
-        const watch = new ResizeObserver(measure);
+        const watch = observer(el, measure);
         watch.observe(el);
         return () => watch.disconnect();
     }, []);
-    // The call's button floats above the foot, as above the composer.
+    // The call's button floats above the foot, as above the composer; it
+    // floats over the main page alone, which the call's window isn't.
     useEffect(() => {
+        if (win) return undefined;
         const el = foot.current;
-        const watch = new ResizeObserver(() => setFoot(el.offsetHeight));
+        const watch = observer(el, () => setFoot(el.offsetHeight));
         watch.observe(el);
         setFoot(el.offsetHeight);
         return () => {
@@ -79,6 +140,11 @@ function Pane({ denID, view, members, channel, staffMuted, lead, onProfile, movi
         };
     }, []);
     useEffect(() => onPopOut(() => setWindows(poppedOut())), []);
+    useEffect(() => {
+        if (!blocked) return undefined;
+        const t = setTimeout(() => setBlocked(false), 6000);
+        return () => clearTimeout(t);
+    }, [blocked]);
     const mine = (view.calls || []).find((c) => c.channel_id === channel.id);
     const inIt = byName(mine?.members || [], members);
     // The stage holds the shares watched, and the member's own while they
@@ -90,15 +156,19 @@ function Pane({ denID, view, members, channel, staffMuted, lead, onProfile, movi
     const focused = stage.some((w) => w.member === focus) ? focus : '';
     // A tile's menu opens at the pane's level, placed within the window, so
     // the row of tiles under a stage, which scrolls, doesn't clip it.
-    const menuOf = menu.menu && inIt.find((m) => m.id === menu.menu.id && m.id !== me.id);
-    const lines = narrow ? notices(call, notice, denID, staffMuted, shareNotice, holds) : [];
+    const menuOf = !win && menu.menu && inIt.find((m) => m.id === menu.menu.id && m.id !== me.id);
+    // On the phone layout the block is off screen, so the pane says what
+    // it would. The call's window says none of it: the page's block does,
+    // and what a notice opens opens there.
+    const lines = narrow && !win ? notices(call, notice, denID, staffMuted, shareNotice, holds) : [];
     const box = { width: `${layout.tiles.w}px`, height: `${layout.tiles.h}px` };
+    const openWindow = () => !openCallWindow(drawCall) && setBlocked(true);
     const tiles = (
         <>
             {inIt.map((m) => (
                 <MemberTile key={m.id} m={m} member={members.get(m.id)} me={me} box={box} big={layout.tiles.h >= 132}
                     talking={rings(m, me.id, speaking, sounding, !!call.deafened, ringsDeafened)} identities={view.keeps_identities ? view.identities : null}
-                    since={call.since} menu={menu} onProfile={onProfile} />
+                    since={call.since} menu={win ? null : menu} onProfile={win ? null : onProfile} />
             ))}
             {shares.map((m) => <ShareTile key={`share-${m.id}`} m={m} name={members.get(m.id)?.display_name || 'Someone'} mine={m.id === me.id} box={box} />)}
         </>
@@ -114,10 +184,17 @@ function Pane({ denID, view, members, channel, staffMuted, lead, onProfile, movi
                     {channel.role_ids?.length > 0 && <TagIcon />}
                 </span>
                 {WORDS[call.status] && <span role="status" class="shrink-0 text-sm text-warning" data-call-pane-status>{WORDS[call.status]}</span>}
-                <CallLock call={call} den={den} />
+                {win ? <LockMark call={call} /> : <CallLock call={call} den={den} />}
                 <span class="flex-1"></span>
                 <span class="relative shrink-0"><CallLength call={mine} where="pane-" /></span>
+                {!win && canPopOut() && (
+                    <button type="button" class="btn btn-ghost btn-xs btn-square relative shrink-0 touch-room" data-call-window
+                        aria-label="Open the call in a window of its own" title="Open in a window of its own" onClick={openWindow}>
+                        <WindowIcon />
+                    </button>
+                )}
             </header>
+            {blocked && <StatusText kind="warning" role="status" class="px-4 pt-2">{BLOCKED}</StatusText>}
             <div ref={room} class={`min-h-0 flex-1 p-2 ${layout.stage ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'}`}>
                 {layout.stage && (
                     <div class="grid shrink-0 gap-1 overflow-hidden rounded-box bg-base-300" data-call-stage
@@ -126,7 +203,7 @@ function Pane({ denID, view, members, channel, staffMuted, lead, onProfile, movi
                             <PoppedOut key={w.member} w={w} win={windows.get(w.member)} deafened={!!call.deafened} hidden={!!focused && w.member !== focused} fill={false} />
                         ) : (
                             <Tile key={w.member} w={w} deafened={!!call.deafened} hidden={!!focused && w.member !== focused} many={stage.length > 1}
-                                focused={w.member === focused} onFocus={() => setFocus(w.member === focused ? '' : w.member)} />
+                                focused={w.member === focused} onFocus={() => setFocus(w.member === focused ? '' : w.member)} doc={win?.document} />
                         )))}
                     </div>
                 )}
@@ -144,27 +221,44 @@ function Pane({ denID, view, members, channel, staffMuted, lead, onProfile, movi
                 )}
             </div>
             {menuOf && menu.render(menuOf)}
-            {menu.error && <StatusText kind="error" role="alert" class="px-4">{menu.error}</StatusText>}
+            {!win && menu.error && <StatusText kind="error" role="alert" class="px-4">{menu.error}</StatusText>}
             <div ref={foot} class="shrink-0 border-t border-base-300 bg-bar">
                 {lines.length > 0 && <div class="flex flex-col gap-1 px-4 pt-2 text-xs">{lines}</div>}
-                <Foot call={call} share={share} den={den} board={board} sounding={sounding} />
+                <Foot call={call} share={share} den={den} board={board} sounding={sounding} win={win} />
             </div>
         </section>
+    );
+}
+
+// LockMark is the lock in the call's window, which opens nothing there:
+// its dialog would draw in the window but hear Escape and Back in the
+// main page, whose block has the lock that opens it.
+function LockMark({ call }) {
+    // Until the page knows whether the den seals its calls, it says nothing.
+    if (call.sealed === undefined) return null;
+    const label = call.sealed ? 'The call is end-to-end encrypted' : "The call isn't end-to-end encrypted: this den runs an older Dens";
+    return (
+        <span role="img" class={`flex shrink-0 ${call.sealed ? 'text-base-content/60' : 'text-warning'}`} aria-label={label} title={label}
+            data-call-lock={call.sealed ? 'sealed' : 'open'}>
+            <LockIcon open={!call.sealed} />
+        </span>
     );
 }
 
 // MemberTile is a member of the call: their picture, ringed while they
 // talk, their name in its style, and their marks. Everyone else's has a ⋯
 // for their menu, which a right click opens at the pointer, and a long
-// press on a touch screen; the pane draws the menu.
+// press on a touch screen; the pane draws the menu. In the call's window
+// there's no menu, and their name opens no profile.
 function MemberTile({ m, member, me, box, big, talking, identities, since, menu, onProfile }) {
     const touch = useCoarse();
     const marks = useStaffMarks();
     const press = useRef(null);
     const other = m.id !== me.id;
-    press.current ||= createPress({ onLong: (e) => menu.setMenu({ id: m.id, at: { x: e.clientX, y: e.clientY } }) });
+    press.current ||= createPress({ onLong: (e) => menu?.setMenu({ id: m.id, at: { x: e.clientX, y: e.clientY } }) });
     // The click a long press may be followed by goes nowhere.
     useEffect(() => {
+        if (!menu) return undefined;
         const swallow = (e) => {
             if (!press.current.click()) return;
             e.preventDefault();
@@ -177,8 +271,8 @@ function MemberTile({ m, member, me, box, big, talking, identities, since, menu,
         };
     }, []);
     const name = member?.display_name || 'Unknown member';
-    const open = menu.menu?.id === m.id;
-    const opens = !other ? {} : touch ? {
+    const open = menu?.menu?.id === m.id;
+    const opens = !other || !menu ? {} : touch ? {
         onPointerDown: (e) => press.current.down(e),
         onPointerMove: (e) => press.current.move(e),
         onPointerUp: () => press.current.up(),
@@ -191,24 +285,33 @@ function MemberTile({ m, member, me, box, big, talking, identities, since, menu,
             menu.setMenu({ id: m.id, at: rightClick(e, e.currentTarget) || underOf(e.currentTarget) });
         },
     };
+    const face = (
+        <>
+            <span class={`inline-flex shrink-0 rounded-full ring-offset-base-200 ${big ? 'ring-4 ring-offset-2' : 'ring-2 ring-offset-1'} ${talking ? 'ring-success' : 'ring-transparent'}`}>
+                <Avatar member={member || { id: m.id }} size={big ? 'lg' : 'md'} />
+            </span>
+            <span class="flex min-w-0 max-w-full items-center gap-1">
+                <Name member={member} class="truncate font-medium" />
+                {marks && <RoleMark role={member?.role} />}
+            </span>
+        </>
+    );
     return (
         <div class="group relative flex shrink-0 flex-col items-center justify-center gap-1.5 rounded-box bg-base-200 p-2 text-sm" style={box}
             data-call-tile={m.id} data-talking={talking || undefined} {...opens}>
-            <button type="button" class="flex min-w-0 max-w-full flex-col items-center gap-1.5 rounded disabled:cursor-default" disabled={!member}
-                onClick={(e) => onProfile?.(member, e.currentTarget)}>
-                <span class={`inline-flex shrink-0 rounded-full ring-offset-base-200 ${big ? 'ring-4 ring-offset-2' : 'ring-2 ring-offset-1'} ${talking ? 'ring-success' : 'ring-transparent'}`}>
-                    <Avatar member={member || { id: m.id }} size={big ? 'lg' : 'md'} />
-                </span>
-                <span class="flex min-w-0 max-w-full items-center gap-1">
-                    <Name member={member} class="truncate font-medium" />
-                    {marks && <RoleMark role={member?.role} />}
-                </span>
-            </button>
+            {onProfile ? (
+                <button type="button" class="flex min-w-0 max-w-full flex-col items-center gap-1.5 rounded disabled:cursor-default" disabled={!member}
+                    onClick={(e) => onProfile(member, e.currentTarget)}>
+                    {face}
+                </button>
+            ) : (
+                <span class="flex min-w-0 max-w-full flex-col items-center gap-1.5">{face}</span>
+            )}
             {talking && <span class="sr-only">speaking</span>}
             <span class="flex min-h-4 items-center gap-1 text-base-content/70">
                 <MemberMarks m={m} name={name} other={other} identities={identities} since={since} where="tile-" />
             </span>
-            {other && (
+            {other && menu && (
                 <button type="button" class="btn btn-ghost btn-xs absolute right-1 top-1 opacity-0 touch-room focus:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
                     data-call-menu aria-label={`Options for ${name} in the call`} aria-haspopup="menu" aria-expanded={open}
                     onClick={(e) => menu.setMenu(open ? null : { id: m.id, at: underOf(e.currentTarget) })}>⋯</button>
@@ -234,12 +337,15 @@ function ShareTile({ m, name, mine, box }) {
 
 // Foot holds the call's controls, labeled: share, where the browser can,
 // mute, deafen, Away, where the den keeps it, the soundboard, where the
-// den has one, the voice settings and leave.
-function Foot({ call, share, den, board, sounding }) {
+// den has one, the voice settings and leave. The call's window, win,
+// leaves share to the main page, with the soundboard and the voice
+// settings: asked from the window, the browser's picker offers the main
+// page's tab, every den in it.
+function Foot({ call, share, den, board, sounding, win }) {
     const shareWait = call.status === 'joining' ? 'Joining the call' : shareWhy(call, den);
     return (
         <div class="flex flex-wrap items-center justify-center gap-1 px-2 py-2" role="group" aria-label="The call's controls" data-call-foot>
-            {canShare() && (share ? (
+            {!win && canShare() && (share ? (
                 <FootButton label="Stop sharing" aria-label="Stop sharing your screen" pressed onClick={stopShare}><ScreenIcon on /></FootButton>
             ) : (
                 <FootButton label="Share" aria-label="Share your screen" title={shareWait || 'Share your screen, a window or a tab with the call'}
@@ -259,8 +365,8 @@ function Foot({ call, share, den, board, sounding }) {
                     <AwayIcon />
                 </FootButton>
             )}
-            <SoundboardButton call={call} den={den} board={board} sounding={sounding} where="pane" />
-            <FootButton label="Voice settings" onClick={() => openSettings('voice')}><CogIcon /></FootButton>
+            {!win && <SoundboardButton call={call} den={den} board={board} sounding={sounding} where="pane" />}
+            {!win && <FootButton label="Voice settings" onClick={() => openSettings('voice')}><CogIcon /></FootButton>}
             <FootButton label="Leave" aria-label="Leave the call" danger onClick={leaveCall}><LeaveIcon /></FootButton>
         </div>
     );

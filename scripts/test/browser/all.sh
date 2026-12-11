@@ -105,6 +105,7 @@ steam         one
 review        chromium desk-dark desk-light phone-dark phone-light
 link          one
 drafts        one
+window        one
 '
 
 # COMMAND holds each entry's check and arguments by its ID, ENTRIES the
