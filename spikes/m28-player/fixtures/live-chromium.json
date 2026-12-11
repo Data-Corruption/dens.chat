@@ -1,0 +1,3377 @@
+{
+ "scenario": "live",
+ "browser": "chromium",
+ "video": "rFZHOHl-L8A",
+ "src": "https://www.youtube-nocookie.com/embed/rFZHOHl-L8A?autoplay=1&enablejsapi=1",
+ "note": "played, paused 8 s by command, played",
+ "sent": [
+  {
+   "ms": 257,
+   "data": {
+    "event": "listening",
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 257,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onReady"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 257,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onStateChange"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 257,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onPlaybackQualityChange"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 257,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onPlaybackRateChange"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 257,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onError"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 257,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onApiChange"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 257,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onVideoProgress"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 257,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onAutoplayBlocked"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 7023,
+   "data": {
+    "event": "command",
+    "func": "pauseVideo",
+    "args": [],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 16536,
+   "data": {
+    "event": "command",
+    "func": "playVideo",
+    "args": [],
+    "id": 1,
+    "channel": "widget"
+   }
+  }
+ ],
+ "marks": [
+  {
+   "ms": 245,
+   "label": "frame load"
+  },
+  {
+   "ms": 7023,
+   "label": "pauseVideo"
+  },
+  {
+   "ms": 16536,
+   "label": "playVideo"
+  }
+ ],
+ "messages": [
+  {
+   "ms": 260,
+   "wall": 1797014417982,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "initialDelivery",
+    "info": {
+     "apiInterface": [
+      "cueVideoById",
+      "loadVideoById",
+      "cueVideoByUrl",
+      "loadVideoByUrl",
+      "playVideo",
+      "pauseVideo",
+      "stopVideo",
+      "clearVideo",
+      "getVideoBytesLoaded",
+      "getVideoBytesTotal",
+      "getVideoLoadedFraction",
+      "getVideoStartBytes",
+      "cuePlaylist",
+      "loadPlaylist",
+      "nextVideo",
+      "previousVideo",
+      "playVideoAt",
+      "setShuffle",
+      "setLoop",
+      "getPlaylist",
+      "getPlaylistIndex",
+      "getPlaylistId",
+      "loadModule",
+      "unloadModule",
+      "setOption",
+      "getOption",
+      "getOptions",
+      "mute",
+      "unMute",
+      "isMuted",
+      "setVolume",
+      "getVolume",
+      "seekTo",
+      "getPlayerMode",
+      "getPlayerState",
+      "getAvailablePlaybackRates",
+      "getPlaybackQuality",
+      "setPlaybackQuality",
+      "getAvailableQualityLevels",
+      "getCurrentTime",
+      "getDuration",
+      "addEventListener",
+      "removeEventListener",
+      "getDebugText",
+      "getVideoData",
+      "addCueRange",
+      "removeCueRange",
+      "setSize",
+      "getApiInterface",
+      "destroy",
+      "mutedAutoplay",
+      "getVideoEmbedCode",
+      "getVideoUrl",
+      "getMediaReferenceTime",
+      "getSize",
+      "setFauxFullscreen",
+      "setCenterCrop",
+      "logImaAdEvent",
+      "preloadVideoById",
+      "wakeUpControls",
+      "showVideoInfo",
+      "hideVideoInfo",
+      "isVideoInfoVisible",
+      "getPlaybackRate",
+      "setPlaybackRate",
+      "getSphericalProperties",
+      "setSphericalProperties"
+     ],
+     "videoBytesLoaded": 0,
+     "videoBytesTotal": 1,
+     "videoLoadedFraction": 0,
+     "videoStartBytes": 0,
+     "playlist": null,
+     "playlistIndex": -1,
+     "playlistId": null,
+     "option": null,
+     "options": [],
+     "muted": false,
+     "volume": 100,
+     "playerMode": {},
+     "playerState": 3,
+     "availablePlaybackRates": [
+      0.25,
+      0.5,
+      0.75,
+      1,
+      1.25,
+      1.5,
+      1.75,
+      2
+     ],
+     "playbackQuality": "unknown",
+     "availableQualityLevels": [],
+     "currentTime": 0,
+     "duration": 0,
+     "debugText": "{\n  \"debug_videoId\": \"rFZHOHl-L8A\",\n  \"debug_playbackQuality\": \"unknown\",\n  \"debug_date\": \"Fri Dec 11 2026 18:40:17 GMT+0000 (Coordinated Universal Time)\",\n  \"origin\": \"https://www.youtube-nocookie.com\",\n  \"timestamp\": 1797014417981\n}",
+     "videoEmbedCode": "<iframe width=\"640\" height=\"360\" src=\"https://www.youtube.com/embed/rFZHOHl-L8A\" title=\"lofi hip hop radio 📚 beats to relax/study to\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>",
+     "videoUrl": "https://www.youtube.com/watch?v=rFZHOHl-L8A",
+     "mediaReferenceTime": 0,
+     "size": {
+      "width": 640,
+      "height": 360
+     },
+     "videoInfoVisible": false,
+     "playbackRate": 1,
+     "sphericalProperties": {},
+     "videoData": {
+      "video_id": "rFZHOHl-L8A",
+      "author": "",
+      "title": "lofi hip hop radio 📚 beats to relax/study to",
+      "isPlayable": true,
+      "errorCode": null,
+      "backgroundable": false,
+      "cpn": "AP7hz00p6UCS0L3Z",
+      "isLive": false,
+      "isWindowedLive": false,
+      "isManifestless": false,
+      "allowLiveDvr": false,
+      "isListed": false,
+      "isMultiChannelAudio": false,
+      "hasProgressBarBoundaries": false,
+      "isPremiere": false,
+      "itct": "CAAQru4BIhMI8PebsIDMmAMVsX1MCB0VgAgCygEEXF6W6A==",
+      "playerResponseCpn": "",
+      "progressBarStartPositionUtcTimeMillis": null,
+      "progressBarEndPositionUtcTimeMillis": null,
+      "paidContentOverlayDurationMs": 0,
+      "isSeekable": null
+     },
+     "currentTimeLastUpdated_": 1797014417.982
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 260,
+   "wall": 1797014417983,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onReady",
+    "info": null,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 385,
+   "wall": 1797014418108,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "playerState": -1,
+     "currentTime": 0,
+     "duration": 0,
+     "videoData": {
+      "video_id": "rFZHOHl-L8A",
+      "author": "Lofi Girl",
+      "title": "lofi hip hop radio 📚 beats to relax/study to",
+      "isPlayable": true,
+      "errorCode": null,
+      "backgroundable": false,
+      "eventId": "kUMca5KeOs2psfIPxpHRgQ4",
+      "cpn": "AP7hz00p6UCS0L3Z",
+      "isLive": true,
+      "isWindowedLive": false,
+      "isManifestless": true,
+      "allowLiveDvr": true,
+      "isListed": true,
+      "isMultiChannelAudio": false,
+      "hasProgressBarBoundaries": false,
+      "isPremiere": false,
+      "itct": "CAAQu2kiEwjSqqewgMyYAxXNVEwIHcZINODKAQRcXpbo",
+      "playerResponseCpn": "",
+      "progressBarStartPositionUtcTimeMillis": null,
+      "progressBarEndPositionUtcTimeMillis": null,
+      "paidContentOverlayDurationMs": 0,
+      "isSeekable": null
+     },
+     "videoStartBytes": 0,
+     "videoBytesTotal": 1,
+     "videoLoadedFraction": 0,
+     "playbackQuality": "unknown",
+     "availableQualityLevels": [
+      "hd1080",
+      "hd720",
+      "large",
+      "medium",
+      "small",
+      "tiny",
+      "auto"
+     ],
+     "currentTimeLastUpdated_": 1797014418.107,
+     "playbackRate": 1,
+     "mediaReferenceTime": 0,
+     "videoUrl": "https://www.youtube.com/watch?v=rFZHOHl-L8A",
+     "videoContentRect": {
+      "left": 0,
+      "top": 0,
+      "width": 640,
+      "height": 360
+     },
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": false,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 0,
+      "displayedStart": -1,
+      "duration": 0,
+      "ingestionTime": null,
+      "isAtLiveHead": true,
+      "loaded": 0,
+      "seekableStart": 0,
+      "seekableEnd": 0,
+      "offset": 0,
+      "viewerLivestreamJoinMediaTime": 0
+     },
+     "playlist": null,
+     "playlistIndex": -1
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 385,
+   "wall": 1797014418108,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onStateChange",
+    "info": -1,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 385,
+   "wall": 1797014418108,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "muted": false,
+     "volume": 100
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 433,
+   "wall": 1797014418155,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "muted": false,
+     "volume": 100
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 555,
+   "wall": 1797014418278,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "playbackQuality": "small",
+     "availableQualityLevels": [
+      "hd1080",
+      "hd720",
+      "large",
+      "medium",
+      "small",
+      "tiny",
+      "auto"
+     ],
+     "preferredQuality": "auto"
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 555,
+   "wall": 1797014418278,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onPlaybackQualityChange",
+    "info": "small",
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 556,
+   "wall": 1797014418279,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "muted": false,
+     "volume": 100
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 582,
+   "wall": 1797014418305,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888483.771655329,
+     "videoBytesLoaded": 0.9286544913217685,
+     "videoLoadedFraction": 0.9286544913217685,
+     "currentTimeLastUpdated_": 1797014418.304,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014400.4653823,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888483.771654999,
+      "displayedStart": -1,
+      "duration": 9892083.771655329,
+      "ingestionTime": 1797014400.4653823,
+      "isAtLiveHead": true,
+      "loaded": 46794.997935,
+      "seekableStart": 9845288.666666666,
+      "seekableEnd": 9888483.771654999,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 582,
+   "wall": 1797014418305,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888483.771655329,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 618,
+   "wall": 1797014418341,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "playerState": 3,
+     "currentTime": 9888483.771654999,
+     "duration": 9892083.771655329,
+     "videoData": {
+      "video_id": "rFZHOHl-L8A",
+      "author": "Lofi Girl",
+      "title": "lofi hip hop radio 📚 beats to relax/study to",
+      "isPlayable": true,
+      "errorCode": null,
+      "video_quality": "small",
+      "video_quality_features": [],
+      "backgroundable": false,
+      "eventId": "kUMca5KeOs2psfIPxpHRgQ4",
+      "cpn": "AP7hz00p6UCS0L3Z",
+      "isLive": true,
+      "isWindowedLive": false,
+      "isManifestless": true,
+      "allowLiveDvr": true,
+      "isListed": true,
+      "isMultiChannelAudio": false,
+      "hasProgressBarBoundaries": false,
+      "isPremiere": false,
+      "itct": "CAAQu2kiEwjSqqewgMyYAxXNVEwIHcZINODKAQRcXpbo",
+      "playerResponseCpn": "",
+      "progressBarStartPositionUtcTimeMillis": null,
+      "progressBarEndPositionUtcTimeMillis": null,
+      "paidContentOverlayDurationMs": 0,
+      "isSeekable": null
+     },
+     "videoStartBytes": 0,
+     "videoBytesTotal": 1,
+     "videoLoadedFraction": 0.9286544913217685,
+     "playbackQuality": "small",
+     "availableQualityLevels": [
+      "hd1080",
+      "hd720",
+      "large",
+      "medium",
+      "small",
+      "tiny",
+      "auto"
+     ],
+     "currentTimeLastUpdated_": 1797014418.305,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014400.4653823,
+     "videoUrl": "https://www.youtube.com/watch?v=rFZHOHl-L8A",
+     "videoContentRect": {
+      "left": 0,
+      "top": 0,
+      "width": 640,
+      "height": 360
+     },
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888483.771654999,
+      "displayedStart": -1,
+      "duration": 9892083.771655329,
+      "ingestionTime": 1797014400.4653823,
+      "isAtLiveHead": true,
+      "loaded": 46794.997935,
+      "seekableStart": 9845288.666666666,
+      "seekableEnd": 9888483.771654999,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     },
+     "playlist": null,
+     "playlistIndex": -1
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 618,
+   "wall": 1797014418341,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onStateChange",
+    "info": 3,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 672,
+   "wall": 1797014418395,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "playbackQuality": "large",
+     "availableQualityLevels": [
+      "hd1080",
+      "hd720",
+      "large",
+      "medium",
+      "small",
+      "tiny",
+      "auto"
+     ],
+     "preferredQuality": "auto"
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 673,
+   "wall": 1797014418395,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onPlaybackQualityChange",
+    "info": "large",
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 842,
+   "wall": 1797014418565,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "playerState": 1,
+     "currentTime": 9888483.794675998,
+     "duration": 9892083.771655329,
+     "videoData": {
+      "video_id": "rFZHOHl-L8A",
+      "author": "Lofi Girl",
+      "title": "lofi hip hop radio 📚 beats to relax/study to",
+      "isPlayable": true,
+      "errorCode": null,
+      "video_quality": "large",
+      "video_quality_features": [],
+      "backgroundable": false,
+      "eventId": "kUMca5KeOs2psfIPxpHRgQ4",
+      "cpn": "AP7hz00p6UCS0L3Z",
+      "isLive": true,
+      "isWindowedLive": false,
+      "isManifestless": true,
+      "allowLiveDvr": true,
+      "isListed": true,
+      "isMultiChannelAudio": false,
+      "hasProgressBarBoundaries": false,
+      "isPremiere": false,
+      "itct": "CAAQu2kiEwjSqqewgMyYAxXNVEwIHcZINODKAQRcXpbo",
+      "playerResponseCpn": "",
+      "progressBarStartPositionUtcTimeMillis": null,
+      "progressBarEndPositionUtcTimeMillis": null,
+      "paidContentOverlayDurationMs": 0,
+      "isSeekable": null
+     },
+     "videoStartBytes": 0,
+     "videoBytesTotal": 1,
+     "videoLoadedFraction": 0.9288529971766364,
+     "playbackQuality": "large",
+     "availableQualityLevels": [
+      "hd1080",
+      "hd720",
+      "large",
+      "medium",
+      "small",
+      "tiny",
+      "auto"
+     ],
+     "currentTimeLastUpdated_": 1797014418.562,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014400.4884033,
+     "videoUrl": "https://www.youtube.com/watch?v=rFZHOHl-L8A",
+     "videoContentRect": {
+      "left": 0,
+      "top": 0,
+      "width": 640,
+      "height": 360
+     },
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888483.794675998,
+      "displayedStart": -1,
+      "duration": 9892083.771655329,
+      "ingestionTime": 1797014400.4884033,
+      "isAtLiveHead": true,
+      "loaded": 46805.000666,
+      "seekableStart": 9845298.666666666,
+      "seekableEnd": 9888483.794675998,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     },
+     "playlist": null,
+     "playlistIndex": -1
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 842,
+   "wall": 1797014418565,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onStateChange",
+    "info": 1,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 844,
+   "wall": 1797014418567,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888483.794675998,
+     "videoBytesLoaded": 0.9288529971766364,
+     "videoLoadedFraction": 0.9288529971766364,
+     "currentTimeLastUpdated_": 1797014418.565,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014400.4884033,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888483.794675998,
+      "displayedStart": -1,
+      "duration": 9892083.771655329,
+      "ingestionTime": 1797014400.4884033,
+      "isAtLiveHead": true,
+      "loaded": 46805.000666,
+      "seekableStart": 9845298.666666666,
+      "seekableEnd": 9888483.794675998,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 844,
+   "wall": 1797014418567,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888483.794675998,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 985,
+   "wall": 1797014418708,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "muted": false,
+     "volume": 100
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 1103,
+   "wall": 1797014418826,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888483.99525,
+     "videoBytesLoaded": 0.9288529971766364,
+     "videoLoadedFraction": 0.9288529971766364,
+     "currentTimeLastUpdated_": 1797014418.824,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014400.6894913,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888483.995763998,
+      "displayedStart": -1,
+      "duration": 9888483.666666666,
+      "ingestionTime": 1797014400.6894913,
+      "isAtLiveHead": true,
+      "loaded": 46805.000666,
+      "seekableStart": 9845298.666666666,
+      "seekableEnd": 9888483.995763998,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 1103,
+   "wall": 1797014418826,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888483.99525,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 1368,
+   "wall": 1797014419091,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888484.260606999,
+     "videoBytesLoaded": 0.9288529971766364,
+     "videoLoadedFraction": 0.9288529971766364,
+     "currentTimeLastUpdated_": 1797014419.089,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014400.9549234,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888484.261195999,
+      "displayedStart": -1,
+      "duration": 9888483.666666666,
+      "ingestionTime": 1797014400.9549234,
+      "isAtLiveHead": true,
+      "loaded": 46805.000666,
+      "seekableStart": 9845298.666666666,
+      "seekableEnd": 9888484.261195999,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 1368,
+   "wall": 1797014419091,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888484.260606999,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 1634,
+   "wall": 1797014419357,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888484.526123999,
+     "videoBytesLoaded": 0.9288529971766364,
+     "videoLoadedFraction": 0.9288529971766364,
+     "currentTimeLastUpdated_": 1797014419.355,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014401.2204075,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888484.52668,
+      "displayedStart": -1,
+      "duration": 9888483.666666666,
+      "ingestionTime": 1797014401.2204075,
+      "isAtLiveHead": true,
+      "loaded": 46805.000666,
+      "seekableStart": 9845298.666666666,
+      "seekableEnd": 9888484.52668,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 1634,
+   "wall": 1797014419357,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888484.526123999,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 1690,
+   "wall": 1797014419413,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "muted": false,
+     "volume": 100
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 1903,
+   "wall": 1797014419626,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888484.795177,
+     "videoBytesLoaded": 0.9288529971766364,
+     "videoLoadedFraction": 0.9288529971766364,
+     "currentTimeLastUpdated_": 1797014419.624,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014401.4895954,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888484.795868,
+      "displayedStart": -1,
+      "duration": 9888483.666666666,
+      "ingestionTime": 1797014401.4895954,
+      "isAtLiveHead": true,
+      "loaded": 46805.000666,
+      "seekableStart": 9845298.666666666,
+      "seekableEnd": 9888484.795868,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 1904,
+   "wall": 1797014419627,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888484.795177,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 2166,
+   "wall": 1797014419888,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888485.057448,
+     "videoBytesLoaded": 0.9288529971766364,
+     "videoLoadedFraction": 0.9288529971766364,
+     "currentTimeLastUpdated_": 1797014419.886,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014401.7520823,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888485.058355,
+      "displayedStart": -1,
+      "duration": 9888483.666666666,
+      "ingestionTime": 1797014401.7520823,
+      "isAtLiveHead": true,
+      "loaded": 46805.000666,
+      "seekableStart": 9845298.666666666,
+      "seekableEnd": 9888485.058355,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 2166,
+   "wall": 1797014419889,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888485.057448,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 2431,
+   "wall": 1797014420153,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888485.323059998,
+     "videoBytesLoaded": 0.9288529971766364,
+     "videoLoadedFraction": 0.9288529971766364,
+     "currentTimeLastUpdated_": 1797014420.152,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014402.0174363,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888485.323709,
+      "displayedStart": -1,
+      "duration": 9888483.666666666,
+      "ingestionTime": 1797014402.0174363,
+      "isAtLiveHead": true,
+      "loaded": 46805.000666,
+      "seekableStart": 9845298.666666666,
+      "seekableEnd": 9888485.323709,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 2431,
+   "wall": 1797014420154,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888485.323059998,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 2703,
+   "wall": 1797014420426,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888485.595149,
+     "videoBytesLoaded": 0.9288529971766364,
+     "videoLoadedFraction": 0.9288529971766364,
+     "currentTimeLastUpdated_": 1797014420.424,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014402.2893994,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888485.595672,
+      "displayedStart": -1,
+      "duration": 9888483.666666666,
+      "ingestionTime": 1797014402.2893994,
+      "isAtLiveHead": true,
+      "loaded": 46805.000666,
+      "seekableStart": 9845298.666666666,
+      "seekableEnd": 9888485.595672,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 2703,
+   "wall": 1797014420426,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888485.595149,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 2962,
+   "wall": 1797014420684,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888485.854276,
+     "videoBytesLoaded": 0.9288529971766364,
+     "videoLoadedFraction": 0.9288529971766364,
+     "currentTimeLastUpdated_": 1797014420.683,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014402.5483985,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888485.854671,
+      "displayedStart": -1,
+      "duration": 9888483.666666666,
+      "ingestionTime": 1797014402.5483985,
+      "isAtLiveHead": true,
+      "loaded": 46805.000666,
+      "seekableStart": 9845298.666666666,
+      "seekableEnd": 9888485.854671,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 2962,
+   "wall": 1797014420685,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888485.854276,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 3228,
+   "wall": 1797014420950,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888486.120122999,
+     "videoBytesLoaded": 0.9288529971766364,
+     "videoLoadedFraction": 0.9288529971766364,
+     "currentTimeLastUpdated_": 1797014420.948,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014402.8142984,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888486.120570999,
+      "displayedStart": -1,
+      "duration": 9888483.666666666,
+      "ingestionTime": 1797014402.8142984,
+      "isAtLiveHead": true,
+      "loaded": 46805.000666,
+      "seekableStart": 9845298.666666666,
+      "seekableEnd": 9888486.120570999,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 3228,
+   "wall": 1797014420951,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888486.120122999,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 3493,
+   "wall": 1797014421216,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888486.385546999,
+     "videoBytesLoaded": 0.9288529971766364,
+     "videoLoadedFraction": 0.9288529971766364,
+     "currentTimeLastUpdated_": 1797014421.214,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014403.0796533,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888486.385925999,
+      "displayedStart": -1,
+      "duration": 9888483.666666666,
+      "ingestionTime": 1797014403.0796533,
+      "isAtLiveHead": true,
+      "loaded": 46805.000666,
+      "seekableStart": 9845298.666666666,
+      "seekableEnd": 9888486.385925999,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 3493,
+   "wall": 1797014421216,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888486.385546999,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 3759,
+   "wall": 1797014421482,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888486.651219,
+     "videoBytesLoaded": 0.9289521706142589,
+     "videoLoadedFraction": 0.9289521706142589,
+     "currentTimeLastUpdated_": 1797014421.48,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014403.3455293,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888486.651802,
+      "displayedStart": -1,
+      "duration": 9888488.664036281,
+      "ingestionTime": 1797014403.3455293,
+      "isAtLiveHead": true,
+      "loaded": 46809.998026,
+      "seekableStart": 9845303.666666666,
+      "seekableEnd": 9888486.651802,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 3759,
+   "wall": 1797014421482,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888486.651219,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 4028,
+   "wall": 1797014421751,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888486.920192,
+     "videoBytesLoaded": 0.9289521706142589,
+     "videoLoadedFraction": 0.9289521706142589,
+     "currentTimeLastUpdated_": 1797014421.749,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014403.6145065,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888486.920779,
+      "displayedStart": -1,
+      "duration": 9888488.664036281,
+      "ingestionTime": 1797014403.6145065,
+      "isAtLiveHead": true,
+      "loaded": 46809.998026,
+      "seekableStart": 9845303.666666666,
+      "seekableEnd": 9888486.920779,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 4028,
+   "wall": 1797014421751,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888486.920192,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 4290,
+   "wall": 1797014422013,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888487.182464,
+     "videoBytesLoaded": 0.9289521706142589,
+     "videoLoadedFraction": 0.9289521706142589,
+     "currentTimeLastUpdated_": 1797014422.011,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014403.8765893,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888487.182861999,
+      "displayedStart": -1,
+      "duration": 9888488.664036281,
+      "ingestionTime": 1797014403.8765893,
+      "isAtLiveHead": true,
+      "loaded": 46809.998026,
+      "seekableStart": 9845303.666666666,
+      "seekableEnd": 9888487.182861999,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 4290,
+   "wall": 1797014422013,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888487.182464,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 4556,
+   "wall": 1797014422278,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888487.448069999,
+     "videoBytesLoaded": 0.9289521706142589,
+     "videoLoadedFraction": 0.9289521706142589,
+     "currentTimeLastUpdated_": 1797014422.276,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014404.1422944,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888487.448567,
+      "displayedStart": -1,
+      "duration": 9888488.664036281,
+      "ingestionTime": 1797014404.1422944,
+      "isAtLiveHead": true,
+      "loaded": 46809.998026,
+      "seekableStart": 9845303.666666666,
+      "seekableEnd": 9888487.448567,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 4556,
+   "wall": 1797014422279,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888487.448069999,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 4828,
+   "wall": 1797014422550,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888487.720155999,
+     "videoBytesLoaded": 0.9289521706142589,
+     "videoLoadedFraction": 0.9289521706142589,
+     "currentTimeLastUpdated_": 1797014422.549,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014404.4143343,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888487.720607,
+      "displayedStart": -1,
+      "duration": 9888488.664036281,
+      "ingestionTime": 1797014404.4143343,
+      "isAtLiveHead": true,
+      "loaded": 46809.998026,
+      "seekableStart": 9845303.666666666,
+      "seekableEnd": 9888487.720607,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 4828,
+   "wall": 1797014422551,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888487.720155999,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 5086,
+   "wall": 1797014422809,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888487.979414,
+     "videoBytesLoaded": 0.9289521706142589,
+     "videoLoadedFraction": 0.9289521706142589,
+     "currentTimeLastUpdated_": 1797014422.808,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014404.6735094,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888487.979782,
+      "displayedStart": -1,
+      "duration": 9888488.664036281,
+      "ingestionTime": 1797014404.6735094,
+      "isAtLiveHead": true,
+      "loaded": 46809.998026,
+      "seekableStart": 9845303.666666666,
+      "seekableEnd": 9888487.979782,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 5086,
+   "wall": 1797014422809,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888487.979414,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 5352,
+   "wall": 1797014423075,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888488.245226,
+     "videoBytesLoaded": 0.9289521706142589,
+     "videoLoadedFraction": 0.9289521706142589,
+     "currentTimeLastUpdated_": 1797014423.073,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014404.9392684,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888488.245540999,
+      "displayedStart": -1,
+      "duration": 9888488.664036281,
+      "ingestionTime": 1797014404.9392684,
+      "isAtLiveHead": true,
+      "loaded": 46809.998026,
+      "seekableStart": 9845303.666666666,
+      "seekableEnd": 9888488.245540999,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 5352,
+   "wall": 1797014423075,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888488.245226,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 5617,
+   "wall": 1797014423340,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888488.510660999,
+     "videoBytesLoaded": 0.9289521706142589,
+     "videoLoadedFraction": 0.9289521706142589,
+     "currentTimeLastUpdated_": 1797014423.339,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014405.2047644,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888488.511037,
+      "displayedStart": -1,
+      "duration": 9888488.664036281,
+      "ingestionTime": 1797014405.2047644,
+      "isAtLiveHead": true,
+      "loaded": 46809.998026,
+      "seekableStart": 9845303.666666666,
+      "seekableEnd": 9888488.511037,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 5617,
+   "wall": 1797014423340,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888488.510660999,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 5884,
+   "wall": 1797014423606,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888488.776316999,
+     "videoBytesLoaded": 0.9289521706142589,
+     "videoLoadedFraction": 0.9289521706142589,
+     "currentTimeLastUpdated_": 1797014423.605,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014405.5069826,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888488.776778,
+      "displayedStart": -1,
+      "duration": 9888488.664036281,
+      "ingestionTime": 1797014405.5069826,
+      "isAtLiveHead": true,
+      "loaded": 46809.998026,
+      "seekableStart": 9845303.666666666,
+      "seekableEnd": 9888488.776778,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 5884,
+   "wall": 1797014423607,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888488.776316999,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 6153,
+   "wall": 1797014423875,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888489.045293,
+     "videoBytesLoaded": 0.9289521706142589,
+     "videoLoadedFraction": 0.9289521706142589,
+     "currentTimeLastUpdated_": 1797014423.873,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014405.7758884,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888489.045683999,
+      "displayedStart": -1,
+      "duration": 9888488.664036281,
+      "ingestionTime": 1797014405.7758884,
+      "isAtLiveHead": true,
+      "loaded": 46809.998026,
+      "seekableStart": 9845303.666666666,
+      "seekableEnd": 9888489.045683999,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 6153,
+   "wall": 1797014423876,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888489.045293,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 6415,
+   "wall": 1797014424138,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888489.307666998,
+     "videoBytesLoaded": 0.9289521706142589,
+     "videoLoadedFraction": 0.9289521706142589,
+     "currentTimeLastUpdated_": 1797014424.136,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014406.0383904,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888489.308185998,
+      "displayedStart": -1,
+      "duration": 9888488.664036281,
+      "ingestionTime": 1797014406.0383904,
+      "isAtLiveHead": true,
+      "loaded": 46809.998026,
+      "seekableStart": 9845303.666666666,
+      "seekableEnd": 9888489.308185998,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 6415,
+   "wall": 1797014424138,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888489.307666998,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 6680,
+   "wall": 1797014424403,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888489.573274,
+     "videoBytesLoaded": 0.9289521706142589,
+     "videoLoadedFraction": 0.9289521706142589,
+     "currentTimeLastUpdated_": 1797014424.401,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014406.3039334,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888489.573729,
+      "displayedStart": -1,
+      "duration": 9888488.664036281,
+      "ingestionTime": 1797014406.3039334,
+      "isAtLiveHead": true,
+      "loaded": 46809.998026,
+      "seekableStart": 9845303.666666666,
+      "seekableEnd": 9888489.573729,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 6680,
+   "wall": 1797014424403,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888489.573274,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 6953,
+   "wall": 1797014424676,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888489.84546,
+     "videoBytesLoaded": 0.9289521706142589,
+     "videoLoadedFraction": 0.9289521706142589,
+     "currentTimeLastUpdated_": 1797014424.673,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014406.5760596,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888489.845855,
+      "displayedStart": -1,
+      "duration": 9888488.664036281,
+      "ingestionTime": 1797014406.5760596,
+      "isAtLiveHead": true,
+      "loaded": 46809.998026,
+      "seekableStart": 9845303.666666666,
+      "seekableEnd": 9888489.845855,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 6953,
+   "wall": 1797014424676,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888489.84546,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 7028,
+   "wall": 1797014424750,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "playerState": 2,
+     "currentTime": 9888489.920885999,
+     "duration": 9888488.664036281,
+     "videoData": {
+      "video_id": "rFZHOHl-L8A",
+      "author": "Lofi Girl",
+      "title": "lofi hip hop radio 📚 beats to relax/study to",
+      "isPlayable": true,
+      "errorCode": null,
+      "video_quality": "large",
+      "video_quality_features": [],
+      "backgroundable": false,
+      "eventId": "kUMca5KeOs2psfIPxpHRgQ4",
+      "cpn": "AP7hz00p6UCS0L3Z",
+      "isLive": true,
+      "isWindowedLive": false,
+      "isManifestless": true,
+      "allowLiveDvr": true,
+      "isListed": true,
+      "isMultiChannelAudio": false,
+      "hasProgressBarBoundaries": false,
+      "isPremiere": false,
+      "itct": "CAAQu2kiEwjSqqewgMyYAxXNVEwIHcZINODKAQRcXpbo",
+      "playerResponseCpn": "",
+      "progressBarStartPositionUtcTimeMillis": null,
+      "progressBarEndPositionUtcTimeMillis": null,
+      "paidContentOverlayDurationMs": 0,
+      "isSeekable": null
+     },
+     "videoStartBytes": 0,
+     "videoBytesTotal": 1,
+     "videoLoadedFraction": 0.9289521706142589,
+     "playbackQuality": "large",
+     "availableQualityLevels": [
+      "hd1080",
+      "hd720",
+      "large",
+      "medium",
+      "small",
+      "tiny",
+      "auto"
+     ],
+     "currentTimeLastUpdated_": 1797014424.749,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014406.6510904,
+     "videoUrl": "https://www.youtube.com/watch?v=rFZHOHl-L8A",
+     "videoContentRect": {
+      "left": 0,
+      "top": 0,
+      "width": 640,
+      "height": 360
+     },
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888489.920885999,
+      "displayedStart": -1,
+      "duration": 9888488.664036281,
+      "ingestionTime": 1797014406.6510904,
+      "isAtLiveHead": true,
+      "loaded": 46809.998026,
+      "seekableStart": 9845303.666666666,
+      "seekableEnd": 9888488.664036281,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     },
+     "playlist": null,
+     "playlistIndex": -1
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 7028,
+   "wall": 1797014424751,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onStateChange",
+    "info": 2,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 7030,
+   "wall": 1797014424752,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888489.920885999,
+     "videoBytesLoaded": 0.9289521706142589,
+     "videoLoadedFraction": 0.9289521706142589,
+     "currentTimeLastUpdated_": 1797014424.751,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014406.6510904,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888489.920885999,
+      "displayedStart": -1,
+      "duration": 9888488.664036281,
+      "ingestionTime": 1797014406.6510904,
+      "isAtLiveHead": true,
+      "loaded": 46809.998026,
+      "seekableStart": 9845303.666666666,
+      "seekableEnd": 9888488.664036281,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 7030,
+   "wall": 1797014424753,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888489.920885999,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 16542,
+   "wall": 1797014434265,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "playerState": 3,
+     "currentTime": 9888489.994602999,
+     "duration": 9888493.666666666,
+     "videoData": {
+      "video_id": "rFZHOHl-L8A",
+      "author": "Lofi Girl",
+      "title": "lofi hip hop radio 📚 beats to relax/study to",
+      "isPlayable": true,
+      "errorCode": null,
+      "video_quality": "large",
+      "video_quality_features": [],
+      "backgroundable": false,
+      "eventId": "kUMca5KeOs2psfIPxpHRgQ4",
+      "cpn": "AP7hz00p6UCS0L3Z",
+      "isLive": true,
+      "isWindowedLive": false,
+      "isManifestless": true,
+      "allowLiveDvr": true,
+      "isListed": true,
+      "isMultiChannelAudio": false,
+      "hasProgressBarBoundaries": false,
+      "isPremiere": false,
+      "itct": "CAAQu2kiEwjSqqewgMyYAxXNVEwIHcZINODKAQRcXpbo",
+      "playerResponseCpn": "",
+      "progressBarStartPositionUtcTimeMillis": null,
+      "progressBarEndPositionUtcTimeMillis": null,
+      "paidContentOverlayDurationMs": 0,
+      "isSeekable": null
+     },
+     "videoStartBytes": 0,
+     "videoBytesTotal": 1,
+     "videoLoadedFraction": 0.9290514488343568,
+     "playbackQuality": "large",
+     "availableQualityLevels": [
+      "hd1080",
+      "hd720",
+      "large",
+      "medium",
+      "small",
+      "tiny",
+      "auto"
+     ],
+     "currentTimeLastUpdated_": 1797014434.262,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014406.7248075,
+     "videoUrl": "https://www.youtube.com/watch?v=rFZHOHl-L8A",
+     "videoContentRect": {
+      "left": 0,
+      "top": 0,
+      "width": 640,
+      "height": 360
+     },
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888489.994602999,
+      "displayedStart": -1,
+      "duration": 9888493.666666666,
+      "ingestionTime": 1797014406.7248075,
+      "isAtLiveHead": true,
+      "loaded": 46815.000666,
+      "seekableStart": 9845308.666666666,
+      "seekableEnd": 9888489.994602999,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     },
+     "playlist": null,
+     "playlistIndex": -1
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 16542,
+   "wall": 1797014434265,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onStateChange",
+    "info": 3,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 16768,
+   "wall": 1797014434491,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "muted": false,
+     "volume": 100
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 16808,
+   "wall": 1797014434531,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888490.178876,
+     "videoBytesLoaded": 0.9290514488343568,
+     "videoLoadedFraction": 0.9290514488343568,
+     "currentTimeLastUpdated_": 1797014434.529,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014406.9115365,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888490.181332,
+      "displayedStart": -1,
+      "duration": 9888493.666666666,
+      "ingestionTime": 1797014406.9115365,
+      "isAtLiveHead": true,
+      "loaded": 46815.000666,
+      "seekableStart": 9845308.666666666,
+      "seekableEnd": 9888490.181332,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 16809,
+   "wall": 1797014434531,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888490.178876,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 16810,
+   "wall": 1797014434533,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "playerState": 1,
+     "currentTime": 9888490.183533,
+     "duration": 9888493.666666666,
+     "videoData": {
+      "video_id": "rFZHOHl-L8A",
+      "author": "Lofi Girl",
+      "title": "lofi hip hop radio 📚 beats to relax/study to",
+      "isPlayable": true,
+      "errorCode": null,
+      "video_quality": "large",
+      "video_quality_features": [],
+      "backgroundable": false,
+      "eventId": "kUMca5KeOs2psfIPxpHRgQ4",
+      "cpn": "AP7hz00p6UCS0L3Z",
+      "isLive": true,
+      "isWindowedLive": false,
+      "isManifestless": true,
+      "allowLiveDvr": true,
+      "isListed": true,
+      "isMultiChannelAudio": false,
+      "hasProgressBarBoundaries": false,
+      "isPremiere": false,
+      "itct": "CAAQu2kiEwjSqqewgMyYAxXNVEwIHcZINODKAQRcXpbo",
+      "playerResponseCpn": "",
+      "progressBarStartPositionUtcTimeMillis": null,
+      "progressBarEndPositionUtcTimeMillis": null,
+      "paidContentOverlayDurationMs": 0,
+      "isSeekable": null
+     },
+     "videoStartBytes": 0,
+     "videoBytesTotal": 1,
+     "videoLoadedFraction": 0.9290514488343568,
+     "playbackQuality": "large",
+     "availableQualityLevels": [
+      "hd1080",
+      "hd720",
+      "large",
+      "medium",
+      "small",
+      "tiny",
+      "auto"
+     ],
+     "currentTimeLastUpdated_": 1797014434.531,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014406.9137375,
+     "videoUrl": "https://www.youtube.com/watch?v=rFZHOHl-L8A",
+     "videoContentRect": {
+      "left": 0,
+      "top": 0,
+      "width": 640,
+      "height": 360
+     },
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888490.183533,
+      "displayedStart": -1,
+      "duration": 9888493.666666666,
+      "ingestionTime": 1797014406.9137375,
+      "isAtLiveHead": true,
+      "loaded": 46815.000666,
+      "seekableStart": 9845308.666666666,
+      "seekableEnd": 9888490.183533,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     },
+     "playlist": null,
+     "playlistIndex": -1
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 16810,
+   "wall": 1797014434533,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onStateChange",
+    "info": 1,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 17079,
+   "wall": 1797014434802,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888490.450993,
+     "videoBytesLoaded": 0.9290514488343568,
+     "videoLoadedFraction": 0.9290514488343568,
+     "currentTimeLastUpdated_": 1797014434.799,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014407.1820016,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888490.451797,
+      "displayedStart": -1,
+      "duration": 9888493.666666666,
+      "ingestionTime": 1797014407.1820016,
+      "isAtLiveHead": true,
+      "loaded": 46815.000666,
+      "seekableStart": 9845308.666666666,
+      "seekableEnd": 9888490.451797,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 17080,
+   "wall": 1797014434803,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888490.450993,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 17337,
+   "wall": 1797014435060,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888490.710175999,
+     "videoBytesLoaded": 0.9290514488343568,
+     "videoLoadedFraction": 0.9290514488343568,
+     "currentTimeLastUpdated_": 1797014435.058,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014407.4410005,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888490.710795999,
+      "displayedStart": -1,
+      "duration": 9888493.666666666,
+      "ingestionTime": 1797014407.4410005,
+      "isAtLiveHead": true,
+      "loaded": 46815.000666,
+      "seekableStart": 9845308.666666666,
+      "seekableEnd": 9888490.710795999,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 17337,
+   "wall": 1797014435060,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888490.710175999,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 17604,
+   "wall": 1797014435326,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888490.976104999,
+     "videoBytesLoaded": 0.9290514488343568,
+     "videoLoadedFraction": 0.9290514488343568,
+     "currentTimeLastUpdated_": 1797014435.324,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014407.7070084,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888490.976804,
+      "displayedStart": -1,
+      "duration": 9888493.666666666,
+      "ingestionTime": 1797014407.7070084,
+      "isAtLiveHead": true,
+      "loaded": 46815.000666,
+      "seekableStart": 9845308.666666666,
+      "seekableEnd": 9888490.976804,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 17604,
+   "wall": 1797014435327,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888490.976104999,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 17870,
+   "wall": 1797014435593,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888491.240998,
+     "videoBytesLoaded": 0.9290514488343568,
+     "videoLoadedFraction": 0.9290514488343568,
+     "currentTimeLastUpdated_": 1797014435.589,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014407.9719825,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888491.241778,
+      "displayedStart": -1,
+      "duration": 9888498.666666666,
+      "ingestionTime": 1797014407.9719825,
+      "isAtLiveHead": true,
+      "loaded": 46815.000666,
+      "seekableStart": 9845308.666666666,
+      "seekableEnd": 9888491.241778,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 17870,
+   "wall": 1797014435593,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888491.240998,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 18134,
+   "wall": 1797014435857,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888491.507087,
+     "videoBytesLoaded": 0.9291506746632169,
+     "videoLoadedFraction": 0.9291506746632169,
+     "currentTimeLastUpdated_": 1797014435.855,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014408.2377334,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888491.507529,
+      "displayedStart": -1,
+      "duration": 9888498.666666666,
+      "ingestionTime": 1797014408.2377334,
+      "isAtLiveHead": true,
+      "loaded": 46820.000666,
+      "seekableStart": 9845313.666666666,
+      "seekableEnd": 9888491.507529,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 18134,
+   "wall": 1797014435857,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888491.507087,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 18404,
+   "wall": 1797014436127,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888491.77623,
+     "videoBytesLoaded": 0.9291506746632169,
+     "videoLoadedFraction": 0.9291506746632169,
+     "currentTimeLastUpdated_": 1797014436.124,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014408.5070515,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888491.776847,
+      "displayedStart": -1,
+      "duration": 9888498.666666666,
+      "ingestionTime": 1797014408.5070515,
+      "isAtLiveHead": true,
+      "loaded": 46820.000666,
+      "seekableStart": 9845313.666666666,
+      "seekableEnd": 9888491.776847,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 18404,
+   "wall": 1797014436127,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888491.77623,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 18667,
+   "wall": 1797014436389,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888492.038392,
+     "videoBytesLoaded": 0.9291705198289889,
+     "videoLoadedFraction": 0.9291705198289889,
+     "currentTimeLastUpdated_": 1797014436.386,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014408.7692325,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888492.039028,
+      "displayedStart": -1,
+      "duration": 9888503.664126983,
+      "ingestionTime": 1797014408.7692325,
+      "isAtLiveHead": false,
+      "loaded": 46821.000666,
+      "seekableStart": 9845318.666666666,
+      "seekableEnd": 9888503.664126983,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 18668,
+   "wall": 1797014436391,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888492.038392,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 18932,
+   "wall": 1797014436655,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888492.304057999,
+     "videoBytesLoaded": 0.9291903649947609,
+     "videoLoadedFraction": 0.9291903649947609,
+     "currentTimeLastUpdated_": 1797014436.652,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014409.0351624,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888492.304957999,
+      "displayedStart": -1,
+      "duration": 9888503.664126983,
+      "ingestionTime": 1797014409.0351624,
+      "isAtLiveHead": false,
+      "loaded": 46822.000666,
+      "seekableStart": 9845318.666666666,
+      "seekableEnd": 9888503.664126983,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 18935,
+   "wall": 1797014436658,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888492.304057999,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 19203,
+   "wall": 1797014436926,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888492.576203,
+     "videoBytesLoaded": 0.9291903649947609,
+     "videoLoadedFraction": 0.9291903649947609,
+     "currentTimeLastUpdated_": 1797014436.924,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014409.3069384,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888492.576733999,
+      "displayedStart": -1,
+      "duration": 9888503.664126983,
+      "ingestionTime": 1797014409.3069384,
+      "isAtLiveHead": false,
+      "loaded": 46822.000666,
+      "seekableStart": 9845318.666666666,
+      "seekableEnd": 9888503.664126983,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 19204,
+   "wall": 1797014436926,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888492.576203,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 19462,
+   "wall": 1797014437185,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888492.835296,
+     "videoBytesLoaded": 0.929230055326305,
+     "videoLoadedFraction": 0.929230055326305,
+     "currentTimeLastUpdated_": 1797014437.183,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014409.5661254,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888492.835920999,
+      "displayedStart": -1,
+      "duration": 9888503.664126983,
+      "ingestionTime": 1797014409.5661254,
+      "isAtLiveHead": false,
+      "loaded": 46824.000666,
+      "seekableStart": 9845318.666666666,
+      "seekableEnd": 9888503.664126983,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 19462,
+   "wall": 1797014437185,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888492.835296,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 19728,
+   "wall": 1797014437451,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888493.10116,
+     "videoBytesLoaded": 0.9292498498869043,
+     "videoLoadedFraction": 0.9292498498869043,
+     "currentTimeLastUpdated_": 1797014437.449,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014409.8319225,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888493.101718,
+      "displayedStart": -1,
+      "duration": 9888503.664126983,
+      "ingestionTime": 1797014409.8319225,
+      "isAtLiveHead": false,
+      "loaded": 46824.998116,
+      "seekableStart": 9845318.666666666,
+      "seekableEnd": 9888503.664126983,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 19728,
+   "wall": 1797014437451,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888493.10116,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 19995,
+   "wall": 1797014437718,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888493.366658999,
+     "videoBytesLoaded": 0.9292498498869043,
+     "videoLoadedFraction": 0.9292498498869043,
+     "currentTimeLastUpdated_": 1797014437.714,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014410.0976405,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888493.367436,
+      "displayedStart": -1,
+      "duration": 9888503.664126983,
+      "ingestionTime": 1797014410.0976405,
+      "isAtLiveHead": false,
+      "loaded": 46824.998116,
+      "seekableStart": 9845318.666666666,
+      "seekableEnd": 9888503.664126983,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 19995,
+   "wall": 1797014437718,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888493.366658999,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 20260,
+   "wall": 1797014437983,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888493.632284999,
+     "videoBytesLoaded": 0.9292498498869043,
+     "videoLoadedFraction": 0.9292498498869043,
+     "currentTimeLastUpdated_": 1797014437.98,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014410.3630545,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888493.632849999,
+      "displayedStart": -1,
+      "duration": 9888503.664126983,
+      "ingestionTime": 1797014410.3630545,
+      "isAtLiveHead": false,
+      "loaded": 46824.998116,
+      "seekableStart": 9845318.666666666,
+      "seekableEnd": 9888503.664126983,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 20260,
+   "wall": 1797014437983,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888493.632284999,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 20528,
+   "wall": 1797014438251,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888493.900763,
+     "videoBytesLoaded": 0.9292498498869043,
+     "videoLoadedFraction": 0.9292498498869043,
+     "currentTimeLastUpdated_": 1797014438.249,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014410.5841143,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888493.901359,
+      "displayedStart": -1,
+      "duration": 9888503.664126983,
+      "ingestionTime": 1797014410.5841143,
+      "isAtLiveHead": false,
+      "loaded": 46824.998116,
+      "seekableStart": 9845318.666666666,
+      "seekableEnd": 9888503.664126983,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 20529,
+   "wall": 1797014438252,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888493.900763,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 20796,
+   "wall": 1797014438519,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888494.163576,
+     "videoBytesLoaded": 0.9292498498869043,
+     "videoLoadedFraction": 0.9292498498869043,
+     "currentTimeLastUpdated_": 1797014438.511,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014410.8468363,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888494.164081,
+      "displayedStart": -1,
+      "duration": 9888503.664126983,
+      "ingestionTime": 1797014410.8468363,
+      "isAtLiveHead": false,
+      "loaded": 46824.998116,
+      "seekableStart": 9845318.666666666,
+      "seekableEnd": 9888503.664126983,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 20796,
+   "wall": 1797014438519,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888494.163576,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 21057,
+   "wall": 1797014438780,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888494.429201,
+     "videoBytesLoaded": 0.9292498498869043,
+     "videoLoadedFraction": 0.9292498498869043,
+     "currentTimeLastUpdated_": 1797014438.777,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014411.1127164,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888494.429961,
+      "displayedStart": -1,
+      "duration": 9888503.664126983,
+      "ingestionTime": 1797014411.1127164,
+      "isAtLiveHead": false,
+      "loaded": 46824.998116,
+      "seekableStart": 9845318.666666666,
+      "seekableEnd": 9888503.664126983,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 21057,
+   "wall": 1797014438780,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888494.429201,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 21328,
+   "wall": 1797014439051,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9888494.701281,
+     "videoBytesLoaded": 0.9292498498869043,
+     "videoLoadedFraction": 0.9292498498869043,
+     "currentTimeLastUpdated_": 1797014439.049,
+     "playbackRate": 1,
+     "mediaReferenceTime": 1797014411.3846343,
+     "progressState": {
+      "airingStart": 0,
+      "airingEnd": 0,
+      "allowSeeking": true,
+      "clipEnd": null,
+      "clipStart": 0,
+      "current": 9888494.701878998,
+      "displayedStart": -1,
+      "duration": 9888503.664126983,
+      "ingestionTime": 1797014411.3846343,
+      "isAtLiveHead": false,
+      "loaded": 46824.998116,
+      "seekableStart": 9845318.666666666,
+      "seekableEnd": 9888503.664126983,
+      "offset": 9841693.666,
+      "viewerLivestreamJoinMediaTime": 0
+     }
+    },
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 21328,
+   "wall": 1797014439051,
+   "where": "main",
+   "origin": "https://www.youtube-nocookie.com",
+   "fromFrame": true,
+   "raw": "string",
+   "data": {
+    "event": "onVideoProgress",
+    "info": 9888494.701281,
+    "channel": "widget",
+    "id": 1
+   }
+  }
+ ]
+}

@@ -1,0 +1,28 @@
+diff --git a/internal/platform/http/client/client.go b/internal/platform/http/client/client.go
+index 37fccb6..2cbaf2a 100644
+--- a/internal/platform/http/client/client.go
++++ b/internal/platform/http/client/client.go
+@@ -92,6 +92,7 @@ func (rt *router) routes(r chi.Router) {
+ 
+ 	r.Get("/healthz", handleHealth)
+ 	r.Get("/licenses", handleLicenses)
++	r.Get("/call-window", handleCallWindow)
+ 	r.Get("/assets/*", a.UI.ServeAsset)
+ 	// The page decides what to show from the API; an unpaired browser gets
+ 	// 401s and shows how to pair.
+@@ -165,6 +166,15 @@ func (rt *router) requireUnlocked(next http.Handler) http.Handler {
+ 	})
+ }
+ 
++// handleCallWindow serves an empty document of the page's origin, under the
++// page's headers, which the page opens a window at and draws into. Spike
++// code (spikes/m28-window).
++func handleCallWindow(w http.ResponseWriter, _ *http.Request) {
++	w.Header().Set("Cache-Control", "no-store")
++	w.Header().Set("Content-Type", "text/html; charset=utf-8")
++	_, _ = w.Write([]byte("<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>Dens</title></head><body></body></html>\n"))
++}
++
+ func handleHealth(w http.ResponseWriter, _ *http.Request) {
+ 	w.Header().Set("Cache-Control", "no-store")
+ 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")

@@ -1,0 +1,3968 @@
+{
+ "video": "eRsGyueVLvQ",
+ "seconds": 600,
+ "unsandboxed": true,
+ "note": "two headed Chromiums, frames without the sandbox; every 5 s: each one's video time and clock inside its frame (truth), its latest infoDelivery (report: wall is the page's Date.now() as it arrived), and its playerState",
+ "samples": [
+  {
+   "at": 0,
+   "chromium": {
+    "truth": {
+     "now": 1797015275394,
+     "t": 0.026685,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015275382,
+     "t": 0.022162,
+     "updated": 1797015275.378
+    },
+    "state": 1,
+    "error": null
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015275399,
+     "t": 0.043723,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015275370,
+     "t": 0.022953,
+     "updated": 1797015275.367
+    },
+    "state": 1,
+    "error": null
+   }
+  },
+  {
+   "at": 5017,
+   "chromium": {
+    "truth": {
+     "now": 1797015280409,
+     "t": 5.04284,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015280311,
+     "t": 4.94351,
+     "updated": 1797015280.31
+    },
+    "state": 1,
+    "error": null
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015280413,
+     "t": 5.057972,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015280310,
+     "t": 4.952232,
+     "updated": 1797015280.307
+    },
+    "state": 1,
+    "error": null
+   }
+  },
+  {
+   "at": 10028,
+   "chromium": {
+    "truth": {
+     "now": 1797015285421,
+     "t": 10.055622,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015285361,
+     "t": 9.994344,
+     "updated": 1797015285.36
+    },
+    "state": 1,
+    "error": null
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015285425,
+     "t": 10.07094,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015285360,
+     "t": 10.003304,
+     "updated": 1797015285.358
+    },
+    "state": 1,
+    "error": null
+   }
+  },
+  {
+   "at": 15042,
+   "chromium": {
+    "truth": {
+     "now": 1797015290434,
+     "t": 15.070003,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015290403,
+     "t": 15.036534,
+     "updated": 1797015290.401
+    },
+    "state": 1,
+    "error": null
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015290438,
+     "t": 15.084891,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015290409,
+     "t": 15.053801,
+     "updated": 1797015290.407
+    },
+    "state": 1,
+    "error": null
+   }
+  },
+  {
+   "at": 20055,
+   "chromium": {
+    "truth": {
+     "now": 1797015295448,
+     "t": 20.083802,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015295186,
+     "t": 19.82048,
+     "updated": 1797015295.185
+    },
+    "state": 1,
+    "error": null
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015295452,
+     "t": 20.099329,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015295450,
+     "t": 20.095158,
+     "updated": 1797015295.448
+    },
+    "state": 1,
+    "error": null
+   }
+  },
+  {
+   "at": 25065,
+   "chromium": {
+    "truth": {
+     "now": 1797015300458,
+     "t": 25.094681,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015300236,
+     "t": 24.871065,
+     "updated": 1797015300.235
+    },
+    "state": 1,
+    "error": null
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015300463,
+     "t": 25.111219,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015300234,
+     "t": 24.879962,
+     "updated": 1797015300.232
+    },
+    "state": 1,
+    "error": null
+   }
+  },
+  {
+   "at": 30086,
+   "chromium": {
+    "truth": {
+     "now": 1797015305478,
+     "t": 30.115181,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015305278,
+     "t": 29.913284,
+     "updated": 1797015305.276
+    },
+    "state": 1,
+    "error": null
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015305483,
+     "t": 30.131263,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015305284,
+     "t": 29.93054,
+     "updated": 1797015305.282
+    },
+    "state": 1,
+    "error": null
+   }
+  },
+  {
+   "at": 35098,
+   "chromium": {
+    "truth": {
+     "now": 1797015310490,
+     "t": 35.128439,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015310325,
+     "t": 34.960987,
+     "updated": 1797015310.323
+    },
+    "state": 1,
+    "error": null
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015310494,
+     "t": 35.143686,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015310325,
+     "t": 34.972075,
+     "updated": 1797015310.323
+    },
+    "state": 1,
+    "error": null
+   }
+  },
+  {
+   "at": 40107,
+   "chromium": {
+    "truth": {
+     "now": 1797015315499,
+     "t": 40.137684,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015315371,
+     "t": 40.008556,
+     "updated": 1797015315.37
+    },
+    "state": 1,
+    "error": null
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015315503,
+     "t": 40.152999,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015315371,
+     "t": 40.019695,
+     "updated": 1797015315.37
+    },
+    "state": 1,
+    "error": null
+   }
+  },
+  {
+   "at": 45120,
+   "chromium": {
+    "truth": {
+     "now": 1797015320512,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015320517,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 50131,
+   "chromium": {
+    "truth": {
+     "now": 1797015325524,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015325528,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 55144,
+   "chromium": {
+    "truth": {
+     "now": 1797015330536,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015330541,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 60157,
+   "chromium": {
+    "truth": {
+     "now": 1797015335550,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015335554,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 65167,
+   "chromium": {
+    "truth": {
+     "now": 1797015340559,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015340564,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 70181,
+   "chromium": {
+    "truth": {
+     "now": 1797015345574,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015345578,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 75191,
+   "chromium": {
+    "truth": {
+     "now": 1797015350583,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015350588,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 80205,
+   "chromium": {
+    "truth": {
+     "now": 1797015355597,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015355602,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 85218,
+   "chromium": {
+    "truth": {
+     "now": 1797015360611,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015360615,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 90229,
+   "chromium": {
+    "truth": {
+     "now": 1797015365622,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015365626,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 95243,
+   "chromium": {
+    "truth": {
+     "now": 1797015370636,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015370639,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 100252,
+   "chromium": {
+    "truth": {
+     "now": 1797015375645,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015375651,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 105265,
+   "chromium": {
+    "truth": {
+     "now": 1797015380657,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015380661,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 110275,
+   "chromium": {
+    "truth": {
+     "now": 1797015385667,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015385671,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 115285,
+   "chromium": {
+    "truth": {
+     "now": 1797015390677,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015390681,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 120298,
+   "chromium": {
+    "truth": {
+     "now": 1797015395690,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015395694,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 125311,
+   "chromium": {
+    "truth": {
+     "now": 1797015400703,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015400707,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 130321,
+   "chromium": {
+    "truth": {
+     "now": 1797015405713,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015405717,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 135330,
+   "chromium": {
+    "truth": {
+     "now": 1797015410723,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015410726,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 140341,
+   "chromium": {
+    "truth": {
+     "now": 1797015415733,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015415737,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 145349,
+   "chromium": {
+    "truth": {
+     "now": 1797015420742,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015420746,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 150361,
+   "chromium": {
+    "truth": {
+     "now": 1797015425753,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015425757,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 155372,
+   "chromium": {
+    "truth": {
+     "now": 1797015430764,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015430768,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 160385,
+   "chromium": {
+    "truth": {
+     "now": 1797015435778,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015435782,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 165399,
+   "chromium": {
+    "truth": {
+     "now": 1797015440791,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015440795,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 170408,
+   "chromium": {
+    "truth": {
+     "now": 1797015445801,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015445805,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 175422,
+   "chromium": {
+    "truth": {
+     "now": 1797015450815,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015450819,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 180433,
+   "chromium": {
+    "truth": {
+     "now": 1797015455826,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015455830,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 185447,
+   "chromium": {
+    "truth": {
+     "now": 1797015460839,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015460843,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 190459,
+   "chromium": {
+    "truth": {
+     "now": 1797015465852,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015465856,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 195468,
+   "chromium": {
+    "truth": {
+     "now": 1797015470861,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015470865,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 200482,
+   "chromium": {
+    "truth": {
+     "now": 1797015475874,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015475878,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 205494,
+   "chromium": {
+    "truth": {
+     "now": 1797015480887,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015480891,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 210503,
+   "chromium": {
+    "truth": {
+     "now": 1797015485895,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015485899,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 215517,
+   "chromium": {
+    "truth": {
+     "now": 1797015490909,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015490913,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 220528,
+   "chromium": {
+    "truth": {
+     "now": 1797015495920,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015495924,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 225540,
+   "chromium": {
+    "truth": {
+     "now": 1797015500933,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015500937,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 230552,
+   "chromium": {
+    "truth": {
+     "now": 1797015505945,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015505949,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 235561,
+   "chromium": {
+    "truth": {
+     "now": 1797015510954,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015510958,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 240573,
+   "chromium": {
+    "truth": {
+     "now": 1797015515965,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015515969,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 245584,
+   "chromium": {
+    "truth": {
+     "now": 1797015520977,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015520981,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 250595,
+   "chromium": {
+    "truth": {
+     "now": 1797015525987,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015525992,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 255608,
+   "chromium": {
+    "truth": {
+     "now": 1797015531000,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015531004,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 260617,
+   "chromium": {
+    "truth": {
+     "now": 1797015536009,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015536014,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 265631,
+   "chromium": {
+    "truth": {
+     "now": 1797015541023,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015541027,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 270640,
+   "chromium": {
+    "truth": {
+     "now": 1797015546032,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015546036,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 275649,
+   "chromium": {
+    "truth": {
+     "now": 1797015551041,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015551045,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 280662,
+   "chromium": {
+    "truth": {
+     "now": 1797015556054,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015556058,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 285673,
+   "chromium": {
+    "truth": {
+     "now": 1797015561066,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015561070,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 290687,
+   "chromium": {
+    "truth": {
+     "now": 1797015566079,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015566083,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 295700,
+   "chromium": {
+    "truth": {
+     "now": 1797015571092,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015571096,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 300710,
+   "chromium": {
+    "truth": {
+     "now": 1797015576102,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015576107,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 305724,
+   "chromium": {
+    "truth": {
+     "now": 1797015581116,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015581120,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 310736,
+   "chromium": {
+    "truth": {
+     "now": 1797015586128,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015586132,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 315744,
+   "chromium": {
+    "truth": {
+     "now": 1797015591136,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015591140,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 320756,
+   "chromium": {
+    "truth": {
+     "now": 1797015596148,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015596153,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 325767,
+   "chromium": {
+    "truth": {
+     "now": 1797015601159,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015601163,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 330780,
+   "chromium": {
+    "truth": {
+     "now": 1797015606172,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015606176,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 335791,
+   "chromium": {
+    "truth": {
+     "now": 1797015611183,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015611188,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 340801,
+   "chromium": {
+    "truth": {
+     "now": 1797015616193,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015616197,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 345810,
+   "chromium": {
+    "truth": {
+     "now": 1797015621202,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015621206,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 350821,
+   "chromium": {
+    "truth": {
+     "now": 1797015626213,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015626217,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 355835,
+   "chromium": {
+    "truth": {
+     "now": 1797015631227,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015631231,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 360849,
+   "chromium": {
+    "truth": {
+     "now": 1797015636241,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015636245,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 365859,
+   "chromium": {
+    "truth": {
+     "now": 1797015641251,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015641256,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 370873,
+   "chromium": {
+    "truth": {
+     "now": 1797015646265,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015646269,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 375882,
+   "chromium": {
+    "truth": {
+     "now": 1797015651274,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015651279,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 380891,
+   "chromium": {
+    "truth": {
+     "now": 1797015656283,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015656287,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 385904,
+   "chromium": {
+    "truth": {
+     "now": 1797015661296,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015661300,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 390916,
+   "chromium": {
+    "truth": {
+     "now": 1797015666308,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015666312,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 395929,
+   "chromium": {
+    "truth": {
+     "now": 1797015671321,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015671325,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 400940,
+   "chromium": {
+    "truth": {
+     "now": 1797015676332,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015676336,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 405950,
+   "chromium": {
+    "truth": {
+     "now": 1797015681342,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015681346,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 410963,
+   "chromium": {
+    "truth": {
+     "now": 1797015686355,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015686359,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 415974,
+   "chromium": {
+    "truth": {
+     "now": 1797015691367,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015691371,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 420982,
+   "chromium": {
+    "truth": {
+     "now": 1797015696375,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015696379,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 425996,
+   "chromium": {
+    "truth": {
+     "now": 1797015701388,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015701393,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 431007,
+   "chromium": {
+    "truth": {
+     "now": 1797015706399,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015706403,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 436020,
+   "chromium": {
+    "truth": {
+     "now": 1797015711412,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015711416,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 441032,
+   "chromium": {
+    "truth": {
+     "now": 1797015716424,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015716428,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 446042,
+   "chromium": {
+    "truth": {
+     "now": 1797015721434,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015721438,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 451055,
+   "chromium": {
+    "truth": {
+     "now": 1797015726447,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015726451,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 456065,
+   "chromium": {
+    "truth": {
+     "now": 1797015731457,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015731462,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 461075,
+   "chromium": {
+    "truth": {
+     "now": 1797015736467,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015736471,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 466084,
+   "chromium": {
+    "truth": {
+     "now": 1797015741477,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015741482,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 471095,
+   "chromium": {
+    "truth": {
+     "now": 1797015746487,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015746491,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 476108,
+   "chromium": {
+    "truth": {
+     "now": 1797015751500,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015751504,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 481121,
+   "chromium": {
+    "truth": {
+     "now": 1797015756513,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015756517,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 486130,
+   "chromium": {
+    "truth": {
+     "now": 1797015761522,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015761526,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 491141,
+   "chromium": {
+    "truth": {
+     "now": 1797015766533,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015766538,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 496150,
+   "chromium": {
+    "truth": {
+     "now": 1797015771542,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015771546,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 501160,
+   "chromium": {
+    "truth": {
+     "now": 1797015776553,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015776557,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 506174,
+   "chromium": {
+    "truth": {
+     "now": 1797015781566,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015781569,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 511183,
+   "chromium": {
+    "truth": {
+     "now": 1797015786575,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015786579,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 516192,
+   "chromium": {
+    "truth": {
+     "now": 1797015791584,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015791588,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 521204,
+   "chromium": {
+    "truth": {
+     "now": 1797015796596,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015796600,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 526211,
+   "chromium": {
+    "truth": {
+     "now": 1797015801604,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015801610,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 531227,
+   "chromium": {
+    "truth": {
+     "now": 1797015806619,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015806623,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 536237,
+   "chromium": {
+    "truth": {
+     "now": 1797015811629,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015811633,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 541250,
+   "chromium": {
+    "truth": {
+     "now": 1797015816642,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015816646,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 546261,
+   "chromium": {
+    "truth": {
+     "now": 1797015821653,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015821657,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 551270,
+   "chromium": {
+    "truth": {
+     "now": 1797015826662,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015826666,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 556280,
+   "chromium": {
+    "truth": {
+     "now": 1797015831672,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015831676,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 561291,
+   "chromium": {
+    "truth": {
+     "now": 1797015836684,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015836688,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 566305,
+   "chromium": {
+    "truth": {
+     "now": 1797015841697,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015841702,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 571319,
+   "chromium": {
+    "truth": {
+     "now": 1797015846711,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015846715,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 576329,
+   "chromium": {
+    "truth": {
+     "now": 1797015851721,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015851725,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 581342,
+   "chromium": {
+    "truth": {
+     "now": 1797015856734,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015856738,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 586352,
+   "chromium": {
+    "truth": {
+     "now": 1797015861744,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015861749,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 591361,
+   "chromium": {
+    "truth": {
+     "now": 1797015866753,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015866757,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  },
+  {
+   "at": 596372,
+   "chromium": {
+    "truth": {
+     "now": 1797015871764,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015316822,
+     "t": 41.336911,
+     "updated": 1797015316.819
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   },
+   "chromium2": {
+    "truth": {
+     "now": 1797015871768,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797015318323,
+     "t": 42.941986,
+     "updated": 1797015318.32
+    },
+    "state": -1,
+    "error": "ump.spsrejectfailure"
+   }
+  }
+ ]
+}

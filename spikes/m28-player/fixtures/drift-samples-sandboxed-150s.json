@@ -1,0 +1,937 @@
+{
+ "video": "eRsGyueVLvQ",
+ "seconds": 150,
+ "note": "every 5 s: each browser's video time and clock inside its frame (truth), its latest infoDelivery (report: wall is the page's Date.now() as it arrived), and its playerState",
+ "samples": [
+  {
+   "at": 0,
+   "chromium": {
+    "truth": {
+     "now": 1797011154343,
+     "t": 0.212469,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011154310,
+     "t": 0.176259,
+     "updated": 1797011154.308
+    },
+    "state": 1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011154351,
+     "t": 0.0835,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011154283,
+     "t": 0.041437,
+     "updated": 1797011154.282
+    },
+    "state": 1
+   }
+  },
+  {
+   "at": 5015,
+   "chromium": {
+    "truth": {
+     "now": 1797011159361,
+     "t": 5.230447,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011159360,
+     "t": 5.226676,
+     "updated": 1797011159.357
+    },
+    "state": 1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011159367,
+     "t": 5.12527,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011159227,
+     "t": 5.000125,
+     "updated": 1797011159.226
+    },
+    "state": 1
+   }
+  },
+  {
+   "at": 10030,
+   "chromium": {
+    "truth": {
+     "now": 1797011164373,
+     "t": 10.243764,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011164138,
+     "t": 10.005652,
+     "updated": 1797011164.136
+    },
+    "state": 1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011164379,
+     "t": 10.125291,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011164143,
+     "t": 9.916833,
+     "updated": 1797011164.143
+    },
+    "state": 1
+   }
+  },
+  {
+   "at": 15040,
+   "chromium": {
+    "truth": {
+     "now": 1797011169384,
+     "t": 15.254562,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011169185,
+     "t": 15.053043,
+     "updated": 1797011169.182
+    },
+    "state": 1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011169390,
+     "t": 15.125229,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011168892,
+     "t": 14.666812,
+     "updated": 1797011168.891
+    },
+    "state": 1
+   }
+  },
+  {
+   "at": 20057,
+   "chromium": {
+    "truth": {
+     "now": 1797011174401,
+     "t": 20.271945,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011174234,
+     "t": 20.103285,
+     "updated": 1797011174.232
+    },
+    "state": 1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011174407,
+     "t": 20.166833,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011173892,
+     "t": 19.666791,
+     "updated": 1797011173.891
+    },
+    "state": 1
+   }
+  },
+  {
+   "at": 25071,
+   "chromium": {
+    "truth": {
+     "now": 1797011179415,
+     "t": 25.286523,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011179284,
+     "t": 25.153819,
+     "updated": 1797011179.282
+    },
+    "state": 1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011179419,
+     "t": 25.166937,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011179183,
+     "t": 24.958645,
+     "updated": 1797011179.182
+    },
+    "state": 1
+   }
+  },
+  {
+   "at": 30081,
+   "chromium": {
+    "truth": {
+     "now": 1797011184424,
+     "t": 30.297001,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011184326,
+     "t": 30.195294,
+     "updated": 1797011184.323
+    },
+    "state": 1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011184429,
+     "t": 30.166791,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011184308,
+     "t": 30.083541,
+     "updated": 1797011184.307
+    },
+    "state": 1
+   }
+  },
+  {
+   "at": 35095,
+   "chromium": {
+    "truth": {
+     "now": 1797011189438,
+     "t": 35.31103,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011189372,
+     "t": 35.242798,
+     "updated": 1797011189.37
+    },
+    "state": 1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011189444,
+     "t": 35.207125,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011189307,
+     "t": 35.083541,
+     "updated": 1797011189.307
+    },
+    "state": 1
+   }
+  },
+  {
+   "at": 40105,
+   "chromium": {
+    "truth": {
+     "now": 1797011194448,
+     "t": 40.32194,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011194419,
+     "t": 40.290192,
+     "updated": 1797011194.417
+    },
+    "state": 1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011194454,
+     "t": 40.208583,
+     "paused": false,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011194348,
+     "t": 40.125187,
+     "updated": 1797011194.348
+    },
+    "state": 1
+   }
+  },
+  {
+   "at": 45119,
+   "chromium": {
+    "truth": {
+     "now": 1797011199463,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196871,
+     "t": 42.681083,
+     "updated": 1797011196.869
+    },
+    "state": -1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011199468,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196925,
+     "t": 42.666833,
+     "updated": 1797011196.923
+    },
+    "state": -1
+   }
+  },
+  {
+   "at": 50130,
+   "chromium": {
+    "truth": {
+     "now": 1797011204474,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196871,
+     "t": 42.681083,
+     "updated": 1797011196.869
+    },
+    "state": -1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011204479,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196925,
+     "t": 42.666833,
+     "updated": 1797011196.923
+    },
+    "state": -1
+   }
+  },
+  {
+   "at": 55144,
+   "chromium": {
+    "truth": {
+     "now": 1797011209487,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196871,
+     "t": 42.681083,
+     "updated": 1797011196.869
+    },
+    "state": -1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011209492,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196925,
+     "t": 42.666833,
+     "updated": 1797011196.923
+    },
+    "state": -1
+   }
+  },
+  {
+   "at": 60158,
+   "chromium": {
+    "truth": {
+     "now": 1797011214501,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196871,
+     "t": 42.681083,
+     "updated": 1797011196.869
+    },
+    "state": -1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011214506,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196925,
+     "t": 42.666833,
+     "updated": 1797011196.923
+    },
+    "state": -1
+   }
+  },
+  {
+   "at": 65167,
+   "chromium": {
+    "truth": {
+     "now": 1797011219510,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196871,
+     "t": 42.681083,
+     "updated": 1797011196.869
+    },
+    "state": -1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011219516,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196925,
+     "t": 42.666833,
+     "updated": 1797011196.923
+    },
+    "state": -1
+   }
+  },
+  {
+   "at": 70181,
+   "chromium": {
+    "truth": {
+     "now": 1797011224525,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196871,
+     "t": 42.681083,
+     "updated": 1797011196.869
+    },
+    "state": -1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011224530,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196925,
+     "t": 42.666833,
+     "updated": 1797011196.923
+    },
+    "state": -1
+   }
+  },
+  {
+   "at": 75195,
+   "chromium": {
+    "truth": {
+     "now": 1797011229538,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196871,
+     "t": 42.681083,
+     "updated": 1797011196.869
+    },
+    "state": -1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011229543,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196925,
+     "t": 42.666833,
+     "updated": 1797011196.923
+    },
+    "state": -1
+   }
+  },
+  {
+   "at": 80205,
+   "chromium": {
+    "truth": {
+     "now": 1797011234549,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196871,
+     "t": 42.681083,
+     "updated": 1797011196.869
+    },
+    "state": -1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011234554,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196925,
+     "t": 42.666833,
+     "updated": 1797011196.923
+    },
+    "state": -1
+   }
+  },
+  {
+   "at": 85221,
+   "chromium": {
+    "truth": {
+     "now": 1797011239564,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196871,
+     "t": 42.681083,
+     "updated": 1797011196.869
+    },
+    "state": -1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011239568,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196925,
+     "t": 42.666833,
+     "updated": 1797011196.923
+    },
+    "state": -1
+   }
+  },
+  {
+   "at": 90231,
+   "chromium": {
+    "truth": {
+     "now": 1797011244574,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196871,
+     "t": 42.681083,
+     "updated": 1797011196.869
+    },
+    "state": -1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011244580,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196925,
+     "t": 42.666833,
+     "updated": 1797011196.923
+    },
+    "state": -1
+   }
+  },
+  {
+   "at": 95245,
+   "chromium": {
+    "truth": {
+     "now": 1797011249589,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196871,
+     "t": 42.681083,
+     "updated": 1797011196.869
+    },
+    "state": -1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011249593,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196925,
+     "t": 42.666833,
+     "updated": 1797011196.923
+    },
+    "state": -1
+   }
+  },
+  {
+   "at": 100258,
+   "chromium": {
+    "truth": {
+     "now": 1797011254601,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196871,
+     "t": 42.681083,
+     "updated": 1797011196.869
+    },
+    "state": -1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011254605,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196925,
+     "t": 42.666833,
+     "updated": 1797011196.923
+    },
+    "state": -1
+   }
+  },
+  {
+   "at": 105267,
+   "chromium": {
+    "truth": {
+     "now": 1797011259610,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196871,
+     "t": 42.681083,
+     "updated": 1797011196.869
+    },
+    "state": -1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011259615,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196925,
+     "t": 42.666833,
+     "updated": 1797011196.923
+    },
+    "state": -1
+   }
+  },
+  {
+   "at": 110280,
+   "chromium": {
+    "truth": {
+     "now": 1797011264624,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196871,
+     "t": 42.681083,
+     "updated": 1797011196.869
+    },
+    "state": -1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011264629,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196925,
+     "t": 42.666833,
+     "updated": 1797011196.923
+    },
+    "state": -1
+   }
+  },
+  {
+   "at": 115292,
+   "chromium": {
+    "truth": {
+     "now": 1797011269636,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196871,
+     "t": 42.681083,
+     "updated": 1797011196.869
+    },
+    "state": -1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011269642,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196925,
+     "t": 42.666833,
+     "updated": 1797011196.923
+    },
+    "state": -1
+   }
+  },
+  {
+   "at": 120308,
+   "chromium": {
+    "truth": {
+     "now": 1797011274652,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196871,
+     "t": 42.681083,
+     "updated": 1797011196.869
+    },
+    "state": -1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011274656,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196925,
+     "t": 42.666833,
+     "updated": 1797011196.923
+    },
+    "state": -1
+   }
+  },
+  {
+   "at": 125322,
+   "chromium": {
+    "truth": {
+     "now": 1797011279665,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196871,
+     "t": 42.681083,
+     "updated": 1797011196.869
+    },
+    "state": -1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011279670,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196925,
+     "t": 42.666833,
+     "updated": 1797011196.923
+    },
+    "state": -1
+   }
+  },
+  {
+   "at": 130333,
+   "chromium": {
+    "truth": {
+     "now": 1797011284676,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196871,
+     "t": 42.681083,
+     "updated": 1797011196.869
+    },
+    "state": -1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011284681,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196925,
+     "t": 42.666833,
+     "updated": 1797011196.923
+    },
+    "state": -1
+   }
+  },
+  {
+   "at": 135346,
+   "chromium": {
+    "truth": {
+     "now": 1797011289690,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196871,
+     "t": 42.681083,
+     "updated": 1797011196.869
+    },
+    "state": -1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011289694,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196925,
+     "t": 42.666833,
+     "updated": 1797011196.923
+    },
+    "state": -1
+   }
+  },
+  {
+   "at": 140359,
+   "chromium": {
+    "truth": {
+     "now": 1797011294702,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196871,
+     "t": 42.681083,
+     "updated": 1797011196.869
+    },
+    "state": -1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011294706,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196925,
+     "t": 42.666833,
+     "updated": 1797011196.923
+    },
+    "state": -1
+   }
+  },
+  {
+   "at": 145368,
+   "chromium": {
+    "truth": {
+     "now": 1797011299711,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196871,
+     "t": 42.681083,
+     "updated": 1797011196.869
+    },
+    "state": -1
+   },
+   "firefox": {
+    "truth": {
+     "now": 1797011299716,
+     "t": 0,
+     "paused": true,
+     "ad": false
+    },
+    "report": {
+     "wall": 1797011196925,
+     "t": 42.666833,
+     "updated": 1797011196.923
+    },
+    "state": -1
+   }
+  }
+ ]
+}
