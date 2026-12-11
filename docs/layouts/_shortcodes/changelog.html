@@ -1,0 +1,77 @@
+{{- /* The repository's CHANGELOG.md, every release newest first, which
+hugo.yaml mounts as assets/changelog.md. A release is its heading,
+`## [vX.Y.Z] - YYYY-MM-DD`; then, each optional and in this order, its name,
+a line; its highlights, a list; and its sections, each `### Title` over a
+list. Its banner, where the app has one, is
+internal/ui/assets/whatsnew/vX.Y.Z.gif, mounted as assets/whatsnew. Each
+release's element takes its version as its id: a released Dens links to
+/changelog/#vX.Y.Z, so the ids are a released format. A heading that isn't
+a release's, a line out of place and a mark without its pair fail the build;
+internal/whatsnew's tests hold the file to the rest of its format. */ -}}
+{{- $file := resources.Get "changelog.md" -}}
+{{- if not $file -}}
+  {{- errorf "changelog: CHANGELOG.md isn't mounted" -}}
+{{- end -}}
+{{- $releases := split (replace $file.Content "\r\n" "\n") "\n## " -}}
+{{- if ne (strings.TrimSpace (index $releases 0)) "# Changelog" -}}
+  {{- errorf "changelog: CHANGELOG.md doesn't start with # Changelog and its first release" -}}
+{{- end -}}
+<div class="changelog">
+{{- range after 1 $releases -}}
+  {{- $sections := split . "\n### " -}}
+  {{- $lines := split (index $sections 0) "\n" -}}
+  {{- $heading := findRESubmatch `^\[(v\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})$` (index $lines 0) 1 -}}
+  {{- if not $heading -}}
+    {{- errorf "changelog: a release's heading reads %q" (index $lines 0) -}}
+  {{- else -}}
+    {{- $version := index $heading 0 1 -}}
+    {{- $date := index $heading 0 2 -}}
+    {{- $name := "" -}}
+    {{- $highlights := slice -}}
+    {{- range after 1 $lines -}}
+      {{- if hasPrefix . "- " -}}
+        {{- $highlights = $highlights | append (strings.TrimPrefix "- " .) -}}
+      {{- else if and . (not $name) (not $highlights) -}}
+        {{- $name = . -}}
+      {{- else if . -}}
+        {{- errorf "changelog: %s holds a line out of place: %q" $version . -}}
+      {{- end -}}
+    {{- end }}
+<section class="changelog-release" id="{{ $version }}">
+<h2>{{ $version }}<a class="subheading-anchor" href="#{{ $version }}" aria-label="Permalink for this section"></a></h2>
+<p class="changelog-date"><time datetime="{{ $date }}">{{ time.Format ":date_long" $date }}</time></p>
+    {{- with resources.Get (printf "whatsnew/%s.gif" $version) }}
+<picture class="changelog-banner">
+{{- /* A GIF plays for as long as it shows: a reader who asked for less
+motion gets its first frame. */}}
+<source media="(prefers-reduced-motion: reduce)" srcset="{{ (.Process "png").RelPermalink }}">
+<img src="{{ (. | fingerprint).RelPermalink }}" width="{{ .Width }}" height="{{ .Height }}" alt="" loading="lazy" decoding="async">
+</picture>
+    {{- end }}
+    {{- with $name }}
+<p class="changelog-name">{{ . }}</p>
+    {{- end }}
+    {{- with $highlights }}
+<ul class="changelog-highlights">
+      {{- range . }}
+<li>{{ partial "changelog/text.html" . }}</li>
+      {{- end }}
+</ul>
+    {{- end }}
+    {{- range after 1 $sections }}
+      {{- $section := split . "\n" }}
+<h3>{{ index $section 0 }}</h3>
+<ul>
+      {{- range after 1 $section }}
+        {{- if hasPrefix . "- " }}
+<li>{{ partial "changelog/text.html" (strings.TrimPrefix "- " .) }}</li>
+        {{- else if . }}
+          {{- errorf "changelog: %s's %s holds a line that isn't an item: %q" $version (index $section 0) . }}
+        {{- end }}
+      {{- end }}
+</ul>
+    {{- end }}
+</section>
+  {{- end }}
+{{- end }}
+</div>

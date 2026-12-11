@@ -28,6 +28,7 @@ holds.
 | Path | Owns |
 |------|------|
 | `cmd/main.go` | Process entry, global flags, signal handling, final error print; beside it, the Windows resource objects that carry `dens.exe`'s manifest (generated and committed) |
+| `changelog.go` | The root package, `dens`: `CHANGELOG.md` embedded for the binary, since a package embeds only what's under its own directory |
 | `internal/app` | `App` composition root, cleanup stack, update checks |
 | `internal/app/commands` | CLI commands: desktop-user commands talk to the service; maintenance commands run transactions |
 | `internal/service` | The service process: listeners, hosting (the switch that serves the den), control handlers, readiness |
@@ -43,6 +44,7 @@ holds.
 | `internal/cache` | The client's cache of other dens, under `data/cache` and out of backups |
 | `internal/shortcuts` | Voice keys in other programs: the shortcut helper (`dens shortcuts`) and the service's side of its stream, which also carries notifications and Relay's sound |
 | `internal/notify` | What notifies the member, where it shows, and the sound it makes |
+| `internal/whatsnew` | What's new: the changelog's strict parser, which reads a release's heading as the release script does, and the releases the client router gives the page, each with its banner's address |
 | `internal/youtube`, `internal/steam` | The covers of YouTube's players and Steam's cards, fetched for the page from fixed addresses, checked, and held in memory |
 | `internal/lookup` | What those two share: the memory cache, the request that names nothing of the member, the capped read and the checks |
 | `internal/media` | What a file is, metadata taken out without re-encoding, previews, smaller copies of photos and videos, and Opus for the soundboard; the client strips with it and the den checks with it |
@@ -55,7 +57,7 @@ holds.
 | `internal/platform/http` | Listeners, client and den routers, guards, handlers; `routetest`, which records a router's routes for the tests that fail on one given twice |
 | `internal/platform/release` | Reads the root `version` pointer from the release host, and checks a release's signed checksums where no cosign runs; `sigstoretest`, a Sigstore of the tests' own |
 | `internal/types` | Configuration shape |
-| `internal/ui` | The page: a Preact app (JSX under `src/` grouped by area, CSS source at `css/input.css`, tests under `test/`), its shell template, built bundle, workers and worklets, sounds, fonts and emoji |
+| `internal/ui` | The page: a Preact app (JSX under `src/` grouped by area, CSS source at `css/input.css`, tests under `test/`), its shell template, built bundle, workers and worklets, sounds, fonts, emoji and each release's banner |
 | `internal/build` | Values baked in at build time, the third-party notices the binary carries (`notices.txt`, generated and committed), and `winres`, which writes the resource objects in `cmd/` |
 | `pkg/` | Small reusable packages: locks, rotating logs, HTTP helpers, prompts, migrations, sd_notify |
 | `android/` | The Android app's shell: Kotlin with no AndroidX, its manifest and resources, the newer framework calls it makes behind a version check, and the release key's certificate (`release.pem`), which a release's APK must be signed by |
@@ -273,13 +275,13 @@ subset of it under its own name.
 ./scripts/test.sh ./internal/den/...  # the same for the packages named: what a change runs as it's built, and a commit alone
 ./scripts/test.sh -lint        # gofmt, go vet for Linux, Windows and Android, the pinned shellcheck over every tracked script, the PowerShell parsed, and the docs' links; run before committing. 25 s, 3 min the first time
 ./scripts/test.sh -js          # the page's tests on the pinned Node; run after touching the page's scripts. 1 min
-./scripts/test.sh -docs        # the site built as the Docs workflow builds it, failing on any warning, and its icon checked; run after touching the site. 2 s
+./scripts/test.sh -docs        # the site built as the Docs workflow builds it, failing on any warning, and its icon checked; run after touching the site, CHANGELOG.md or a release's banner. 2 s
 ./scripts/test.sh -release     # release state machine against a local rclone backend. 50 s
 ./scripts/test.sh -e2e         # lifecycle e2e across the supported distros in Incus containers. 6 to 8 min
 ./scripts/test.sh -den-e2e     # a member joins a den through Caddy, chats, calls, and is banned, in three Incus containers. 9 to 12 min
 ./scripts/test.sh -flatpak-e2e # the Flatpak's publisher, then the Flatpak, made from this tree and published: launched, unlocked, updated and rolled back, in Incus containers. 9 to 15 min
 ./scripts/test.sh -android     # the Android app built, as CI's android-build job: vetted for Android, both APKs, the host tests for the emulator. 30 s with its tools fetched
-./scripts/test.sh -android-e2e # the Android app, made from this tree, in Android 17's and 12's emulators: paired, joined to a den behind Caddy, chatting, sending and saving a photo, in a call off screen, and updated from fixture releases. 18 min
+./scripts/test.sh -android-e2e # the Android app, made from this tree, in Android 17's and 12's emulators: paired, joined to a den behind Caddy, chatting, sending and saving a photo, taking shares from other apps, in a call off screen, and updated from fixture releases. 19 min
 ./scripts/test.sh -all         # every suite above, one after another. About an hour
 ./scripts/test.sh -v [MODE]    # a suite with all its output, as it comes
 scripts/test/android/phone.sh SERIAL COMMAND  # a phone through the Android container's adb: pair, connect, install, log, pull

@@ -10,6 +10,8 @@ No Worker script or separate Pages project is needed.
 - `go.mod` and `go.sum` pin and verify the Hextra theme.
 - `wrangler.jsonc` names the Worker and points its assets at `./out`. Its
   `404-page` setting serves Hugo's `404.html` for missing pages.
+- `../CHANGELOG.md` and `../internal/ui/assets/whatsnew/`, which `hugo.yaml`
+  mounts into the site's assets, are the changelog page's notes and banners.
 - `../scripts/vendor.sh` pins Hugo Extended (including its archive checksum)
   and Wrangler. The workflow obtains Hugo through this script and uses its
   exact Wrangler version.

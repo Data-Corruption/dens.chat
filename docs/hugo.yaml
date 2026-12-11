@@ -13,6 +13,17 @@ module:
     min: 0.146.0
   imports:
     - path: github.com/imfing/hextra
+  # The changelog page reads the repository's notes and each release's
+  # banner where the app keeps them. A banner's directory that doesn't
+  # exist mounts nothing. A mount into assets replaces the default one,
+  # so the site's own assets are mounted again.
+  mounts:
+    - source: assets
+      target: assets
+    - source: ../CHANGELOG.md
+      target: assets/changelog.md
+    - source: ../internal/ui/assets/whatsnew
+      target: assets/whatsnew
 
 markup:
   goldmark:
@@ -26,13 +37,16 @@ menu:
     - name: Documentation
       pageRef: /docs
       weight: 1
-    - name: Search
+    - name: Changelog
+      pageRef: /changelog
       weight: 2
+    - name: Search
+      weight: 3
       params:
         type: search
     - name: GitHub
       url: https://github.com/Data-Corruption/dens.chat
-      weight: 3
+      weight: 4
       params:
         icon: github
 

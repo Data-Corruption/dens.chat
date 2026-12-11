@@ -44,6 +44,14 @@ Documentation is under `content/docs/`; directory structure and front-matter
 weights define the Hextra sidebar. Site configuration and top navigation is in
 `hugo.yaml`, and small theme overrides belong in `assets/css/custom.css`.
 
+The changelog page, `content/changelog.md`, is drawn at build time by
+`layouts/_shortcodes/changelog.html` from the repository's `CHANGELOG.md` and
+each release's banner in `internal/ui/assets/whatsnew/`, which `hugo.yaml`
+mounts into the site's assets, so neither is copied here. The build fails
+on a heading that isn't a release's, a line out of place and a `**` or a
+backtick without its pair; `internal/whatsnew`'s tests hold the file to the
+rest of its format.
+
 Run the production build before publishing, from the repository root, as the
 Docs workflow does:
 
@@ -59,8 +67,9 @@ it checks the site's icon is the app's mark. `refLinksErrorLevel: ERROR` and
 Hextra's among them: its tabs take `name=` on each `tab`, since the `tabs`
 shortcode's `items=` warns. Hugo does not check arbitrary external links; the
 browser checks' `site` check walks the install guide at a phone's width and a
-desktop's, and checks the links on its pages and those the app carries into
-the guides (`scripts/test/browser/drive-site.mjs`).
+desktop's, checks the links on its pages and those the app carries into
+the guides, and walks the changelog, where a link to a version lands on its
+release (`scripts/test/browser/drive-site.mjs`).
 
 Hextra is pinned in `go.mod` and verified by `go.sum`. To update it, choose a
 released version, run `hugo mod get github.com/imfing/hextra@<version>`, verify
@@ -80,7 +89,7 @@ preview steps.
 
 ## What the site holds
 
-dens.chat is a landing page and a few pages of docs for people using Dens.
+dens.chat is a landing page, a few pages of docs for people using Dens, and the changelog.
 
 **The landing page** says what Dens is in one plain paragraph, then argues for it in three sections, hosting it yourself (01), encrypted and pseudonymous (02) and free (03). Its tone is confident and plain, not combative: the hero's three lines are what Dens isn't (on their terms, under their watch, their product), section 01 says in one paragraph what a den is for and what it isn't, a place where the people running it set the rules and keep them with the moderation tools, and not a place for threats or for material whose making hurt someone, and section 02's table compares Dens with Discord, Signal and Matrix on who sits in between, conceding where they do better. Four notes on how it's built fold under "under the hood". It links into the docs at the install guide (`/docs/install/`, from an Install button beside the hero's caption), the hosting guide (`/docs/hosting/`) and Privacy (`/docs/privacy/`).
 
@@ -104,6 +113,8 @@ dens.chat is a landing page and a few pages of docs for people using Dens.
 | Privacy (`/docs/privacy/`) | Who can read what, in one table; what Dens doesn't protect against; what leaves your computer; Linux and Windows compared; the short philosophy, with pointers to Signal and Qubes OS |
 
 A page that moves keeps answering at its old path, since released binaries link into the guides: Hugo's alias, from `layouts/alias.html`, which carries the link's anchor along (`/docs/join/#comparing-codes` lands on Usage's), where Hugo's own would drop it.
+
+**The changelog** (`/changelog/`, in the top menu) is every release's notes, newest first, as `CHANGELOG.md` writes them: its date, its name, highlights and banner where it has them, and its sections. Each release's element takes its version as its `id` (`/changelog/#v1.20.0`), which an update's notice in Dens links to, so those anchors stay as they are.
 
 **The page links to the docs** where what they explain comes up: an i beside the heading, whose tooltip says what the guide covers and whose click opens it in a new tab (`DocsTip`). It stands at the first local password, the recovery codes and DM recovery key shown after joining, Password and recovery in Manage, signing in on a new device, approving one and Add device, comparing codes and Manage's Your code, creating the den, and the settings' Hosting and Backup, and the settings' About links the docs' home. That's v1's onboarding; a fuller one, in the page's own first steps, can come after it.
 

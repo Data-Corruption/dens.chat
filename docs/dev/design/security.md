@@ -23,6 +23,7 @@ Before the first release an audit checked every item here against the code (2026
 - [x] The CSP allows WebAssembly for RNNoise (`'wasm-unsafe-eval'`), but not `eval`.
 - [x] Rewritten links stay on their own site: hosts match exactly, as a URL parser reads them, so a lookalike is never rewritten into a real link.
 - [x] A link to a message names what this member's Dens knows of where it points, never what its sender wrote, and opens in Dens, never in the browser, unless the member asks the browser to.
+- [x] A message's link to the page's own address is drawn as text: no den's link goes there, and a tap on one in the Android app would move the page itself, to an address whose fragment it reads as a pairing link's, a notification's or a share's.
 - [x] The page's links to the public guides open in a new tab, with no opener and no referrer (v1).
 - [x] The page frames nothing but YouTube's player from `https://www.youtube-nocookie.com` (`frame-src`), only for a member with players on who clicked, sandboxed without top navigation, at an address the page built from an ID it checked; it takes no messages from the frame, and its popups can't reach the page.
 - [x] The local service fetches nothing from YouTube but the oEmbed and picture addresses it builds from a checked video ID, follows no redirects, caps what it reads, cleans titles as names, and serves a picture only as a JPEG it read and stripped, with a member's file's headers.
@@ -79,6 +80,14 @@ Before the first release an audit checked every item here against the code (2026
 - [x] Android's installer installs it only once the member confirms, and only signed with the release's key; the app asks for `REQUEST_INSTALL_PACKAGES` alone.
 - [x] The APK's key reaches only the release job, from `main`, and a release's build refuses an APK that key alone didn't sign. The release pipeline checks each release's signature as the app will before publishing it.
 
+### A share from another app
+
+- [x] A share to the Android app sends nothing: its text lands in the message box of the place the member picks, as a message's text, and waits there for Send. Its files go up to that place's den as the member picks it, as any file added to a draft does, and wait there too.
+- [x] The shell keeps of a share its text, 20,000 characters at most, and ten files at most, each a `content:` Uri of another app's provider that opens. A `file:` Uri, one of the app's own, and one of MediaStore's that the app reads with no grant of the sender's, which is a file it saved there itself, as a photo saved from Dens, are refused, so no app names a file of Dens's for the member to send. A file the member gave Dens earlier, by a share or the paperclip, stays granted while the activity lives, and a sender that names it puts it before them again.
+- [x] The shell gives a share's files once, to a chooser that asks by the ID it made for that share, 128 random bits its own load of the page carried: a page told of a share by an address the shell didn't write, as a link would, can't name it and gets none, and every other chooser opens Android's picker. The files go as they're given, with a newer share and with the activity, and an activity made again tells its page only of a share no page was told of.
+- [x] The page reads a share's fragment in the app alone, takes it out of its address at once, and holds text past 20,000 characters to be none; the fragment carries a count, the ID and the text, never a file's name or address.
+- [x] The shell logs a share's counts, never its text, a Uri or a file's name.
+
 ### Logs and data
 
 - [x] No message content, tokens, keys or IPs in logs; log IDs and event types only. That holds for the addresses Go's network errors name too, of dens and of the release host. Pion's own messages, which name addresses, reach the log only in development instances.
@@ -102,8 +111,12 @@ Before the first release an audit checked every item here against the code (2026
 ### Drafts
 
 - [x] What a member is writing is kept in the page's memory alone, by den and channel: the page writes it to no storage of the browser's, its history or an address, and the service never hears its text, so a reload or a restart empties it. A browser's own session restore may keep what a box holds, which the page leaves on: turning it off would take a phone keyboard's suggestions.
-- [x] A page that outlives its Dens being locked or its pairing keeps no draft, and a den left, taken off this device or saying the member is out takes its drafts; a den's word reaches only its own places' drafts, and a draft goes on a definite word, never on what a list lacks.
-- [x] A draft's files are its den's and channel's from the moment they're added, uploaded there alone as they're added, a DM's sealed for it, and wait at the den, the service keeping a photo's or video's two versions beside, until they're sent, taken off or an hour old; a box moved to another den takes its text and poll and leaves the reply, files and editors. Their uploads, and a switch of a photo's version, take turns, two to a den and four in all, so a den slow to take its own holds no other den's requests. One that neared the den's hour goes up again as the member comes back or sends, which tells the den that much and names no channel.
+- [x] A page that outlives its Dens being locked or its pairing keeps no draft, once it hears, which it does as its stream finds the service again and within a minute; and a den left or taken off this device from this page, or saying the member is out, takes its drafts; a den's word reaches only its own places' drafts, and a draft goes on a definite word, never on what a list lacks.
+- [x] A draft's files are its den's and channel's from the moment they're added, uploaded there alone as they're added, a DM's sealed for it, and wait at the den, the service keeping a photo's or video's two versions beside, until they're sent, taken off or an hour old; a box moved to another den takes its text and poll and leaves the reply, files and editors. Their uploads, a switch of a photo's version and each free of what a file took take turns, two to a den and four in all, so a den slow to take its own holds no other den's requests; a video's preview, which the den says an upload wants, is made in its upload's turn and given a minute to be taken, and whatever has a turn stops as its file or its den goes, or Dens locks. One that neared the den's hour goes up again as the member comes back or sends, which tells the den that much and names no channel.
+
+### What's new
+
+- [x] What's new shows the changelog the binary carries and a banner among the page's own assets: nothing of it comes from the site or the release host, so whoever holds either puts no word or picture in a member's Dens. A release's notes are drawn as text, their bold and code as elements. An update's notice links the site's changelog, which opens outside the page.
 
 ### Getting around
 
@@ -119,7 +132,7 @@ Before the first release an audit checked every item here against the code (2026
 - [x] A client takes a den's icon only by an ID as a den writes them, from a den that says it keeps one, and names it to the page only once it holds a copy it checked as the den checked the upload; it serves only bytes that check, read and checked again, and never the icon's preview.
 - [x] The page puts an icon's ID into an address only where it's digits alone, draws the icon with an `<img>` alone, and shows the tile's letters where it doesn't load.
 - [x] The icon's file opens to members alone, a join's preview naming none; its line in the audit log has no value, and nothing about it is logged but IDs.
-- [x] The last place the browser keeps is `/` or a den's address and is read as nothing else: anything else kept means the DMs place, and a den that left the list, signed this device out or removed its member isn't opened. The last conversation it keeps is a DM's, the notes' or a den's collections' address, read as nothing else, and opened only by the member's click on the DMs slot, in a den the list holds that neither signed this device out nor removed its member, while that den's state says it's there.
+- [x] The last place the browser keeps is `/` or a den's address and is read as nothing else: anything else kept means the DMs place, and a den that left the list, signed this device out or removed its member isn't opened. The last conversation it keeps is a DM's, the notes' or a den's collections' address, read as nothing else, and opened only by the member's click on the DMs slot, in a den the list holds that neither signed this device out nor removed its member, while that den's state, as this install last had it, says it's there.
 - [x] The DMs list draws each row from its own den's state on this install, in that den's context; the time a den gives for a channel's last message orders the member's DMs and does nothing else.
 
 ### One conversation
@@ -186,7 +199,7 @@ Before the first release an audit checked every item here against the code (2026
 - [x] An emoji's name is the den's rule's, `a-z`, `0-9` and `_`, which a client checks again as it arrives, and the page shows it as text and as its image's words; it builds an emoji's image address from the image's ID alone.
 - [x] The den takes as an emoji only a still image every page draws, or an animated GIF, at most 128 pixels each way and 256 KiB, or animated the size its owner set, 128 KiB to 2 MiB, an upload of staff's own waiting to be used; and refuses one past the owner's count. A badge's animated picture holds to 512 KiB whatever the owner set, and a client holds to 512 KiB for a den that sends no size. A client fetches every emoji a den lists, and takes no emoji's file larger than 2 MiB.
 - [x] An emoji's image is the den's: deleting the emoji takes it, and retention, the sweep of waiting uploads and its uploader leaving leave it.
-- [x] A page shows the den's emoji from its install's cache alone, which fetches all of them ahead of their use, so the den doesn't learn which showed, in a DM or anywhere.
+- [x] A page shows the den's emoji from its install's cache alone, which fetches all of them ahead of their use, so the den doesn't learn which showed, in a DM or anywhere, but of one it withholds: an emoji whose fetch it fails, or whose file is over 2 MiB, is asked for again as it's shown.
 - [x] The list of Unicode's emoji is made from inputs pinned by SHA-256, and CI makes it again and fails on a difference.
 - [x] Nothing about an emoji is logged but IDs: who added or deleted which.
 
@@ -270,7 +283,9 @@ Before the first release an audit checked every item here against the code (2026
 - [x] Only a file's uploader deletes or swaps it, and a replacement counts against the space its file frees only to take that file's place. A swap's upload names its file's channel, which the client decides sealing by from the kind it kept, and a file the den lists under another channel than its sealed message's offers no swap.
 - [x] Retention deletes for real, in channels and DMs: rows with `secure_delete` on, files off the disk, and clients drop what passed the period.
 - [x] An animated picture is made on the member's machine, in Go, and refused past its budget before any of its frames is decoded; the den checks it as any upload, and takes one only as a GIF of a picture's sides and size.
-- [x] A video's frames for an emoji come from the module's worker, bounded before it decodes and while it does: the file's size, the clip's length, the frames kept, their side, the pixels of the frames it hands out, and those of the packets it's given, to three times as many, since a decoder decodes pictures it never hands out. The service checks every record the module hands back before using any, each frame's size, pixels and time and their count, and refuses an answer that isn't what it asked for; the GIF is then made in Go as any animated picture's is.
+- [x] A video's frames for an emoji come from the module's worker, bounded before it decodes and while it does: the file's size, the clip's length, the frames kept, their side, the pixels of the frames it hands out, and those of the packets it's given and of the pictures its decoder allocates, each to three times as many, since a decoder decodes pictures it never hands out, as many as a packet holds. What FFmpeg decodes as it opens the file, and slices that decode a picture again, which allocate nothing, are bounded by the job's deadline alone. The service checks every record the module hands back before using any, each frame's size, pixels and time and their count, and refuses an answer that isn't what it asked for; the GIF is then made in Go as any animated picture's is.
+- [x] A container's crop is applied only where its sides, each pair summed in 64 bits, leave something of the picture, by one check: the stream's size for a video's size and the crop the page's copy is told, each frame's own where the module crops it. One that doesn't is no crop for any of them.
+- [x] The module's fuzz fails on a memory trap, a read or write past the module's memory or a call through a function pointer to no function of its type, as on AddressSanitizer's reports from the native build, whose 64-bit sizes can keep it from a bug the module's 32 bits reach.
 
 ### Spoilers
 

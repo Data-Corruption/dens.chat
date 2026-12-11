@@ -96,3 +96,53 @@
   min-width: 24px;
   min-height: 24px;
 }
+
+/* The changelog: a release's heading lands clear of the navbar from a
+   link to its version, and its sections read as parts of it. */
+.changelog-release {
+  scroll-margin-top: 5rem;
+}
+
+.content .changelog-date {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  color: #64748b;
+}
+
+.dark .content .changelog-date {
+  color: #94a3b8;
+}
+
+.changelog-banner {
+  display: block;
+  margin-top: 1.25rem;
+}
+
+.content .changelog-banner img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0;
+}
+
+.content .changelog-name {
+  margin-top: 1rem;
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.dark .content .changelog-name {
+  color: #f1f5f9;
+}
+
+.content .changelog-highlights {
+  margin-top: 0.75rem;
+}
+
+.content .changelog h3 {
+  margin-top: 1.75rem;
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+}
