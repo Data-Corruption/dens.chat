@@ -534,6 +534,14 @@ export async function memberScreens(h, ctx) {
             await sleep(600);
             await h.snap(`settings-${name}`, { scroll: PANEL, max: 6 });
         }
+        // What's new, from System's About: every release's notes, over
+        // the settings.
+        const NEWS = `document.querySelector('[role=dialog][data-whatsnew]')`;
+        await h.click(`document.querySelector('${SETTINGS_FRAME} button[data-whatsnew-open]')`, "System's What's new");
+        await h.wait(`${NEWS}?.querySelector('[data-release]')`, "every release's notes");
+        await h.snap('whatsnew');
+        await h.click(`${NEWS}.querySelector('button[data-whatsnew-close]')`, "closing What's new");
+        await h.wait(`!${NEWS}`, "What's new closed");
     });
     // Appearance, a page of its own, each of its columns, or on a
     // phone each tab along its foot: the themes; a built-in one chosen, and
@@ -1949,11 +1957,14 @@ export async function quickReacting(h, ctx, d, report, { at, keep } = {}) {
     // first; kept open by the long press, as a sheet, and under a mouse's
     // pointer beside the chip.
     const CARD = `document.querySelector('[data-reaction-card="${made.key}"]')`;
-    const card = await waitFor(() => h.ev(`(() => { const k = ${CARD}; if (!k?.querySelector('[data-card-name]')) return null; const r = k.getBoundingClientRect();
+    // A sheet slides up: the card is read once it's whole on the screen,
+    // or as it is when the wait ends. A phone's screen may be a fraction
+    // of a pixel wider than the page's whole pixels.
+    const read = () => h.ev(`(() => { const k = ${CARD}; if (!k?.querySelector('[data-card-name]')) return null; const r = k.getBoundingClientRect();
         return { who: [...k.querySelectorAll('[data-card-who] li:not([data-card-more])')].map((li) => li.textContent.trim()), name: k.querySelector('[data-card-name]').textContent.trim(),
             emoji: k.querySelector('[data-card-emoji]').textContent.trim() || k.querySelector('[data-card-emoji] img')?.alt || '', kept: k.hasAttribute('data-kept'), sheet: !!k.closest('[data-sheet]'),
-            within: r.left >= 0 && r.top >= 0 && r.right <= document.documentElement.clientWidth && r.bottom <= innerHeight }; })()`),
-    "the chip's card", 5000).catch(() => null);
+            within: r.left >= -1 && r.top >= -1 && r.right <= document.documentElement.clientWidth + 1 && r.bottom <= innerHeight + 1 }; })()`);
+    const card = await waitFor(async () => { const c = await read(); return c?.within ? c : null; }, "the chip's card", 5000).catch(read).catch(() => null);
     const held = (await h.ev(chips)).some((x) => x.key === made.key && x.mine);
     did(!!card && card.who[0] === 'You' && !!card.name && !!card.emoji && card.within && card.kept === !!d.touch && card.sheet === !!d.touch && held,
         `${d.touch ? 'a long press on the chip keeps its card open, a sheet' : "the pointer on the chip shows its card beside it"}, the emoji large over its name and who reacted, and leaves the reaction: ${JSON.stringify(card)}`);

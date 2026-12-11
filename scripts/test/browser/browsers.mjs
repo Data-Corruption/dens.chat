@@ -235,12 +235,35 @@ export const PREVIEWS = `document.querySelector('[data-link-previews]')`;
 const KEPT = `Object.keys(localStorage).some((k) => k.startsWith('DENS_'))`;
 export async function paired(b, what, previews = false) {
     await waitFor(async () => (await b.eval(`fetch('/api/status', { cache: 'no-store' }).then((r) => r.status)`)) === 200, what);
-    if (!(await b.eval(KEPT))) {
+    const fresh = !(await b.eval(KEPT));
+    if (fresh) {
         await waitFor(() => b.eval(`!!${PREVIEWS}`), `${what}, and asked about link previews`);
         if (!previews) await b.eval(`document.getElementById('link-previews').click(), true`);
         await b.eval(`[...document.querySelectorAll('button[type=submit]')].find((x) => x.textContent.trim() === 'Continue').click(), true`);
     }
     await waitFor(() => b.eval(`${KEPT} && !${PREVIEWS}`), what);
+    await pastNews(b, what, fresh);
+}
+
+// pastNews waits for an open page to decide whether to show what an
+// update brought, which it does once it's past Link previews, keeping the
+// release it decided on, and closes the card where it opened one: a
+// browser that kept something of Dens's before the page loaded gets it,
+// and it would cover what a check clicks next. A browser that kept
+// nothing, fresh, is new to Dens and gets none: a card there fails the
+// check, whichever it is. A build from before What's new has no route for
+// it, and one whose version has no notes decides nothing.
+const NEWS = `document.querySelector('[data-whatsnew]')`;
+export async function pastNews(b, what, fresh = false) {
+    const current = await b.eval(`Promise.all([fetch('/api/status', { cache: 'no-store' }).then((r) => r.json()),
+        fetch('/api/whatsnew', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null))])
+        .then(([s, n]) => (s.passwordSet && !s.locked && n?.current) || '', () => '')`);
+    if (!current) return;
+    await waitFor(() => b.eval(`localStorage.getItem('DENS_SEEN_VERSION') === ${JSON.stringify(current)}`), `${what}, and past what's new`);
+    if (!(await b.eval(`!!${NEWS}`))) return;
+    if (fresh) throw new Error(`${what}: what's new opened for a browser new to Dens`);
+    await b.eval(`document.querySelector('[data-whatsnew-close]').click(), true`);
+    await waitFor(() => b.eval(`!${NEWS}`), `${what}, with what's new closed`);
 }
 
 // helper stands in for the shortcut helper (dens shortcuts) on an

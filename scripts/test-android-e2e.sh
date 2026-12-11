@@ -21,12 +21,29 @@
 # the den. A DM from the owner while the app is behind the others
 # posts its notification, whose tap opens the page at the message,
 # in place on the page that shows, and another, read on the den, has
-# its notification taken back. The DM's messages are set to go after a day,
+# its notification taken back. Other apps share to Dens: a photo with text,
+# sent by am start as the intent's data to the app stopped, text alone, and two files from
+# the Files app by taps, each picked for a place, which then holds them,
+# its files through the page's own chooser, and sent by the member; a
+# share of the app's own file (file:) is refused, as is one naming a photo
+# the app saved itself, with no grant; a share dismissed by Back leaves the
+# composer's paperclip to Android's picker, which attaches nothing of it,
+# and an address the shell didn't write gets none of its files. A file of
+# the page's own address in the main frame runs no script, and Back still
+# returns to the page. The DM's messages are set to go after a day,
 # for the walk to find. An event the member marked Interested posts its
 # notification as it starts, the phone's screen off, whose tap opens the
 # page's events at it, and its end takes it back. Dens killed under
 # the shell starts again, and the app force-stopped and opened again keeps
 # its page's session; a link opens outside the page, and Back leaves it.
+#
+# Another app's share reaches the place the member picks and no further:
+# a photo sent to the app while it's stopped, as the intent's data, lands
+# in a channel's box with its text, and goes at the member's Send; text
+# alone lands in the DM's; a file: address naming the app's own log is
+# refused, its text alone going on; a share dismissed fills no later
+# chooser, the paperclip opening Android's picker; and two files picked
+# in the Files app land in the DM's box together.
 #
 # At 390 CSS pixels, by Android's own taps and swipes, the member
 # gets around the phone layout's panes, from the rail to a channel, the list
@@ -148,6 +165,23 @@ tap() {
     if [[ -n "$bounds" ]]; then
       read -r x1 y1 x2 y2 <<<"$bounds"
       adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
+      return 0
+    fi
+    sleep 1
+  done
+  adb exec-out uiautomator dump /dev/tty >"$RUN_LOG_DIR/screen-$serial.xml" 2>/dev/null || :
+  return 1
+}
+# hold TRIES REGEX presses the first thing on screen REGEX names, as tap
+# finds it, long enough for a long press.
+hold() {
+  local tries=$1 re=$2 bounds
+  for _ in $(seq "$tries"); do
+    bounds=$(adb exec-out uiautomator dump /dev/tty 2>/dev/null | grep -oE "(text|content-desc)=\"($re)\"[^>]*bounds=\"\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]\"" |
+      head -n 1 | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr -c '0-9\n' ' ' || :)
+    if [[ -n "$bounds" ]]; then
+      read -r x1 y1 x2 y2 <<<"$bounds"
+      adb shell input swipe $(((x1 + x2) / 2)) $(((y1 + y2) / 2)) $(((x1 + x2) / 2)) $(((y1 + y2) / 2)) 900
       return 0
     fi
     sleep 1
@@ -367,14 +401,23 @@ check general
 check say "hello from the phone"
 den say "$general" "hello from desk" >/dev/null
 check heard "hello from desk"
-ok "joined the den, and a message went each way"
+# A link to the page's own address would load in the WebView, in place,
+# and the page reads its address's fragment: a message's shows as text.
+own_page=$(phone drive eval 'location.origin' | tr -d '"')
+den say "$general" "mine $own_page/#share=1&text=not%20yours and theirs https://example.com/elsewhere" >/dev/null
+check heard "theirs https://example.com/elsewhere"
+linked=$(phone drive eval "JSON.stringify([...document.querySelectorAll('[data-id] a[href]')].map((a) => a.href).filter((h) => h.startsWith(location.origin) || h.includes('example.com/elsewhere')))")
+[[ $linked == *'https://example.com/elsewhere'* && $linked != *"$own_page"* ]] || fail "the links drawn of desk's message: $linked"
+ok "joined the den, a message went each way, and a link to the page's own address showed as text"
 
 incus file push -q "$(./scripts/vendor.sh browser-media 2>/dev/null | sed -n 's/^browser-media=//p')/pixel-2.jpg" "$CONTAINER/root/pixel-2.jpg"
 incus exec "$CONTAINER" -- sh -c "/opt/android/sdk/platform-tools/adb -s $serial shell -T \"run-as $APP sh -c 'mkdir -p files/e2e && cat > files/e2e/pixel-2.jpg'\" </root/pixel-2.jpg"
 check photo "/data/user/0/$APP/files/e2e/pixel-2.jpg"
-# Runs before left their photos in Downloads, which outlive the app that
-# saved them, so this run's is the name that's new, as MediaStore numbers
-# it, once the shell has written it.
+# A run before that failed left its photo in Downloads, which outlives the
+# app that saved it, and MediaStore numbers a name only 32 times: those go
+# first. This run's is then the name that's new, once the shell has
+# written it.
+adb shell "rm -f /sdcard/Download/pixel-2*"
 downloads() { adb shell ls /sdcard/Download/ | tr -d '\r' | grep '^pixel-2' || :; }
 saved() { shell_log | grep -q 'download: saved'; }
 before=$(downloads)
@@ -389,10 +432,25 @@ written=$(shell_log | sed -n 's/.*download: saved \([0-9]*\) bytes.*/\1/p' | tai
 exiftool=$(./scripts/vendor.sh exiftool 2>/dev/null | sed -n 's/^exiftool=//p')
 left=$("$exiftool" -s -s -s -GPS:all -Make -Model -DateTimeOriginal "$RUN_LOG_DIR/saved.jpg")
 [[ -z "$left" ]] || fail "the saved photo kept: $left"
-# Checked, it goes, since MediaStore numbers a name only 32 times: runs that
-# each left theirs filled Downloads, and the 33rd's couldn't be saved.
-adb shell rm "'/sdcard/Download/$name'"
+# It stays for the shares, where it's a file the app itself saved, and
+# goes after.
+kept_photo=$name
 ok "a phone photo went as its smaller copy, and saved from the viewer it reached Downloads, its GPS and camera gone"
+
+# A file of the page's own address in the main frame, as an address typed
+# would open it, runs no script, so the page can't step back from it
+# itself: Back still returns to the page.
+shown_file=$(phone drive eval "document.querySelector('img[src*=\"/files/\"]')?.src || ''" | tr -d '"')
+[[ $shown_file == http://localhost:*/api/dens/*/files/* ]] || fail "no photo's address on the page: $shown_file"
+phone drive go "$shown_file" >/dev/null
+at_file() { [[ $(phone drive url) == */api/dens/*/files/* ]]; }
+waitfor 10 "the photo's file in the main frame" at_file
+adb shell input keyevent KEYCODE_BACK
+on_page() { [[ $(phone drive eval '!!document.querySelector("[data-frame]")' 2>/dev/null) == true ]]; }
+waitfor 15 "the page again, by Back" on_page
+front || fail "Back from the file left the app"
+shell_log | grep -q 'page: stepped back from a document that runs no script' || fail "Back returned from the file by the page's own step back, not the WebView's"
+ok "a file of the page's own address, in the main frame, ran no script, and Back returned to the page"
 
 # A call with desk, whose fake microphone speaks but for most of the two
 # and a half minutes the phone's screen is off. The emulator's microphone
@@ -531,6 +589,129 @@ phone drive api PUT "/api/dens/$den_id/channels/$dm/read" "{\"message_id\":\"$se
 hidden() { ! shows "another DM for the phone"; }
 waitfor 20 "the notification taken back" hidden
 ok "read on the den, the DM's notification was taken back"
+# Shares from other apps, each into the page that shows: its picker of
+# places opens over it, and the member's tap on one puts the share in its
+# box, the shell answering the page's own chooser with the share's files.
+# The shell logs each share's counts, never what it holds.
+echo ">> Shares from other apps"
+shared() { shell_log | grep ' share: ' | tail -n 1; }
+said() { [[ $(shared) == *"$1"* ]]; }
+answered() { shell_log | grep -c "share: answered the page's chooser" || :; }
+photo=share-$member.jpg
+note=share-$member.txt
+adb push /root/pixel-2.jpg "/sdcard/Download/$photo" >/dev/null
+echo "a note shared from the Files app" | adb shell "cat > /sdcard/Download/$note"
+media_id() {
+  adb shell content query --uri content://media/external/images/media --projection _id --where "\"_display_name='$photo'\"" |
+    tr -d '\r' | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | head -n 1
+}
+indexed() { [[ -n "$(media_id)" ]]; }
+waitfor 20 "the shared photo in MediaStore" indexed
+uri=content://media/external/images/media/$(media_id)
+# The first share starts the app, which loads the page with it; am grants
+# the app only the intent's data, so the photo is both.
+phone stop
+adb shell "am start -a android.intent.action.SEND -t image/jpeg -d $uri --eu android.intent.extra.STREAM $uri --grant-read-uri-permission \
+  --es android.intent.extra.TEXT 'a photo from another app' -p $APP" >/dev/null
+waitfor 20 "the photo's share taken" said "took 1 files, text; refused 0, couldn't open 0"
+waitfor 30 "the page" check paired
+check share general 1 "a photo from another app" >/dev/null || fail "sharing the photo to general"
+said "answered the page's chooser with 1 of 1 files" || fail "the shell didn't answer the page's chooser with the photo: $(shared)"
+check sent "a photo from another app" "$photo" >/dev/null || fail "sending the shared photo"
+ok "a photo and text shared by am start, as the intent's data, started the app, went to general, picked by a tap, its photo through the page's own chooser, and the member sent them"
+text='shared text & 🦊 #tag 100%'
+adb shell "am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '$text' -p $APP" >/dev/null
+waitfor 10 "the text's share taken" said "took 0 files, text"
+check share Desk 0 "$text" >/dev/null || fail "sharing text to the DM with desk"
+check sent "$text" >/dev/null || fail "sending the shared text"
+ok "text alone shared went whole to the DM with desk, and the member sent it"
+# Another document of the page's address in the main frame, as the
+# licenses the settings link to, reads no fragment: a share loads the page
+# anew over it.
+phone drive go "$own_page/licenses" >/dev/null
+at_licenses() { [[ $(phone drive url) == */licenses ]]; }
+waitfor 10 "the licenses in the main frame" at_licenses
+adb shell "am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'over the licenses' -p $APP" >/dev/null
+waitfor 30 "the page, loaded anew" check paired
+check share general 0 "over the licenses" >/dev/null || fail "sharing text over the licenses to general"
+check sent "over the licenses" >/dev/null || fail "sending the text shared over the licenses"
+ok "a share that came while the licenses showed loaded the page anew, and its text went"
+# Any app, or adb, can name a file of the app's own: the shell takes
+# content Uris of other apps alone.
+own=file:///data/user/0/$APP/files/shell/shell.log
+adb shell "am start -a android.intent.action.SEND -t text/plain -d $own --eu android.intent.extra.STREAM $own --es android.intent.extra.TEXT 'not the app files' -p $APP" >/dev/null
+waitfor 10 "the file: share refused" said "took 0 files, text; refused 1, couldn't open 0"
+check share general 0 "not the app files" >/dev/null || fail "the file: share's text, with no file, to general"
+check sent "not the app files" >/dev/null || fail "sending the file: share's text"
+ok "a share of the app's own file, by a file: Uri, was refused, and its text alone went"
+# The photo the app saved to Downloads is the app's to read with no grant,
+# and any app can name it: the shell takes none of MediaStore's that its
+# sender didn't grant.
+saved_id() {
+  adb shell content query --uri content://media/external/downloads --projection _id --where "\"_display_name='$kept_photo'\"" |
+    tr -d '\r' | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | head -n 1
+}
+[[ -n "$(saved_id)" ]] || fail "the saved photo isn't in MediaStore's Downloads"
+saved_uri=content://media/external/downloads/$(saved_id)
+adb shell "am start -a android.intent.action.SEND -t image/jpeg --eu android.intent.extra.STREAM $saved_uri --es android.intent.extra.TEXT 'not the app download' -p $APP" >/dev/null
+waitfor 10 "the app's own download refused" said "took 0 files, text; refused 1, couldn't open 0"
+check share general 0 "not the app download" >/dev/null || fail "the ungranted share's text, with no file, to general"
+check sent "not the app download" >/dev/null || fail "sending the ungranted share's text"
+ok "a share naming the photo the app saved itself, with no grant, was refused, though the app can open it, and its text alone went"
+# The same photo with its sender's grant, as a gallery shares it, is
+# taken: Android records the grant though the app could read the photo.
+adb shell "am start -a android.intent.action.SEND -t image/jpeg -d $saved_uri --eu android.intent.extra.STREAM $saved_uri --grant-read-uri-permission \
+  --es android.intent.extra.TEXT 'the app download, granted' -p $APP" >/dev/null
+waitfor 10 "the granted share of the app's download taken" said "took 1 files, text; refused 0, couldn't open 0"
+check share general 1 "the app download, granted" >/dev/null || fail "sharing the granted download to general"
+check sent "the app download, granted" "$kept_photo" >/dev/null || fail "sending the granted download"
+adb shell rm "'/sdcard/Download/$kept_photo'"
+ok "the same photo, granted by its sender as a gallery grants it, was taken, and the member sent it"
+# A share dismissed holds its photo in the shell, which no other chooser
+# gets: the composer's paperclip still opens Android's picker.
+before=$(answered)
+adb shell "am start -a android.intent.action.SEND -t image/jpeg -d $uri --eu android.intent.extra.STREAM $uri --grant-read-uri-permission -p $APP" >/dev/null
+waitfor 10 "the share taken" said "took 1 files, no text"
+check picker 1 "" >/dev/null || fail "no picker for the share"
+adb shell input keyevent KEYCODE_BACK
+check unpicked >/dev/null || fail "Back didn't dismiss the share's picker"
+tap 10 'Add to this message' || fail "no paperclip in general's composer"
+tap 10 'Attach files' || fail "no Attach files"
+picking() { [[ $(adb shell dumpsys activity activities) =~ topResumedActivity=[^$'\n']*com.google.android.documentsui/ ]]; }
+waitfor 10 "Android's picker" picking
+adb shell input keyevent KEYCODE_BACK
+waitfor 10 "the page in front" front
+check box "" 0 >/dev/null || fail "something went in general's box"
+[[ $(answered) == "$before" ]] || fail "the shell answered a chooser with a share dismissed"
+ok "a share dismissed by Back left the composer's paperclip to Android's picker, which attached nothing of it"
+# The shell still holds that photo. An address the shell didn't write, as
+# a link's would be, names a share with a file and an ID of its own: the
+# picker opens, and its pick gets nothing of the photo.
+phone drive eval "location.hash = 'share=1&id=00000000000000000000000000000000&text=not%20the%20shell', true" >/dev/null
+check picker 1 "not the shell" >/dev/null || fail "no picker for the address's share"
+check refused general >/dev/null || fail "the address's share got a file"
+[[ $(answered) == "$before" ]] || fail "the shell answered a chooser that asked by another ID"
+said "a chooser asked by another share's ID, and got none" || fail "the shell didn't refuse the chooser by its ID, holding the photo: $(shared)"
+adb shell input keyevent KEYCODE_BACK
+check unpicked >/dev/null || fail "Back didn't dismiss the address's picker"
+check box "" 0 >/dev/null || fail "something went in general's box"
+ok "a share told by an address the shell didn't write got none of the photo the shell held: its chooser was refused"
+# am sends one Uri at most, so two files come from the Files app.
+adb shell am start -a android.intent.action.VIEW -d content://com.android.providers.downloads.documents/root/downloads -t vnd.android.document/root >/dev/null
+hold 10 "$photo" || fail "no shared photo in the Files app"
+tap 10 "$note" || fail "no shared note in the Files app"
+tap 10 'Share' || fail "no Share in the Files app"
+tap 10 'Dens \(development\)' || fail "no Dens in Android's share sheet"
+waitfor 20 "the page in front" front
+waitfor 10 "the Files app's share taken" said "took 2 files, no text; refused 0, couldn't open 0"
+check share Desk 2 "" >/dev/null || fail "sharing two files to the DM with desk"
+said "answered the page's chooser with 2 of 2 files" || fail "the shell didn't answer the page's chooser with both files: $(shared)"
+check sent "" "$photo" "$note" >/dev/null || fail "sending the two shared files"
+adb shell am force-stop com.google.android.documentsui
+adb shell rm -f "/sdcard/Download/$photo" "/sdcard/Download/$note"
+adb shell content delete --uri content://media/external/file --where "\"_display_name LIKE 'share-%'\""
+ok "a photo and a note shared from the Files app, by taps, went to the DM with desk, both through the page's own chooser, and the member sent them"
+
 # The DM's messages go after a day, as the phone check's DM's do, so the
 # walk finds the line where its time was set, and the time in its header.
 den api PUT "/api/dens/$den_id/dms/$dm/expiry" '{"expires_after":86400}' >/dev/null || fail "setting the DM's time"

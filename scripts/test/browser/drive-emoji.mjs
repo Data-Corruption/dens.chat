@@ -334,6 +334,8 @@ try {
         kept: document.querySelector('[data-limits-emoji] [data-limit-kept]')?.textContent || '' })`));
     report(card.size === '512' && card.min === '128' && card.max === '2048' && /every member's device/i.test(card.kept),
         `the limits hold an animated emoji's size, 512 KB of 128 to 2,048, and say who keeps every emoji: ${q(card)}`);
+    const level = JSON.parse(await A.b.eval(`JSON.stringify([...document.querySelectorAll('[data-limits-emoji] input[type=number]')].map((i) => Math.round(i.getBoundingClientRect().top)))`));
+    report(level.length === 2 && level[0] === level[1], `the count and the size stand level, each label on one line: ${q(level)}`);
     await A.b.eval(setValue(limit, '2048'));
     const saveSize = `[...${MANAGE}.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Save changes')`;
     await waitFor(() => A.b.eval(`!!${saveSize}`), 'the bar');

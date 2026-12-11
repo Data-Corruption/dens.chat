@@ -8,7 +8,9 @@
 // view, and Android's old page leads to its new one; every link on the
 // pages walked, and every link into the guides that the app and its
 // releases carry, or that the other guides hold, reaches a page holding its
-// anchor; and each screen of every page, its folds closed and open, holds
+// anchor; the changelog lists every release, the newest first, each under
+// its version, which a link to it lands on clear of the navbar; and each
+// screen of every page, its folds closed and open, holds
 // to the phone check's audits, with nothing making the page scroll
 // sideways. The pictures and audits land in ~/shot-site/<mode>.
 //
@@ -48,16 +50,20 @@ const PAGES = {
 // internal/install, as this tree and earlier releases carry them: a page
 // that moved answers at its old path with a redirect that keeps the anchor
 // (layouts/alias.html), which the check follows. A released Dens's link to
-// the Flatpak's old section is checked on its own.
+// the Flatpak's old section is checked on its own. An update's notice
+// links the changelog at the coming version, so a release's anchor there
+// is its version and stays.
 const LINKED = [
     '/docs/', '/docs/install/', '/docs/install/flatpak/', '/docs/hosting/', '/docs/hosting/#on-a-server', '/docs/backups/',
     '/docs/backups/#moving-a-den', '/docs/usage/#your-passwords-and-keys', '/docs/usage/#comparing-codes',
     '/docs/usage/#signing-in-from-another-computer', '/docs/usage/#group-dms', '/docs/usage/#disappearing-messages',
     '/docs/host/', '/docs/server/', '/docs/join/#your-passwords-and-keys', '/docs/join/#comparing-codes',
     '/docs/join/#signing-in-from-another-computer', '/docs/join/#group-dms', '/docs/join/#disappearing-messages',
+    '/changelog/', '/changelog/#v1.19.0', '/changelog/#v1.0.0',
 ];
-// The guides besides the install guide, whose links the check follows too.
-const GUIDES = ['/docs/', '/docs/usage/', '/docs/hosting/', '/docs/backups/', '/docs/privacy/'];
+// The guides besides the install guide, and the changelog, whose links the
+// check follows too.
+const GUIDES = ['/docs/', '/docs/usage/', '/docs/hosting/', '/docs/backups/', '/docs/privacy/', '/changelog/'];
 
 // browser launches a mode: a phone's 390 by 844, by touch, or a desktop's
 // 1400 by 900, with a mouse.
@@ -104,6 +110,8 @@ const LINKS = (list) => `(async () => {
 })()`;
 
 const CONTENT = `document.getElementById('content')`;
+// innerHeightOf is a mode's window's height.
+const innerHeightOf = (mode) => (mode.endsWith('-desktop') ? 900 : 844);
 const FOLDS = `[...document.querySelectorAll('#content details')]`;
 
 // walk takes mode's browser through the guide.
@@ -170,6 +178,29 @@ async function walk(mode, b, h) {
         await h.go('/docs/android/');
         await waitFor(() => h.ev(`location.pathname === '/docs/install/android/' && document.readyState === 'complete'`), "Android's page");
         report(true, `${mode}: Android's old page leads to its new one`);
+    });
+
+    // The changelog, made from CHANGELOG.md: every release, newest first,
+    // each in an element named for its version alone.
+    await h.step('changelog', async () => {
+        await h.go('/changelog/#v1.19.0');
+        await waitFor(() => h.ev(`document.readyState === 'complete' && !!document.getElementById('v1.19.0')`), 'the changelog');
+        await sleep(500);
+        const r = await h.ev(`(() => {
+            const ids = [...document.querySelectorAll('#content section[id]')].map((s) => s.id);
+            const at = document.getElementById('v1.19.0').getBoundingClientRect().top;
+            const nav = document.querySelector('.hextra-nav-container, nav')?.getBoundingClientRect().bottom || 0;
+            const items = [...document.querySelectorAll('#content section[id] li')];
+            return { count: ids.length, first: ids[0], last: ids[ids.length - 1], versions: ids.every((id) => /^v[0-9]+\.[0-9]+\.[0-9]+$/.test(id)),
+                sorted: ids.every((id, i) => i === 0 || ids[i - 1].slice(1).split('.').map(Number).reduce((n, x) => n * 1000 + x, 0) > id.slice(1).split('.').map(Number).reduce((n, x) => n * 1000 + x, 0)),
+                at: Math.round(at), nav: Math.round(nav), items: items.length, raw: items.filter((li) => li.textContent.includes('**')).length,
+                bold: document.querySelectorAll('#content section[id] li strong').length, code: document.querySelectorAll('#content section[id] li code').length,
+                menu: !!document.querySelector('a[href$="/changelog/"], a[href$="/changelog"]') };
+        })()`);
+        report(r.count >= 23 && r.versions && r.sorted && r.last === 'v1.0.0' && r.items > 200 && r.raw === 0 && r.bold > 0 && r.code > 0 && r.menu,
+            `${mode}: the changelog lists every release, newest first, under its version alone, its bold and code drawn as elements, and the site's menu links it: ${JSON.stringify(r)}`);
+        report(r.at >= r.nav && r.at < innerHeightOf(mode) / 2, `${mode}: a link to a version lands on it, clear of the navbar: at ${r.at}, the navbar's foot at ${r.nav}`);
+        await screens('changelog');
     });
 
     await h.step('linked', async () => {
