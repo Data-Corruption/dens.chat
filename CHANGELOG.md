@@ -1,5 +1,40 @@
 # Changelog
 
+## [v1.20.0] - 2026-12-10
+
+The Kitchen Sink Update
+
+- Every channel and DM keeps your draft, so your text and files are there when you come back.
+- Share to Dens from other apps on Android.
+- A GIF that's too large for the den is made smaller to fit, and a short video can be an animated emoji.
+- A clip editor for the soundboard.
+- See a reaction's emoji up close, with everyone who reacted.
+- What's new, after each update.
+
+### Added
+
+- Dens keeps what you were writing in each channel, each DM and your notes for as long as it's open. Your text, reply, files and poll are there when you come back, and a pencil in the list marks each place with a draft. Reloading the page or closing Dens clears every draft.
+- On Android, share text, a photo, a video or other files to Dens from another app. Dens asks whether it goes in a channel, a DM or your notes, and leaves it in the message box there for you to send.
+- After an update, Dens shows you what changed, once. Every release's notes are in **What's new**, in **Settings** → **System**, and on dens.chat. When an update is available, its notice links to the new version's notes there.
+- Staff can trim a sound before adding it to the soundboard. The file opens as a waveform, where they select a part to keep it, cut it, mute it or turn it up or down, then play it back or undo. A recording up to ten minutes long opens, to be cut down to the longest the den allows before it's added.
+- A short video can be an animated emoji. An MP4, MOV or MKV works, up to 10 seconds long, or about 4 seconds at 1080p. A WebM doesn't.
+- Owners choose how large an animated emoji may be, from 128 KB to 2 MB, in **Manage** → **Emoji** → **Limits**. Every member's device keeps every emoji. The den needs to be updated.
+- Hover over a reaction, or hold it on a phone, to see the emoji larger, with its name and who reacted. Click and hold, or keep pressing on a phone, to keep the list open and scroll through everyone.
+- **Play one video or sound at a time**, in **Settings** → **Chat**. When you start a video or sound, the others pause, YouTube and Steam videos included. It's off until you turn it on.
+- **Show who's talking while deafened**, in **Settings** → **Voice**. It's off until you turn it on.
+
+### Changed
+
+- An animated emoji that's too large for the den is made smaller until it fits. It used to be refused. If it can't be made small enough, Dens tells you the size it reached and the size the den allows.
+- Opening another channel no longer empties the message box or stops its uploads.
+- On a computer, **Direct messages** reopens the conversation you last had open there. It used to show an empty page. Closing the conversation with **✕** still leaves none open.
+- Screen share's settings have a section of their own in **Settings**, after **Voice**.
+- Your browser no longer keeps what Dens stored for dens you've left, or what older versions stopped using.
+
+### Fixed
+
+- Dragging a YouTube video's cover and dropping it on a channel attached it as a file. Now nothing you drag from inside Dens attaches, and files dragged in from other programs still do. Since v1.0.0.
+
 ## [v1.19.0] - 2026-12-08
 
 ### Added
