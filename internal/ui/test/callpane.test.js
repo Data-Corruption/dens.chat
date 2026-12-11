@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GAP, ROW, ROW_ROOM, paneLayout } from '../src/voice/pane.js';
+import { GAP, ROW, ROW_ROOM, paneLayout, shownCall } from '../src/voice/pane.js';
 
 // fits says a layout's tiles fit width by height without scrolling.
 function fits({ tiles }, count, width, height) {
@@ -52,4 +52,23 @@ test('a pane too small for its tiles fits as many across as it can, and scrolls'
     assert.equal(l.tiles.cols, 2);
     assert.ok(l.tiles.w >= 96);
     assert.deepEqual(paneLayout(0, 0, 300, 200).tiles, { row: false, cols: 1, w: 0, h: 0 });
+});
+
+test("the call's window draws the den and channel it last had while the store has none for that call, and the store's once it's back or the call moves", () => {
+    const lounge = { id: '5', kind: 'voice', name: 'Lounge' };
+    const games = { id: '6', kind: 'voice', name: 'Games' };
+    const view = { channels: [{ id: '4', kind: 'text', name: 'general' }, lounge, games] };
+    const call = { den: 'd1', channel: '5' };
+    assert.equal(shownCall(null, null, call), null, 'nothing yet to draw');
+    const first = shownCall(null, view, call);
+    assert.deepEqual(first, { view, channel: lounge, den: 'd1' });
+    assert.equal(shownCall(first, null, call), first, "the den gone from the store, as one forgotten while the call's held");
+    assert.equal(shownCall(first, { channels: [] }, call), first, 'the channel gone from it');
+    const back = { channels: [lounge] };
+    assert.deepEqual(shownCall(first, back, call), { view: back, channel: lounge, den: 'd1' }, 'back in the store');
+    assert.deepEqual(shownCall(first, view, { den: 'd1', channel: '6' }), { view, channel: games, den: 'd1' }, 'a move');
+    assert.equal(shownCall(first, view, { den: 'd1', channel: '7' }), null, "a move to a channel the store doesn't have yet draws nothing of the last");
+    assert.equal(shownCall(first, null, { den: 'd2', channel: '5' }), null, "another den's call the store doesn't have draws nothing of this one's");
+    assert.equal(shownCall(null, view, { den: 'd1', channel: '4' }), null, "a text channel is no call's");
+    assert.equal(shownCall(first, view, null), null, 'no call, which closes the window');
 });

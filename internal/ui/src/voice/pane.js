@@ -1,6 +1,6 @@
 // The call's pane, apart from its component so the tests can check it: how
-// its tiles and its stage lay out, and whether it shows, which the
-// players follow, showing nothing while it does.
+// its tiles and its stage lay out, what its window draws, and whether it
+// shows, which the players follow, showing nothing while it does.
 
 import { useEffect, useState } from 'preact/hooks';
 import { tileLayout } from './player.js';
@@ -43,6 +43,18 @@ export function paneLayout(count, staged, width, height) {
     }
     const w = Math.floor(best.w);
     return { stage: null, tiles: { row: false, cols: best.cols, w, h: Math.floor(w / RATIO) } };
+}
+
+// shownCall is what the call's window draws of call: the den's state and
+// the call's voice channel in it, from view, the store's. While the store
+// has none, as for a den forgotten while the den holds the call, it's
+// last, what the window drew before, so its controls stay, where last was
+// that call's; the call's end closes the window.
+export function shownCall(last, view, call) {
+    if (!call) return null;
+    const channel = view?.channels.find((c) => c.id === call.channel && c.kind === 'voice');
+    if (channel) return { view, channel, den: call.den };
+    return last?.den === call.den && last.channel.id === call.channel ? last : null;
 }
 
 // shown is whether the call's pane shows, for the players.

@@ -164,12 +164,17 @@ const LATIN = 'U+0021-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U
 
 const family = (font) => `Dens name ${font}`;
 
-// faces are the fonts the browser was given, each under family(), or null
-// until it's asked.
+// faces are the fonts the browser was given, each under family(), by
+// their paths, or null until it's asked.
 let faces = null;
 
+// face is a font's face for a document's fonts, made in its window: one
+// weight stands for all, so the browser doesn't thicken it into a bold of
+// its own.
+const face = (win, font, path) => new win.FontFace(family(font), `url(${path}) format("woff2")`, { weight: '100 900', display: 'swap', unicodeRange: LATIN });
+
 function register() {
-    faces = new Set();
+    faces = new Map();
     let paths = {};
     try {
         paths = JSON.parse(document.getElementById('app')?.dataset.fonts || '{}') || {};
@@ -180,12 +185,23 @@ function register() {
         const path = paths[font];
         if (typeof path !== 'string' || !/^\/assets\/fonts\/[a-z0-9.-]+\.woff2$/.test(path)) continue;
         try {
-            // One weight stands for all, so the browser doesn't thicken it
-            // into a bold of its own.
-            document.fonts.add(new FontFace(family(font), `url(${path}) format("woff2")`, { weight: '100 900', display: 'swap', unicodeRange: LATIN }));
-            faces.add(font);
+            document.fonts.add(face(globalThis, font, path));
+            faces.set(font, path);
         } catch {
             // A browser without it shows the page's font.
+        }
+    }
+}
+
+/** nameFontsIn gives another window of the page's, as the call's, the
+    fonts names show in, which a stylesheet doesn't carry */
+export function nameFontsIn(doc) {
+    if (!faces) register();
+    for (const [font, path] of faces) {
+        try {
+            doc.fonts.add(face(doc.defaultView, font, path));
+        } catch {
+            // That window shows the page's font.
         }
     }
 }

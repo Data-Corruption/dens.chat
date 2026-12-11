@@ -6,8 +6,8 @@
 // clicking it again puts it back. A share they watch can play in a
 // window of its own, while the player keeps its place. The phone layout
 // docks it instead, across the top of the channel's pane. While the call's
-// pane shows, its stage plays the shares, with the player's own tiles, and
-// the player shows nothing.
+// pane shows, here or in its window, its stage plays the shares, with the
+// player's own tiles, and the player shows nothing.
 
 import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -16,7 +16,7 @@ import { FullIcon, SoundIcon } from '../chat/files.jsx';
 import { holdLayout, useNarrow } from '../core/nav.js';
 import { canPopOut } from '../core/platform.js';
 import { clampBox, defaultBox, dockedShown, nextShown, readPlayer, resizeBox, tileLayout } from './player.js';
-import { onPopOut, popIn, popOut, poppedOut } from './popout.js';
+import { onPopOut, popIn, popOut, poppedOut, useCallWindow } from './popout.js';
 import { closePlayer, setPreview, setShareVolume, speakerID, toggleShareMute, unwatchShare } from './voice.js';
 import { useCall } from './voice.jsx';
 import { usePaneShown } from './pane.js';
@@ -61,12 +61,14 @@ export function tilesOf(watched, share) {
 // SharePlayer is the floating player, over every page in a wider window.
 // It stays on the phone layout, showing nothing, for the shares' own
 // windows, which it closes as their shares stop, and with the page. While
-// the call's pane shows, it fills the shares' own windows alone, since a
-// share's sound plays from its tile and the pane's stage holds the rest.
+// the call's pane shows, here or in its window, it fills the shares' own
+// windows alone, since a share's sound plays from its tile and the pane's
+// stage holds the rest.
 export function SharePlayer() {
     const { call, watched, share } = useCall();
     const narrow = useNarrow();
     const pane = usePaneShown();
+    const callWindow = useCallWindow();
     const [box, setBox] = useState(keptBox);
     const [focus, setFocus] = useState('');
     const [windows, setWindows] = useState(poppedOut);
@@ -86,7 +88,7 @@ export function SharePlayer() {
     const tiles = tilesOf(watched, share);
     const own = tiles.filter((w) => w.self);
     if (narrow || !tiles.length) return null;
-    if (pane) {
+    if (pane || callWindow) {
         return (
             <div hidden>
                 {tiles.filter((w) => windows.has(w.member)).map((w) => (
@@ -167,9 +169,11 @@ export function SharePlayer() {
 // watch, with a button to the next; a tap on its picture plays it full
 // screen, which the Android app's shell shows (onShowCustomView), and its
 // ✕ stops watching it. A share in a window of its own holds its place, as
-// in the floating player, which keeps the windows.
+// in the floating player, which keeps the windows. While the call's pane
+// is in its window, it fills the shares' own windows alone.
 export function DockedPlayer() {
     const { call, watched, share } = useCall();
+    const callWindow = useCallWindow();
     const [shown, setShown] = useState('');
     const [sizes, setSizes] = useState({});
     const [windows, setWindows] = useState(poppedOut);
@@ -182,6 +186,15 @@ export function DockedPlayer() {
         known.current = keys;
         if (at !== shown) setShown(at);
     }, [keys.join(' ')]);
+    if (callWindow) {
+        const own = tiles.filter((t) => windows.has(t.member));
+        if (!own.length) return null;
+        return (
+            <div hidden>
+                {own.map((t) => <PoppedOut key={t.member} w={t} win={windows.get(t.member)} deafened={!!call?.deafened} />)}
+            </div>
+        );
+    }
     const w = tiles.find((t) => t.member === at);
     if (!w) return null;
     const [width, height] = sizes[w.member] || [16, 9];
@@ -231,11 +244,11 @@ export function PoppedOut({ w, win, deafened, hidden, fill = true }) {
 // Tile plays one share: its picture, its sound at the member's level here,
 // and controls of the page's own that show on hover or focus. The member's
 // own share shows without sound, and its ✕ hides it, while they go on
-// sharing. doc is the document the tile shows in: the page's, or a share's
-// own window's, where alone has it fill the window. docked has it
-// fill the docked player, where a tap on the picture plays it full screen
-// and, of several, place says which it is, with a button to the next; and
-// it says its share's size through onSize.
+// sharing. doc is the document the tile shows in: the page's, the call's
+// window's, or a share's own window's, where alone has it fill the
+// window. docked has it fill the docked player, where a tap on the
+// picture plays it full screen and, of several, place says which it is,
+// with a button to the next; and it says its share's size through onSize.
 export function Tile({ w, deafened, hidden, many, focused, onFocus, doc = document, alone, docked, place, onNext, onSize }) {
     const frame = useRef(null);
     const video = useRef(null);
@@ -247,8 +260,8 @@ export function Tile({ w, deafened, hidden, many, focused, onFocus, doc = docume
         const el = video.current;
         el.srcObject = w.stream || null;
         setPlaying(false);
-        // A window of its own may not play with sound until it's clicked.
-        if (w.stream) el.play().then(() => setBlocked(false), (e) => setBlocked(alone && e?.name === 'NotAllowedError'));
+        // Another window may not play with sound until it's clicked.
+        if (w.stream) el.play().then(() => setBlocked(false), (e) => setBlocked(doc !== document && e?.name === 'NotAllowedError'));
     }, [w.stream]);
     useEffect(() => {
         const el = video.current;
@@ -321,7 +334,9 @@ export function Tile({ w, deafened, hidden, many, focused, onFocus, doc = docume
                         </div>
                     </div>
                 </div>
-                {!w.self && !alone && canPopOut() && (
+                {/* From another window, Chromium opens none: the click
+                    there doesn't count for the page. */}
+                {!w.self && doc === document && canPopOut() && (
                     <button type="button" class={button} onClick={own} title="Open in a window of its own"
                         aria-label={`Open ${w.label}'s screen in a window of its own`}>
                         <WindowIcon />
@@ -355,8 +370,9 @@ export function Tile({ w, deafened, hidden, many, focused, onFocus, doc = docume
     );
 }
 
-// WindowIcon is a window with an arrow going out of it, for a share's own.
-function WindowIcon() {
+// WindowIcon is a window with an arrow going out of it, for a share's own
+// and the call's.
+export function WindowIcon() {
     return (
         <svg viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true">
             <path d="M7 3H3.5A1 1 0 0 0 2.5 4v8.5a1 1 0 0 0 1 1H12a1 1 0 0 0 1-1V9" />

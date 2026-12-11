@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { h, render as mount } from 'preact';
 import { HoverRow } from '../src/appearance/animations.js';
-import { LongName, nameScroll, useBackdrop } from '../src/ui/components.jsx';
+import { LongName, Tip, nameScroll, useBackdrop } from '../src/ui/components.jsx';
 
 function Backdrop({ onClose }) {
     return h('div', { ...useBackdrop(onClose), id: 'backdrop' }, h('div', { role: 'dialog' }, 'text'));
@@ -66,4 +66,77 @@ test("a name wider than its row scrolls by what's cut off, at one pace, while a 
     row.dispatch('pointerenter', { pointerType: 'touch' });
     assert.equal(await scrolling(true), false, 'not under a finger');
     mount(null, root);
+});
+
+// A tip a tap pinned closes on Escape, or on a press anywhere else, in the
+// document its i is in, as a tip in the call's window is in that window's,
+// and in the page's.
+test("a pinned tip closes on Escape and on a press away, in the document it's in and in the page's", async () => {
+    const Node = document.createElement('div').constructor;
+    const listening = (doc) => Object.assign(doc, {
+        heard: {},
+        addEventListener(type, fn) {
+            (this.heard[type] ||= new Set()).add(fn);
+        },
+        removeEventListener(type, fn) {
+            this.heard[type]?.delete(fn);
+        },
+    });
+    const fire = (doc, type, e) => [...(doc.heard[type] || [])].forEach((fn) => fn(e));
+    const heard = (doc) => Object.values(doc.heard).reduce((n, fns) => n + fns.size, 0);
+    const other = listening({});
+    listening(document);
+    let shownIn = document;
+    Object.defineProperty(Node.prototype, 'ownerDocument', { configurable: true, get: () => shownIn });
+    Node.prototype.contains = function contains(node) {
+        for (let n = node; n; n = n.parentNode) if (n === this) return true;
+        return false;
+    };
+    // What a tip measures to place itself.
+    Object.assign(Node.prototype, { offsetWidth: 100, offsetHeight: 40 });
+    document.documentElement.clientWidth = 1000;
+    globalThis.innerHeight = 800;
+    const wait = () => new Promise((resolve) => setTimeout(resolve, 60));
+    const root = document.createElement('div');
+    const away = document.createElement('div');
+    try {
+        for (const doc of [document, other]) {
+            shownIn = doc;
+            mount(h(Tip, { id: 'muted', label: 'muted' }, 'Muted'), root);
+            const trigger = root.find((n) => n.localName === 'button');
+            const open = () => /\btooltip-open\b/.test(root.childNodes[0].attributes.class);
+            const pin = async () => {
+                trigger.dispatch('click', { target: trigger });
+                await wait();
+                assert.equal(open(), true, 'a tap pins it');
+            };
+            const where = doc === document ? "the page's tip" : "another document's tip";
+            for (const [on, e] of [[doc, ['keydown', { key: 'Escape' }]], [doc, ['pointerdown', { target: away }]], [document, ['keydown', { key: 'Escape' }]]]) {
+                await pin();
+                fire(on, ...e);
+                await wait();
+                assert.equal(open(), false, `${where}, at ${on === document ? "the page's" : 'its own'} ${e[0]}`);
+            }
+            await pin();
+            fire(doc, 'pointerdown', { target: trigger });
+            await wait();
+            assert.equal(open(), true, `${where} stays open at a press on it`);
+            trigger.dispatch('click', { target: trigger });
+            await wait();
+            assert.equal(open(), false);
+            assert.equal(heard(document) + heard(other), 0, `${where} listens no more`);
+            mount(null, root);
+        }
+    } finally {
+        mount(null, root);
+        delete Node.prototype.ownerDocument;
+        delete Node.prototype.contains;
+        delete Node.prototype.offsetWidth;
+        delete Node.prototype.offsetHeight;
+        delete document.addEventListener;
+        delete document.removeEventListener;
+        delete document.heard;
+        delete document.documentElement.clientWidth;
+        delete globalThis.innerHeight;
+    }
 });
