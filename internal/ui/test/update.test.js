@@ -93,3 +93,37 @@ test('without storage, a dismissed notice stays gone until the page reloads', as
     mount(null, root);
     globalThis.localStorage = before;
 });
+
+test("each form's notice links the coming version's notes on the site, in the strip and in the settings, opened as other sites are", () => {
+    const at = {
+        installed: 'https://dens.chat/changelog/#v1.13.0',
+        android: 'https://dens.chat/changelog/#v1.13.0',
+        'flatpak, installed': 'https://dens.chat/changelog/#v1.13.0',
+        // Flatpak names no version till Dens runs it.
+        'flatpak, available': 'https://dens.chat/changelog/',
+        'flatpak, software center': 'https://dens.chat/changelog/',
+    };
+    for (const [form, [update]] of Object.entries(FORMS)) {
+        for (const dismissible of [true, false]) {
+            kept.clear();
+            const root = document.createElement('div');
+            mount(h(UpdateNotice, { status: update, dismissible }), root);
+            const notice = find(root, (n) => n.attributes?.['data-update-notice'] !== undefined);
+            const link = notice && find(notice, (n) => n.localName === 'a' && n.attributes['data-update-notes'] !== undefined);
+            assert.ok(link, `${form}${dismissible ? ', in the strip' : ''}: a link to the notes`);
+            assert.equal(link.attributes.href, at[form], form);
+            assert.equal(link.attributes.target, '_blank');
+            assert.equal(link.attributes.rel, 'noopener noreferrer');
+            mount(null, root);
+        }
+    }
+});
+
+test('a notice a v1.19.0 browser dismissed stays dismissed', () => {
+    kept.clear();
+    kept.set('DENS_UPDATE_DISMISSED', 'v1.19.0|Dens v1.20.0 is available. To update, run:');
+    const root = document.createElement('div');
+    mount(h(UpdateNotice, { status: { version: 'v1.19.0', updateVersion: 'v1.20.0', updateCommand: 'sudo dens update' }, dismissible: true }), root);
+    assert.equal(root.textContent, '');
+    mount(null, root);
+});

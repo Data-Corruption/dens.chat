@@ -255,6 +255,58 @@ test("a file longer than the den's longest opens with Add off, and the fields se
     metadata.duration = null;
 });
 
+test("the waveform is drawn to the file's loudest as it opened, so a part turned up or down leaves the rest as tall as it was", async () => {
+    // The editor measures its canvas as it's resized, and draws in the
+    // canvas's own color.
+    let measure = null;
+    const [observer, styles] = [globalThis.ResizeObserver, globalThis.getComputedStyle];
+    globalThis.ResizeObserver = class {
+        constructor(fn) {
+            measure = fn;
+        }
+
+        observe() {}
+
+        disconnect() {}
+    };
+    globalThis.getComputedStyle = () => ({ color: '#000' });
+    try {
+        metadata.duration = 2;
+        await open({ seconds: 2 }, { longest: 5 });
+        const w = waveform();
+        let columns = [];
+        Object.assign(w.wave, { clientWidth: 300, clientHeight: 100 });
+        w.wave.getContext = () => ({
+            fillStyle: '',
+            globalAlpha: 1,
+            clearRect() {
+                columns = [];
+            },
+            fillRect(x, y, width, height) {
+                if (width === 1) columns[x] = { top: y, height };
+            },
+        });
+        await until(() => measure, 'the editor watching its canvas');
+        measure();
+        await until(() => columns.length === 300, 'the waveform drawn');
+        const [turned, left] = [columns[40], columns[250]];
+        assert.ok(left.height > 90 && turned.height > 90, `the file fills the height as it opens: ${JSON.stringify([turned, left])}`);
+
+        w.drag(10, 160);
+        await until(() => shows().selection === '0-1000', 'the first second selected');
+        const volume = () => editor().find(has('data-clip-volume'));
+        type(volume(), '200');
+        await until(() => columns[40]?.height > turned.height, 'the part turned up drawn taller');
+        assert.deepEqual(columns[250], left, 'the rest is as tall as it was');
+        type(volume(), '25');
+        await until(() => columns[40]?.height < turned.height, 'the part turned down drawn shorter');
+        assert.deepEqual(columns[250], left, 'and still is with the part turned down');
+    } finally {
+        globalThis.ResizeObserver = observer;
+        globalThis.getComputedStyle = styles;
+    }
+});
+
 test('a drag on the waveform selects, a press puts a point, and Cut, Mute, the volume and Undo do as they say', async () => {
     const added = [];
     let sending = null;

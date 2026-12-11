@@ -42,7 +42,7 @@ import { name } from './messageparts.jsx';
 import { DayDivider, DeleteDialog, EditorsDialog, MessageRow, PendingRow, ReactingPicker } from './messagerow.jsx';
 import { DraftComposer } from './composer.jsx';
 import {
-    addDraftFiles, changeDraft, changeFile, draftOf, hasDraft, moveDraft, refreshDraft, removeFile, switchVersions, takeDraft, useDraft,
+    addDraftFiles, changeDraft, changeFile, draftOf, hasDraft, moveDraft, refreshDraft, removeFile, switchVersions, takeDraft, useDraft, useDraftMarks,
 } from './drafts.js';
 import {
     NO_ROOM, discard, edges, noteReaction, outgoing, postMessage, roomFor, useAnchor, useDrop, useDue, useEndPinned, useFoot, useOverlays, useScroll,
@@ -674,6 +674,21 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
         if (left.size) closeRows((uid) => left.has(denOfUid(uid)), false);
         draw(staying() || undefined);
     }, [threadsKey]);
+
+    // A draft that starts holding something in another of the
+    // conversation's threads, as a share puts one there, takes an empty
+    // box to it.
+    const marked = useDraftMarks();
+    const markedBefore = useRef(marked);
+    useLayoutEffect(() => {
+        const was = markedBefore.current;
+        markedBefore.current = marked;
+        if (holding()) return;
+        const t = threadsRef.current.find((x) => marked.has(threadKey(x.den, x.channel.id)) && !was.has(threadKey(x.den, x.channel.id)));
+        if (t && (t.den !== viaRef.current.den || t.channel.id !== viaRef.current.channel)) {
+            moveVia(() => ({ den: t.den, channel: t.channel.id, picked: false, stranded: false }));
+        }
+    }, [marked]);
 
     // A box that holds nothing again starts again where it was stranded.
     const holdsNow = draft.wrote || files.length > 0 || !!replyTo || draft.editors.length > 0 || picking;

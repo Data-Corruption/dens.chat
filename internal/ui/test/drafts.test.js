@@ -229,6 +229,8 @@ test('a file taken off frees its upload, at once or as it lands, and one too lar
     xhrs.length = 0;
     addDraftFiles('a', '10', [file('c.txt')], {});
     const c = draftOf('a', '10').files[0];
+    // The free before it has one of the den's turns for a moment.
+    await until(() => xhrs.length === 1, "the upload's turn");
     const late = xhrs[0];
     late.abort = () => {};
     removeFile('a', '10', c.key);

@@ -852,6 +852,10 @@ export const isImageFile = (file) => /^image\/(jpeg|png|gif|webp)$/.test(file.ty
 // goes without, and the message list shows a box of its shape.
 const PREVIEW_SIDE = 1280;
 const PREVIEW_WAIT = 15000;
+// How long the den has to take a preview: the service waits on the den as
+// it passes one on, and a den that never answers would hold the request,
+// and with it one of the few the browser lets the page make.
+const PREVIEW_SEND = 60000;
 
 // needsPreview says whether an upload is a video still without a preview.
 export const needsPreview = (f) => !!f.type?.startsWith('video/') && f.width > 0 && !f.thumb;
@@ -864,17 +868,21 @@ export function previewSize(w, h, maxSide) {
 }
 
 // drawPreview resolves to a JPEG of the first frame of the video at src, or
-// null.
-function drawPreview(src) {
+// null, as when signal stops it.
+function drawPreview(src, signal) {
     return new Promise((resolve) => {
+        if (signal?.aborted) return resolve(null);
         const video = document.createElement('video');
+        const stop = () => done(null);
         const done = (blob) => {
             clearTimeout(timer);
+            signal?.removeEventListener('abort', stop);
             video.removeAttribute('src');
             video.load();
             resolve(blob);
         };
-        const timer = setTimeout(() => done(null), PREVIEW_WAIT);
+        const timer = setTimeout(stop, PREVIEW_WAIT);
+        signal?.addEventListener('abort', stop);
         video.muted = true;
         video.playsInline = true;
         video.preload = 'auto';
@@ -897,21 +905,30 @@ function drawPreview(src) {
 }
 
 // addPreview gives an uploaded video the page's preview, and resolves to
-// the upload as it is then: with the preview, or as it was.
-export async function addPreview(denID, file) {
-    const blob = await drawPreview(fileURL(denID, file.id));
-    if (!blob) return file;
+// the upload as it is then: with the preview, or as it was, as when signal
+// stops it or the den hasn't taken it within wait.
+export async function addPreview(denID, file, signal, wait = PREVIEW_SEND) {
+    const blob = await drawPreview(fileURL(denID, file.id), signal);
+    if (!blob || signal?.aborted) return file;
+    const sending = new AbortController();
+    const stop = () => sending.abort();
+    const timer = setTimeout(stop, wait);
+    signal?.addEventListener('abort', stop);
     try {
         const res = await fetch(`/api/dens/${denID}/uploads/${file.id}/thumb`, {
             method: 'POST',
             headers: pageHeaders({ 'Content-Type': 'application/octet-stream' }),
             body: blob,
             credentials: 'same-origin',
+            signal: sending.signal,
         });
         if (reloadIfStale(res) || !res.ok) return file;
         const up = await res.json();
         return up?.thumb ? { ...file, thumb: up.thumb } : file;
     } catch {
         return file;
+    } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', stop);
     }
 }

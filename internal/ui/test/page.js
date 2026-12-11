@@ -128,6 +128,11 @@ export function hear(msg) {
 
 export const streaming = () => sockets.length > 0;
 
+// drop closes the page's stream, as the service going away does.
+export function drop() {
+    for (const fn of sockets.at(-1).listeners.close || []) fn();
+}
+
 // answers holds what the service answers by method and path: a body, or
 // a function that returns one or a promise of one. asked is every request,
 // and sent what each one that had a body sent, by method and path.
