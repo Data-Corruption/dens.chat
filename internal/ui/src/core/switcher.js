@@ -8,7 +8,8 @@
 // that let this device go is listed alone, since the state the service
 // still holds of it is from before. A person whose DMs in several dens are
 // one conversation (threads.js) is listed once. Forward lists the places
-// a message can go from the same states. Every entry that names a den
+// a message can go from the same states, and a share from another of the
+// phone's apps the places it can go. Every entry that names a den
 // gives its address's host beside its name, since a den's name is its own
 // choosing and can be another's.
 
@@ -17,6 +18,7 @@ import { hostOf, isGone } from './tile.js';
 import { nameRank } from '../chat/emoji.js';
 import { inOrder } from '../chat/lists.js';
 import { conversationsOf, newestThread, saneAt, threadKey } from '../chat/threads.js';
+import { dmGate } from '../private/private.js';
 
 // MOST is how many entries the list shows.
 const MOST = 50;
@@ -142,6 +144,36 @@ export function switcherList(dens, views, here, query, people = [], now = Date.n
     return listed(dens, (d, view) => entriesOf(d, view, here, dmOf), views, here, query, (e) => e.kind !== 'den' && e.unread, (e) => e.unread);
 }
 
+// sealed says a den's state is connected, with this device holding the
+// member's seal, which a DM and the notes take.
+const sealed = (view) => view?.state === 'connected' && !!view.seal;
+
+// privatePlaces is where a list of places goes to each person and to the
+// member's notes, by den ID. Each person goes once, through the thread
+// choose picks of those in their conversation that open says take a
+// message, whose other member is still in the den; and the notes once,
+// through the notes choose picks of those open says take one, or where
+// none is made, the first den open says would, which makes them as
+// they're picked, their ID empty until then. open takes a den's state and
+// the channel, none for notes not made.
+function privatePlaces(dens, views, people, open, choose) {
+    const found = conversationsOf(dens, people, statesOf(views));
+    const through = new Map();
+    const add = (denID, e) => through.set(denID, [...(through.get(denID) || []), e]);
+    for (const conv of found.dms) {
+        const can = conv.threads.filter((t) => open(t.view, t.channel) && t.partner && !t.partner.left_at);
+        if (!can.length) continue;
+        const thread = choose(can);
+        add(thread.denID, personOf(conv.threads, thread));
+    }
+    const notes = (found.notes?.threads || []).filter((t) => open(t.view, t.channel) && t.view.has_notes);
+    const at = notes.length ? choose(notes) : null;
+    const make = !at && found.notesAt.find((d) => open(views.get(d.den_id), null));
+    if (at) add(at.denID, { kind: 'notes', id: at.channel.id, name: 'Notes', words: ['Notes'] });
+    else if (make) add(make.den_id, { kind: 'notes', id: '', name: 'Notes', words: ['Notes'] });
+    return through;
+}
+
 // forwardList is where Forward offers to send a message for query: every
 // place of the dens connected now, the open den's first. Text channels go
 // where the den keeps a forward's mark. Each person goes once, through the
@@ -152,25 +184,33 @@ export function switcherList(dens, views, here, query, people = [], now = Date.n
 // them as they're picked, their ID empty until then. Forward has no box to
 // say which den a DM or the notes go through, so their entries name it.
 export function forwardList(dens, views, here, query, people = [], now = Date.now()) {
-    const found = conversationsOf(dens, people, statesOf(views));
-    const sealed = (view) => view?.state === 'connected' && !!view.seal;
-    const through = new Map();
-    const add = (denID, e) => through.set(denID, [...(through.get(denID) || []), e]);
-    for (const conv of found.dms) {
-        const open = conv.threads.filter((t) => sealed(t.view) && t.partner && !t.partner.left_at);
-        if (!open.length) continue;
-        const thread = newestThread(open, now);
-        add(thread.denID, personOf(conv.threads, thread));
-    }
-    const notes = (found.notes?.threads || []).filter((t) => sealed(t.view) && t.view.has_notes);
-    const at = notes.length ? newestThread(notes, now) : null;
-    const make = !at && found.notesAt.find((d) => sealed(views.get(d.den_id)));
-    if (at) add(at.denID, { kind: 'notes', id: at.channel.id, name: 'Notes', words: ['Notes'] });
-    else if (make) add(make.den_id, { kind: 'notes', id: '', name: 'Notes', words: ['Notes'] });
+    const through = privatePlaces(dens, views, people, sealed, (threads) => newestThread(threads, now));
     const placesOf = (den, view) => {
         if (view?.state !== 'connected') return [];
         const text = entriesOf(den, view, here, () => null).filter((e) => e.kind === 'text' && !!view.forward);
         const dms = (through.get(den.den_id) || []).map((e) => ({ den: den.den_id, denName: den.name, ...e, dens: [denOf(den)] }));
+        return [...text, ...dms];
+    };
+    return listed(dens, placesOf, views, here, query, () => true, () => false);
+}
+
+// shareList is where a share from another of the phone's apps may go for
+// query: the text channels of the dens connected now, the open den's
+// first, each person once and the member's notes once, as Forward lists
+// them, but for a DM whose box is held, which takes nothing. A person's
+// conversation and the notes go through a thread drafted says holds a
+// draft, the newest of those, since that's the thread their box opens on,
+// or else the newest; a share adds to that draft. Each entry holds its
+// den's limits, which its files are held to.
+export function shareList(dens, views, here, query, people = [], now = Date.now(), drafted = () => false) {
+    const open = (view, c) => sealed(view) && (c?.kind !== 'dm' || dmGate(view, c) === '');
+    const choose = (threads) => newestThread(threads.filter((t) => drafted(t.denID, t.channel.id)), now) || newestThread(threads, now);
+    const through = privatePlaces(dens, views, people, open, choose);
+    const placesOf = (den, view) => {
+        if (view?.state !== 'connected') return [];
+        const limits = view.limits || null;
+        const text = entriesOf(den, view, here, () => null).filter((e) => e.kind === 'text').map((e) => ({ ...e, limits }));
+        const dms = (through.get(den.den_id) || []).map((e) => ({ den: den.den_id, denName: den.name, ...e, dens: [denOf(den)], limits }));
         return [...text, ...dms];
     };
     return listed(dens, placesOf, views, here, query, () => true, () => false);

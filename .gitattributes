@@ -1,6 +1,10 @@
 *.sh text eol=lf
 *.go text eol=lf
 internal/build/notices.txt text eol=lf
+# The changelog, which the binary embeds and a test reads line by line,
+# and the fixtures its parser is tested on.
+CHANGELOG.md text eol=lf
+internal/whatsnew/testdata/*.md text eol=lf
 # The page's list of emoji, which scripts/emoji.sh --check compares byte for byte.
 internal/ui/assets/emoji.json text eol=lf
 # The codes the page's reader is tested on, which TestPageCodes compares

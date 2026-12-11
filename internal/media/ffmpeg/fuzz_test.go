@@ -9,11 +9,13 @@ import (
 	"image/color"
 	"image/jpeg"
 	"image/png"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -33,7 +35,8 @@ const fuzzJobTime = 4 * time.Second
 // FuzzDriver runs damaged files through the driver, as Dens does with what
 // members send. In the module, every job ends with an answer or a JobError,
 // whatever the file: a trap, a balloon or a loop ends its worker, not the
-// Runner. With DENS_FFMPEG_ASAN naming the driver built natively under
+// Runner, and a memory trap (worker.go's memoryTrap) fails the run. With
+// DENS_FFMPEG_ASAN naming the driver built natively under
 // AddressSanitizer (scripts/ffmpeg.sh --asan), each input runs there too,
 // where a memory bug the module would only hold, in Dens's C or FFmpeg's,
 // fails the run. scripts/ffmpeg.sh --fuzz runs it for a while; go test runs
@@ -44,27 +47,31 @@ const fuzzJobTime = 4 * time.Second
 // down, as a photo's smaller copy is (stillArgs), and for a chunk of a
 // video's copy, where it starts (chunkArgs). A video's copy is muxed from
 // the input split in two: the video, and the packets of its copy
-// (splitMux). A video's frames are an emoji's (fuzzFrames).
+// (splitMux). A video's frames are an emoji's, at one of two works
+// (framesArgs).
 func FuzzDriver(f *testing.F) {
 	if raceOn {
 		f.Skip("the race detector slows the module some fifty times over")
 	}
 	seeds := map[string][]Op{
-		"with-gps.mov":    {OpStrip, OpPoster, OpScan, OpEncode, OpDemux, OpFrames},
-		"late-sound.mp4":  {OpFrames},
-		"quick-60fps.mp4": {OpFrames},
-		"no-key.mp4":      {OpFrames},
-		"vp9.webm":        {OpDemux},
-		"with-gps.mp4":    {OpStrip, OpPoster},
-		"rotated.heic":    {OpStill},
-		"meta.mp4":        {OpProbe, OpStrip},
-		"meta.mkv":        {OpStrip},
-		"meta.webm":       {OpStrip},
-		"meta.mp3":        {OpStrip},
-		"meta.m4a":        {OpStrip},
-		"meta.flac":       {OpStrip},
-		"meta.ogg":        {OpStrip},
-		"meta.wav":        {OpStrip},
+		"with-gps.mov":      {OpStrip, OpPoster, OpScan, OpEncode, OpDemux, OpFrames},
+		"late-sound.mp4":    {OpFrames},
+		"quick-60fps.mp4":   {OpFrames},
+		"no-key.mp4":        {OpFrames},
+		"cut-60fps.mp4":     {OpFrames},
+		"many-pictures.mp4": {OpFrames},
+		"crop-wrap.mkv":     {OpPoster, OpEncode, OpDemux, OpFrames},
+		"vp9.webm":          {OpDemux},
+		"with-gps.mp4":      {OpStrip, OpPoster},
+		"rotated.heic":      {OpStill},
+		"meta.mp4":          {OpProbe, OpStrip},
+		"meta.mkv":          {OpStrip},
+		"meta.webm":         {OpStrip},
+		"meta.mp3":          {OpStrip},
+		"meta.m4a":          {OpStrip},
+		"meta.flac":         {OpStrip},
+		"meta.ogg":          {OpStrip},
+		"meta.wav":          {OpStrip},
 	}
 	for name, want := range seeds {
 		data, err := os.ReadFile(filepath.Join("testdata", name))
@@ -87,6 +94,20 @@ func FuzzDriver(f *testing.F) {
 	} {
 		f.Add(stillWhich(seed.orientation, seed.side), seed.data)
 	}
+	// Frames at the small work, which a packet of many pictures runs past
+	// partway through; and a crop that wraps to move the planes 1 GB, past
+	// the most memory the module may have.
+	small := uint8(slices.Index(fuzzOps, OpFrames) + len(fuzzOps))
+	for _, name := range []string{"many-pictures.mp4", "cut-60fps.mp4"} {
+		data, err := os.ReadFile(filepath.Join("testdata", name))
+		if err != nil {
+			f.Fatal(err)
+		}
+		f.Add(small, data)
+	}
+	far := withCrop(f, 1_000_000_000, math.MaxUint64-999_999_998)
+	f.Add(uint8(slices.Index(fuzzOps, OpFrames)), far)
+	f.Add(uint8(slices.Index(fuzzOps, OpPoster)), far)
 	r := TestRunner(nil)
 	r.timeout = func(Job, int64) time.Duration { return fuzzJobTime }
 	// The phone video and the packets of half a second of its copy, as mux
@@ -126,11 +147,16 @@ func FuzzDriver(f *testing.F) {
 		case OpDemux:
 			_, err = r.Demux(ctx, in, out)
 		case OpFrames:
-			_, err = r.Frames(ctx, in, out, fuzzFrames)
+			_, err = r.Frames(ctx, in, out, framesArgs(which))
 		}
 		var job *JobError
 		if err != nil && !errors.As(err, &job) {
 			t.Fatalf("%s: %v", op, err)
+		}
+		// A native build's 64-bit size_t may refuse to reach a memory bug
+		// the module traps on.
+		if job != nil && strings.HasPrefix(job.Reason, memoryTrap) {
+			t.Fatalf("%s: %s", op, job.Reason)
 		}
 		if asan != "" {
 			runNative(t, asan, op, which, data)
@@ -141,10 +167,18 @@ func FuzzDriver(f *testing.F) {
 // fuzzOps are the operations FuzzDriver runs, by which.
 var fuzzOps = []Op{OpProbe, OpStrip, OpStill, OpPoster, OpScan, OpEncode, OpMux, OpDemux, OpFrames}
 
-// fuzzFrames are an emoji's frames, but for the work, which ends a large
-// video's job in a moment and still lets the seeds' frames through, the
-// turned one's 22 million pixels among them.
-var fuzzFrames = FrameLimits{MaxSide: 128, FPS: 15, MaxFrames: 150, MaxUS: 10_000_000, MaxWork: 1 << 25}
+// framesArgs reads a video's frames' limits from the rest of a fuzz input's
+// which: an emoji's, but for the work, which ends a large video's job in a
+// moment and still lets the seeds' frames through, the turned one's 22
+// million pixels among them; or, for every other which, the work of 5
+// frames of 64 × 48, which the decoder's pictures run past.
+func framesArgs(which uint8) FrameLimits {
+	l := FrameLimits{MaxSide: 128, FPS: 15, MaxFrames: 150, MaxUS: 10_000_000, MaxWork: 1 << 25}
+	if int(which)/len(fuzzOps)%2 == 1 {
+		l.MaxWork = 5 * 64 * 48
+	}
+	return l
+}
 
 // stillArgs reads a still's maximum side and orientation from the rest of
 // a fuzz input's which.
@@ -231,6 +265,7 @@ func runNative(t *testing.T, asan string, op Op, which uint8, data []byte) {
 	}
 	side, orientation := stillArgs(which)
 	c := chunkArgs(which)
+	l := framesArgs(which)
 	itoa := func(n int64) string { return strconv.FormatInt(n, 10) }
 	args := map[Op][]string{
 		OpProbe:  {"probe", in},
@@ -241,8 +276,8 @@ func runNative(t *testing.T, asan string, op Op, which uint8, data []byte) {
 		OpEncode: {"encode", in, out, itoa(c.StartUS), itoa(c.EndUS), strconv.Itoa(c.MaxSide), strconv.Itoa(c.FPS), strconv.Itoa(c.KBPS)},
 		OpMux:    {"mux", in, packets, out, "64", "36"},
 		OpDemux:  {"demux", in, out},
-		OpFrames: {"frames", in, out, strconv.Itoa(fuzzFrames.MaxSide), strconv.Itoa(fuzzFrames.FPS), strconv.Itoa(fuzzFrames.MaxFrames),
-			itoa(fuzzFrames.MaxUS), itoa(fuzzFrames.MaxWork)},
+		OpFrames: {"frames", in, out, strconv.Itoa(l.MaxSide), strconv.Itoa(l.FPS), strconv.Itoa(l.MaxFrames), itoa(l.MaxUS),
+			itoa(l.MaxWork)},
 	}[op]
 	ctx, cancel := context.WithTimeout(context.Background(), fuzzJobTime)
 	defer cancel()

@@ -156,7 +156,7 @@ plan_pr_jobs() {
       docs/*) ;;
       internal/ui/src/* | internal/ui/css/* | internal/ui/templates/* | internal/ui/test/* | \
         internal/ui/assets/js/*.worker.js | internal/ui/assets/js/*.worklet.js | \
-        internal/ui/assets/sounds/* | internal/ui/assets/emoji.json | \
+        internal/ui/assets/sounds/* | internal/ui/assets/emoji.json | internal/ui/assets/whatsnew/* | \
         scripts/test/browser/* | scripts/test/android/*)
         $tests || why="$path is in the page or check drivers"
         tests=true

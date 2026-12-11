@@ -1,14 +1,15 @@
 // An update's notice, and what installs it: a command for an installed
 // Dens; for the Flatpak, a button where Dens may install it or restart
 // into it, or the software center; and in the Android app, a button that
-// has Android's installer ask the member to confirm it. The notices strip
+// has Android's installer ask the member to confirm it. Each links the
+// coming version's notes on the site. The notices strip
 // shows it as a line the member may dismiss, which this browser keeps
 // until the next update; the settings' System and the page with no den
 // show it whatever was dismissed, so its command is never out of reach.
 
 import { useState } from 'preact/hooks';
 import { api } from './core/api.js';
-import { Actions, Button, ErrorText, Notice, useAction } from './ui/components.jsx';
+import { Actions, Button, ErrorText, Notice, buttonClass, useAction } from './ui/components.jsx';
 import { StripLine } from './ui/strip.jsx';
 import { noticeKey, restartDens, updateNotice } from './core/flatpak.js';
 
@@ -55,9 +56,12 @@ export function UpdateNotice({ status, dismissible = false }) {
             {act.busy ? (notice.action === 'install' ? 'Opening the installer…' : 'Restarting…') : notice.label}
         </Button>
     );
+    const notes = (
+        <a class={buttonClass('quiet')} href={notice.notes} target="_blank" rel="noopener noreferrer" data-update-notes>What's new</a>
+    );
     if (dismissible) {
         return (
-            <StripLine data-strip-update data-update-notice actions={<>{install}<Button kind="quiet" onClick={dismiss}>Dismiss</Button></>}>
+            <StripLine data-strip-update data-update-notice actions={<>{install}{notes}<Button kind="quiet" onClick={dismiss}>Dismiss</Button></>}>
                 {words}
                 {act.error && <span class="text-error"> {act.error}</span>}
             </StripLine>
@@ -66,7 +70,7 @@ export function UpdateNotice({ status, dismissible = false }) {
     return (
         <Notice kind="info" data-update-notice>
             <span>{words}</span>
-            {install && <Actions>{install}</Actions>}
+            <Actions>{install}{notes}</Actions>
             <ErrorText message={act.error} />
         </Notice>
     );

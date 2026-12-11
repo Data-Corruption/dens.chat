@@ -9,6 +9,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../core/api.js';
+import { onEvent } from '../core/events.js';
 import { nav, useLayer, useNarrow } from '../core/nav.js';
 import { useCoarse } from '../core/touch.js';
 import { inDMs, shownDen, switcherList } from '../core/switcher.js';
@@ -85,8 +86,9 @@ function DenName({ den }) {
 // as switcherList does, from the dens list's dens and people; empty says
 // why it lists nothing, and onPick takes the row picked. busy is the key
 // of the row being sent, which holds the box, and error why the last pick
-// failed. data names the dialog for the checks.
-export function PlacePicker({ label, placeholder, list: listed, empty, onPick, onClose, data, busy = '', error = '' }) {
+// failed. data names the dialog for the checks, and children shows above
+// the box.
+export function PlacePicker({ label, placeholder, list: listed, empty, onPick, onClose, data, busy = '', error = '', children }) {
     useLayer(onClose);
     const backdrop = useBackdrop(onClose);
     const narrow = useNarrow();
@@ -95,31 +97,76 @@ export function PlacePicker({ label, placeholder, list: listed, empty, onPick, o
     const [dens, setDens] = useState(null);
     const [people, setPeople] = useState([]);
     const [views, setViews] = useState(() => new Map());
-    const [index, setIndex] = useState(0);
+    const [marked, setMarked] = useState(null);
     const box = useRef(null);
     const list = useRef(null);
     const here = shownDen();
+    // The list is the stream's as it changes, and a den's state is asked
+    // for again as its status moves: a den's places come and go with its
+    // connection, as at the app's start, where a share opens this before
+    // any den has connected. A list older than the one held is left. A
+    // den's state is asked for one request at a time, and again as an
+    // answer lands only where the den's status moved while it was out, so
+    // a den whose connection flaps has the page ask no faster than the
+    // service answers.
     useEffect(() => {
         const opener = document.activeElement;
         box.current?.focus();
         let live = true;
-        const keep = (den, view) => live && setViews((m) => new Map(m).set(den, view));
-        api.get('/api/dens').then((v) => {
-            if (!live) return;
+        let held = null;
+        const asked = new Map();
+        const keep = (id, view) => setViews((m) => new Map(m).set(id, view));
+        function ask(id) {
+            const a = asked.get(id);
+            a.asking = true;
+            const at = a.state;
+            const landed = (view) => {
+                if (!live) return;
+                a.asking = false;
+                keep(id, view);
+                if (a.state !== at) ask(id);
+            };
+            api.get(`/api/dens/${id}/state`).then(landed, () => landed(null));
+        }
+        function take(v) {
+            if (!live || (held && v.epoch === held.epoch && v.version < held.version)) return;
+            held = v;
             setDens(v.dens);
             setPeople(v.people || []);
             for (const d of v.dens) {
-                if (d.den_id === here.den && here.view) keep(d.den_id, here.view);
-                else api.get(`/api/dens/${d.den_id}/state`).then((view) => keep(d.den_id, view), () => keep(d.den_id, null));
+                const a = asked.get(d.den_id);
+                if (a && a.state === d.state) continue;
+                if (a) a.state = d.state;
+                else asked.set(d.den_id, { state: d.state, asking: false });
+                if (asked.get(d.den_id).asking) continue;
+                const shown = shownDen();
+                if (d.den_id === shown.den && shown.view?.state === d.state) keep(d.den_id, shown.view);
+                else ask(d.den_id);
             }
-        }, () => {});
+        }
+        api.get('/api/dens').then(take, () => {});
+        const stop = onEvent((m) => m.t === 'dens' && take(m.d));
         return () => {
             live = false;
+            stop();
             if (opener?.isConnected) opener.focus({ preventScroll: true });
         };
     }, []);
+    // Something may yet come: the list unread, a den's state unread, or a
+    // den still connecting.
+    const waiting = !dens || dens.some((d) => d.state === 'connecting' || !views.has(d.den_id));
     const entries = listed(dens || [], views, here.den, query, people, Date.now());
-    const at = Math.min(index, Math.max(0, entries.length - 1));
+    // The row marked is held by its place: the list changes under the
+    // member as dens connect, and a mark held by its number would move to
+    // another place, which Enter takes. Until one is marked the first is,
+    // and stays so as rows come in above it; a marked place that's gone
+    // leaves none, and Enter picks nothing.
+    const first = entries[0]?.key ?? null;
+    useLayoutEffect(() => {
+        if (marked === null && first !== null) setMarked(first);
+    }, [marked, first]);
+    const mark = marked ?? first;
+    const at = mark === null ? -1 : entries.findIndex((e) => e.key === mark);
     useLayoutEffect(() => {
         list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' });
     }, [at, query]);
@@ -130,7 +177,10 @@ export function PlacePicker({ label, placeholder, list: listed, empty, onPick, o
         const n = entries.length;
         if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && n) {
             e.preventDefault();
-            setIndex((at + (e.key === 'ArrowDown' ? 1 : -1) + n) % n);
+            const down = e.key === 'ArrowDown';
+            // With nothing marked, down is the first and up the last.
+            const from = at < 0 ? (down ? -1 : 0) : at;
+            setMarked(entries[(from + (down ? 1 : -1) + n) % n].key);
         } else if (e.key === 'Enter' && !e.isComposing) {
             e.preventDefault();
             if (entries[at]) open(entries[at]);
@@ -146,6 +196,7 @@ export function PlacePicker({ label, placeholder, list: listed, empty, onPick, o
                 class="card flex max-h-[calc(100%-1.5rem)] w-full flex-col overflow-hidden bg-base-100 shadow-xl max-md:rounded-b-none md:max-h-[70vh] md:max-w-lg">
                 {narrow && <div data-sheet-top class="touch-none"><Handle /></div>}
                 <div class="p-3 max-md:pt-1">
+                    {children}
                     <label class="input w-full">
                         <SearchIcon />
                         <input ref={box} type="search" role="combobox" aria-expanded="true" aria-controls="switcher-entries" aria-autocomplete="list"
@@ -153,7 +204,7 @@ export function PlacePicker({ label, placeholder, list: listed, empty, onPick, o
                             enterkeyhint="go" autocomplete="off" spellcheck={false} readOnly={!!busy}
                             onInput={(e) => {
                                 setQuery(e.currentTarget.value);
-                                setIndex(0);
+                                setMarked(null);
                             }}
                             onKeyDown={keys} />
                     </label>
@@ -162,7 +213,7 @@ export function PlacePicker({ label, placeholder, list: listed, empty, onPick, o
                     {entries.map((e, i) => (
                         <li key={e.key} id={`switch-${i}`} role="option" aria-selected={i === at} data-switch={e.key}
                             class={`flex min-h-9 cursor-pointer items-center gap-2 rounded px-2 pointer-coarse:min-h-11 ${i === at ? 'bg-base-300' : ''}`}
-                            onMouseMove={() => i !== at && setIndex(i)}
+                            onMouseMove={() => i !== at && setMarked(e.key)}
                             onPointerDown={(ev) => ev.preventDefault()} onMouseDown={(ev) => ev.preventDefault()}
                             onClick={() => open(e)}>
                             <span class="text-base-content/50"><EntryIcon e={e} /></span>
@@ -183,7 +234,7 @@ export function PlacePicker({ label, placeholder, list: listed, empty, onPick, o
                     ))}
                 </ul>
                 {dens && entries.length === 0 && (
-                    <p class="cursor-default select-none px-4 pb-4 text-sm text-base-content/60">{empty(query.trim())}</p>
+                    <p class="cursor-default select-none px-4 pb-4 text-sm text-base-content/60">{empty(query.trim(), waiting)}</p>
                 )}
                 {error && <div class="px-3 pb-3"><ErrorText message={error} /></div>}
             </div>

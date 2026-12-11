@@ -144,6 +144,10 @@ test("keyboard focus shows the card, a click's focus doesn't, and a den's emoji 
     assert.equal(card().attributes['data-reaction-card'], 'd:2');
     assert.ok(part('data-card-emoji').find(has('data-emoji', 'wave')), "the den's emoji as its image");
     assert.equal(part('data-card-name').textContent, ':wave:');
+    // The card names the emoji, so neither picture brings a tooltip of
+    // its own, which a hover would show beside the card.
+    assert.equal(b.find(has('data-emoji', 'wave')).attributes.title, undefined, "the chip's emoji has no tooltip");
+    assert.equal(part('data-card-emoji').find(has('data-emoji', 'wave')).attributes.title, undefined, "nor has the card's");
     assert.deepEqual(who(), ['M3']);
     await listens('keydown');
     const e = fire('keydown', { key: 'Escape' });

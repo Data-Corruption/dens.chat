@@ -179,7 +179,7 @@ export function readTrail(state) {
 
 // A fragment the page reads, which a link from dens open or the Android
 // app's shell carries (see app.jsx).
-const READ = /^#(?:.*&)?(?:token|message|event|open)=/;
+const READ = /^#(?:.*&)?(?:token|message|event|open|share)=/;
 
 // createNav keeps the history of the window win.
 export function createNav(win) {
@@ -336,6 +336,9 @@ export function createNav(win) {
             const t = readTrail(h.state);
             if (t && pathOf(t) === win.location.pathname) {
                 cur = t;
+                // A fragment the page read stays in a kept entry's address
+                // until the entry is written again.
+                if (win.location.hash) write(false, cur);
             } else {
                 cur = trailFor(win.location.pathname, narrow());
                 write(false, cur.slice(0, 1));
@@ -368,6 +371,10 @@ export function createNav(win) {
         call: (den, ch) => go((c) => callTrail(c, den, ch, narrow())),
         // home goes to the root, the DMs place.
         home: () => go(() => [HOME]),
+        // read takes back the entry a fragment's load made on the page
+        // that shows, once the page has read it and nothing it read says
+        // where to go: Back then goes where it did before.
+        read: () => move((c) => (c[c.length - 1].k === 'raw' ? c.slice(0, -1) : null)),
         // openLayer puts a dialog over what's shown, and returns its ID;
         // back closes it once the history drops it, and returns false to
         // stay open.

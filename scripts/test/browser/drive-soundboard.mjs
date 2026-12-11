@@ -352,9 +352,13 @@ try {
 
         step('at 390 pixels the editor is a sheet with every control within the screen');
         // Manage lists its sections as pages at this width, so the section
-        // is opened again, there and back.
+        // is opened again, there and back, where it's the list that shows:
+        // a section open as the width changes stays, drawn a moment later.
         const section = async () => {
-            if (!(await A.b.eval(`!!document.querySelector('[data-add-sound]')`))) await soundboardSection(A);
+            const there = `!!document.querySelector('[data-add-sound]')`;
+            const listed = `[...document.querySelectorAll('[role=dialog] nav button')].some((x) => x.textContent.trim() === 'Soundboard')`;
+            await waitFor(() => A.b.eval(`${there} || ${listed}`), "alice's Soundboard section, or Manage's list");
+            if (!(await A.b.eval(there))) await soundboardSection(A);
         };
         await A.b.cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
         await waitFor(() => A.b.eval(`window.innerWidth <= 400`), "a phone's width");

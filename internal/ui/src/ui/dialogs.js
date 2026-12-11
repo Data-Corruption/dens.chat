@@ -3,9 +3,10 @@
 // settings, which hold a den's sections of the member's own; the quick
 // switcher and the list of keys; Add a den and Add device's code, as from
 // the rail; the picker that links a member's accounts, as from a profile
-// card or a DM's menu; and a den's new DM recovery key, on the screen only
-// Done closes. The app shows the dialogs; this keeps their openers out of
-// the modules the dialogs themselves use.
+// card or a DM's menu; every release's notes, as from the settings; and a
+// den's new DM recovery key, on the screen only Done closes. The app shows
+// the dialogs; this keeps their openers out of the modules the dialogs
+// themselves use.
 
 const openers = new Set();
 const settingsOpeners = new Set();
@@ -110,4 +111,16 @@ export function showNewKey(den, seal) {
 export function onShowNewKey(fn) {
     keyShowers.add(fn);
     return () => keyShowers.delete(fn);
+}
+
+const whatsNewOpeners = new Set();
+
+// openWhatsNew opens every release's notes.
+export function openWhatsNew() {
+    whatsNewOpeners.forEach((fn) => fn());
+}
+
+export function onOpenWhatsNew(fn) {
+    whatsNewOpeners.add(fn);
+    return () => whatsNewOpeners.delete(fn);
 }

@@ -263,6 +263,19 @@ export function eventLinkTo(denURL, denID, eventID) {
     return `${denURL}/#e/${denID}/${eventID}`;
 }
 
+// ownLink says a link goes to this page's own address. No den's link
+// does: one to a message, a channel or an event is at its den's. A tap on
+// one in the Android app moves the page itself, to an address whose
+// fragment the page reads as a pairing link's, a notification's or a
+// share's, so a message's shows as text.
+export function ownLink(url, origin = globalThis.location?.origin) {
+    try {
+        return !!origin && new URL(url).origin === origin;
+    } catch {
+        return false;
+    }
+}
+
 // shownLink is a link as this browser shows it.
 export function shownLink(url, preferOld = oldReddit()) {
     return preferOld && url.startsWith(REDDIT_POST) ? 'https://old.reddit.com/' + url.slice('https://www.reddit.com/'.length) : url;

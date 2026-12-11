@@ -34,10 +34,11 @@ export function useChips(m, me) {
 // shownEmoji is what a chip, a quick reaction or a card shows: one of
 // Unicode's, one of the den's as its image at size while emoji are on, or
 // its name as text, at text, as a message shows a name the den hasn't.
-function shownEmoji(item, ctx, all, size, text = 'text-xs') {
+// named says its card names it, so the image brings no tooltip beside it.
+function shownEmoji(item, ctx, all, size, text = 'text-xs', named = false) {
     if (item.emoji) return <span class="font-emoji leading-none">{item.emoji}</span>;
     const den = item.emoji_id ? all?.get(item.emoji_id) : ctx?.on ? ctx.byName.get(item.name) : null;
-    if (den && ctx?.on) return <DenEmoji emoji={den} size={size} />;
+    if (den && ctx?.on) return <DenEmoji emoji={den} size={size} named={named} />;
     return <span class={text}>:{den?.name || item.name}:</span>;
 }
 
@@ -59,7 +60,7 @@ export function Reactions({ m, me, nameOf, canReact, onToggle, onAdd }) {
             {chips.map((c) => (
                 <Chip key={c.key} chip={c} label={nameOfChip(c, all)} who={whoReacted(c.members, me.id, nameOf)} canReact={canReact}
                     onToggle={onToggle} card={{ ctx, all, me: me.id, nameOf }}>
-                    {shownEmoji(c, ctx, all, 'h-[1.125rem] w-[1.125rem]')}
+                    {shownEmoji(c, ctx, all, 'h-[1.125rem] w-[1.125rem]', undefined, true)}
                 </Chip>
             ))}
             {canReact && (
@@ -222,7 +223,7 @@ function ReactionCard({ chip, anchor, kept, label, ctx, all, me, nameOf, onClose
         <>
             <div class={`flex items-center gap-3 border-b border-base-content/10 ${sheet ? 'px-4 pb-3' : 'p-3'}`}>
                 <span class="flex min-h-12 min-w-12 max-w-[50%] shrink-0 items-center justify-center text-5xl" data-card-emoji>
-                    {shownEmoji(chip, ctx, all, 'h-12 w-12', 'break-all text-sm')}
+                    {shownEmoji(chip, ctx, all, 'h-12 w-12', 'break-all text-sm', true)}
                 </span>
                 {name && <span class="min-w-0 flex-1 break-words text-sm font-semibold" data-card-name>{name}</span>}
             </div>

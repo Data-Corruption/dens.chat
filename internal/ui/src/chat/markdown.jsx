@@ -15,7 +15,7 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { DenEmoji, EmojiContext } from './denemoji.jsx';
 import { emojiAlone, nameAt } from './emoji.js';
-import { channelLink, eventLink, messageLink, shownLink, steamApp, trimLink, videoOf } from './links.js';
+import { channelLink, eventLink, messageLink, ownLink, shownLink, steamApp, trimLink, videoOf } from './links.js';
 import { MessageLink } from './msglinks.jsx';
 import { Covered, EventLink } from './eventlinks.jsx';
 
@@ -274,6 +274,11 @@ function inline(line, marks, ctx, key, start, end) {
             const stop = linkEnd(line, i, end);
             if (stop > 0) {
                 const url = trimLink(line.slice(i, stop));
+                if (ownLink(url)) {
+                    plain += url;
+                    i += url.length;
+                    continue;
+                }
                 const shown = shownLink(url);
                 const video = ctx.videos && !ctx.spoiler && videoOf(url);
                 if (video) ctx.videos.push(video);

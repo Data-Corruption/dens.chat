@@ -7,6 +7,9 @@ import (
 	"errors"
 	"image"
 	"image/jpeg"
+	"math"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -148,7 +151,8 @@ func TestFramesStopsAtItsLimits(t *testing.T) {
 	}
 	// A video with no key frame, whose track says it lasts a tenth of what
 	// it does: the decoder decodes its 29 pictures and hands none out, so
-	// only its packets count against the work, 5 frames' here.
+	// only its packets and the pictures it allocates count, against three
+	// times 5 frames' work here.
 	l = emojiFrames
 	l.MaxWork = 5 * 160 * 120
 	hidden := &memFile{}
@@ -167,6 +171,131 @@ func TestFramesStopsAtItsLimits(t *testing.T) {
 	} {
 		if _, _, err := run(bad); !errors.Is(err, ErrUnreadable) {
 			t.Errorf("%+v: %v", bad, err)
+		}
+	}
+}
+
+// A packet may hold any number of pictures, which the decoder decodes,
+// handing out one: each counts as the decoder allocates it, to three times
+// the work, as packets do. many-pictures.mp4's two packets hold 30 pictures
+// of 64 × 48 each, so at 5 frames' work its 16th picture is refused; at 20
+// frames' its 60 pictures just fit, and a pixel less is refused.
+func TestFramesCountEveryPictureAPacketHolds(t *testing.T) {
+	r := newRunner(t)
+	l := emojiFrames
+	l.MaxWork = 5 * 64 * 48
+	out := &memFile{}
+	if f, err := r.Frames(context.Background(), load(t, "many-pictures.mp4"), out, l); err != nil || !f.Heavy || f.Frames != 0 ||
+		f.FitsUS != 0 || len(out.data) != 0 {
+		t.Errorf("past its work in pictures: %+v, %d bytes, %v", f, len(out.data), err)
+	}
+	l.MaxWork = 20 * 64 * 48
+	if f, err := r.Frames(context.Background(), load(t, "many-pictures.mp4"), &memFile{}, l); err != nil || f.Heavy || f.Frames != 1 {
+		t.Errorf("at its work in pictures: %+v, %v", f, err)
+	}
+	l.MaxWork--
+	if f, err := r.Frames(context.Background(), load(t, "many-pictures.mp4"), &memFile{}, l); err != nil || !f.Heavy {
+		t.Errorf("a pixel short of its work in pictures: %+v, %v", f, err)
+	}
+}
+
+// Every packet counts, those whose frames the decoder skips among them, to
+// three times the work: a clip with every other frame skipped comes to
+// twice, and one cut to length carries the packets from the key frame
+// before its start. cut-60fps.mp4 is 90 packets of 64 × 48 at 60 frames a
+// second, every other one a frame nothing refers to, shown from a second
+// after its key frame: its 46 pictures and the 16 frames it hands out are
+// well within 30 frames' work, the least its packets take, and only they
+// refuse it a pixel less.
+func TestFramesTakeThreeTimesTheWorkInPackets(t *testing.T) {
+	r := newRunner(t)
+	l := emojiFrames
+	l.MaxWork = 30 * 64 * 48
+	if f, err := r.Frames(context.Background(), load(t, "cut-60fps.mp4"), &memFile{}, l); err != nil || f.Heavy || f.Longer ||
+		!f.Skip || f.Frames != 8 || f.Decoded != 16 {
+		t.Errorf("at its work in packets: %+v, %v", f, err)
+	}
+	l.MaxWork--
+	if f, err := r.Frames(context.Background(), load(t, "cut-60fps.mp4"), &memFile{}, l); err != nil || !f.Heavy {
+		t.Errorf("a pixel short of its work in packets: %+v, %v", f, err)
+	}
+}
+
+// withCrop returns crop-wrap.mkv's bytes with its crop's left and right
+// set, each eight bytes after its element's ID and size.
+func withCrop(t testing.TB, left, right uint64) []byte {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", "crop-wrap.mkv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range []struct {
+		id []byte
+		v  uint64
+	}{{[]byte{0x54, 0xCC, 0x88}, left}, {[]byte{0x54, 0xDD, 0x88}, right}} {
+		i := bytes.Index(data, e.id)
+		if i < 0 || bytes.Count(data, e.id) != 1 {
+			t.Fatalf("crop-wrap.mkv's crop element %x", e.id)
+		}
+		binary.BigEndian.PutUint64(data[i+len(e.id):], e.v)
+	}
+	return data
+}
+
+// A container's crop applies only where it leaves something of the frame,
+// its sides summed in 64 bits: crop-wrap.mkv's left of 1,000 and right of
+// 2^64 - 999, which a 32-bit size_t sums to 1, leave the frame whole, as
+// the size it shows at says, and each frame and the poster are the
+// uncropped clip's; a crop that fits still crops.
+func TestFramesCropOnlyWhatFits(t *testing.T) {
+	r := newRunner(t)
+	ctx := context.Background()
+	frames := func(data []byte) (Framed, []frameRecord) {
+		t.Helper()
+		out := &memFile{}
+		f, err := r.Frames(ctx, &memFile{data: data}, out, emojiFrames)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f, readFrames(t, out.data)
+	}
+	poster := func(data []byte) []byte {
+		t.Helper()
+		var out memFile
+		if _, err := r.Poster(ctx, &memFile{data: data}, &out, 128, 2); err != nil {
+			t.Fatal(err)
+		}
+		return out.data
+	}
+	wrapped := withCrop(t, 1000, math.MaxUint64-998)
+	whole, want := frames(withCrop(t, 0, 0))
+	f, got := frames(wrapped)
+	if f != whole || f.Frames != 5 || f.Width != 64 || f.Height != 48 || len(got) != len(want) {
+		t.Fatalf("a crop that wraps: %+v, against %+v", f, whole)
+	}
+	for i := range want {
+		if !bytes.Equal(got[i].pixels, want[i].pixels) {
+			t.Errorf("frame %d isn't the uncropped clip's", i)
+		}
+	}
+	if !bytes.Equal(poster(wrapped), poster(withCrop(t, 0, 0))) {
+		t.Error("the poster isn't the uncropped clip's")
+	}
+
+	// 8 off each side, of the frames 64 pixels wide.
+	f, cropped := frames(withCrop(t, 8, 8))
+	if f.Frames != 5 || f.Width != 48 || f.Height != 48 || len(cropped) != len(want) {
+		t.Fatalf("a crop that fits: %+v", f)
+	}
+	for i := range want {
+		diff := 0
+		for y := range 48 {
+			for x := range 48 * 4 {
+				diff += abs(int(cropped[i].pixels[y*48*4+x]) - int(want[i].pixels[y*64*4+8*4+x]))
+			}
+		}
+		if diff > 48*48*4 {
+			t.Errorf("frame %d is %d from the uncropped clip's middle", i, diff)
 		}
 	}
 }

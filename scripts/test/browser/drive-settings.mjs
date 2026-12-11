@@ -37,11 +37,16 @@
 // marked in the list, copied by Customize, edited against the preview, a
 // color too near the background marked, the edits waiting for Save, then
 // worn; and DaisyUI's generator's block pasted, the preview setting every
-// variable as it gives it, then the page.
+// variable as it gives it, then the page. And What's new: a browser new
+// to Dens shown no card; every release's notes from System's About, the
+// changelog's bold and code as elements; and for a browser that met an
+// older release, the card, once, with the release its build's notes are,
+// its name, banner and highlights where it has them, and from it every
+// release.
 //
 //   run.sh settings chromium|firefox [PART...]
 //
-// PART is sections, preview, sizes, themes, codes or background; all unless given.
+// PART is sections, preview, sizes, themes, codes, background or news; all unless given.
 import fs from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import zlib from 'node:zlib';
@@ -1112,6 +1117,63 @@ try {
         const status = await b.eval(`fetch('/api/background').then((r) => r.status)`);
         c.report(gone.image === 'none' && gone.pixel.join() === '255,255,255' && gone2.pixel.join() === '255,255,255' && status === 404,
             `Remove takes it from both browsers and from the service: ${q(gone.pixel)}, ${q(gone2.pixel)}, HTTP ${status}`);
+    }
+
+    if (runs('news')) {
+        step("What's new: no card for a browser new to Dens, and every release's notes from System");
+        const NEWS = (kind) => `document.querySelector('[role=dialog][data-whatsnew${kind ? `="${kind}"` : ''}]')`;
+        const seen = () => b.eval(`localStorage.getItem('DENS_SEEN_VERSION')`);
+        const news = JSON.parse(await b.eval(`fetch('/api/whatsnew').then((r) => r.json()).then((v) => JSON.stringify(v))`));
+        const versions = news.releases.map((r) => r.version);
+        const cur = news.releases.find((r) => r.version === news.current);
+        c.report(!!cur && news.current === versions[0] && versions.at(-1) === 'v1.0.0' && (await seen()) === news.current && !(await b.eval(`!!${NEWS()}`)),
+            `this browser, new to Dens as it paired, was shown no card, and keeps the release its build's notes are, the newest of ${versions.length}: ${news.current}, kept ${await seen()}`);
+        await openDMs(b, den);
+        await waitFor(() => b.eval(`!!document.querySelector('[data-dms-list]')`), 'the DMs list');
+        await openSettings(b, 'System');
+        await waitFor(() => b.eval(`!!${SETTINGS}?.querySelector('button[data-whatsnew-open]')`), "System's What's new");
+        await b.eval(`${SETTINGS}.querySelector('button[data-whatsnew-open]').click(), true`);
+        await waitFor(() => b.eval(`!!${NEWS('all')}?.querySelector('[data-release]')`), "every release's notes");
+        const all = JSON.parse(await b.eval(`JSON.stringify((() => { const d = ${NEWS('all')}; return {
+            releases: [...d.querySelectorAll('[data-release]')].map((r) => ({ v: r.dataset.release, sections: r.querySelectorAll('[data-release-section]').length, items: r.querySelectorAll('[data-release-section] li').length })),
+            bold: d.querySelectorAll('[data-release-section] li strong, [data-release-section] li b').length, code: d.querySelectorAll('[data-release-section] li code').length,
+            raw: [...d.querySelectorAll('[data-release] li')].filter((li) => li.textContent.includes('**') || li.textContent.includes('\`')).length,
+            other: [...d.querySelectorAll('[data-release] li *')].filter((e) => !['STRONG', 'B', 'CODE', 'SPAN'].includes(e.tagName)).map((e) => e.tagName),
+            settings: !!${SETTINGS} }; })())`));
+        const items = news.releases.map((r) => r.sections.reduce((n, x) => n + x.items.length, 0));
+        c.report(all.releases.map((r) => r.v).join() === versions.join() && all.releases.every((r, i) => r.sections === news.releases[i].sections.length && r.items === items[i] && r.items > 0),
+            `What's new, from System's About, lists every release, newest first, each with its sections and items: ${all.releases.length} releases, ${items.reduce((a, x) => a + x, 0)} items`);
+        c.report(all.bold > 0 && all.code > 0 && all.raw === 0 && all.other.length === 0 && all.settings,
+            `the notes' bold and code are elements, nothing else in an item is one, and the settings stay open under them: ${q({ bold: all.bold, code: all.code, raw: all.raw, other: all.other })}`);
+        await h.snap('whatsnew-all');
+        await b.eval(`${NEWS()}.querySelector('button[data-whatsnew-close]').click(), true`);
+        await waitFor(async () => !(await b.eval(`!!${NEWS()}`)), "every release's notes closed");
+        c.report(await b.eval(`!!${SETTINGS}`), 'closing them leaves the settings open');
+        await closeSettings(b);
+
+        step('the card, once, for a browser that met an older release');
+        await b.eval(`localStorage.setItem('DENS_SEEN_VERSION', 'v1.19.0'), true`);
+        await b.go(`http://localhost:${ALICE.port}/`);
+        await waitFor(() => b.eval(`!!${NEWS('card')}?.querySelector('[data-release]')`), 'the card, on the first page after an update');
+        await waitFor(() => b.eval(`[...${NEWS('card')}.querySelectorAll('img[data-release-banner]')].every((i) => i.complete && i.naturalWidth > 0)`), "the card's banner");
+        const card = JSON.parse(await b.eval(`JSON.stringify((() => { const d = ${NEWS('card')}; const img = d.querySelector('img[data-release-banner]'); return {
+            releases: [...d.querySelectorAll('[data-release]')].map((r) => r.dataset.release), name: d.querySelector('[data-release-name]')?.textContent.trim() || '',
+            highlights: d.querySelectorAll('[data-release-highlights] li').length, banner: img ? [img.naturalWidth, img.naturalHeight] : null,
+            all: !!d.querySelector('button[data-whatsnew-all]'), seen: localStorage.getItem('DENS_SEEN_VERSION') }; })())`));
+        c.report(card.releases.join() === news.current && card.seen === news.current && card.all,
+            `a browser that last met v1.19.0 is shown ${news.current}'s card, alone, and keeps that it was: ${q(card)}`);
+        c.report(card.name === (cur.name || '') && card.highlights === (cur.highlights || []).length && (cur.banner ? !!card.banner && card.banner[0] > 0 && card.banner[0] === 3 * card.banner[1] : !card.banner),
+            `the card has the release's name, highlights and banner where the changelog gives them: ${q({ name: cur.name || '', highlights: (cur.highlights || []).length, banner: cur.banner || '' })}`);
+        await h.snap('whatsnew-card');
+        await b.eval(`${NEWS()}.querySelector('button[data-whatsnew-all]').click(), true`);
+        const more = await waitFor(async () => { const n = await b.eval(`${NEWS()}?.querySelectorAll('[data-release]').length`); return n === versions.length && n; }, 'every release, from the card').catch(() => 0);
+        c.report(more === versions.length, `from the card, every release: ${more}`);
+        await b.eval(`${NEWS()}.querySelector('button[data-whatsnew-close]').click(), true`);
+        await waitFor(async () => !(await b.eval(`!!${NEWS()}`)), 'the card closed');
+        await b.go(`http://localhost:${ALICE.port}/`);
+        await waitFor(() => b.eval(`!!document.querySelector('[data-frame]')`), 'the page again');
+        await sleep(1500);
+        c.report(!(await b.eval(`!!${NEWS()}`)) && (await seen()) === news.current, `the next page shows no card: kept ${await seen()}`);
     }
 
     step('the layout audit over every screen');

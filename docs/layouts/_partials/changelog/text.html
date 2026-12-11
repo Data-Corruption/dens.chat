@@ -1,0 +1,25 @@
+{{- /* A line of the changelog: its `code` and **bold** as elements, and the
+rest as text, which is all the format allows and all the app draws. */ -}}
+{{- $out := "" -}}
+{{- $spans := split . "`" -}}
+{{- if modBool (len $spans) 2 -}}
+  {{- errorf "changelog: a ` without its pair in %q" . -}}
+{{- end -}}
+{{- range $i, $span := $spans -}}
+  {{- if modBool $i 2 -}}
+    {{- $runs := split $span "**" -}}
+    {{- if modBool (len $runs) 2 -}}
+      {{- errorf "changelog: a ** without its pair in %q" $ -}}
+    {{- end -}}
+    {{- range $j, $run := $runs -}}
+      {{- if modBool $j 2 -}}
+        {{- $out = print $out (htmlEscape $run) -}}
+      {{- else -}}
+        {{- $out = print $out "<strong>" (htmlEscape $run) "</strong>" -}}
+      {{- end -}}
+    {{- end -}}
+  {{- else -}}
+    {{- $out = print $out "<code>" (htmlEscape $span) "</code>" -}}
+  {{- end -}}
+{{- end -}}
+{{- return ($out | safeHTML) -}}

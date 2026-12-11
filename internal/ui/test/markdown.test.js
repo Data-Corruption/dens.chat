@@ -165,6 +165,34 @@ test('links are bare http(s) addresses that show where they go and open safely',
     }
 });
 
+test("a link to the page's own address is text, whatever its path and fragment, and a chip's too", () => {
+    const before = globalThis.location;
+    globalThis.location = { origin: 'http://localhost:8484' };
+    try {
+        const den = 'A'.repeat(43);
+        const own = [
+            'http://localhost:8484/#share=1&text=Hi',
+            'http://LOCALHOST:8484/den/abc/12#token=abc',
+            'http://localhost:8484',
+            'http://localhost:8484/#open=/den/abc/12&message=5',
+            `http://localhost:8484/#m/${den}/12/34`,
+            `http://localhost:8484/#c/${den}/12`,
+            `http://localhost:8484/#e/${den}/12`,
+        ];
+        for (const url of own) {
+            const tree = render(`look ${url} here`);
+            assert.equal(nodes(tree).filter((n) => n.type === 'a' || n.type === MessageLink || n.type === EventLink).length, 0, url);
+            assert.equal(text(tree), `look ${url} here`, 'its text as it was written');
+        }
+        const others = ['http://localhost:9999/#share=1', 'https://localhost:8484/#share=1', 'http://localhost.:8484/#share=1', 'http://127.0.0.1:8484/#share=1'];
+        for (const url of others) {
+            assert.deepEqual(nodes(render(`look ${url} here`)).filter((n) => n.type === 'a').map((a) => a.props.href), [url], "another address is a link, which leaves the app's page");
+        }
+    } finally {
+        globalThis.location = before;
+    }
+});
+
 // The links' rule: a link is set apart by its color, and underlined
 // only under a pointer that hovers, or with the keyboard's focus. One rule
 // in input.css gives every element with DaisyUI's link that underline, so

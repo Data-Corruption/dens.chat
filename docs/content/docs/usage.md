@@ -158,7 +158,8 @@ the den. Open someone's profile and choose **Message**; it opens at once.
 together, the most recent first. A DM belongs to the den you started it in:
 when you're in more than one den, each one says which den it's in, and
 hovering over the den's name shows its address. The **✕** on a DM closes it
-until its next message.
+until its next message. On a computer, **Direct messages** opens the
+conversation you last had open, and none once you close it.
 
 The den passes your keys between you, so if it were tampered with, it could
 slip in keys of its own. To be sure it didn't, compare codes.
@@ -293,7 +294,9 @@ soundboard work as you'd expect. What's different:
   one sound plays at a time. Turn anyone up to 200% from their **⋯** in the
   call, or **Mute** them just for you; past 100% a loud voice may crackle.
   **Unmute** brings back the volume they had. **Settings** → **Voice** holds
-  push to talk's **Release delay** and a **Toggle deafen** shortcut.
+  push to talk's **Release delay**, a **Toggle deafen** shortcut, and **Show
+  who's talking while deafened**, off until you turn it on. **Settings** →
+  **Screen share** sets a share's resolution, frame rate and sound.
 - **Getting around**: **Ctrl+K**, or the magnifier at the top of a den's
   channel list and of your direct messages, finds any channel, DM or den
   you're in by a few letters, what's unread first. **Alt+↑** and **Alt+↓** go
@@ -304,12 +307,19 @@ soundboard work as you'd expect. What's different:
 - **Mark as read** is in a channel's or a DM's **⋯**, or a long press on a
   phone, and **Mark all as read**, for the whole den, in the den's name's
   menu.
+- **What you're writing** stays where you wrote it while Dens is open: go
+  to another channel or DM and come back to your text, reply, files and poll
+  as you left them, and a pencil in the list marks each place holding some.
+  Reloading the page or closing Dens empties them all: nothing unsent is
+  written to your device.
 - **Polls** can be anonymous to everyone in the den, its owner included; the
   den itself still knows, since it counts each vote once. With **After
   voting**, each person sees the totals once they vote, and their vote is
   then final.
-- **Reactions** in a DM are sealed like its messages: the den
-  sees that yours changed, not what they are.
+- **Reactions**: hover over one, or hold it on a phone, to see its emoji
+  large and who reacted; holding the click keeps the list open to scroll. In
+  a DM they're sealed like its messages: the den sees that yours changed, not
+  what they are.
 - **Spoilers**: choose **Spoiler** on a photo or video before you send it, or
   write `||text||`.
 - **Events**, at the top of a den's channel list: choose **Interested** and
@@ -373,17 +383,35 @@ soundboard work as you'd expect. What's different:
   games show as cards, with screenshots, trailers on click, the price,
   reviews and who's playing. A browser opening Dens for the first time asks
   whether to show them, and **Settings** → **Chat** changes it for each.
-  YouTube and Steam see your IP address as each one loads.
+  YouTube and Steam see your IP address as each one loads. **Play one video
+  or sound at a time**, there too, pauses the rest as one starts, the videos
+  and sounds people upload among them; off until you turn it on.
 - **Staff** make channels and groups from the **+** beside the den's name,
   from the den's name itself, or with a right click on the channel list, and
   move a channel from its **⋯** or by dragging it. Under **Manage** → **Roles**,
   staff can create custom roles to limit which members see specific channels
   (staff always see every channel); deleting a role turns any channel that
   relied on it alone staff-only rather than opening it to everyone.
+- **Emoji**, under **Manage** → **Emoji**, are staff's to add: a picture,
+  an animation, or a short video, which becomes an animation. An MP4, MOV or
+  MKV works, a WebM doesn't, and the video lasts 10 seconds at most: about 4
+  at 1080p, more at lower resolutions. An animation too large for the den is
+  made smaller until it fits, and if it can't, Dens says what it came to and
+  what the den takes.
+- **A sound** for the soundboard opens in an editor before staff add it:
+  drag across its waveform, or type where a part starts and ends, then
+  **Keep** it, **Cut** it, **Mute** it or set its **Volume**. **Play** hears
+  it and **Undo** steps back. A file of up to ten minutes opens, and **Add**
+  works once what's left is no longer than the den allows. Every sound is
+  still made about as loud as the rest, so a part's volume is against the
+  rest of its sound.
 - **Chat background** puts a picture of yours behind your messages, as dim
   as you set it, and **Hover** sets how much of it a message under your
   pointer covers. Your Dens keeps it, so each browser you open Dens in shows
   it, and nobody else sees it.
+- **After an update**, Dens shows what it brought, once in each browser.
+  **What's new**, in **Settings** → **System**, holds every release's notes,
+  and the [changelog](../../changelog/) has them too.
 
 ## Writing messages
 
@@ -417,6 +445,9 @@ and the keys. What's different:
   can jump there, while forwards from a DM or notes carry no link and nobody
   sees the original author or den address. Its files count toward your space
   there; nobody edits a forward, and polls don't forward.
+- **Sharing from another app**, on Android: share to Dens as you would to
+  any app, and Dens asks where it goes, a channel, a DM or your notes. The
+  text and files wait in that place's message box until you press **Send**.
 - A message holds up to 4,000 characters, and one taller than about 16 lines
   shows folded until it's opened.
 

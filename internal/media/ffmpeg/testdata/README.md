@@ -63,3 +63,26 @@ ffmpeg -i late-sound.mp4 -an -c copy -bsf:v noise=drop=key -map_metadata -1 -ffl
 ffmpeg -f lavfi -i "sine=frequency=660:duration=1.5:sample_rate=44100" -c:a libmp3lame -b:a 64k -ac 1 \
   -map_metadata -1 -fflags +bitexact -flags:a +bitexact tone.mp3
 ```
+
+`many-pictures.mp4` is H.264 of a gray 64 × 48 for two seconds at 30, every frame a key frame, made the same way and then merged thirty to a packet by hand, so the decoder decodes 30 pictures in each of its two packets and hands out one. The merge rewrites the sample tables of the file below, whose `moov` follows its `mdat`, so no offset moves: `stsz` and `stco` give two samples, each thirty in a row, `stsc` one sample a chunk, and `stts` each the first's 512 ticks; `mdhd`, `mvhd` and `tkhd` give the lengths those come to, and `edts` goes.
+
+```sh
+ffmpeg -f lavfi -i "color=gray:size=64x48:rate=30:duration=2" -c:v libopenh264 -b:v 100k -g 1 \
+  -map_metadata -1 -fflags +bitexact -flags:v +bitexact idr.mp4
+```
+
+`crop-wrap.mkv` is a Matroska file written by hand around the ten samples of the file below, whose container crop wraps: a left of 1,000 and a right of 2^64 - 999. Its elements: an EBML header of DocType `matroska`, version 4; a Segment of an Info (TimestampScale 1,000,000), one TrackEntry (number 1, `V_MPEG4/ISO/AVC`, the file's `avcC` as its CodecPrivate, DefaultDuration 33,333,333, and a Video of PixelWidth 64, PixelHeight 48, PixelCropLeft and PixelCropRight, each crop in eight bytes), and one Cluster holding the samples as SimpleBlocks 33 ms apart, the first a key frame. Its tests set the crop by rewriting those eight bytes.
+
+```sh
+ffmpeg -f lavfi -i "testsrc2=size=64x48:rate=30:duration=0.3333" -c:v libopenh264 -b:v 100k -g 30 \
+  -map_metadata -1 -fflags +bitexact -flags:v +bitexact crop-src.mp4
+```
+
+`cut-60fps.mp4` is H.264 at 64 × 48 and 60 frames a second for a second and a half, of the test pattern, with one key frame and every other frame a B frame nothing refers to, cut to its last half second by a stream copy, which keeps the 60 packets from the key frame to the cut, never handed out. BtbN's build's encoders write no frame nothing refers to, so its video is made with Ubuntu 24.04's FFmpeg 6.1.1 and its x264 (core 164 r3108), and the cut with FFmpeg 9.0.2. The frames job skips its B frames, so its 90 packets are nearly twice its 46 pictures, and pin the work in packets apart from the work in pictures.
+
+```sh
+ffmpeg -f lavfi -i "testsrc2=size=64x48:rate=60:duration=1.5" -c:v libx264 -b:v 200k \
+  -x264-params "keyint=90:min-keyint=90:scenecut=0:bframes=1:b-adapt=0:b-pyramid=none" \
+  -map_metadata -1 -fflags +bitexact -flags:v +bitexact skip-src.mp4
+ffmpeg -ss 1 -i skip-src.mp4 -c copy -an -map_metadata -1 -fflags +bitexact -movflags +faststart cut-60fps.mp4
+```

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -320,5 +321,24 @@ func TestDemuxHandsAVideosPacketsOut(t *testing.T) {
 	// Audio alone has no video to hand out.
 	if _, err := r.Demux(ctx, load(t, "meta.m4a"), &memFile{}); !errors.Is(err, ErrUnreadable) {
 		t.Errorf("audio: %v", err)
+	}
+}
+
+// Demux names the container's crop by the check the module's own jobs crop
+// by: crop-wrap.mkv's left of 1,000 and right of 2^64 - 999 leave nothing
+// of its 64 pixels, so it names none, and 8 off each side it names.
+func TestDemuxNamesOnlyACropThatFits(t *testing.T) {
+	r := newRunner(t)
+	for _, c := range []struct {
+		left, right uint64
+		want        [4]int
+	}{
+		{1000, math.MaxUint64 - 998, [4]int{}},
+		{8, 8, [4]int{0, 0, 8, 8}},
+	} {
+		d, err := r.Demux(context.Background(), &memFile{data: withCrop(t, c.left, c.right)}, &memFile{})
+		if err != nil || d.Crop != c.want || d.Width != 64 || d.Height != 48 {
+			t.Errorf("a crop of %d and %d: %+v, %v", c.left, c.right, d, err)
+		}
 	}
 }

@@ -4,34 +4,45 @@
 
 import { api } from './api.js';
 
+// CHANGELOG is the site's page of every release's notes, which holds each
+// under its version, as #v1.21.0.
+export const CHANGELOG = 'https://dens.chat/changelog/';
+
+// notesURL is where the site has a version's notes, or every release's
+// where the notice names none, or a prerelease, which has none there.
+export function notesURL(version) {
+    return /^v[0-9]+\.[0-9]+\.[0-9]+$/.test(version || '') ? `${CHANGELOG}#${version}` : CHANGELOG;
+}
+
 // updateNotice is the page's notice of an update, or null: the release host's
 // for an installed Dens, with the command that installs it; the Android
 // app's, once its update is downloaded and checked, which Android's
 // installer installs once the member confirms; or Flatpak's, with
 // what the member can do about it: restart into an update something
 // installed, update from Dens where Flatpak lets it, or update in the
-// software center.
+// software center. Each links the notes of the version it names.
 export function updateNotice(status) {
     if (status.updateVersion) {
-        return { text: `Dens ${status.updateVersion} is available. To update, run:`, command: status.updateCommand };
+        return { text: `Dens ${status.updateVersion} is available. To update, run:`, command: status.updateCommand, notes: notesURL(status.updateVersion) };
     }
     if (status.updateReady) {
-        return { text: `Dens ${status.updateReady} is ready to install.`, action: 'install', label: 'Install' };
+        return { text: `Dens ${status.updateReady} is ready to install.`, action: 'install', label: 'Install', notes: notesURL(status.updateReady) };
     }
     const u = status.flatpakUpdate;
     if (!u) return null;
     if (u.installed) {
         const text = u.version ? `Dens ${u.version} is installed.` : 'An update to Dens is installed.';
-        return { text, action: 'restart', label: 'Restart Dens' };
+        return { text, action: 'restart', label: 'Restart Dens', notes: notesURL(u.version) };
     }
-    if (u.can_install) return { text: 'An update to Dens is available.', action: 'update', label: 'Update' };
+    if (u.can_install) return { text: 'An update to Dens is available.', action: 'update', label: 'Update', notes: CHANGELOG };
     const why = /permission/i.test(u.refused || '') ? ', since it asks for a new permission' : '';
-    return { text: `An update to Dens is available. Update it in your software center${why}.` };
+    return { text: `An update to Dens is available. Update it in your software center${why}.`, notes: CHANGELOG };
 }
 
 // noticeKey names an update's notice for the running version, so its
 // dismissal holds until another update, or a restart into this one, makes
-// another notice.
+// another notice. Browsers keep it (DENS_UPDATE_DISMISSED), so it stays the
+// version and the notice's words alone.
 export function noticeKey(status, notice) {
     return `${status.version || ''}|${notice.text}`;
 }

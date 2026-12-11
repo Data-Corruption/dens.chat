@@ -103,6 +103,7 @@ func (rt *router) routes(r chi.Router) {
 		r.Use(rt.requireThisVersion)
 		r.Use(rt.requireSession)
 		r.Get("/api/status", rt.handleStatus)
+		r.Get("/api/whatsnew", rt.handleWhatsNew)
 		r.Post("/api/unlock", rt.handleUnlock)
 		r.Post("/api/logout", rt.handleLogout)
 		r.Group(func(r chi.Router) {

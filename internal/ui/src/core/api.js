@@ -40,12 +40,15 @@ export function reloadIfStale(res) {
     return true;
 }
 
-async function request(method, path, body) {
+// request makes a call, which signal, if given, stops: it then rejects as
+// fetch does.
+async function request(method, path, body, signal) {
     const res = await fetch(path, {
         method,
         headers: pageHeaders(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         body: body !== undefined ? JSON.stringify(body) : undefined,
         credentials: 'same-origin',
+        ...(signal ? { signal } : {}),
     });
     // The page is loading again; nothing waits for this answer.
     if (reloadIfStale(res)) return new Promise(() => {});
@@ -71,8 +74,8 @@ async function request(method, path, body) {
 
 export const api = {
     get: (path) => request('GET', path),
-    post: (path, body = {}) => request('POST', path, body),
+    post: (path, body = {}, signal) => request('POST', path, body, signal),
     put: (path, body = {}) => request('PUT', path, body),
     patch: (path, body = {}) => request('PATCH', path, body),
-    del: (path) => request('DELETE', path),
+    del: (path, signal) => request('DELETE', path, undefined, signal),
 };

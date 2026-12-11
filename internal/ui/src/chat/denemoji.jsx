@@ -46,8 +46,9 @@ export function emojiFile(denID, emoji, still) {
 }
 
 /** DenEmoji shows one of the den's emoji: inline, in the line's box, or
-    large, 48 pixels, or at size, a class of the caller's */
-export function DenEmoji({ emoji, big, size }) {
+    large, 48 pixels, or at size, a class of the caller's. Its name is its
+    tooltip, but where named says what's beside it already names it. */
+export function DenEmoji({ emoji, big, size, named }) {
     const ctx = useContext(EmojiContext);
     const how = usePicture(!!emoji.image.animated);
     if (!ctx) return `:${emoji.name}:`;
@@ -56,7 +57,7 @@ export function DenEmoji({ emoji, big, size }) {
     // The image's words are its name, so copying text with it in copies
     // :name:, and a picture that doesn't load reads as it was written.
     return (
-        <span class={`relative inline-block shrink-0 align-top ${box}`} title={`:${emoji.name}:`} data-emoji={emoji.name}>
+        <span class={`relative inline-block shrink-0 align-top ${box}`} title={named ? undefined : `:${emoji.name}:`} data-emoji={emoji.name}>
             <Picture how={how} file={emojiFile(ctx.denID, emoji, false)} preview={emojiFile(ctx.denID, emoji, true)} cls={fit} alt={`:${emoji.name}:`} />
         </span>
     );

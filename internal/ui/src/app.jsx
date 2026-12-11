@@ -4,17 +4,18 @@
 // of dens, or with no den joined the screen that adds one. Over them it
 // holds what anything on the page opens: Add a den, Add device's code,
 // hosting's setup, the settings, a den's Manage dialog, the quick switcher,
-// the list of keys and the picker that links a member's accounts; and the
-// codes a join gives, a screen of their own.
+// the list of keys, the picker that links a member's accounts, what an
+// update brought, and where a share from another of the phone's apps goes;
+// and the codes a join gives, a screen of their own.
 // Which den shows, and which of its panes, is the page's history's.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { watchTab } from './core/tabmark.js';
 import { api } from './core/api.js';
 import { startBackground } from './appearance/background.js';
-import { onConnection, onUnpaired } from './core/events.js';
+import { onConnection, onStatus, onUnpaired } from './core/events.js';
 import { Card, DocsTip, ErrorText, Field, Lead, Notice, PasswordFields, SubmitButton, TextInput, Waiting, checkPasswords, useAction } from './ui/components.jsx';
-import { onOpenAddDen, onOpenAddDevice, onOpenLinkPicker, onOpenManage, onOpenShortcuts, onOpenSwitcher, onShowNewKey } from './ui/dialogs.js';
+import { onOpenAddDen, onOpenAddDevice, onOpenLinkPicker, onOpenManage, onOpenShortcuts, onOpenSwitcher, onOpenWhatsNew, onShowNewKey } from './ui/dialogs.js';
 import { listenForPageKeys, onPageKey } from './core/keys.js';
 import { ShortcutsDialog } from './ui/shortcuts.jsx';
 import { Switcher } from './ui/switcher.jsx';
@@ -28,39 +29,69 @@ import { RelayBar } from './voice/relay.jsx';
 import { SettingsDialog, onOpenSettings } from './settings.jsx';
 import { Frame } from './frame.jsx';
 import { UpdateNotice } from './update.jsx';
+import { WhatsNew } from './whatsnew.jsx';
 import { dens, useDensList } from './chat/denstore.js';
 import { forgetAll } from './chat/drafts.js';
+import { SharePicker } from './chat/sharepicker.jsx';
 import { placeOf } from './chat/dmsplace.js';
 import { openAt } from './chat/messages.jsx';
 import { EVENTS } from './chat/denevents.js';
 import { showEvent } from './chat/denevents.jsx';
 import { setupNeeded } from './core/hosting.js';
 import { keptPlace, startAt } from './core/lastplace.js';
+import { inApp } from './core/platform.js';
+import { takeNews } from './core/whatsnew.js';
 import { chatRoute, nav, pathOf, useNarrow, useTrail } from './core/nav.js';
 import { sweepStoredKeys } from './core/storedkeys.js';
 import { startNotifications } from './core/notify.js';
 import { DockedPlayer, SharePlayer } from './voice/player.jsx';
 import { CallBox, CallButton } from './voice/voice.jsx';
 
+// The most of a share's text the page puts in a message box: a longer one
+// is read as none, since the shell passes no more.
+const SHARED_TEXT = 20000;
+
+// readShare is what another of the phone's apps shared, as the Android
+// app's shell says it: how many files the shell holds for the page's
+// share picker to ask for, the ID the picker asks them by, and the text.
+// Only the app's page reads one: any site can send a desktop's browser to
+// an address of the page's. Files with no ID are none: the shell gives a
+// share's files only to the ID it made for it, which an address the shell
+// didn't write can't name.
+function readShare(params, app) {
+    if (!app || !/^[0-9]{1,2}$/.test(params.get('share') || '')) return null;
+    const id = /^[0-9a-f]{32}$/.test(params.get('id') || '') ? params.get('id') : '';
+    const files = id ? Number(params.get('share')) : 0;
+    const text = params.get('text') || '';
+    const share = { files, text: text.length > SHARED_TEXT ? '' : text, id: files > 0 ? id : '' };
+    return share.files > 0 || share.text ? share : null;
+}
+
+// shareFragment writes a share back as the shell wrote it, for a reload to
+// read.
+function shareFragment({ files, text, id }) {
+    return `#share=${files}${id ? `&id=${id}` : ''}${text ? `&text=${encodeURIComponent(text)}` : ''}`;
+}
+
 // dens open opens the page with a one-time token in the URL fragment,
 // which never reaches the server in the request line, and a notification's
 // click with the message to open there too, or the event,
-// and the Android app's shell, on a page that shows, where to open it.
-// The page reads them before its history starts, which takes them
-// out of the address.
-function readFragment(loc = window.location) {
-    if (!loc.hash.startsWith('#')) return { token: '', message: '', event: '', open: '' };
+// and the Android app's shell, on a page that shows, where to open it, or
+// what another app shared. The page reads them before its history starts,
+// which takes them out of the address.
+function readFragment(loc = window.location, app = inApp()) {
+    if (!loc.hash.startsWith('#')) return { token: '', message: '', event: '', open: '', share: null };
     const params = new URLSearchParams(loc.hash.slice(1));
     const id = (key) => (/^[0-9]+$/.test(params.get(key) || '') ? params.get(key) : '');
     const open = chatRoute(params.get('open') || '') ? params.get('open') : '';
-    return { token: params.get('token') || '', message: id('message'), event: id('event'), open };
+    return { token: params.get('token') || '', message: id('message'), event: id('event'), open, share: readShare(params, app) };
 }
 
 // readStart reads what the page opens with: its fragment, and the last
 // place the browser kept, which is for a page opened at / with nowhere
 // else to go.
-export function readStart(loc = window.location) {
-    const fragment = readFragment(loc);
+export function readStart(loc = window.location, app = inApp()) {
+    const fragment = readFragment(loc, app);
     return { ...fragment, place: loc.pathname === '/' && !fragment.open ? keptPlace() : '' };
 }
 
@@ -134,13 +165,16 @@ export function Opened({ status, trail, navigate, start }) {
     useEffect(() => onShowNewKey(({ den, seal }) => setCodes({ den, codes: [], seal, sealNew: true, stay: true })), []);
 
     // Before the first frame is painted, so the DMs place doesn't show on
-    // the way to a den; and only while the member has gone nowhere.
+    // the way to a den; and only while the member has gone nowhere. A
+    // list with no den may be the service's as it starts, before its dens
+    // are loaded, so the place kept waits for a list that holds one.
+    const listed = !!list?.dens?.length;
     useLayoutEffect(() => {
-        if (!list || start.current === null) return;
+        if (!listed || start.current === null) return;
         const to = startAt(start.current, list.dens);
         start.current = null;
         if (to && !nav().went && pathOf(nav().trail) === '/') nav().send(to);
-    }, [!!list]);
+    }, [listed]);
     // What the browser keeps that nothing reads goes, once the service's
     // list says which dens this device is in.
     useEffect(() => {
@@ -249,6 +283,14 @@ export function App({ instance, version, pair, pairLink }) {
     // asked says a browser new to Dens answered about link previews on the
     // screen that asks, which then goes.
     const [asked, setAsked] = useState(false);
+    // share is what another of the phone's apps shared, until the member
+    // picks where it goes or dismisses it; news is what an update brought,
+    // 'card', or every release's notes, 'all', while either shows.
+    const [share, setShare] = useState(first.share);
+    const [news, setNews] = useState(null);
+    useEffect(() => onOpenWhatsNew(() => setNews('all')), []);
+    const closeShare = useCallback(() => setShare(null), []);
+    const closeNews = useCallback(() => setNews(null), []);
     useEffect(() => onOpenSettings(setSettings), []);
     useEffect(() => onOpenManage(setManage), []);
     useEffect(() => onOpenSwitcher(() => setSwitching(true)), []);
@@ -301,9 +343,19 @@ export function App({ instance, version, pair, pairLink }) {
             const fragment = readFragment();
             const next = fragment.token;
             if (fragment.open || fragment.message || fragment.event) openThere(fragment, navigate);
+            if (fragment.share && !next) {
+                // A share's text is in the address, and goes from it at
+                // once, as a token does; the entry its fragment made goes
+                // too, unless the fragment also says where to open.
+                history.replaceState(history.state, '', window.location.pathname);
+                if (!fragment.open) nav().read();
+                setShare(fragment.share);
+            }
             if (!next) return;
-            // A token works once: the reload mustn't find it again.
-            history.replaceState(history.state, '', window.location.pathname);
+            // A token works once: the reload mustn't find it again, but a
+            // share that came with it must.
+            const kept = fragment.share ? shareFragment(fragment.share) : '';
+            history.replaceState(history.state, '', window.location.pathname + kept);
             try {
                 await api.post('/api/pair', { token: next });
                 window.location.reload();
@@ -334,6 +386,10 @@ export function App({ instance, version, pair, pairLink }) {
     // with it the chat's background and the notifications this page shows,
     // whose click opens their message.
     useEffect(() => (open ? onConnection(setLive) : undefined), [open]);
+    // A service that comes back after the stream lost it may be another
+    // start of it, locked as the Flatpak's is: the page shows what it says
+    // of itself at once.
+    useEffect(() => (open ? onStatus((status) => setState({ phase: 'ready', status })) : undefined), [open]);
     // Ctrl+K and Ctrl+/ open the switcher and the list of keys, unless
     // something else is open, and close them again.
     useEffect(() => {
@@ -346,6 +402,22 @@ export function App({ instance, version, pair, pairLink }) {
         return () => stops.forEach((stop) => stop());
     }, [open]);
     useEffect(() => (open ? watchTab() : undefined), [open]);
+    // What an update brought opens once, on the first page of the new
+    // version that's open with the link previews' question answered: what
+    // remembers it is one of Dens's keys, and one kept before that answer
+    // would have the browser read as not new to Dens. It waits for a
+    // share's picker, which the member came for, and is asked for only
+    // once it can show.
+    const settled = open && !asking;
+    const sharing = !!share;
+    useEffect(() => {
+        if (!settled || sharing) return undefined;
+        let live = true;
+        takeNews().then((yes) => live && yes && setNews((n) => n || 'card'), () => {});
+        return () => {
+            live = false;
+        };
+    }, [settled, sharing]);
     useEffect(() => {
         if (!open) return;
         startBackground();
@@ -440,6 +512,11 @@ export function App({ instance, version, pair, pairLink }) {
                 <ManageDialog key={manage.denID} denID={manage.denID} section={manage.section}
                     onSection={(section) => setManage((m) => ({ ...m, section }))} onClose={() => setManage(null)} />
             )}
+            {/* What an update brought and a share's picker open by
+                themselves, over whatever is open, Manage too; the first
+                waits for the second, which the member came for. */}
+            {settled && news && !share && <WhatsNew key={news} all={news === 'all'} onClose={closeNews} />}
+            {settled && share && <SharePicker share={share} onClose={closeShare} />}
             {/* A sign-in waiting for this member's approval opens over all
                 of it, as do the offer to sign a device it approved in to
                 the member's other dens, what another device brought this

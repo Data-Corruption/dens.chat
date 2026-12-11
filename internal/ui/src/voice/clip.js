@@ -328,7 +328,7 @@ export function peaks(clip, spans, from, to, columns) {
 }
 
 /** loudest is the furthest from silence a sample of what's left reaches,
-    each span's gain taken in, which the waveform's height is drawn to. */
+    each span's gain taken in; the whole file's is the waveform's height. */
 export function loudest(clip, spans) {
     let most = 0;
     for (const s of spans) {

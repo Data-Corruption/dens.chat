@@ -375,6 +375,42 @@ test("a fragment's load on the page, as the Android app's shell opens a notifica
     assert.equal(win.location.hash, '');
 });
 
+test("a share's fragment makes an entry the page takes back once it's read, and a dialog opened after sits where it would have", async () => {
+    const win = fakeWindow('/den/a/1');
+    const nav = createNav(win);
+    nav.start();
+    const before = win.paths().slice(0, win.at + 1);
+    const trail = nav.trail;
+    win.load('share=2&text=hello');
+    assert.equal(win.location.hash, '#share=2&text=hello', 'the page reads it at the hashchange');
+    // As app.jsx does: the text leaves the address at once, then the entry.
+    win.history.replaceState(win.history.state, '', win.location.pathname);
+    nav.read();
+    nav.openLayer(() => {});
+    await settle();
+    assert.deepEqual(win.paths().slice(0, win.at), before, "the history under the dialog is as it was before the share");
+    assert.ok(win.paths().every((p) => !p.includes('#')), 'no entry keeps the fragment');
+    assert.deepEqual(nav.trail.slice(0, -1), trail);
+    assert.equal(nav.trail[nav.trail.length - 1].k, 'layer');
+    nav.read();
+    await settle();
+    assert.equal(nav.trail[nav.trail.length - 1].k, 'layer', 'read leaves a trail with no such entry alone');
+});
+
+test("a reload at an entry that kept its trail takes the fragment out of its address", async () => {
+    // As the page leaves a share it's told of with a pairing link: kept in
+    // the address across the reload that pairing takes.
+    const win = fakeWindow('/', { state: { trail: [HOME] } });
+    win.entries[0].path = '/#share=1&text=hello';
+    win.location.hash = '#share=1&text=hello';
+    const nav = createNav(win);
+    nav.start();
+    await settle();
+    assert.deepEqual(win.paths(), ['/'], 'no entry keeps the fragment');
+    assert.equal(win.location.hash, '');
+    assert.deepEqual(nav.trail, [HOME]);
+});
+
 test('an entry from before the page kept trails shows its address', async () => {
     const win = fakeWindow('/');
     const nav = createNav(win);

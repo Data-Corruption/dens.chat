@@ -25,6 +25,7 @@ const OPEN_WAIT = 3000;
 const listeners = new Set();
 const connectionListeners = new Set();
 const unpairedListeners = new Set();
+const statusListeners = new Set();
 let socket = null;
 let started = false;
 let down = false;
@@ -77,8 +78,16 @@ async function reconnect() {
     // the page again.
     if (res && reloadIfStale(res)) return;
     if (res?.status === 401) unpairedListeners.forEach((fn) => fn());
-    else if (res?.ok) connect();
-    else schedule();
+    else if (res?.ok) {
+        // What the service says of itself as it comes back, as one that
+        // restarted locked does: the app hears it now, not when it next
+        // asks.
+        res.text().then((text) => {
+            const status = JSON.parse(text);
+            statusListeners.forEach((fn) => fn(status));
+        }).catch(() => {});
+        connect();
+    } else schedule();
 }
 
 function schedule() {
@@ -208,6 +217,14 @@ export function onEvent(fn) {
 export function onUnpaired(fn) {
     unpairedListeners.add(fn);
     return () => unpairedListeners.delete(fn);
+}
+
+// onStatus calls fn with the service's status each time the stream reads
+// it, as it finds the service again after losing it; it returns a function
+// that stops it.
+export function onStatus(fn) {
+    statusListeners.add(fn);
+    return () => statusListeners.delete(fn);
 }
 
 // onConnection calls fn with whether the stream is up, now and on every

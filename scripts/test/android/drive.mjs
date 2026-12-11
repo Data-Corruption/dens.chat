@@ -6,6 +6,7 @@
 //
 // Usage: node drive.mjs [-s SERIAL] COMMAND [ARGS]
 //   eval EXPR               the expression's value in the page, as JSON
+//   url                     the address the WebView shows, as the WebView says it, script or none
 //   api METHOD PATH [JSON]  the page's API, called from the page itself
 //   shot FILE               a screenshot of the page, at the phone's size
 //   go URL                  load an address in the WebView
@@ -125,6 +126,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         switch (command) {
             case 'eval':
                 console.log(JSON.stringify(await b.eval(rest[0], true), null, 2));
+                break;
+            case 'url':
+                console.log(b.url);
                 break;
             case 'api': {
                 const r = await b.api(rest[0], rest[1], rest[2]);

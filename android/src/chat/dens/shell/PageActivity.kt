@@ -52,6 +52,8 @@ import java.net.URL
 // While the page plays another of the member's devices' sound,
 // the activity holds it as shown, as for a call, and as the member first
 // wants Relay, it asks Android to let the app reach its network.
+// A share from another app tells the page what it holds, which the page's
+// share picker asks for (see Share).
 class PageActivity : Activity() {
     private companion object {
         const val FILES = 1
@@ -59,6 +61,14 @@ class PageActivity : Activity() {
         const val NOTIFY_ASK = 3
         const val LOCAL_ASK = 4
         const val CAMERA_ASK = 5
+        // The saved state's share: that the intent the activity was made
+        // with is taken, and a share no page has been told of yet, its
+        // files, their ID and its text.
+        const val SHARE_TAKEN = "share.taken"
+        const val SHARE_FILES = "share.files"
+        const val SHARE_ID = "share.id"
+        const val UNTOLD_FILES = "share.untold.files"
+        const val UNTOLD_TEXT = "share.untold.text"
     }
 
     private lateinit var root: FrameLayout
@@ -88,6 +98,14 @@ class PageActivity : Activity() {
     private var loadedAt = 0
     private var toldOld = false
     private var files: ValueCallback<Array<Uri>>? = null
+    // A share's files, which answer the page's share picker's chooser
+    // once, where it asks by their ID; untold is what the page's next
+    // load tells it, and carrying what its latest load did, which the
+    // next tells again should that one fail.
+    private var shared: ArrayList<Uri>? = null
+    private var shareId = ""
+    private var untold: Share.Told? = null
+    private var carrying: Share.Told? = null
     private var fullScreen: View? = null
     private var fullScreenDone: WebChromeClient.CustomViewCallback? = null
     private val watcher: () -> Unit = {
@@ -121,6 +139,12 @@ class PageActivity : Activity() {
         // over adb, as it reaches Chromium.
         if (Dens.debuggable(this)) WebView.setWebContentsDebuggingEnabled(true)
         target = tapped(intent)
+        restoreShare(savedInstanceState)
+        // An activity made again has the intent it was made with, as does
+        // one Recents opens after Back closed it: a share there was taken.
+        if (savedInstanceState?.getBoolean(SHARE_TAKEN) != true && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
+            takeShare(intent)
+        }
         DensService.watch(watcher)
         DensService.start(this)
         show()
@@ -195,11 +219,16 @@ class PageActivity : Activity() {
         val path = target
         target = null
         if (path != null) Dens.log(this, "page: opening a notification's message")
+        val share = untold
+        untold = null
+        // Carried from here, not from the load: an activity made again
+        // while the page's session is asked after still holds it.
+        if (share != null) carrying = share
         Thread {
             val (url, fresh) = try {
                 when {
                     !paired(page) -> pairingLink(path) to true
-                    path != null && shown != null -> inPlace(shown, path) to false
+                    (path != null || share != null) && shown != null -> inPlace(shown, path) to false
                     else -> addressAt(page, path) to true
                 }
             } catch (e: Exception) {
@@ -208,7 +237,12 @@ class PageActivity : Activity() {
             }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
-                if (fresh) load(w, url) else w.loadUrl(url)
+                val told = if (share == null) url else url + (if ('#' in url) "&" else "#") + share.fragment()
+                // A fragment on the page that shows reaches it whatever
+                // Dens does; a load can fail, and one before it may have
+                // finished meanwhile, which lets go of what's carried.
+                if (share != null) carrying = if (fresh) share else null
+                if (fresh) load(w, told) else w.loadUrl(told)
             }
         }.start()
     }
@@ -219,11 +253,14 @@ class PageActivity : Activity() {
         w.loadUrl(url)
     }
 
-    // inPlace is the address shown with a fragment that says where to open,
-    // and the message: the page reads it, and goes there.
-    private fun inPlace(shown: String, path: String): String {
+    // inPlace is the address shown, with a fragment that says where to
+    // open, and the message, where path names one: the page reads it, and
+    // goes there.
+    private fun inPlace(shown: String, path: String?): String {
+        val at = shown.substringBefore('#')
+        if (path == null) return at
         val rest = path.substringAfter('#', "")
-        return shown.substringBefore('#') + "#open=" + path.substringBefore('#') + if (rest.isEmpty()) "" else "&$rest"
+        return at + "#open=" + path.substringBefore('#') + if (rest.isEmpty()) "" else "&$rest"
     }
 
     // addressAt is the page's address at path, which a notification's tap
@@ -274,14 +311,82 @@ class PageActivity : Activity() {
         }.start()
     }
 
+    // takeShare keeps what a share brought in place of any share before
+    // it, tells the member what it left out, and tells the page of the
+    // rest: in place on a page that shows, or with its next load.
+    private fun takeShare(i: Intent?) {
+        if (!Share.isShare(i)) return
+        val got = Share.take(this, i!!)
+        if (got == null) {
+            Toast.makeText(this, "Dens couldn't read what was shared", Toast.LENGTH_LONG).show()
+            return
+        }
+        Dens.log(this, "share: took ${got.files.size} files, ${if (got.text.isEmpty()) "no text" else "text"}; refused ${got.refused}, " +
+            "couldn't open ${got.unreadable}${if (got.tooMany) ", too many files" else ""}${if (got.tooLong) ", text too long" else ""}")
+        got.left()?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
+        shared = got.files.takeIf { it.isNotEmpty() }
+        shareId = if (shared == null) "" else Share.newId()
+        untold = if (got.files.isEmpty() && got.text.isEmpty()) null else Share.Told(got.files.size, got.text, shareId)
+        if (untold == null) return
+        // The page that shows takes it in place; else the page's next
+        // load does.
+        val page = origin ?: return
+        open(page, web?.url?.takeIf { !failed && isPage(Uri.parse(it)) })
+    }
+
+    // restoreShare takes back a share no page was told of, which an
+    // activity made again held. One a page was told of goes with that
+    // page, as its drafts do: the shell can't tell a picker the member
+    // dismissed from one still open, and would show it again.
+    private fun restoreShare(saved: Bundle?) {
+        if (saved == null || !saved.containsKey(UNTOLD_FILES)) return
+        @Suppress("DEPRECATION")
+        shared = saved.getParcelableArrayList<Uri>(SHARE_FILES)
+        shareId = if (shared == null) "" else saved.getString(SHARE_ID) ?: ""
+        untold = Share.Told(shared?.size ?: 0, saved.getString(UNTOLD_TEXT) ?: "", shareId)
+        Dens.log(this, "share: telling the page made again of ${shared?.size ?: 0} files")
+    }
+
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        out.putBoolean(SHARE_TAKEN, true)
+        (untold ?: carrying)?.let {
+            shared?.let { files -> out.putParcelableArrayList(SHARE_FILES, files) }
+            out.putString(SHARE_ID, shareId)
+            out.putInt(UNTOLD_FILES, it.files)
+            out.putString(UNTOLD_TEXT, it.text)
+        }
+    }
+
+    // answerShare answers the page's share picker's chooser, which asked
+    // by id, with the files of the share that ID was made for, those the
+    // app can still read, once: then it lets them go, so no later chooser
+    // gets them. With none, or asked by another ID, as a page told of a
+    // share by an address the shell didn't write asks, it answers with
+    // nothing.
+    private fun answerShare(callback: ValueCallback<Array<Uri>>, id: String) {
+        val all = shared
+        if (all == null || id.isEmpty() || id != shareId) {
+            Dens.log(this, if (all == null) "share: a chooser asked for a share's files, and the app holds none" else "share: a chooser asked by another share's ID, and got none")
+            callback.onReceiveValue(null)
+            return
+        }
+        shared = null
+        shareId = ""
+        val readable = all.filter { Share.readable(this, it) }
+        Dens.log(this, "share: answered the page's chooser with ${readable.size} of ${all.size} files")
+        callback.onReceiveValue(readable.takeIf { it.isNotEmpty() }?.toTypedArray())
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (Share.isShare(intent)) return takeShare(intent)
         if (intent.action == Updates.INSTALL) return installTapped(intent)
         val at = tapped(intent)
         if (at == null) return repair()
         // The page loads at the message once Dens says where the page is.
         target = at
-        open(origin ?: return, web?.url?.takeIf { !failed && onPage(Uri.parse(it)) })
+        open(origin ?: return, web?.url?.takeIf { !failed && isPage(Uri.parse(it)) })
     }
 
     override fun onStart() {
@@ -337,6 +442,15 @@ class PageActivity : Activity() {
         return u.scheme == o.scheme && u.host == o.host && u.port == o.port
     }
 
+    // isPage says an address is the page itself, at a path Dens serves it
+    // at, which reads what its fragment tells it. Another document of the
+    // page's address, as the licenses its link opens here, reads none, so
+    // a share or a notification's message loads the page anew over it.
+    private fun isPage(u: Uri): Boolean {
+        val path = u.path ?: return false
+        return onPage(u) && (path == "/" || path == "/settings" || path.startsWith("/den/"))
+    }
+
     private fun webView(): WebView {
         web?.let { return it }
         val w = HeldWebView(this)
@@ -368,12 +482,15 @@ class PageActivity : Activity() {
             // even should the app be killed in its first seconds.
             override fun onPageFinished(view: WebView, url: String) {
                 view.postDelayed({ CookieManager.getInstance().flush() }, 2_000)
+                if (!failed) carrying = null
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 if (!request.isForMainFrame) return
                 Dens.log(this@PageActivity, "page: the page didn't load: ${error.errorCode}")
                 failed = true
+                if (untold == null) untold = carrying
+                carrying = null
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -382,6 +499,10 @@ class PageActivity : Activity() {
                 view.destroy()
                 web = null
                 origin = null
+                // A share the page that went was still being told of is
+                // told to the next.
+                if (untold == null) untold = carrying
+                carrying = null
                 show()
                 return true
             }
@@ -417,6 +538,11 @@ class PageActivity : Activity() {
             }
 
             override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                val asked = params.acceptTypes.singleOrNull()
+                if (asked != null && asked.startsWith(Share.ACCEPT)) {
+                    answerShare(callback, asked.removePrefix(Share.ACCEPT))
+                    return true
+                }
                 files?.onReceiveValue(null)
                 files = callback
                 val pick = params.createIntent()
@@ -624,11 +750,23 @@ class PageActivity : Activity() {
     // the page, as in a browser; full screen goes first. A page in a call,
     // or playing another device's sound, goes behind the phone's
     // other apps instead, as Home sends it, and its call or sound goes on.
+    // The page steps back itself: the WebView's own Back skips each entry
+    // the page added with no tap since, as for a share's picker or the
+    // place it opened at, and with only those behind it, does nothing. A
+    // document that runs no script, as a file of the page's own address in
+    // the main frame, says nothing back, and the WebView steps back.
     private fun back() {
         val w = web
         when {
             fullScreen != null -> fullScreenDone?.onCustomViewHidden()
-            w != null && w.copyBackForwardList().currentIndex > loadedAt -> w.goBack()
+            w != null && w.copyBackForwardList().currentIndex > loadedAt ->
+                if (failed) w.goBack()
+                else w.evaluateJavascript("history.back(), 1") {
+                    if (it != "1" && web === w && w.canGoBack()) {
+                        Dens.log(this, "page: stepped back from a document that runs no script")
+                        w.goBack()
+                    }
+                }
             DensService.calling || DensService.listening -> moveTaskToBack(true)
             else -> finish()
         }

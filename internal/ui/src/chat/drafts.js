@@ -35,6 +35,12 @@ const EMPTY = Object.freeze({ den: '', channel: '', text: '', reply: null, files
 const drafts = new Map();
 const heard = new Map();
 const markers = new Set();
+// again holds what stops each file going up again for its message, by the
+// file's key, with its den: these are no draft's any more.
+const again = new Map();
+// frees holds what stops each free of an upload, waiting its turn or
+// under way, with its den.
+const frees = new Set();
 let marks = new Set();
 let watching = false;
 let nextKey = 1;
@@ -102,7 +108,7 @@ export function takeDraft(den, channel) {
 export function dropDraft(den, channel, free = true) {
     const d = drafts.get(draftKey(den, channel));
     if (!d) return;
-    d.files.forEach((f) => (free ? drop(f) : f.abort?.()));
+    d.files.forEach((f) => (free ? drop(f) : halt(f, false)));
     put(draftKey(den, channel), { ...EMPTY, den, channel });
 }
 
@@ -111,12 +117,16 @@ export function dropDraft(den, channel, free = true) {
     out of reach */
 export function forgetDen(den, free = true) {
     for (const d of [...drafts.values()]) if (d.den === den) dropDraft(d.den, d.channel, free);
+    for (const up of [...again.values()]) if (up.den === den) up.abort(free);
+    if (!free) for (const f of [...frees]) if (f.den === den) f.abort();
 }
 
 /** forgetAll drops every draft, as when Dens locks: no unsent word stays
     in the page of a locked Dens, whose service can free nothing */
 export function forgetAll() {
     for (const d of [...drafts.values()]) dropDraft(d.den, d.channel, false);
+    for (const up of [...again.values()]) up.abort(false);
+    for (const f of [...frees]) f.abort();
 }
 
 /** moveDraft takes a draft's text and poll to another place's, as a
@@ -226,7 +236,12 @@ export function addDraftFiles(den, channel, picked, limits = dens().den(den).vie
 // take turns: PER_DEN to a den at a time and IN_ALL in all, which leaves
 // the page two requests whatever a den does. A switch of a photo's
 // version takes one too, since the service uploads the other version
-// before it answers.
+// before it answers; a video's preview is made in its upload's turn,
+// since the den says which uploads want one; and freeing what a file took
+// takes one, since the service waits on the den for it, and a den can
+// drop a draft of ten files at once. Whatever has a turn stops as its
+// file or its den goes, or Dens locks: a request the page couldn't stop
+// would keep its turn for as long as the den liked.
 const PER_DEN = 2;
 const IN_ALL = 4;
 const waiting = [];
@@ -278,8 +293,8 @@ function inTurn(den, begin, first = false) {
     });
     return {
         done,
-        abort() {
-            if (up) return up.abort();
+        abort(...how) {
+            if (up) return up.abort(...how);
             const i = waiting.indexOf(turn);
             if (i < 0) return undefined;
             waiting.splice(i, 1);
@@ -288,23 +303,48 @@ function inTurn(den, begin, first = false) {
     };
 }
 
+// previewed is an upload, as upload gives it, with what follows it in its
+// turn: a video's preview, which the den takes only while the upload waits
+// to be sent, so the message waits for it. It resolves to the upload as it
+// is then and when it finished, which the den's hour runs from, and
+// stopping it stops whichever is under way. One stopped as its preview
+// was made ends as one stopped, never as an upload a message could go
+// on, and what it took is freed, unless whoever stopped it says nothing
+// can be, as with its den out of reach.
+function previewed(den, up) {
+    const preview = new AbortController();
+    let frees = true;
+    return {
+        done: up.done.then(async (result) => {
+            const at = Date.now();
+            if (!needsPreview(result)) return { result, at };
+            const shown = await addPreview(den, result, preview.signal);
+            if (preview.signal.aborted) {
+                if (frees) freeUpload(den, result.id);
+                throw new APIError('Upload stopped.', 0);
+            }
+            return { result: shown, at };
+        }),
+        abort(free = true) {
+            frees = free;
+            preview.abort();
+            return up.abort();
+        },
+    };
+}
+
 // start uploads a draft's file as the version it goes as. What the upload
 // answers lands only while the file still waits for that upload: one
-// taken off, or started again, frees what came. It remembers when the
-// upload finished, which the den's hour runs from.
+// taken off, or started again, frees what came.
 function start(den, channel, key, first = false) {
     const f = fileOf(den, channel, key);
     const attempt = {};
     const mine = () => fileOf(den, channel, key)?.attempt === attempt;
-    const up = inTurn(den, () => upload(den, channel, f.file, f.name, (progress) => mine() && changeFile(den, channel, key, { progress }), '', f.send,
-        f.progressKey, (following) => mine() && changeFile(den, channel, key, { following })), first);
+    const up = inTurn(den, () => previewed(den, upload(den, channel, f.file, f.name, (progress) => mine() && changeFile(den, channel, key, { progress }), '', f.send,
+        f.progressKey, (following) => mine() && changeFile(den, channel, key, { following }))), first);
     changeFile(den, channel, key, { attempt, abort: up.abort });
     up.done.then(
-        async (result) => {
-            const at = Date.now();
-            // The message waits for the preview, which the den takes only
-            // while the upload waits to be sent.
-            if (needsPreview(result)) result = await addPreview(den, result);
+        ({ result, at }) => {
             if (mine()) changeFile(den, channel, key, { result, progress: 1, uploadedAt: at });
             else freeUpload(den, result.id);
         },
@@ -313,14 +353,27 @@ function start(den, channel, key, first = false) {
 }
 
 /** freeUpload frees what an upload waiting to be sent took at its den, at
-    once rather than within the hour */
+    once rather than within the hour, in a turn of its den's, ahead of the
+    uploads waiting there */
 export function freeUpload(den, id) {
-    api.del(`/api/dens/${den}/uploads/${id}`).catch(() => {});
+    const stop = new AbortController();
+    const turn = inTurn(den, () => ({ done: api.del(`/api/dens/${den}/uploads/${id}`, stop.signal), abort: () => stop.abort() }), true);
+    const free = { den, abort: turn.abort };
+    frees.add(free);
+    turn.done.catch(() => {}).then(() => frees.delete(free));
 }
 
-// drop stops a file's upload, or frees what it took at its den.
+// halt stops what a file has under way: its upload, with its preview, and
+// a switch of its version. free says what the upload took may be freed
+// should it have landed, which its den out of reach can't be asked.
+function halt(f, free) {
+    f.abort?.(free);
+    f.stopSwitch?.();
+}
+
+// drop stops what a file has under way, and frees what it took at its den.
 function drop(f) {
-    f.abort?.();
+    halt(f, true);
     if (f.result) freeUpload(f.den, f.result.id);
 }
 
@@ -339,14 +392,16 @@ export function removeFile(den, channel, key) {
 export function switchVersions(entries, to) {
     for (const f of entries) {
         const from = f.result;
-        changeFile(f.den, f.channel, f.key, { switching: true, switchError: '' });
-        inTurn(f.den, () => ({ done: api.post(`/api/dens/${f.den}/uploads/${from.id}/switch`, { to }), abort() {} })).done.then(
+        const stop = new AbortController();
+        const turn = inTurn(f.den, () => ({ done: api.post(`/api/dens/${f.den}/uploads/${from.id}/switch`, { to }, stop.signal), abort: () => stop.abort() }));
+        changeFile(f.den, f.channel, f.key, { switching: true, switchError: '', stopSwitch: turn.abort });
+        turn.done.then(
             (result) => {
                 if (fileOf(f.den, f.channel, f.key)?.result?.id !== from.id) return freeUpload(f.den, result.id);
-                changeFile(f.den, f.channel, f.key, { result, switching: false, uploadedAt: Date.now() });
+                changeFile(f.den, f.channel, f.key, { result, switching: false, stopSwitch: null, uploadedAt: Date.now() });
                 return undefined;
             },
-            (e) => changeFile(f.den, f.channel, f.key, { switching: false, switchError: e.message }),
+            (e) => changeFile(f.den, f.channel, f.key, { switching: false, stopSwitch: null, switchError: e.message }),
         );
     }
 }
@@ -377,11 +432,15 @@ export function refreshDraft(den, channel, first = false) {
     one failed, each that failed keeping the upload it had */
 export async function uploadAgain(files) {
     const done = await Promise.allSettled(files.map(async (f) => {
-        let result = await inTurn(f.den, () => upload(f.den, f.channel, f.file, f.name, null, '', f.result?.versions?.sent || f.send, progressKey(), null), true).done;
-        const at = Date.now();
-        if (needsPreview(result)) result = await addPreview(f.den, result);
-        if (f.result) freeUpload(f.den, f.result.id);
-        return { ...f, result, uploadedAt: at };
+        const up = inTurn(f.den, () => previewed(f.den, upload(f.den, f.channel, f.file, f.name, null, '', f.result?.versions?.sent || f.send, progressKey(), null)), true);
+        again.set(f.key, { den: f.den, abort: up.abort });
+        try {
+            const { result, at } = await up.done;
+            if (f.result) freeUpload(f.den, f.result.id);
+            return { ...f, result, uploadedAt: at };
+        } finally {
+            if (again.get(f.key)?.abort === up.abort) again.delete(f.key);
+        }
     }));
     return {
         files: done.map((d, i) => (d.status === 'fulfilled' ? d.value : files[i])),

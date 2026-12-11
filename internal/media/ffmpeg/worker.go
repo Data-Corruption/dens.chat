@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"runtime/debug"
 	"time"
 
@@ -85,12 +87,30 @@ func Work(in io.Reader, out io.Writer) int {
 	return 0
 }
 
+// memoryTrap starts what a job reports for a trap that is a memory bug: a
+// read or write past the module's memory, or a call through a function
+// pointer to no function of its type. Running out of the C stack, which
+// sits below the module's data, reads below address 0, and counts too.
+// Any other trap, as abort's, is FFmpeg giving up on a file.
+const memoryTrap = "memory trap: "
+
+// trapReason says what a job reports for a trap, a Go panic in the module:
+// wasm2go's memory accesses are bounds-checked slices, and its indirect
+// calls type assertions on a table entry.
+func trapReason(r any) string {
+	var assertion *runtime.TypeAssertionError
+	if err, ok := r.(error); ok && (errors.As(err, &assertion) || fmt.Sprintf("%T", err) == "runtime.boundsError") {
+		return memoryTrap + err.Error()
+	}
+	return fmt.Sprintf("trap: %v", r)
+}
+
 // run runs a job in a fresh module. A trap in the module is a Go panic,
 // which ends the job, never quietly.
 func (h *host) run(job Job) (d done) {
 	defer func() {
 		if r := recover(); r != nil {
-			d = done{Failed: fmt.Sprintf("trap: %v", r)}
+			d = done{Failed: trapReason(r)}
 		}
 	}()
 	if h.mem.Grow(module.MinPages, h.mem.max) < 0 {

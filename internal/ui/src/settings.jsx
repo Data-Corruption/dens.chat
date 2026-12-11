@@ -47,6 +47,7 @@ import {
     inCall as callNow, keyLabel, keysElsewhere, micProblem, noiseSuppression, onCall, onKeys, onVoiceLevel, setCallVolume, setKeys, setRNNoise,
     setShareSettings, setVoice, shareSettings, startMicTest, stopMicTest, voiceSettings,
 } from './voice/voice.js';
+import { openWhatsNew } from './ui/dialogs.js';
 
 export { onOpenSettings, openSettings } from './ui/dialogs.js';
 
@@ -967,6 +968,9 @@ function SystemSettings({ instance, version, pair, dens, onStarted }) {
                     Dens {version}
                     {instance !== 'main' && `, instance ${instance}`}
                 </p>
+                <div>
+                    <Button kind="secondary" data-whatsnew-open onClick={openWhatsNew}>What's new</Button>
+                </div>
                 <p class="text-sm">
                     Guides to installing, joining and hosting:{' '}
                     <a class="link link-primary" href={DOCS} target="_blank" rel="noopener noreferrer">dens.chat/docs</a>

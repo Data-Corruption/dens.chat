@@ -527,7 +527,7 @@ function EmojiLimits({ draft, base, onEdit }) {
             <Toggle id="allow-emoji" label="Allow emoji" checked={on}
                 onChange={(yes) => onEdit({ emojis: yes ? String(Number(base.emojis) || 50) : '0' })} />
             {on && (
-                <div class="grid gap-x-3 sm:grid-cols-3">
+                <div class="grid gap-x-3 sm:grid-cols-2">
                     <Field label="Max emoji">
                         <Unit unit="emoji" min="1" max="500" step="1" value={draft.emojis} onInput={(v) => onEdit({ emojis: v })} required data-limit-emojis />
                     </Field>

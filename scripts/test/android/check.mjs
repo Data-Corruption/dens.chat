@@ -10,12 +10,21 @@
 //   node check.mjs SERIAL download        saves the newest photo there, from the viewer's Download
 //   node check.mjs SERIAL at DEN/CHANNEL/MESSAGE   waits for the page open at a message, as a
 //                                         notification's tap opens it
+//   node check.mjs SERIAL picker FILES TEXT        waits for a share's picker saying FILES files and TEXT
+//   node check.mjs SERIAL share PLACE FILES TEXT   the same, then taps PLACE, and waits for its box
+//                                         to hold TEXT and FILES files
+//   node check.mjs SERIAL refused PLACE   taps PLACE in a share's picker, and waits for it to say
+//                                         the files couldn't be read
+//   node check.mjs SERIAL unpicked        waits for no share's picker
+//   node check.mjs SERIAL box TEXT FILES  waits for the box to hold TEXT and FILES files
+//   node check.mjs SERIAL sent TEXT NAME...   sends what the box holds by its button, and waits for
+//                                         the message: TEXT, and each NAME, a photo's tile or a file's
 //
 // Each prints what it found, or fails saying what it waited for.
 import { setTimeout as sleep } from 'node:timers/promises';
 import { webview } from './drive.mjs';
 
-const [, , serial, command, arg] = process.argv;
+const [, , serial, command, arg, ...rest] = process.argv;
 const b = await webview(serial);
 
 async function waitFor(fn, what, ms = 30000) {
@@ -35,16 +44,45 @@ const messages = `[...document.querySelectorAll('[data-id]')].map((m) => m.inner
 const newest = `[...document.querySelectorAll('[data-id]')].at(-1)?.dataset.id ?? ''`;
 const chips = `[...document.querySelectorAll('ul[aria-label="Files to send"] li')].map((li) => li.innerText.replace(/\\s+/g, ' ').trim())`;
 const composer = `document.querySelector('textarea[placeholder^="Message #"]')`;
+// The box of the place shown, a channel's or a DM's.
+const box = `document.querySelector('textarea[data-message-box]')`;
+const picker = `document.querySelector('[role=dialog][data-share-picker]')`;
+
+// sharePicker waits for a share's picker saying it has files files and
+// text, with an input for the files where there are any, and gives what it
+// says.
+async function sharePicker(files, text) {
+    const what = await waitFor(() => b.eval(`${picker}?.querySelector('[data-share-what]')?.innerText.replace(/\\s+/g, ' ').trim()`), "the share's picker");
+    const count = files === 0 ? '' : files === 1 ? '1 file' : `${files} files`;
+    if (!what.startsWith(count) || !what.includes(text.replace(/\s+/g, ' ').slice(0, 40))) throw new Error(`the picker says "${what}"`);
+    if ((await b.eval(`!!document.querySelector('input[type=file][data-share-files]')`)) !== files > 0) throw new Error(`its input, for ${files} files`);
+    return what;
+}
+
+// holds waits for the box to hold text and files files, each uploaded.
+const holds = (text, files) => waitFor(() => b.eval(`(() => {
+    const chips = [...document.querySelectorAll('ul[aria-label="Files to send"] li')];
+    return !${picker} && ${box}?.value === ${JSON.stringify(text)} && chips.length === ${files} && !chips.some((c) => c.querySelector('progress'));
+})()`), `the box to hold "${text}" and ${files} files`, 60000);
 
 // send sends what the composer holds with its button, as a finger does:
 // a touch screen's ↵ starts a line.
 async function send() {
-    const at = await waitFor(() => b.eval(`(() => {
+    const where = () => b.eval(`(() => {
         const button = document.querySelector('button[aria-label="Send"]');
         if (!button || button.disabled) return null;
         const r = button.getBoundingClientRect();
         return [r.left + r.width / 2, r.top + r.height / 2];
-    })()`), 'the send button');
+    })()`);
+    let at = await waitFor(where, 'the send button');
+    // The keyboard a picker's box brought up moves the button as it goes:
+    // the tap is where the button has come to rest.
+    for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setTimeout(r, 150));
+        const now = await where();
+        if (now && now[0] === at[0] && now[1] === at[1]) break;
+        if (now) at = now;
+    }
     await b.tap(at[0], at[1]);
 }
 
@@ -114,6 +152,68 @@ try {
             console.log(`at: the page shows the DM at message ${message}`);
             break;
         }
+        case 'picker': {
+            console.log(`picker: says "${await sharePicker(Number(arg), rest[0] ?? '')}"`);
+            break;
+        }
+        case 'share': {
+            const [files, text] = [Number(rest[0]), rest[1] ?? ''];
+            await sharePicker(files, text);
+            // The member's tap on the place, which opens the chooser the
+            // shell answers with the share's files. A share that started
+            // the app lists a den's places once the den connects.
+            const at = await waitFor(() => b.eval(`(() => {
+                const row = [...${picker}.querySelectorAll('[data-switch]')].find((r) => [...r.querySelectorAll('span')].some((s) => s.textContent === ${JSON.stringify(arg)}));
+                if (!row) return null;
+                row.scrollIntoView({ block: 'nearest' });
+                const r = row.getBoundingClientRect();
+                return [r.left + r.width / 2, r.top + r.height / 2];
+            })()`), `a place named ${arg} in the picker`);
+            await b.tap(at[0], at[1]);
+            await holds(text, files);
+            console.log(`share: ${arg}'s box holds "${text}" and ${files} files`);
+            break;
+        }
+        case 'refused': {
+            // A tap on a place whose files the shell won't give: the
+            // picker stays, saying so, and nothing lands in a box.
+            const at = await waitFor(() => b.eval(`(() => {
+                const row = [...${picker}.querySelectorAll('[data-switch]')].find((r) => [...r.querySelectorAll('span')].some((s) => s.textContent === ${JSON.stringify(arg)}));
+                if (!row) return null;
+                row.scrollIntoView({ block: 'nearest' });
+                const r = row.getBoundingClientRect();
+                return [r.left + r.width / 2, r.top + r.height / 2];
+            })()`), `a place named ${arg} in the picker`);
+            await b.tap(at[0], at[1]);
+            await waitFor(() => b.eval(`/The shared files couldn't be read\\./.test(${picker}?.innerText || '')`), 'the picker saying the files couldn\'t be read', 20000);
+            console.log(`refused: ${arg} got no file`);
+            break;
+        }
+        case 'unpicked': {
+            await waitFor(async () => !(await b.eval(`!!${picker}`)), 'no share picker');
+            console.log('unpicked: no share picker');
+            break;
+        }
+        case 'box': {
+            await holds(arg, Number(rest[0]));
+            console.log(`box: holds "${arg}" and ${rest[0]} files`);
+            break;
+        }
+        case 'sent': {
+            const before = await b.eval(newest);
+            await b.eval(`${box}.focus(), true`);
+            await send();
+            const names = JSON.stringify(rest);
+            await waitFor(() => b.eval(`(() => {
+                const m = [...document.querySelectorAll('[data-id]')].at(-1);
+                if (!m || m.dataset.id === ${JSON.stringify(before)} || ${box}?.value !== '') return false;
+                const text = m.innerText.replace(/\\s+/g, ' ');
+                const shown = (n) => (n.endsWith('.jpg') ? [...m.querySelectorAll('button[aria-label]')].some((t) => t.getAttribute('aria-label') === 'Open ' + n) : text.includes(n));
+                return text.includes(${JSON.stringify(arg)}) && ${names}.every(shown);
+            })()`), `the message "${arg}" with ${rest.length} files`, 60000);
+            console.log(`sent: "${arg}" with ${rest.length} files`);
+            break;
+        }
         default:
             console.error(`no command ${command}`);
             process.exitCode = 2;
@@ -121,7 +221,7 @@ try {
 } catch (e) {
     console.error(`${command}: ${e.message}`);
     // What the page showed, for the logs.
-    const shown = await b.eval(`JSON.stringify({ path: location.pathname, box: ${composer}?.value ?? null,
+    const shown = await b.eval(`JSON.stringify({ path: location.pathname, box: ${box}?.value ?? null,
         alerts: [...document.querySelectorAll('[role=alert]')].map((a) => a.innerText.trim()),
         text: document.body.innerText.replace(/\\s+/g, ' ').slice(-400) })`).catch(() => '');
     if (shown) console.error(`${command}: the page showed ${shown}`);

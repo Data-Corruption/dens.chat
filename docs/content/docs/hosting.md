@@ -143,7 +143,8 @@ what's different:
 - **Limits** cap files, storage, and how big calls and screen shares get; the
   calls section shows the upload they need when full. Lower them if calls
   stutter. The soundboard's, emoji's and events' limits are in their own
-  sections.
+  sections. Emoji's holds how large an animated one may be, from 128 KB to
+  2 MB: every member's device keeps every emoji.
 - **Auto-delete** deletes messages older than a number of days, in channels
   and DMs, and members see the setting. A [backup](../backups/) keeps what it
   held until you delete the backup.

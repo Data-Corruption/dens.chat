@@ -200,15 +200,28 @@ head -c 32 /dev/urandom | base64 | tr -d '\n' > dens-android.password
 
 1. Check all production targets locally: `./scripts/build.sh --prod-all`.
 2. Add a version heading at the top of `CHANGELOG.md`, greater than the current
-   version:
+   version, with its sections under it; between the two a release may have a
+   name, one line, and highlights, a short list, which What's new shows over
+   its notes:
 
    ```md
-   ## [v1.15.0] - 2026-12-01
+   ## [v1.20.0] - 2026-12-11
+
+   The Kitchen Sink Update
+
+   - A highlight, one line.
 
    ### Added
 
    - What a member notices, in their words.
    ```
+
+   The binary, the site's changelog and the release script read this one
+   file, so a test holds it to its format (`internal/whatsnew`): one blank
+   line between blocks, and each item one line of text, with `**bold**` and
+   `` `code` `` and no other markup. A release's banner, where it has one, is
+   `internal/ui/assets/whatsnew/<version>.gif`, in the same commit: a GIF of
+   150 KiB at most, three wide to one high.
 
 3. Commit and push or merge to `main`, then watch the release workflow in the
    **Actions** tab.
@@ -378,8 +391,8 @@ A pull request's plan reads the files it changes, its merge commit against
 the first parent, renames as both their paths. Docs alone, `docs/` and the
 root's `.md` files but `CHANGELOG.md`, run no test job; changes to the page's
 own sources, assets and templates (`internal/ui/src/`, `internal/ui/css/`,
-`internal/ui/templates/`, `internal/ui/test/`, workers/worklets, sounds and
-`emoji.json`) or to the browser and Android check drivers
+`internal/ui/templates/`, `internal/ui/test/`, workers/worklets, sounds,
+`emoji.json` and a release's banner) or to the browser and Android check drivers
 (`scripts/test/browser/`, `scripts/test/android/`) run `lint` and `linux-tests`
 alone (`tests_required`); the media module's inputs (`internal/media/`,
 `scripts/ffmpeg.sh`, `scripts/rnnoise.sh`, `internal/ui/rnnoise/`, RNNoise's

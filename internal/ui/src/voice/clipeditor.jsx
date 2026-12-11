@@ -106,8 +106,9 @@ function play(clip, spans, from, to, onEnd) {
 }
 
 // drawWave draws each column's least and most in the canvas's own color,
-// the theme's, at the screen's pixels, scaled to the loudest of what's
-// left; a muted span is the line through the middle.
+// the theme's, at the screen's pixels, with scale at the canvas's edge: a
+// span turned up past it is cut off there, and a muted one is the line
+// through the middle.
 function drawWave(canvas, values, scale, size, dpr) {
     const ctx = canvas?.getContext?.('2d');
     if (!ctx || !size.w || !size.h) return;
@@ -236,7 +237,10 @@ export function ClipEditor({ file, longest, onAdd, onClose }) {
     // Peaks are read for the view alone, again only as what's left, the
     // view or the canvas changes, never for a selection or a playing mark.
     const shown = useMemo(() => (clip && state && view && columns > 0 ? peaks(clip, state.spans, view.start, view.start + view.span, columns) : null), [clip, state?.spans, view, columns]);
-    const scale = useMemo(() => (clip && state ? loudest(clip, state.spans) : 0), [clip, state?.spans]);
+    // The height is the file's loudest as it opened, whatever is done to
+    // it: drawn to the loudest of what's left, a part turned up or cut
+    // would make the rest look quieter or louder than it is.
+    const scale = useMemo(() => (clip ? loudest(clip, whole(clip.length)) : 0), [clip]);
     useEffect(() => {
         if (shown) drawWave(wave.current, shown, scale, size, dpr);
     }, [shown, scale, size, theme]);
