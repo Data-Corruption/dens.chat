@@ -4,9 +4,12 @@
 // they talk, with their marks and their menu; a share is a tile marked
 // LIVE until the member watches it, which puts it on the stage, the
 // members' tiles in a row under it; and the call's controls stand along
-// its foot, labeled. The pane can move to a window of its own, which
-// leaves to the main page the menus, dialogs and profiles, share and the
-// notices, while the main pane's place says where it went.
+// its foot, labeled. Where the den keeps rooms, the room to watch YouTube
+// together is a tile too, and open, its player takes the stage beside the
+// shares, its drawer on the right, or a sheet on the phone layout. The
+// pane can move to a window of its own, which leaves to the main page the
+// menus, dialogs and profiles, share and the notices, while the main
+// pane's place says where it went.
 
 import { render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -23,9 +26,10 @@ import { canPopOut, canShare } from '../core/platform.js';
 import { openSettings } from '../ui/dialogs.js';
 import { useDen } from '../chat/denstore.js';
 import { closeCallWindow, onPopOut, openCallWindow, poppedOut, useCallWindow } from './popout.js';
-import { GAP, ROW_ROOM, paneLayout, shownCall } from './pane.js';
+import { GAP, ROW_ROOM, paneLayout, shownCall, usePaneShown } from './pane.js';
 import { PoppedOut, Tile, WindowIcon, tilesOf } from './player.jsx';
 import { SoundboardButton } from './soundboard.jsx';
+import { RoomCell, RoomDrawer, RoomSaid, RoomSheet, RoomTile, roomPlace, useRoomView } from './roomview.jsx';
 import { useStaffMarks } from '../ui/staffmarks.js';
 import { createPress, useCoarse, useHoldsButton } from '../core/touch.js';
 import {
@@ -103,23 +107,26 @@ function observer(el, fn) {
 // Pane is the call's pane while the page's call is known, so what measures
 // it finds it from its first render. win is the call's window, where the
 // pane draws in it.
-export function Pane({ denID, view, members, channel, staffMuted, lead, onProfile, moving, win, call, notice, speaking, sounding, volumes, share, shareNotice, watched, den, board }) {
+export function Pane({ denID, view, members, channel, staffMuted, lead, onProfile, moving, win, call, notice, speaking, sounding, volumes, share, shareNotice, watched, den, board, room, roomSaid }) {
     const narrow = useNarrow();
     const holds = useHoldsButton();
-    const room = useRef(null);
+    const area = useRef(null);
     const foot = useRef(null);
     const [size, setSize] = useState({ w: 0, h: 0 });
     const [focus, setFocus] = useState('');
     const [windows, setWindows] = useState(poppedOut);
     const [blocked, setBlocked] = useState(false);
+    const [queueOpen, setQueueOpen] = useState(false);
+    const paneShown = usePaneShown();
+    const roomView = useRoomView(call);
     const me = view.me;
     // A change to the voice settings tells the call's listeners, so the
     // rings follow it at once.
     const ringsDeafened = deafenedRings();
     const menu = useMemberMenu({ denID, members, me, volumes, moving });
     useLayoutEffect(() => {
-        const el = room.current;
-        // Less the room's padding, 8 pixels a side.
+        const el = area.current;
+        // Less its padding, 8 pixels a side.
         const measure = () => setSize({ w: Math.max(0, el.clientWidth - 16), h: Math.max(0, el.clientHeight - 16) });
         measure();
         const watch = observer(el, measure);
@@ -152,7 +159,18 @@ export function Pane({ denID, view, members, channel, staffMuted, lead, onProfil
     const stage = tilesOf(watched, share);
     const staged = new Set(stage.map((w) => (w.self ? me.id : w.member)));
     const shares = inIt.filter((m) => m.sharing && !staged.has(m.id) && (m.id !== me.id || share?.status === 'live'));
-    const layout = paneLayout(inIt.length + shares.length, stage.length, size.w, size.h);
+    // The room, where the den keeps rooms: its player is on this stage
+    // while it's open and shows here, the page's or the window's, and its
+    // drawer beside it, but on the phone layout, whose sheet the tile
+    // opens.
+    const watch = !!den?.watch;
+    const roomOpen = watch && roomView.open;
+    const roomHere = roomPlace({ open: roomOpen, win: !!win, pane: paneShown, narrow }) === (win ? 'window' : 'stage');
+    const sheet = narrow && !win;
+    useEffect(() => {
+        if (!roomOpen) setQueueOpen(false);
+    }, [roomOpen]);
+    const layout = paneLayout(inIt.length + shares.length + (watch ? 1 : 0), stage.length + (roomHere ? 1 : 0), size.w, size.h, roomHere && !sheet);
     const focused = stage.some((w) => w.member === focus) ? focus : '';
     // A tile's menu opens at the pane's level, placed within the window, so
     // the row of tiles under a stage, which scrolls, doesn't clip it.
@@ -161,10 +179,20 @@ export function Pane({ denID, view, members, channel, staffMuted, lead, onProfil
     // it would. The call's window says none of it: the page's block does,
     // and what a notice opens opens there.
     const lines = narrow && !win ? notices(call, notice, denID, staffMuted, shareNotice, holds) : [];
+    // The room's notices stand in its drawer, or on the phone layout under
+    // the stage while its sheet is closed.
+    if (sheet && roomOpen && !queueOpen && (roomSaid || roomView.passed)) {
+        lines.push(<RoomSaid key="room" said={roomSaid} passed={roomView.passed} channels={view.channels.filter((c) => c.kind === 'text')} />);
+    }
+    const drawer = roomOpen && (
+        <RoomDrawer room={room} roomSaid={roomSaid} passed={roomView.passed} den={den} view={view} sheet={sheet}
+            style={sheet ? undefined : { width: `${layout.stage?.drawer || 0}px` }} />
+    );
     const box = { width: `${layout.tiles.w}px`, height: `${layout.tiles.h}px` };
     const openWindow = () => !openCallWindow(drawCall) && setBlocked(true);
     const tiles = (
         <>
+            {watch && <RoomTile call={call} room={room} den={den} box={box} onQueue={sheet ? () => setQueueOpen(true) : null} />}
             {inIt.map((m) => (
                 <MemberTile key={m.id} m={m} member={members.get(m.id)} me={me} box={box} big={layout.tiles.h >= 132}
                     talking={rings(m, me.id, speaking, sounding, !!call.deafened, ringsDeafened)} identities={view.keeps_identities ? view.identities : null}
@@ -195,16 +223,20 @@ export function Pane({ denID, view, members, channel, staffMuted, lead, onProfil
                 )}
             </header>
             {blocked && <StatusText kind="warning" role="status" class="px-4 pt-2">{BLOCKED}</StatusText>}
-            <div ref={room} class={`min-h-0 flex-1 p-2 ${layout.stage ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'}`}>
+            <div ref={area} class={`min-h-0 flex-1 p-2 ${layout.stage ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'}`}>
                 {layout.stage && (
-                    <div class="grid shrink-0 gap-1 overflow-hidden rounded-box bg-base-300" data-call-stage
-                        style={{ height: `${layout.stage.height}px`, gridTemplateColumns: `repeat(${layout.stage.cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${layout.stage.rows}, minmax(0, 1fr))` }}>
-                        {stage.map((w) => (windows.has(w.member) ? (
-                            <PoppedOut key={w.member} w={w} win={windows.get(w.member)} deafened={!!call.deafened} hidden={!!focused && w.member !== focused} fill={false} />
-                        ) : (
-                            <Tile key={w.member} w={w} deafened={!!call.deafened} hidden={!!focused && w.member !== focused} many={stage.length > 1}
-                                focused={w.member === focused} onFocus={() => setFocus(w.member === focused ? '' : w.member)} doc={win?.document} />
-                        )))}
+                    <div class="flex shrink-0" style={{ height: `${layout.stage.height}px`, gap: `${GAP}px` }}>
+                        <div class="grid min-w-0 flex-1 gap-1 overflow-hidden rounded-box bg-base-300" data-call-stage
+                            style={{ gridTemplateColumns: `repeat(${layout.stage.cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${layout.stage.rows}, minmax(0, 1fr))` }}>
+                            {roomHere && <RoomCell room={room} den={den} where={win ? 'window' : 'stage'} hidden={!!focused} />}
+                            {stage.map((w) => (windows.has(w.member) ? (
+                                <PoppedOut key={w.member} w={w} win={windows.get(w.member)} deafened={!!call.deafened} hidden={!!focused && w.member !== focused} fill={false} />
+                            ) : (
+                                <Tile key={w.member} w={w} deafened={!!call.deafened} hidden={!!focused && w.member !== focused} many={stage.length + (roomHere ? 1 : 0) > 1}
+                                    focused={w.member === focused} onFocus={() => setFocus(w.member === focused ? '' : w.member)} doc={win?.document} />
+                            )))}
+                        </div>
+                        {roomHere && !sheet && drawer}
                     </div>
                 )}
                 {layout.stage ? (
@@ -221,6 +253,7 @@ export function Pane({ denID, view, members, channel, staffMuted, lead, onProfil
                 )}
             </div>
             {menuOf && menu.render(menuOf)}
+            {sheet && roomOpen && queueOpen && <RoomSheet onClose={() => setQueueOpen(false)}>{drawer}</RoomSheet>}
             {!win && menu.error && <StatusText kind="error" role="alert" class="px-4">{menu.error}</StatusText>}
             <div ref={foot} class="shrink-0 border-t border-base-300 bg-bar">
                 {lines.length > 0 && <div class="flex flex-col gap-1 px-4 pt-2 text-xs">{lines}</div>}

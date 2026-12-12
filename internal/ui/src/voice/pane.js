@@ -15,17 +15,25 @@ const TILE_MOST = 320;
 const TILE_LEAST = 96;
 export const ROW = 104;
 export const ROW_ROOM = ROW + 12;
+// DRAWER is the widest the room's drawer stands beside the stage, which
+// takes no more than DRAWER_SHARE of the pane's width, so a narrow window
+// keeps its player.
+export const DRAWER = 288;
+const DRAWER_SHARE = 0.4;
 
 // paneLayout lays out a call's pane, width by height: count tiles, the
-// members' and the shares not watched, and staged, the shares on the
-// stage. Without a stage the tiles take the pane, in the columns that make
-// them largest; with one they take a row along its foot, which scrolls
-// sideways, and the stage the rest, laid out as the player lays its shares.
-export function paneLayout(count, staged, width, height) {
+// members', the shares not watched and the room's, and staged, the shares
+// on the stage and the room's player. Without a stage the tiles take the
+// pane, in the columns that make them largest; with one they take a row
+// along its foot, which scrolls sideways, and the stage the rest, laid out
+// as the player lays its shares, less the room's drawer on its right where
+// drawer says it stands there.
+export function paneLayout(count, staged, width, height, drawer = false) {
     if (staged > 0) {
         const stageHeight = Math.max(0, height - ROW_ROOM - GAP);
+        const side = drawer ? Math.min(DRAWER, Math.floor(width * DRAWER_SHARE)) : 0;
         return {
-            stage: { ...tileLayout(staged, width, stageHeight), height: stageHeight },
+            stage: { ...tileLayout(staged, Math.max(0, width - side - (side ? GAP : 0)), stageHeight), height: stageHeight, drawer: side },
             tiles: { row: true, w: Math.round(ROW * RATIO), h: ROW },
         };
     }

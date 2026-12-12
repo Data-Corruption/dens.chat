@@ -1,0 +1,20 @@
+{
+  "scenario": "start-window-no-click-playVideo",
+  "browser": "chromium",
+  "video": "dQw4w9WgXcQ",
+  "src": "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1",
+  "copied": "from spikes/m28-player/fixtures/start-window-no-click-playVideo-chromium.json, without the events the room doesn't subscribe to, the handshake's apiInfoDelivery, and the fields the room doesn't read",
+  "sent": [{"ms": 259, "data": {"event": "listening", "id": 1, "channel": "widget"}}, {"ms": 512, "data": {"event": "command", "func": "playVideo", "args": [], "id": 1, "channel": "widget"}}],
+  "marks": [{"ms": 250, "label": "frame load"}, {"ms": 512, "label": "playVideo"}],
+  "messages": [
+    {"ms":262,"data":{"event":"initialDelivery","info":{"playerState":5,"currentTime":0,"duration":214,"videoData":{"video_id":"dQw4w9WgXcQ","isLive":false}},"channel":"widget","id":1}},
+    {"ms":262,"data":{"event":"onReady","info":null,"channel":"widget","id":1}},
+    {"ms":534,"data":{"event":"infoDelivery","info":{"playerState":-1,"currentTime":0,"duration":214,"videoData":{"video_id":"dQw4w9WgXcQ","isLive":false}},"channel":"widget","id":1}},
+    {"ms":534,"data":{"event":"onStateChange","info":-1,"channel":"widget","id":1}},
+    {"ms":546,"data":{"event":"infoDelivery","info":{"playerState":3,"currentTime":0,"duration":214,"videoData":{"video_id":"dQw4w9WgXcQ","isLive":false}},"channel":"widget","id":1}},
+    {"ms":546,"data":{"event":"onStateChange","info":3,"channel":"widget","id":1}},
+    {"ms":696,"data":{"event":"infoDelivery","info":{"playerState":-1,"currentTime":0,"duration":213,"videoData":{"video_id":"dQw4w9WgXcQ","isLive":false}},"channel":"widget","id":1}},
+    {"ms":697,"data":{"event":"onStateChange","info":-1,"channel":"widget","id":1}},
+    {"ms":697,"data":{"event":"onAutoplayBlocked","info":null,"channel":"widget","id":1}}
+  ]
+}

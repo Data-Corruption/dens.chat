@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { h, render as mount } from 'preact';
 import { HoverRow } from '../src/appearance/animations.js';
-import { LongName, Tip, nameScroll, useBackdrop } from '../src/ui/components.jsx';
+import { LongName, Tip, clipOf, nameScroll, useBackdrop } from '../src/ui/components.jsx';
 
 function Backdrop({ onClose }) {
     return h('div', { ...useBackdrop(onClose), id: 'backdrop' }, h('div', { role: 'dialog' }, 'text'));
@@ -84,9 +84,11 @@ test("a pinned tip closes on Escape and on a press away, in the document it's in
     });
     const fire = (doc, type, e) => [...(doc.heard[type] || [])].forEach((fn) => fn(e));
     const heard = (doc) => Object.values(doc.heard).reduce((n, fns) => n + fns.size, 0);
-    const other = listening({});
+    // The window it's drawn in bounds a tip, the page's or the call's.
+    const other = listening({ documentElement: { clientWidth: 1000 }, defaultView: globalThis });
     listening(document);
     let shownIn = document;
+    const owner = Object.getOwnPropertyDescriptor(Node.prototype, 'ownerDocument');
     Object.defineProperty(Node.prototype, 'ownerDocument', { configurable: true, get: () => shownIn });
     Node.prototype.contains = function contains(node) {
         for (let n = node; n; n = n.parentNode) if (n === this) return true;
@@ -129,7 +131,7 @@ test("a pinned tip closes on Escape and on a press away, in the document it's in
         }
     } finally {
         mount(null, root);
-        delete Node.prototype.ownerDocument;
+        Object.defineProperty(Node.prototype, 'ownerDocument', owner);
         delete Node.prototype.contains;
         delete Node.prototype.offsetWidth;
         delete Node.prototype.offsetHeight;
@@ -139,4 +141,13 @@ test("a pinned tip closes on Escape and on a press away, in the document it's in
         delete document.documentElement.clientWidth;
         delete globalThis.innerHeight;
     }
+});
+
+test("a tip's bounds are those of the window it's in, as the call's window, not the page's", () => {
+    const view = { innerHeight: 900, getComputedStyle: (p) => p.style };
+    const doc = { documentElement: { clientWidth: 1600 }, defaultView: view };
+    const list = { style: { overflowX: 'visible', overflowY: 'auto' }, getBoundingClientRect: () => ({ left: 10, top: 100, right: 1500, bottom: 700 }) };
+    list.parentElement = { style: { overflowX: 'visible', overflowY: 'visible' }, parentElement: null };
+    assert.deepEqual(clipOf({ ownerDocument: doc, parentElement: list }), { left: 0, top: 100, right: 1600, bottom: 700 });
+    assert.deepEqual(clipOf({ ownerDocument: doc, parentElement: null }), { left: 0, top: 0, right: 1600, bottom: 900 });
 });

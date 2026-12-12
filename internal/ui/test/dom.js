@@ -36,6 +36,11 @@ class Node {
         return this.childNodes[0] ?? null;
     }
 
+    // Every node is the page's, unless a test draws in a window of its own.
+    get ownerDocument() {
+        return globalThis.document;
+    }
+
     get nextSibling() {
         const siblings = this.parentNode?.childNodes;
         return siblings?.[siblings.indexOf(this) + 1] ?? null;
@@ -139,6 +144,7 @@ for (const handler of ['onchange', 'onclick', 'oninput', 'onkeydown', 'onload', 
 
 globalThis.document = {
     documentElement: new Node(1, 'html'),
+    defaultView: globalThis,
     createElement: (name) => new Node(1, name),
     createElementNS: (namespace, name) => Object.assign(new Node(1, name), { namespaceURI: namespace }),
     createTextNode: (data) => Object.assign(new Node(3), { data: String(data) }),

@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { MAX_VIDEOS, parse, videosIn } from '../src/chat/markdown.jsx';
 import { onYouTubePlayers, setYouTubePlayers, startSeconds, videoOf, youTubePlayers } from '../src/chat/links.js';
 import { playerClass } from '../src/appearance/sizes.js';
-import { Cover, embedURL, pictureURL, watchURL } from '../src/chat/youtube.jsx';
+import { Cover, YouTubeFrame, embedURL, pictureURL, videoID, watchURL } from '../src/chat/youtube.jsx';
 import linkCases from '../../denproto/testdata/links.json';
 
 const ID = 'dQw4w9WgXcQ';
@@ -64,6 +64,17 @@ test("a cover plays exactly the links the den writes in YouTube's form, wherever
     // The cases hold plenty of YouTube links, so the check above checked
     // something.
     assert.ok(youTube >= 20, `only ${youTube} YouTube links in links.json`);
+});
+
+test("a message's videos are the den's and the page's alike, a room's from a channel as a cover's, spoilers and code among the cases", () => {
+    let counted = 0;
+    for (const c of linkCases.cases) {
+        if (!c.videos) continue;
+        const written = c.clean ?? c.text;
+        counted += 1;
+        assert.deepEqual(videosIn(written).map((v) => v.id), c.videos.slice(0, MAX_VIDEOS), JSON.stringify(written));
+    }
+    assert.ok(counted >= 20, `only ${counted} cases say their videos`);
 });
 
 test('every start time the den keeps is read as the seconds it means', () => {
@@ -157,6 +168,36 @@ test("the player's address is built from the checked ID and start time alone", (
     assert.equal(watchURL({ id: ID, start: 0 }), watch());
     assert.equal(watchURL({ id: ID, start: 90 }), watch(ID, 90));
     assert.deepEqual(videoOf(watchURL({ id: ID, start: 3723 })), { id: ID, start: 3723 });
+});
+
+test("a room's player takes commands, plays at once only where asked, and is built from an ID that is one", () => {
+    assert.equal(embedURL({ id: ID, start: 90 }, { api: true }), `https://www.youtube-nocookie.com/embed/${ID}?autoplay=1&enablejsapi=1&start=90`);
+    assert.equal(embedURL({ id: ID, start: 0 }, { api: true, play: false }), `https://www.youtube-nocookie.com/embed/${ID}?enablejsapi=1`);
+    assert.equal(embedURL({ id: ID, start: 0 }, { play: false }), `https://www.youtube-nocookie.com/embed/${ID}`);
+    // A den's word is checked here as well as where it's read.
+    for (const id of ['', 'dQw4w9WgXc', 'dQw4w9WgXcQQ', 'dQw4w9WgXc/', '../../../xy', 'dQw4w9WgX?Q', null, 12345678901]) {
+        assert.equal(videoID(id), false, String(id));
+        assert.equal(embedURL({ id, start: 0 }, { api: true }), null, String(id));
+    }
+    assert.equal(videoID(ID), true);
+    // Only a whole number of seconds starts it later.
+    for (const start of [-5, 1.5, NaN, Infinity, '90', 2 ** 60]) {
+        assert.equal(embedURL({ id: ID, start }), `https://www.youtube-nocookie.com/embed/${ID}?autoplay=1`, String(start));
+    }
+});
+
+test("both players' frames are sandboxed alike, and send the page's origin as their referrer", () => {
+    const frame = YouTubeFrame({ src: embedURL({ id: ID, start: 0 }), title: '' });
+    assert.equal(frame.type, 'iframe');
+    assert.equal(frame.props.sandbox, 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
+    assert.equal(frame.props.allow, 'autoplay; encrypted-media; picture-in-picture; fullscreen');
+    assert.equal(frame.props.referrerpolicy, 'strict-origin-when-cross-origin');
+    assert.equal(frame.props.title, 'YouTube video');
+    // Only a mark passes through, never an attribute the frame's rule sets.
+    const marked = YouTubeFrame({ src: 'x', 'data-room-frame': '', sandbox: 'allow-top-navigation', srcdoc: '<b>' });
+    assert.equal(marked.props['data-room-frame'], '');
+    assert.equal(marked.props.sandbox, 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
+    assert.equal(marked.props.srcdoc, undefined);
 });
 
 test('players stay off until the member turns them on, and the page hears when they do', () => {
