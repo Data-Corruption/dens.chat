@@ -215,6 +215,13 @@ let denView = null;
 // the last sound they asked for.
 let sounding = '';
 let board = { waitUntil: 0, notice: '' };
+// room is the call's room to watch YouTube in, as the den last said and
+// the service checked it, with at, this page's clock as it came, which a
+// position counts on from; roomSaid is the den's last answer to this
+// member alone, a refusal or a channel's links counted. A held call keeps
+// the room, which the den sends again as it takes the call back.
+let room = null;
+let roomSaid = null;
 
 // SOUNDBOARD is the key the soundboard's stream plays under, among the
 // members': the stream the den names it, which no member's ID can be, and
@@ -288,6 +295,8 @@ function snapshot() {
         den: denView,
         sounding,
         board,
+        room,
+        roomSaid,
     };
 }
 
@@ -367,6 +376,8 @@ export async function joinCall(den, channel, label, carried) {
     talkers = new Set();
     sounding = '';
     board = { ...board, notice: '' };
+    room = null;
+    roomSaid = null;
     unsent.length = 0;
     // The click that joins lets audio start, so the call's context starts
     // here, and the voice processor's: one made after the browser has asked
@@ -1226,8 +1237,8 @@ export function releaseButton() {
     releaseAction(voice.button);
 }
 
-// listenIn has another window of the page's, as a share's own, take
-// the voice keys while it has focus, as the page does, and returns a
+// listenIn has another window of the page's, the call's, take the voice
+// keys while it has focus, as the page does, and returns a
 // function that stops.
 export function listenIn(win) {
     const on = keyHandlers(win);
@@ -1450,6 +1461,9 @@ function handle(msg) {
     else if (e.refused) refused(e.refused);
     else if (e.talking) talked(e.talking);
     else if (typeof e.sounding === 'string') sounded(e.sounding);
+    else if (e.room) roomed(e.room);
+    else if (e.room_refused) roomAnswered({ refused: e.room_refused });
+    else if (e.room_added) roomAnswered({ added: e.room_added });
     else if (e.keys) gotKeys(e.keys);
     else if (e.move_to) moved(e.move_to);
     else if (e.ended) ended(e.ended);
@@ -1818,6 +1832,8 @@ function dropped(reason, why) {
     c.resuming = false;
     talkers = new Set();
     sounding = '';
+    room = null;
+    roomSaid = null;
     ring();
     if (c.status !== 'reconnecting') {
         c.status = 'reconnecting';
@@ -1838,7 +1854,7 @@ function tryRejoin() {
 }
 
 function clearTimers(c) {
-    for (const t of [c.giveUp, c.offerBy, c.resumeBy, c.restartAfter, c.restartBy, c.replay]) clearTimeout(t);
+    for (const t of [c.giveUp, c.offerBy, c.resumeBy, c.restartAfter, c.restartBy, c.replay, c.openBy]) clearTimeout(t);
 }
 
 function closePeer() {
@@ -1889,6 +1905,8 @@ function finish(why) {
     talkers = new Set();
     sounding = '';
     board = { waitUntil: 0, notice: '' };
+    room = null;
+    roomSaid = null;
     notice = why && call ? { ...why, den: call.den, channel: call.channel, label: call.label } : null;
     call = null;
     // The browser holds a call's keys only while it lasts.
@@ -2325,6 +2343,8 @@ async function loadDen(c) {
             names: new Map((v.members || []).map((m) => [m.id, m.display_name])),
             sounds: v.sounds || [],
             soundLimits: readSoundLimits(v.sound_limits),
+            // Whether the den keeps a room for each voice channel.
+            watch: !!v.watch,
             // Whether the den seals its calls, whether this
             // device holds the member's seal, and the identities their Dens
             // kept, for the call's lock.
@@ -2348,7 +2368,7 @@ function denEvents(events) {
         else if (e.t === 'den.updated') {
             denView = {
                 ...denView, limits: e.d.call_limits || denView.limits, soundLimits: readSoundLimits(e.d.sound_limits), sealed: !!e.d.sealed_calls,
-                away: !!e.d.away,
+                away: !!e.d.away, watch: !!e.d.watch,
             };
         } else if (e.t === 'member.joined' || e.t === 'member.updated') {
             denView = { ...denView, names: new Map(denView.names).set(e.d.id, e.d.display_name) };
@@ -2673,6 +2693,69 @@ function refused(r) {
 
 export function clearShareNotice() {
     shareNotice = null;
+    notify();
+}
+
+// The room -----------------------------------------------------------
+
+// OPEN_AGAIN is the page's pace in saying its open again.
+const OPEN_AGAIN = 5000;
+
+// roomed takes the den's room as it stands, which replaces the last.
+function roomed(r) {
+    room = { ...r, at: performance.now() };
+    openAgain(call);
+    notify();
+}
+
+// roomAnswered takes the den's answer to this member alone. A count of a
+// channel's links names the room's channel, as every room event does, so
+// the page names the one it asked. A refused open or close leaves the
+// den's viewers as they were, and is checked again a pace on.
+function roomAnswered(said) {
+    if (said.added) said = { ...said, from: call.roomAsked };
+    if (said.refused?.what === 'watch.open') checkOpenLater(call);
+    roomSaid = { ...said, at: Date.now() };
+    notify();
+}
+
+// openAgain says the open the page last said again where the den's room
+// says otherwise: one lost on its way, across a hold or before a rejoin's
+// join, or refused. The open is the member's alone, so the page holds to
+// it. It says it at most once a pace, and checks again as the pace ends;
+// the den ignores an open that changes nothing.
+function openAgain(c) {
+    if (!c || call !== c || c.roomOpen === undefined || !room || !denView?.me) return;
+    if ((room.viewers || []).includes(denView.me) === c.roomOpen) return;
+    if (performance.now() - (c.openAgainAt ?? -Infinity) < OPEN_AGAIN) {
+        if (!c.openBy) checkOpenLater(c);
+        return;
+    }
+    c.openAgainAt = performance.now();
+    sendRoom('watch.open', { open: c.roomOpen });
+}
+
+function checkOpenLater(c) {
+    clearTimeout(c.openBy);
+    c.openBy = setTimeout(() => {
+        c.openBy = null;
+        openAgain(c);
+    }, OPEN_AGAIN);
+}
+
+// sendRoom sends one of the room's frames, watch.*, with its body as the
+// wire has it, for the call's den; false where there's no call to send it
+// for, or no stream. The call keeps the open it last said, which openAgain
+// holds the den's room to, and the channel whose links it last asked for.
+export function sendRoom(t, body = {}) {
+    if (!call || typeof t !== 'string' || !t.startsWith('watch.')) return false;
+    if (t === 'watch.open') call.roomOpen = !!body.open;
+    if (t === 'watch.channel') call.roomAsked = body.channel_id;
+    return sendCall(t, { den: call.den, room: body });
+}
+
+export function clearRoomSaid() {
+    roomSaid = null;
     notify();
 }
 

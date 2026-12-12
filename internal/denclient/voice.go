@@ -29,18 +29,23 @@ const CallDisconnected = "disconnected"
 // or a sound; who in the call holds push to talk;
 // whose sound plays in it, "" for none; the call's keys, whole,
 // as one changes; the voice channel staff moved the member to,
-// which the page joins; or the call's end and why.
+// which the page joins; the call's room as it stands, the den's refusal
+// of the page's change to it, or how many of a channel's links the page's
+// ask added; or the call's end and why.
 type CallEvent struct {
-	DenID    string       `json:"den"`
-	Channel  string       `json:"channel"`
-	Offer    *CallOffer   `json:"offer,omitempty"`
-	Resumed  bool         `json:"resumed,omitempty"`
-	Refused  *CallRefusal `json:"refused,omitempty"`
-	Talking  *[]string    `json:"talking,omitempty"`
-	Sounding *string      `json:"sounding,omitempty"`
-	Keys     *CallKeys    `json:"keys,omitempty"`
-	MoveTo   string       `json:"move_to,omitempty"`
-	Ended    string       `json:"ended,omitempty"`
+	DenID       string                 `json:"den"`
+	Channel     string                 `json:"channel"`
+	Offer       *CallOffer             `json:"offer,omitempty"`
+	Resumed     bool                   `json:"resumed,omitempty"`
+	Refused     *CallRefusal           `json:"refused,omitempty"`
+	Talking     *[]string              `json:"talking,omitempty"`
+	Sounding    *string                `json:"sounding,omitempty"`
+	Keys        *CallKeys              `json:"keys,omitempty"`
+	MoveTo      string                 `json:"move_to,omitempty"`
+	Room        *denproto.WatchState   `json:"room,omitempty"`
+	RoomRefused *denproto.WatchRefused `json:"room_refused,omitempty"`
+	RoomAdded   *denproto.WatchAdded   `json:"room_added,omitempty"`
+	Ended       string                 `json:"ended,omitempty"`
 }
 
 // CallRefusal is the den refusing the page's share, its watch of a
@@ -262,6 +267,26 @@ func (m *Manager) WatchCall(page, denID, member string, on bool) {
 	}
 }
 
+// SendRoom sends one of the room's frames, t, for the page's call, as
+// ParseWatchFrame reads the page's body: what reaches the den is what the
+// wire allows, whatever the page sent.
+func (m *Manager) SendRoom(page, denID, t string, body []byte) {
+	call := m.currentCall(page, denID)
+	if call == nil || !denproto.WatchFrame(t) {
+		return
+	}
+	frame, err := denproto.ParseWatchFrame(t, body)
+	if err != nil {
+		// Its error may quote the page's body, so the log names the frame
+		// alone.
+		m.note(call, "the page's %s didn't check out", t)
+		return
+	}
+	if c, err := m.find(denID); err == nil {
+		_ = c.sendFrame(t, frame)
+	}
+}
+
 // LeaveCall ends the page's call.
 func (m *Manager) LeaveCall(page, denID string) {
 	call := m.takeCall(func(x *activeCall) bool { return x.page == page && x.den == denID })
@@ -292,6 +317,17 @@ func (m *Manager) currentCall(page, denID string) *activeCall {
 	m.callMu.Lock()
 	defer m.callMu.Unlock()
 	if m.call == nil || m.call.page != page || m.call.den != denID {
+		return nil
+	}
+	return m.call
+}
+
+// callIn is the install's call where it's in a den's channel, nil where
+// it isn't.
+func (m *Manager) callIn(denID, channel string) *activeCall {
+	m.callMu.Lock()
+	defer m.callMu.Unlock()
+	if m.call == nil || m.call.den != denID || m.call.channel != channel {
 		return nil
 	}
 	return m.call
@@ -353,7 +389,9 @@ func (m *Manager) denDropped(denID string) {
 // page that holds the call once it checks out, with the den's candidates
 // written in; an offer that doesn't ends the call, since only it is at
 // stake. Another member's key for the call is checked and opened here
-// before the page gets it.
+// before the page gets it. The call's room goes to its page alone, as the
+// rest does; one for another channel goes nowhere, and so does one that
+// doesn't check out, since only the room is at stake.
 func (c *conn) callEvent(ctx context.Context, e denproto.Event) error {
 	m := c.m
 	denID := c.j.denID.String()
@@ -479,6 +517,45 @@ func (c *conn) callEvent(ctx context.Context, e denproto.Event) error {
 			m.note(call, "staff moved it to channel %s", x.To)
 			call.deliver(CallEvent{DenID: denID, Channel: x.ChannelID, MoveTo: x.To})
 		}
+	case denproto.EventWatchState:
+		var x denproto.WatchState
+		if json.Unmarshal(e.D, &x) != nil || denproto.CheckWatchState(x) != nil {
+			c.dropRoom(e.T)
+			return nil
+		}
+		// The page reads a list where the den sent none.
+		if x.Queue == nil {
+			x.Queue = []denproto.WatchEntry{}
+		}
+		if x.Viewers == nil {
+			x.Viewers = []string{}
+		}
+		if call := m.callIn(denID, x.ChannelID); call != nil {
+			call.deliver(CallEvent{DenID: denID, Channel: x.ChannelID, Room: &x})
+		}
+	case denproto.EventWatchRefused:
+		var x denproto.WatchRefused
+		err := json.Unmarshal(e.D, &x)
+		if err == nil {
+			x, err = denproto.CleanWatchRefused(x)
+		}
+		if err != nil {
+			c.dropRoom(e.T)
+			return nil
+		}
+		if call := m.callIn(denID, x.ChannelID); call != nil {
+			m.note(call, "the den refused the page's %s: %s", x.What, x.Reason)
+			call.deliver(CallEvent{DenID: denID, Channel: x.ChannelID, RoomRefused: &x})
+		}
+	case denproto.EventWatchAdded:
+		var x denproto.WatchAdded
+		if json.Unmarshal(e.D, &x) != nil || denproto.CheckWatchAdded(x) != nil {
+			c.dropRoom(e.T)
+			return nil
+		}
+		if call := m.callIn(denID, x.ChannelID); call != nil {
+			call.deliver(CallEvent{DenID: denID, Channel: x.ChannelID, RoomAdded: &x})
+		}
 	case denproto.EventVoiceEnded:
 		var x denproto.VoiceEnded
 		if json.Unmarshal(e.D, &x) != nil {
@@ -492,6 +569,12 @@ func (c *conn) callEvent(ctx context.Context, e denproto.Event) error {
 		}
 	}
 	return nil
+}
+
+// dropRoom notes a room's event that doesn't check out by its type alone,
+// since what it holds is the den's.
+func (c *conn) dropRoom(t string) {
+	c.logf(false, "a room's %s didn't check out, so it was dropped", t)
 }
 
 // cleanRefusal checks a den's refusal of a share, a watch or a sound, and

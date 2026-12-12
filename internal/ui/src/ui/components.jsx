@@ -110,13 +110,16 @@ const SIDES = {
     top: 'tooltip-top',
 };
 
-// clipOf is the part of the window that the boxes around el leave showing:
-// the window, less any box around it that clips what runs past its edges,
-// as a list that scrolls does, which would cut a tip or a menu in it off.
+// clipOf is the part of el's own window that the boxes around el leave
+// showing: that window, the call's or the page's, less any box around it
+// that clips what runs past its edges, as a list that scrolls does, which
+// would cut a tip or a menu in it off.
 export function clipOf(el) {
-    const out = { left: 0, top: 0, right: document.documentElement.clientWidth, bottom: innerHeight };
+    const doc = el.ownerDocument;
+    const view = doc.defaultView;
+    const out = { left: 0, top: 0, right: doc.documentElement.clientWidth, bottom: view.innerHeight };
     for (let p = el.parentElement; p; p = p.parentElement) {
-        const s = getComputedStyle(p);
+        const s = view.getComputedStyle(p);
         if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
         const r = p.getBoundingClientRect();
         if (s.overflowX !== 'visible') {

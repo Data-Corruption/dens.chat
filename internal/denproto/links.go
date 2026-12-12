@@ -54,8 +54,12 @@ func sameLinks(text string, links []span, next string, found []span, k int, clea
 	return true
 }
 
-// span is where a link sits in a text, in bytes.
-type span struct{ start, end int }
+// span is where a link sits in a text, in bytes, and whether a spoiler
+// hides it.
+type span struct {
+	start, end int
+	spoiler    bool
+}
 
 // findLinks returns the links the page's renderer finds in a text, in
 // order: outside code blocks, in each task line, quote line and paragraph
@@ -167,15 +171,15 @@ func (m *marks) closer(d, i int) int {
 // lineLinks appends the links in one line of inline text, which starts
 // base bytes into the whole text.
 func lineLinks(out []span, s string, base int) []span {
-	return inlineLinks(out, s, marksOf(s), 0, len(s), base)
+	return inlineLinks(out, s, marksOf(s), 0, len(s), base, false)
 }
 
 // inlineLinks appends the links in s from start to end, as inline() in
 // markdown.jsx finds them: code spans first, then links, mentions and
 // delimited spans, whose insides it walks the same way. Every decision is
 // on ASCII, so walking bytes where the page walks UTF-16 units finds the
-// same things.
-func inlineLinks(out []span, s string, m *marks, start, end, base int) []span {
+// same things. Within a spoiler, spoiler is true.
+func inlineLinks(out []span, s string, m *marks, start, end, base int, spoiler bool) []span {
 	for i := start; i < end; {
 		c := s[i]
 		var before byte
@@ -189,7 +193,7 @@ func inlineLinks(out []span, s string, m *marks, start, end, base int) []span {
 		if c == 'h' && !isNameByte(before) {
 			if n := linkLength(s[i:end]); n > 0 {
 				stop := i + len(trimLink(s[i:i+n]))
-				out = append(out, span{base + i, base + stop})
+				out = append(out, span{base + i, base + stop, spoiler})
 				i = stop
 				continue
 			}
@@ -208,7 +212,7 @@ func inlineLinks(out []span, s string, m *marks, start, end, base int) []span {
 			from := i + len(delimiters[d])
 			if from < end {
 				if close := m.closer(d, from); close > from && close+len(delimiters[d]) <= end {
-					out = inlineLinks(out, s, m, from, close, base)
+					out = inlineLinks(out, s, m, from, close, base, spoiler || delimiters[d] == "||")
 					i = close + len(delimiters[d])
 					continue
 				}
@@ -344,6 +348,41 @@ func youTubeShort(id string) (string, bool) {
 		return "", false
 	}
 	return "https://www.youtube.com/shorts/" + id, true
+}
+
+// VideosIn lists the YouTube videos a text's links play, as the page's
+// videosIn finds a cover's: links in the forms the den writes alone, none
+// in code or in a spoiler, in order, each once, and as many as there are.
+func VideosIn(text string) []string {
+	var out []string
+	for _, l := range findLinks(text) {
+		if l.spoiler {
+			continue
+		}
+		if id, ok := videoOf(text[l.start:l.end]); ok && !contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// videoOf is the video a link plays, where it's in a form youTube or
+// youTubeShort writes, as the page's videoOf reads it.
+func videoOf(link string) (string, bool) {
+	if id, ok := strings.CutPrefix(link, "https://www.youtube.com/shorts/"); ok {
+		return id, VideoID(id)
+	}
+	rest, ok := strings.CutPrefix(link, "https://www.youtube.com/watch?v=")
+	if !ok || len(rest) < 11 {
+		return "", false
+	}
+	id, tail := rest[:11], rest[11:]
+	if tail != "" {
+		if start, ok := strings.CutPrefix(tail, "&t="); !ok || !startTime(start) {
+			return "", false
+		}
+	}
+	return id, VideoID(id)
 }
 
 // embedStart is an embed's start time: start, as embeds say it, or t.

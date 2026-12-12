@@ -70,6 +70,9 @@ type denState struct {
 	// that it keeps a member's Away in their call, and readAll that it
 	// marks every channel read at once.
 	spoilers, moveMembers, away, readAll bool
+	// watch says each voice channel has a room its call's members watch
+	// YouTube in together.
+	watch bool
 	// nameStyles says the den keeps a style for each member's name.
 	nameStyles bool
 	// relay says the den passes boxes between the member's devices,
@@ -153,6 +156,9 @@ type View struct {
 	Spoilers    bool `json:"spoilers"`
 	MoveMembers bool `json:"move_members"`
 	Away        bool `json:"away"`
+	// Watch says each voice channel has a room its call's members watch
+	// YouTube in together, which the call's pane offers only then.
+	Watch bool `json:"watch"`
 	// ReadAll says the den marks every channel and DM read at once, which
 	// the page offers only then.
 	ReadAll bool `json:"read_all"`
@@ -267,7 +273,7 @@ func (s *denState) view(status Status, me denproto.Member) View {
 		Channels: []denproto.Channel{}, ReadStates: []denproto.ReadState{}, Online: []string{}, Limits: s.limits,
 		CallLimits: s.callLimits, Retention: s.retention, Sounds: sortedSounds(s.sounds), SoundLimits: s.soundLimits,
 		Emoji: sortedEmoji(s.emoji), EmojiLimits: s.emojiLimits, KeepsIdentities: s.identities, SealedCalls: s.sealedCalls,
-		Disappearing: s.disappearing, Spoilers: s.spoilers, MoveMembers: s.moveMembers, Away: s.away, ReadAll: s.readAll, NameStyles: s.nameStyles, Events: sortedEvents(s.events),
+		Disappearing: s.disappearing, Spoilers: s.spoilers, MoveMembers: s.moveMembers, Away: s.away, Watch: s.watch, ReadAll: s.readAll, NameStyles: s.nameStyles, Events: sortedEvents(s.events),
 		EventLimits: s.eventLimits, AuditLog: s.auditLog, MembersSeen: s.membersSeen, Forward: s.forward, ForwardLinks: s.forwardLinks,
 		DeviceNames: s.deviceNames, Statuses: s.statuses, Roles: sortedRoles(s.roles), HasRoles: s.hasRoles,
 		Collections: sortedCollections(s.collections), HasCollections: s.hasCollections, CollectionLinks: s.collectionLinks, Icons: s.icons}
@@ -671,7 +677,7 @@ func (s *denState) load(denID []byte, r denproto.Ready, prev map[string]denproto
 	next.limits, next.callLimits, next.retention, next.soundLimits = r.Den.Limits, r.Den.CallLimits, r.Den.Retention, r.Den.SoundLimits
 	next.sealedCalls, next.disappearing = r.Den.SealedCalls, r.Den.Disappearing
 	next.spoilers, next.moveMembers, next.away, next.nameStyles = r.Den.Spoilers, r.Den.MoveMembers, r.Den.Away, r.Den.NameStyles
-	next.readAll = r.Den.ReadAll
+	next.readAll, next.watch = r.Den.ReadAll, r.Den.Watch
 	next.relay, next.auditLog, next.membersSeen, next.forward, next.forwardLinks = r.Den.Relay, r.Den.AuditLog, r.Den.MembersSeen, r.Den.Forward, r.Den.ForwardLinks
 	next.deviceNames, next.statuses = r.Den.DeviceNames, r.Den.Status
 	next.hasRoles, next.hasCollections = r.Den.Roles, r.Den.Collections
@@ -847,7 +853,7 @@ type keptState struct {
 func (s *denState) kept() (keptState, []denproto.Member) {
 	k := keptState{Den: denproto.Den{Limits: s.limits, CallLimits: s.callLimits, Retention: s.retention, SoundLimits: s.soundLimits,
 		EmojiLimits: s.emojiLimits, EventLimits: s.eventLimits, SealedCalls: s.sealedCalls, Disappearing: s.disappearing, Spoilers: s.spoilers,
-		MoveMembers: s.moveMembers, Away: s.away, ReadAll: s.readAll, NameStyles: s.nameStyles, Roles: s.hasRoles, Collections: s.hasCollections,
+		MoveMembers: s.moveMembers, Away: s.away, Watch: s.watch, ReadAll: s.readAll, NameStyles: s.nameStyles, Roles: s.hasRoles, Collections: s.hasCollections,
 		CollectionLinks: s.collectionLinks, Icons: s.icons, Icon: s.icon},
 		Groups: slices.Collect(maps.Values(s.groups)), Channels: slices.Collect(maps.Values(s.channels)),
 		Reads: slices.Collect(maps.Values(s.reads)), Keys: slices.Collect(maps.Values(s.keys)), SealCheck: s.sealCheck,
@@ -882,7 +888,7 @@ func restore(denID []byte, k keptState, members []denproto.Member) (*denState, e
 	s.limits, s.callLimits, s.retention, s.sealCheck = k.Den.Limits, k.Den.CallLimits, k.Den.Retention, k.SealCheck
 	s.soundLimits, s.sealedCalls, s.disappearing = k.Den.SoundLimits, k.Den.SealedCalls, k.Den.Disappearing
 	s.spoilers, s.moveMembers, s.away, s.nameStyles = k.Den.Spoilers, k.Den.MoveMembers, k.Den.Away, k.Den.NameStyles
-	s.readAll, s.hasRoles, s.hasCollections = k.Den.ReadAll, k.Den.Roles, k.Den.Collections
+	s.readAll, s.watch, s.hasRoles, s.hasCollections = k.Den.ReadAll, k.Den.Watch, k.Den.Roles, k.Den.Collections
 	s.collectionLinks = k.Den.CollectionLinks
 	s.icons, s.icon = k.Den.Icons, denproto.IconID(k.Den)
 	roles, ok := cleanRoles(k.Roles)

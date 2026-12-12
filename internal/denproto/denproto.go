@@ -365,6 +365,10 @@ type Den struct {
 	// image among the den's named files, or "" while the den has none.
 	Icons bool   `json:"icons,omitempty"`
 	Icon  string `json:"icon,omitempty"`
+	// Watch says each voice channel has a room its call's members watch
+	// YouTube in together, through the watch.* frames; a den older than it
+	// has none, and its pages show none.
+	Watch bool `json:"watch,omitempty"`
 }
 
 // IconRequest sets the den's icon: an upload of the owner's, waiting to be

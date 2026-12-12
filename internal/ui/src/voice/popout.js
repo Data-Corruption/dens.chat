@@ -1,52 +1,36 @@
-// Windows of the page's own, which the member can move to another
-// monitor, resize and make full screen. They play what the page already
-// receives, so they need no sign-in and no connection of their own.
+// The call's window: the call's whole pane in a window of the page's own,
+// which the member can move to another monitor, resize and make full
+// screen. It plays what the page already receives, so it needs no sign-in
+// and no connection of its own.
 //
-// A share the member watches opens in a blank window of the page's
-// origin, which the page fills with the share and its controls. Closing
-// it brings the share back to the player; stopping watching, leaving the
-// call or the share ending closes it.
-//
-// The call's whole pane opens in the service's own empty page,
-// /call-window, since YouTube's player refuses a frame in a blank window,
-// which sends no referrer. The page draws the pane there once that page
-// has loaded, and the window follows the page's call. Closing or
-// reloading it brings the pane back; leaving the call or its end closes
-// it.
-//
-// Closing or reloading the page closes them all.
+// The pane opens in the service's own empty page, /call-window, since
+// YouTube's player refuses a frame in a blank window, which sends no
+// referrer. The page draws the pane there once that page has loaded, and
+// the window follows the page's call. Closing or reloading it brings the
+// pane back; leaving the call, its end, or closing or reloading the page
+// closes it.
 
 import { useEffect, useState } from 'preact/hooks';
 import { nameFontsIn } from '../appearance/names.js';
 import { dressTheme } from '../appearance/theme.js';
 import { listenIn, onCall } from './voice.js';
 
-// windows holds each share's open window, by the member whose share it
-// plays, and call the call's, while one is open.
-const windows = new Map();
+// call is the call's window, while one is open.
 let call = null;
 const listeners = new Set();
 let closesWithPage = false;
 
 // SIZE is a new window's, which fits a 16:9 picture under its title bar.
 const SIZE = 'width=960,height=580';
-// A share's window is black, for the share to fill; the call's is a
-// column the pane fills, as the page's is.
-const SHARE_LOOK = 'm-0 h-screen overflow-hidden bg-black';
+// The call's window is a column the pane fills, as the page's is.
 const CALL_LOOK = 'm-0 flex h-screen flex-col overflow-hidden bg-base-100 text-base-content';
 // CALL_TITLE is the call's window's, the same for every call: its page is
 // an address of the service's, which the browser keeps in its history,
 // where a den's and a channel's names don't belong.
 const CALL_TITLE = 'Dens call';
 
-// poppedOut lists the members whose shares play in windows of their own,
-// with their windows.
-export function poppedOut() {
-    return new Map([...windows].map(([member, w]) => [member, w.win]));
-}
-
-// onPopOut calls fn as a window opens or closes, the call's among them;
-// it returns a function that stops.
+// onPopOut calls fn as the call's window opens or closes; it returns a
+// function that stops.
 export function onPopOut(fn) {
     listeners.add(fn);
     return () => listeners.delete(fn);
@@ -54,50 +38,6 @@ export function onPopOut(fn) {
 
 function changed() {
     listeners.forEach((fn) => fn());
-}
-
-// popOut opens a member's share in a window of its own, named for label, or
-// brings its window to the front, and reports whether the browser opened
-// one: a browser that blocks pop-ups gives none.
-export function popOut(member, label) {
-    const open = windows.get(member);
-    if (open) {
-        open.win.focus();
-        return true;
-    }
-    const win = window.open('', '', `popup,${SIZE}`);
-    if (!win) return false;
-    dress(win.document, `${label}'s screen`, SHARE_LOOK);
-    const w = { win, unlisten: listenIn(win) };
-    windows.set(member, w);
-    // The window closing brings the share back. A browser may not say so as
-    // it closes, so the page also looks.
-    const back = () => {
-        if (windows.get(member) !== w) return;
-        windows.delete(member);
-        forget(w);
-        changed();
-    };
-    win.addEventListener('pagehide', back);
-    w.looking = setInterval(() => win.closed && back(), 1000);
-    closeWithPage();
-    changed();
-    return true;
-}
-
-// popIn closes a member's share's window, if one is open, which brings the
-// share back to the player.
-export function popIn(member) {
-    const w = windows.get(member);
-    if (!w) return;
-    windows.delete(member);
-    forget(w);
-    try {
-        w.win.close();
-    } catch {
-        // Closed already.
-    }
-    changed();
 }
 
 // callWindow is the call's window once the pane is drawn there, or null.
@@ -189,15 +129,12 @@ function forget(w) {
     }
 }
 
-// closeWithPage has the page's windows close as the page closes or
+// closeWithPage has the call's window close as the page closes or
 // reloads.
 function closeWithPage() {
     if (closesWithPage) return;
     closesWithPage = true;
-    window.addEventListener('pagehide', () => {
-        [...windows.keys()].forEach(popIn);
-        closeCallWindow();
-    });
+    window.addEventListener('pagehide', closeCallWindow);
 }
 
 // dress gives a window the page's look: its title, stylesheet and theme,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GAP, ROW, ROW_ROOM, paneLayout, shownCall } from '../src/voice/pane.js';
+import { DRAWER, GAP, ROW, ROW_ROOM, paneLayout, shownCall } from '../src/voice/pane.js';
 
 // fits says a layout's tiles fit width by height without scrolling.
 function fits({ tiles }, count, width, height) {
@@ -45,6 +45,25 @@ test('a watched share takes the stage, the tiles a row under it, and two shares 
     // A phone's pane is tall, so its two stand one above the other.
     const phone = paneLayout(3, 2, PHONE.w, PHONE.h);
     assert.deepEqual({ cols: phone.stage.cols, rows: phone.stage.rows }, { cols: 1, rows: 2 });
+    // The members' row hidden, the stage takes its height too.
+    const hidden = paneLayout(3, 1, DESKTOP.w, DESKTOP.h, false, false);
+    assert.equal(hidden.stage.height, DESKTOP.h);
+    assert.equal(hidden.tiles.hidden, true);
+    assert.equal(one.tiles.hidden, false);
+});
+
+test("the room's player takes the stage as a share does, its queue's panel on the right, which leaves a narrow pane most of its width", () => {
+    const alone = paneLayout(4, 1, DESKTOP.w, DESKTOP.h, true);
+    assert.deepEqual({ cols: alone.stage.cols, rows: alone.stage.rows, drawer: alone.stage.drawer }, { cols: 1, rows: 1, drawer: DRAWER });
+    assert.equal(alone.stage.height, DESKTOP.h - ROW_ROOM - GAP);
+    // Beside a share, the two stand side by side in what the panel leaves.
+    const shared = paneLayout(4, 2, DESKTOP.w, DESKTOP.h, true);
+    assert.deepEqual({ cols: shared.stage.cols, rows: shared.stage.rows }, { cols: 2, rows: 1 });
+    const narrow = paneLayout(4, 1, 500, 400, true);
+    assert.equal(narrow.stage.drawer, 200);
+    // On the phone layout the panel is a sheet, and takes nothing.
+    assert.equal(paneLayout(4, 1, PHONE.w, PHONE.h, false).stage.drawer, 0);
+    assert.equal(paneLayout(4, 0, DESKTOP.w, DESKTOP.h, true).stage, null, 'no stage, no drawer');
 });
 
 test('a pane too small for its tiles fits as many across as it can, and scrolls', () => {

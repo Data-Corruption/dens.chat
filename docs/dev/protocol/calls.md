@@ -1,6 +1,6 @@
 # Den protocol: calls
 
-Voice and screen share through the den, staff in calls, the limits for calls, sealed calls, the soundboard and call records. The conventions, versions, errors, keys, objects and rate limits every part follows are in [protocol.md](../protocol.md).
+Voice and screen share through the den, staff in calls, the limits for calls, sealed calls, the soundboard, call records and watch together. The conventions, versions, errors, keys, objects and rate limits every part follows are in [protocol.md](../protocol.md).
 
 ## Voice
 
@@ -176,3 +176,49 @@ DELETE /api/channels/{id}/record   204                 (staff only)
 - A call that ends longer than the record becomes it, the den's stop ending it too, and the den writes a call's length at each whole minute past the record it kept, so a den that stops without ending its calls loses a minute at most. `record_ms` is 0 while the channel has none.
 - Anyone but staff gets `403 forbidden`, and a channel that isn't a voice channel the staff member sees `404 not_found`.
 - `DELETE` clears the record. A call going on then gets `voice.state` with no `record_ms`, and writes no record as it ends; the next call to end sets one. Resetting counts toward the member's other writes.
+
+## Watch together
+
+Each voice channel has a room, a queue of YouTube videos whose first is the one playing, which the members of its call watch in step (see the design's [The room](../design/calls.md#the-room)). A den with rooms says `watch` in its info.
+
+```
+room  = {"channel_id", "counter", "playing"?, "position_ms", "staff_controls"?,
+         "queue": [{"id", "video", "by"}, …], "viewers": ["<member_id>", …], "passed"?}
+```
+
+Client frames:
+
+```json
+[{"t": "watch.open", "d": {"open": true}}]
+[{"t": "watch.play", "d": {"counter": 9, "playing": false}}]
+[{"t": "watch.seek", "d": {"counter": 9, "position_ms": 61500}}]
+[{"t": "watch.next", "d": {"counter": 9}}]
+[{"t": "watch.ended", "d": {"counter": 9}}]
+[{"t": "watch.unplayable", "d": {"counter": 9}}]
+[{"t": "watch.add", "d": {"video": "dQw4w9WgXcQ"}}]
+[{"t": "watch.remove", "d": {"entry": "12"}}]
+[{"t": "watch.move", "d": {"entry": "12", "before": "9"}}]
+[{"t": "watch.clear", "d": {}}]
+[{"t": "watch.staff", "d": {"on": true}}]
+[{"t": "watch.channel", "d": {"channel_id": "7", "days": 7}}]
+```
+
+Den events, all ephemeral:
+
+```json
+{"t": "watch.state", "d": room}
+{"t": "watch.refused", "d": {"channel_id": "41", "what": "watch.add", "reason": "queued"}}
+{"t": "watch.added", "d": {"channel_id": "41", "added": 12, "left": 3}}
+```
+
+- The room is the call's. `watch.state` goes to the sockets that hold the call's members' calls, whole, each replacing the last: to a socket as its call starts and as it takes a held call back, and to all of them on each change. A frame acts on the room of the call its socket holds, one from a socket that holds none being ignored, and takes the member's budget for writes, past which it's refused `rate_limited`.
+- `watch.open` opens the room for the member, or closes it; `viewers` are the members with it open. A play, seek, next, end and unplayable come from a viewer alone, and are dropped from anyone else.
+- Everyone in the call may change the room, or staff alone while `staff_controls`, and never a member staff muted: a change from anyone else is refused `staff_controls` or `staff_muted`. `watch.staff` is staff's alone, else `forbidden`, never a member staff muted's, and raises no counter. An end and an unplayable are any viewer's.
+- `counter` orders changes: a play, seek, next, end and unplayable name the counter they were made against, and one with an older counter is dropped unanswered. It rises with each change the den takes, its own pauses among them, and with the queue's only where the first video changes. A play or a pause that changes nothing is dropped; a seek always counts. A position is 0 through 10⁷ seconds, past any video's length; a live stream's means nothing to the den.
+- `position_ms` is where the first video stands at the sending; a client counts on from the arrival while `playing`. An empty queue never plays.
+- A client drops a room of more than 100 videos, or more viewers than a call holds, so a den that holds more leaves older clients on the last room they read.
+- An end, at the current counter while the room plays, moves to the next video. An unplayable adds the member to the counter's refused; once every viewer whose socket is live has refused, and at least one has, the video is passed over as an end is, and that state alone names it in `passed`.
+- The queue holds 100 videos, each once: an add of a video queued is refused `queued`, and one past 100 `full`. A video that ends, is skipped or is passed over leaves it. Its first doesn't move, and a move before it lands second; `before` left out moves an entry last. An add to an empty queue plays where the room has a viewer. An entry's ID is never given twice; a remove or move of one that's gone is dropped.
+- `watch.channel` adds the YouTube videos of a text channel the member sees, from its newest 2,000 messages within the past 1 or 7 days, in the den's own forms, none in code or a spoiler, oldest first, skipping those queued, until the queue is full; `watch.added` tells the sender alone how many it added and left, its `channel_id` the room's. A member who may not change the room is refused that first, before any channel is read; then a channel the member doesn't see, or that doesn't exist, is `not_found`, and a DM, notes or a voice channel `forbidden`.
+- Every refusal goes to the sender alone, `what` its frame's type. A client checks each room event before its page sees it, drops one that fails, which costs the room alone and not the den's connection, so an older client shows the last room it could read of a later den whose room it can't, and calls a reason it doesn't know `failed`.
+- An older den sends no `watch` and no room, and a client shows none. An older client ignores the room's events, and sends none of its frames.

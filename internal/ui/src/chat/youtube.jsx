@@ -6,9 +6,11 @@
 // time. A Short's box is portrait, and its picture is the Short's own.
 //
 // The player is a frame from youtube-nocookie.com, sandboxed: it can't
-// navigate the page, its popups can't reach it, and the page listens to
-// nothing it says. Its address is built here, from a video ID and a start
-// time the page checked itself.
+// navigate the page, and its popups can't reach it. Its address is built
+// here, from a video ID and a start time checked here. A message's player
+// is told nothing, and the page listens to nothing it says; a room's
+// (voice/roomplayer.jsx) is driven and read, under the rule its own header
+// states.
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { api } from '../core/api.js';
@@ -17,13 +19,48 @@ import { videosIn } from './markdown.jsx';
 import { claimPlay, isPlaying, onPlayChange, releasePlay } from './playback.js';
 import { PLAYERS, playerClass, useShownSize } from '../appearance/sizes.js';
 
-const SANDBOX = 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox';
-const ALLOW = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+export const SANDBOX = 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox';
+export const ALLOW = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
 
-// embedURL is the address of YouTube's player for a video, which plays at
-// once: the member clicked to play it.
-export function embedURL({ id, start }) {
-    return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1${start > 0 ? `&start=${start}` : ''}`;
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+
+// videoID says whether s is a YouTube video's ID, as the den checks one.
+export function videoID(s) {
+    return typeof s === 'string' && VIDEO_ID.test(s);
+}
+
+// embedURL is the address of YouTube's player for a video, or null for an
+// ID that isn't one. A message's plays at once, since the member clicked to
+// play it; a room's (api) takes the page's commands and reports to it, and
+// plays at once only where the room plays. start is whole seconds.
+export function embedURL({ id, start }, { api = false, play = true } = {}) {
+    if (!videoID(id)) return null;
+    const query = [];
+    if (play) query.push('autoplay=1');
+    if (api) query.push('enablejsapi=1');
+    if (Number.isSafeInteger(start) && start > 0) query.push(`start=${start}`);
+    return `https://www.youtube-nocookie.com/embed/${id}${query.length ? `?${query.join('&')}` : ''}`;
+}
+
+// YouTubeFrame is YouTube's player at src, a message's or a room's,
+// filling its box, with any data- marks the checks find it by. Its
+// referrer is the page's origin, which the player needs; the page itself
+// sends none.
+export function YouTubeFrame({ src, title, frameRef, onLoad, ...rest }) {
+    const marks = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith('data-')));
+    return (
+        <iframe
+            {...marks}
+            ref={frameRef}
+            class="absolute inset-0 size-full"
+            title={title || 'YouTube video'}
+            sandbox={SANDBOX}
+            allow={ALLOW}
+            referrerpolicy="strict-origin-when-cross-origin"
+            src={src}
+            onLoad={onLoad}
+        />
+    );
 }
 
 export function watchURL({ id, start, short }) {
@@ -98,18 +135,7 @@ function Player({ video }) {
 
     let inside;
     if (isPlaying(self.current)) {
-        // The frame's referrer is the page's origin, which YouTube's player
-        // needs; the page itself sends none.
-        inside = (
-            <iframe
-                class="absolute inset-0 size-full"
-                title={about?.title || 'YouTube video'}
-                sandbox={SANDBOX}
-                allow={ALLOW}
-                referrerpolicy="strict-origin-when-cross-origin"
-                src={embedURL(video)}
-            />
-        );
+        inside = <YouTubeFrame title={about?.title} src={embedURL(video)} />;
     } else if (about?.missing) {
         inside = <Notice>YouTube doesn't have this video.</Notice>;
     } else if (about?.found && !about.playable) {

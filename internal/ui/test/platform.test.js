@@ -59,8 +59,8 @@ test('sealing a call needs WebRTC and RTCRtpScriptTransform', () => {
     assert.equal(canSeal({ RTCRtpScriptTransform: transform }), false, 'no WebRTC at all');
 });
 
-// A share's window of its own is for a desktop's monitors.
-test("a share opens in a window of its own where the browser opens one that moves between monitors", () => {
+// The call's window of its own is for a desktop's monitors.
+test("the call opens in a window of its own where the browser opens one that moves between monitors", () => {
     const pc = function RTCPeerConnection() {};
     const desktop = { RTCPeerConnection: pc, navigator: { mediaDevices: { getUserMedia() {}, getDisplayMedia() {} } }, open() {} };
     const webView = { RTCPeerConnection: pc, navigator: { mediaDevices: { getUserMedia() {} } }, open() {} };

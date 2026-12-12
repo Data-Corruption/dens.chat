@@ -1,0 +1,3413 @@
+{
+ "scenario": "controls",
+ "browser": "chromium",
+ "video": "dQw4w9WgXcQ",
+ "note": "a member's clicks and keys in YouTube's player by real input, its controls among them, and the player pausing and playing itself by script, each with whether the frame held the page's focus as its message came; the page's own commands set each act's starting state; then the page taking its focus back after an act",
+ "copied": "from spikes/m28-controls/fixtures/controls-chromium.json, without the events the room doesn't subscribe to, the handshake's commands, the page's focus signals, and the fields the room doesn't read",
+ "sent": [
+  {
+   "ms": 31079,
+   "data": {
+    "event": "command",
+    "func": "pauseVideo",
+    "args": [],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 35600,
+   "data": {
+    "event": "command",
+    "func": "pauseVideo",
+    "args": [],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 44651,
+   "data": {
+    "event": "command",
+    "func": "playVideo",
+    "args": [],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 61212,
+   "data": {
+    "event": "command",
+    "func": "playVideo",
+    "args": [],
+    "id": 1,
+    "channel": "widget"
+   }
+  }
+ ],
+ "marks": [
+  {
+   "ms": 553,
+   "label": "frame load"
+  },
+  {
+   "ms": 2528,
+   "label": "hover over the video"
+  },
+  {
+   "ms": 4039,
+   "label": "click the video (pause)"
+  },
+  {
+   "ms": 7054,
+   "label": "click the video again (play)"
+  },
+  {
+   "ms": 10070,
+   "label": "click the page"
+  },
+  {
+   "ms": 11987,
+   "label": "click its play button (pause)"
+  },
+  {
+   "ms": 15011,
+   "label": "click its play button again (play)"
+  },
+  {
+   "ms": 18026,
+   "label": "click its progress bar at 30%, playing"
+  },
+  {
+   "ms": 21046,
+   "label": "key ArrowRight, playing"
+  },
+  {
+   "ms": 24059,
+   "label": "key ArrowRight held (8 repeats), playing"
+  },
+  {
+   "ms": 28068,
+   "label": "key k (pause)"
+  },
+  {
+   "ms": 32584,
+   "label": "key k (play)"
+  },
+  {
+   "ms": 37104,
+   "label": "key j (-10 s), paused"
+  },
+  {
+   "ms": 40120,
+   "label": "click its progress bar at 60%, paused"
+  },
+  {
+   "ms": 43140,
+   "label": "click the page, before the player acts by itself"
+  },
+  {
+   "ms": 46156,
+   "label": "the player pauses itself, focus in the page"
+  },
+  {
+   "ms": 49164,
+   "label": "the player plays itself, focus in the page"
+  },
+  {
+   "ms": 52176,
+   "label": "click the video, to put the focus there (pause)"
+  },
+  {
+   "ms": 55193,
+   "label": "the player plays itself, focus in the frame"
+  },
+  {
+   "ms": 58202,
+   "label": "the player pauses itself, focus in the frame"
+  },
+  {
+   "ms": 62716,
+   "label": "click the video (pause), before the page takes the focus back"
+  },
+  {
+   "ms": 65731,
+   "label": "the page takes the focus back"
+  },
+  {
+   "ms": 67241,
+   "label": "click the video again (play), after"
+  },
+  {
+   "ms": 70254,
+   "label": "the page takes the focus back, again"
+  },
+  {
+   "ms": 71764,
+   "label": "key k, the focus in the page"
+  },
+  {
+   "ms": 74775,
+   "label": "click the video (pause), then key k (play)"
+  },
+  {
+   "ms": 79798,
+   "label": "a held ArrowRight, the focus taken back halfway"
+  },
+  {
+   "ms": 83807,
+   "label": "click the video, to put the focus there"
+  },
+  {
+   "ms": 87229,
+   "label": "click its settings button"
+  },
+  {
+   "ms": 88757,
+   "label": "the page takes the focus back, the menu open"
+  },
+  {
+   "ms": 90266,
+   "label": "click its fullscreen button"
+  },
+  {
+   "ms": 92790,
+   "label": "the page takes the focus back, in fullscreen"
+  },
+  {
+   "ms": 95299,
+   "label": "key k, in fullscreen, the focus taken back"
+  }
+ ],
+ "messages": [
+  {
+   "ms": 771,
+   "inFrame": false,
+   "data": {
+    "event": "initialDelivery",
+    "info": {
+     "currentTime": 0.023136,
+     "duration": 213.061,
+     "playerState": 3,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 827,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 0.023203,
+     "duration": 213.061,
+     "playerState": 1,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 827,
+   "inFrame": false,
+   "data": {
+    "event": "onStateChange",
+    "info": 1,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 980,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 0.162774
+    }
+   }
+  },
+  {
+   "ms": 1247,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 0.429596
+    }
+   }
+  },
+  {
+   "ms": 1512,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 0.693998
+    }
+   }
+  },
+  {
+   "ms": 1777,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 0.959672
+    }
+   }
+  },
+  {
+   "ms": 2047,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 1.229638
+    }
+   }
+  },
+  {
+   "ms": 2308,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 1.490974
+    }
+   }
+  },
+  {
+   "ms": 2574,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 1.756593
+    }
+   }
+  },
+  {
+   "ms": 2847,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 2.029616
+    }
+   }
+  },
+  {
+   "ms": 3105,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 2.287858
+    }
+   }
+  },
+  {
+   "ms": 3372,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 2.554744
+    }
+   }
+  },
+  {
+   "ms": 3636,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 2.819252
+    }
+   }
+  },
+  {
+   "ms": 3902,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 3.084859
+    }
+   }
+  },
+  {
+   "ms": 4049,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 3.229925,
+     "duration": 214,
+     "playerState": 2,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 4049,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 2,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 4050,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 3.229925
+    }
+   }
+  },
+  {
+   "ms": 7066,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 3.297234,
+     "duration": 214,
+     "playerState": 3,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 7066,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 3,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 7325,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 3.488674
+    }
+   }
+  },
+  {
+   "ms": 7326,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 3.49139,
+     "duration": 214,
+     "playerState": 1,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 7326,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 1,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 7597,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 3.761787
+    }
+   }
+  },
+  {
+   "ms": 7855,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 4.020144
+    }
+   }
+  },
+  {
+   "ms": 8122,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 4.286977
+    }
+   }
+  },
+  {
+   "ms": 8387,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 4.551513
+    }
+   }
+  },
+  {
+   "ms": 8652,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 4.817126
+    }
+   }
+  },
+  {
+   "ms": 8922,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 5.087028
+    }
+   }
+  },
+  {
+   "ms": 9183,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 5.348424
+    }
+   }
+  },
+  {
+   "ms": 9449,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 5.614208
+    }
+   }
+  },
+  {
+   "ms": 9722,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 5.88724
+    }
+   }
+  },
+  {
+   "ms": 9980,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 6.145485
+    }
+   }
+  },
+  {
+   "ms": 10247,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 6.412266
+    }
+   }
+  },
+  {
+   "ms": 10511,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 6.676805
+    }
+   }
+  },
+  {
+   "ms": 10777,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 6.942453
+    }
+   }
+  },
+  {
+   "ms": 11047,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 7.212338
+    }
+   }
+  },
+  {
+   "ms": 11308,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 7.473707
+    }
+   }
+  },
+  {
+   "ms": 11574,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 7.739389
+    }
+   }
+  },
+  {
+   "ms": 11847,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 8.012448
+    }
+   }
+  },
+  {
+   "ms": 12016,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 8.168786,
+     "duration": 214,
+     "playerState": 2,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 12016,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 2,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 12017,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 8.168786
+    }
+   }
+  },
+  {
+   "ms": 15033,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 8.252477,
+     "duration": 214,
+     "playerState": 3,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 15033,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 3,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 15278,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 8.424309
+    }
+   }
+  },
+  {
+   "ms": 15279,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 8.427065,
+     "duration": 214,
+     "playerState": 1,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 15279,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 1,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 15547,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 8.694109
+    }
+   }
+  },
+  {
+   "ms": 15808,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 8.955531
+    }
+   }
+  },
+  {
+   "ms": 16073,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9.221137
+    }
+   }
+  },
+  {
+   "ms": 16347,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9.494285
+    }
+   }
+  },
+  {
+   "ms": 16605,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 9.752597
+    }
+   }
+  },
+  {
+   "ms": 16872,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 10.019214
+    }
+   }
+  },
+  {
+   "ms": 17136,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 10.283838
+    }
+   }
+  },
+  {
+   "ms": 17402,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 10.549475
+    }
+   }
+  },
+  {
+   "ms": 17672,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 10.819355
+    }
+   }
+  },
+  {
+   "ms": 17933,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 11.080653
+    }
+   }
+  },
+  {
+   "ms": 18052,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 64.2,
+     "duration": 214,
+     "playerState": 3,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 18052,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 3,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 18111,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 64.2
+    }
+   }
+  },
+  {
+   "ms": 18372,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 64.388056
+    }
+   }
+  },
+  {
+   "ms": 18373,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 64.389642,
+     "duration": 214,
+     "playerState": 1,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 18373,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 1,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 18637,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 64.652577
+    }
+   }
+  },
+  {
+   "ms": 18902,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 64.918217
+    }
+   }
+  },
+  {
+   "ms": 19172,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 65.188132
+    }
+   }
+  },
+  {
+   "ms": 19433,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 65.44951
+    }
+   }
+  },
+  {
+   "ms": 19699,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 65.715124
+    }
+   }
+  },
+  {
+   "ms": 19972,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 65.988172
+    }
+   }
+  },
+  {
+   "ms": 20230,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 66.246447
+    }
+   }
+  },
+  {
+   "ms": 20497,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 66.513264
+    }
+   }
+  },
+  {
+   "ms": 20761,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 66.777735
+    }
+   }
+  },
+  {
+   "ms": 21027,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 67.043409
+    }
+   }
+  },
+  {
+   "ms": 21054,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 72.065776,
+     "duration": 214,
+     "playerState": 3,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 21054,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 3,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 21099,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 72.065776
+    }
+   }
+  },
+  {
+   "ms": 21356,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 72.241922
+    }
+   }
+  },
+  {
+   "ms": 21357,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 72.244075,
+     "duration": 214,
+     "playerState": 1,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 21357,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 1,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 21622,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 72.508732
+    }
+   }
+  },
+  {
+   "ms": 21887,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 72.773226
+    }
+   }
+  },
+  {
+   "ms": 22152,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 73.038875
+    }
+   }
+  },
+  {
+   "ms": 22422,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 73.30883
+    }
+   }
+  },
+  {
+   "ms": 22683,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 73.570165
+    }
+   }
+  },
+  {
+   "ms": 22949,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 73.835792
+    }
+   }
+  },
+  {
+   "ms": 23222,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 74.108883
+    }
+   }
+  },
+  {
+   "ms": 23480,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 74.36713
+    }
+   }
+  },
+  {
+   "ms": 23747,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 74.633944
+    }
+   }
+  },
+  {
+   "ms": 24011,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 74.898418
+    }
+   }
+  },
+  {
+   "ms": 24068,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 79.949712,
+     "duration": 214,
+     "playerState": 3,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 24068,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 3,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 24070,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 79.949712
+    }
+   }
+  },
+  {
+   "ms": 24134,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 84.972932
+    }
+   }
+  },
+  {
+   "ms": 24201,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 89.986297
+    }
+   }
+  },
+  {
+   "ms": 24202,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 89.99132,
+     "duration": 214,
+     "playerState": 1,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 24202,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 1,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 24253,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 95.009389,
+     "duration": 214,
+     "playerState": 3,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 24253,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 3,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 24266,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 95.009389
+    }
+   }
+  },
+  {
+   "ms": 24333,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 100.031032
+    }
+   }
+  },
+  {
+   "ms": 24386,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 105.047262
+    }
+   }
+  },
+  {
+   "ms": 24454,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 110.069733
+    }
+   }
+  },
+  {
+   "ms": 24507,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 115.091902
+    }
+   }
+  },
+  {
+   "ms": 24567,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 120.106241
+    }
+   }
+  },
+  {
+   "ms": 24824,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 120.291706
+    }
+   }
+  },
+  {
+   "ms": 24825,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 120.293655,
+     "duration": 214,
+     "playerState": 1,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 24825,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 1,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 25096,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 120.564782
+    }
+   }
+  },
+  {
+   "ms": 25355,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 120.823027
+    }
+   }
+  },
+  {
+   "ms": 25622,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 121.089863
+    }
+   }
+  },
+  {
+   "ms": 25886,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 121.354307
+    }
+   }
+  },
+  {
+   "ms": 26152,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 121.619959
+    }
+   }
+  },
+  {
+   "ms": 26422,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 121.890045
+    }
+   }
+  },
+  {
+   "ms": 26684,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 122.151208
+    }
+   }
+  },
+  {
+   "ms": 26949,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 122.416912
+    }
+   }
+  },
+  {
+   "ms": 27222,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 122.689974
+    }
+   }
+  },
+  {
+   "ms": 27480,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 122.948232
+    }
+   }
+  },
+  {
+   "ms": 27747,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 123.214939
+    }
+   }
+  },
+  {
+   "ms": 28012,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 123.479537
+    }
+   }
+  },
+  {
+   "ms": 28276,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 123.745174
+    }
+   }
+  },
+  {
+   "ms": 28547,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 124.015118
+    }
+   }
+  },
+  {
+   "ms": 28809,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 124.276473
+    }
+   }
+  },
+  {
+   "ms": 29074,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 124.542133
+    }
+   }
+  },
+  {
+   "ms": 29347,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 124.815184
+    }
+   }
+  },
+  {
+   "ms": 29605,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 125.07344
+    }
+   }
+  },
+  {
+   "ms": 29872,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 125.340236
+    }
+   }
+  },
+  {
+   "ms": 30136,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 125.604713
+    }
+   }
+  },
+  {
+   "ms": 30402,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 125.870311
+    }
+   }
+  },
+  {
+   "ms": 30672,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 126.140304
+    }
+   }
+  },
+  {
+   "ms": 30933,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 126.401619
+    }
+   }
+  },
+  {
+   "ms": 31083,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 126.551237,
+     "duration": 214,
+     "playerState": 2,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 31083,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 2,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 31085,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 126.551237
+    }
+   }
+  },
+  {
+   "ms": 32598,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 126.631048,
+     "duration": 214,
+     "playerState": 3,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 32598,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 3,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 32848,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 126.806222
+    }
+   }
+  },
+  {
+   "ms": 32849,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 126.808971,
+     "duration": 214,
+     "playerState": 1,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 32849,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 1,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 33105,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 127.064469
+    }
+   }
+  },
+  {
+   "ms": 33372,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 127.331313
+    }
+   }
+  },
+  {
+   "ms": 33636,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 127.595764
+    }
+   }
+  },
+  {
+   "ms": 33902,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 127.861395
+    }
+   }
+  },
+  {
+   "ms": 34171,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 128.131314
+    }
+   }
+  },
+  {
+   "ms": 34433,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 128.392674
+    }
+   }
+  },
+  {
+   "ms": 34699,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 128.658327
+    }
+   }
+  },
+  {
+   "ms": 34971,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 128.931399
+    }
+   }
+  },
+  {
+   "ms": 35230,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 129.189572
+    }
+   }
+  },
+  {
+   "ms": 35497,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 129.456538
+    }
+   }
+  },
+  {
+   "ms": 35604,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 129.563038,
+     "duration": 214,
+     "playerState": 2,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 35604,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 2,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 35605,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 129.563038
+    }
+   }
+  },
+  {
+   "ms": 37118,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 119.563038
+    }
+   }
+  },
+  {
+   "ms": 40148,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 128.4
+    }
+   }
+  },
+  {
+   "ms": 44655,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 128.4,
+     "duration": 214,
+     "playerState": 3,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 44655,
+   "inFrame": false,
+   "data": {
+    "event": "onStateChange",
+    "info": 3,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 44923,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 128.576947
+    }
+   }
+  },
+  {
+   "ms": 44924,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 128.579414,
+     "duration": 214,
+     "playerState": 1,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 44924,
+   "inFrame": false,
+   "data": {
+    "event": "onStateChange",
+    "info": 1,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 45183,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 128.838233
+    }
+   }
+  },
+  {
+   "ms": 45449,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 129.10399
+    }
+   }
+  },
+  {
+   "ms": 45722,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 129.377035
+    }
+   }
+  },
+  {
+   "ms": 45980,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 129.635261
+    }
+   }
+  },
+  {
+   "ms": 46160,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 129.814452
+    }
+   }
+  },
+  {
+   "ms": 46161,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 129.814452,
+     "duration": 214,
+     "playerState": 2,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 46161,
+   "inFrame": false,
+   "data": {
+    "event": "onStateChange",
+    "info": 2,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 49169,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 129.886077,
+     "duration": 214,
+     "playerState": 3,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 49169,
+   "inFrame": false,
+   "data": {
+    "event": "onStateChange",
+    "info": 3,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 49434,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 130.070071
+    }
+   }
+  },
+  {
+   "ms": 49434,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 130.072231,
+     "duration": 214,
+     "playerState": 1,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 49434,
+   "inFrame": false,
+   "data": {
+    "event": "onStateChange",
+    "info": 1,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 49698,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 130.335815
+    }
+   }
+  },
+  {
+   "ms": 49972,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 130.608888
+    }
+   }
+  },
+  {
+   "ms": 50230,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 130.867077
+    }
+   }
+  },
+  {
+   "ms": 50497,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 131.133981
+    }
+   }
+  },
+  {
+   "ms": 50761,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 131.398397
+    }
+   }
+  },
+  {
+   "ms": 51027,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 131.664059
+    }
+   }
+  },
+  {
+   "ms": 51297,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 131.933979
+    }
+   }
+  },
+  {
+   "ms": 51558,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 132.195344
+    }
+   }
+  },
+  {
+   "ms": 51824,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 132.461017
+    }
+   }
+  },
+  {
+   "ms": 52097,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 132.73408
+    }
+   }
+  },
+  {
+   "ms": 52197,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 132.823581,
+     "duration": 214,
+     "playerState": 2,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 52197,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 2,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 52198,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 132.823581
+    }
+   }
+  },
+  {
+   "ms": 55198,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 132.904671,
+     "duration": 214,
+     "playerState": 3,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 55198,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 3,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 55449,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 133.067756
+    }
+   }
+  },
+  {
+   "ms": 55450,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 133.069971,
+     "duration": 214,
+     "playerState": 1,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 55450,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 1,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 55722,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 133.340786
+    }
+   }
+  },
+  {
+   "ms": 55980,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 133.599086
+    }
+   }
+  },
+  {
+   "ms": 56247,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 133.865902
+    }
+   }
+  },
+  {
+   "ms": 56511,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 134.130385
+    }
+   }
+  },
+  {
+   "ms": 56777,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 134.396067
+    }
+   }
+  },
+  {
+   "ms": 57047,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 134.6659
+    }
+   }
+  },
+  {
+   "ms": 57308,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 134.927316
+    }
+   }
+  },
+  {
+   "ms": 57574,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 135.192912
+    }
+   }
+  },
+  {
+   "ms": 57847,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 135.466068
+    }
+   }
+  },
+  {
+   "ms": 58105,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 135.724255
+    }
+   }
+  },
+  {
+   "ms": 58205,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 135.823999
+    }
+   }
+  },
+  {
+   "ms": 58206,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 135.823999,
+     "duration": 214,
+     "playerState": 2,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 58206,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 2,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 61216,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 135.900045,
+     "duration": 214,
+     "playerState": 3,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 61216,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 3,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 61481,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 136.080985
+    }
+   }
+  },
+  {
+   "ms": 61482,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 136.083307,
+     "duration": 214,
+     "playerState": 1,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 61482,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 1,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 61747,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 136.347831
+    }
+   }
+  },
+  {
+   "ms": 62011,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 136.612231
+    }
+   }
+  },
+  {
+   "ms": 62276,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 136.877918
+    }
+   }
+  },
+  {
+   "ms": 62547,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 137.147776
+    }
+   }
+  },
+  {
+   "ms": 62730,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 137.324892,
+     "duration": 214,
+     "playerState": 2,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 62730,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 2,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 62731,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 137.324892
+    }
+   }
+  },
+  {
+   "ms": 67263,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 137.409342,
+     "duration": 214,
+     "playerState": 3,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 67263,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 3,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 67512,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 137.584946
+    }
+   }
+  },
+  {
+   "ms": 67514,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 137.587979,
+     "duration": 214,
+     "playerState": 1,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 67514,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 1,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 67777,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 137.850598
+    }
+   }
+  },
+  {
+   "ms": 68047,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 138.120512
+    }
+   }
+  },
+  {
+   "ms": 68308,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 138.38188
+    }
+   }
+  },
+  {
+   "ms": 68574,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 138.647512
+    }
+   }
+  },
+  {
+   "ms": 68847,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 138.920576
+    }
+   }
+  },
+  {
+   "ms": 69105,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 139.17882
+    }
+   }
+  },
+  {
+   "ms": 69372,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 139.445549
+    }
+   }
+  },
+  {
+   "ms": 69636,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 139.710079
+    }
+   }
+  },
+  {
+   "ms": 69902,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 139.975795
+    }
+   }
+  },
+  {
+   "ms": 70172,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 140.245751
+    }
+   }
+  },
+  {
+   "ms": 70433,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 140.507071
+    }
+   }
+  },
+  {
+   "ms": 70698,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 140.772729
+    }
+   }
+  },
+  {
+   "ms": 70972,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 141.045775
+    }
+   }
+  },
+  {
+   "ms": 71230,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 141.304003
+    }
+   }
+  },
+  {
+   "ms": 71497,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 141.570846
+    }
+   }
+  },
+  {
+   "ms": 71761,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 141.83529
+    }
+   }
+  },
+  {
+   "ms": 72026,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 142.100977
+    }
+   }
+  },
+  {
+   "ms": 72297,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 142.370934
+    }
+   }
+  },
+  {
+   "ms": 72558,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 142.632294
+    }
+   }
+  },
+  {
+   "ms": 72824,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 142.897905
+    }
+   }
+  },
+  {
+   "ms": 73097,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 143.170981
+    }
+   }
+  },
+  {
+   "ms": 73355,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 143.429237
+    }
+   }
+  },
+  {
+   "ms": 73622,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 143.696094
+    }
+   }
+  },
+  {
+   "ms": 73886,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 143.960532
+    }
+   }
+  },
+  {
+   "ms": 74152,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 144.2262
+    }
+   }
+  },
+  {
+   "ms": 74422,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 144.496144
+    }
+   }
+  },
+  {
+   "ms": 74683,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 144.757463
+    }
+   }
+  },
+  {
+   "ms": 74796,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 144.859393,
+     "duration": 214,
+     "playerState": 2,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 74796,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 2,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 74797,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 144.859393
+    }
+   }
+  },
+  {
+   "ms": 76296,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 144.932608,
+     "duration": 214,
+     "playerState": 3,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 76296,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 3,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 76547,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 145.111995
+    }
+   }
+  },
+  {
+   "ms": 76548,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 145.114132,
+     "duration": 214,
+     "playerState": 1,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 76549,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 1,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 76808,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 145.373403
+    }
+   }
+  },
+  {
+   "ms": 77073,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 145.639003
+    }
+   }
+  },
+  {
+   "ms": 77346,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 145.912081
+    }
+   }
+  },
+  {
+   "ms": 77605,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 146.170345
+    }
+   }
+  },
+  {
+   "ms": 77872,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 146.437172
+    }
+   }
+  },
+  {
+   "ms": 78136,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 146.70169
+    }
+   }
+  },
+  {
+   "ms": 78402,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 146.967351
+    }
+   }
+  },
+  {
+   "ms": 78672,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 147.237256
+    }
+   }
+  },
+  {
+   "ms": 78933,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 147.498604
+    }
+   }
+  },
+  {
+   "ms": 79199,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 147.76424
+    }
+   }
+  },
+  {
+   "ms": 79472,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 148.037356
+    }
+   }
+  },
+  {
+   "ms": 79730,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 148.295591
+    }
+   }
+  },
+  {
+   "ms": 79807,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 158.367122,
+     "duration": 214,
+     "playerState": 2,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 79807,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 2,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 79808,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 158.367122,
+     "duration": 214,
+     "playerState": 3,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 79808,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 3,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 79809,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 158.367122
+    }
+   }
+  },
+  {
+   "ms": 79843,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 158.367122
+    }
+   }
+  },
+  {
+   "ms": 79896,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 168.367122
+    }
+   }
+  },
+  {
+   "ms": 79941,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 178.367122
+    }
+   }
+  },
+  {
+   "ms": 80011,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 188.367122
+    }
+   }
+  },
+  {
+   "ms": 80512,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 188.367122,
+     "duration": 214,
+     "playerState": 2,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 80513,
+   "inFrame": false,
+   "data": {
+    "event": "onStateChange",
+    "info": 2,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 80602,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 188.295591,
+     "duration": 214,
+     "playerState": 3,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 80602,
+   "inFrame": false,
+   "data": {
+    "event": "onStateChange",
+    "info": 3,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 80623,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 188.295591
+    }
+   }
+  },
+  {
+   "ms": 80887,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 188.472786
+    }
+   }
+  },
+  {
+   "ms": 80888,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 188.475382,
+     "duration": 214,
+     "playerState": 1,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 80888,
+   "inFrame": false,
+   "data": {
+    "event": "onStateChange",
+    "info": 1,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 81151,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 188.738346
+    }
+   }
+  },
+  {
+   "ms": 81422,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 189.008275
+    }
+   }
+  },
+  {
+   "ms": 81683,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 189.269732
+    }
+   }
+  },
+  {
+   "ms": 81949,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 189.535355
+    }
+   }
+  },
+  {
+   "ms": 82222,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 189.808474
+    }
+   }
+  },
+  {
+   "ms": 82480,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 190.066613
+    }
+   }
+  },
+  {
+   "ms": 82747,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 190.333475
+    }
+   }
+  },
+  {
+   "ms": 83011,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 190.597979
+    }
+   }
+  },
+  {
+   "ms": 83277,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 190.863609
+    }
+   }
+  },
+  {
+   "ms": 83546,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 191.133501
+    }
+   }
+  },
+  {
+   "ms": 83808,
+   "inFrame": false,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 191.394886
+    }
+   }
+  },
+  {
+   "ms": 83829,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 191.405059,
+     "duration": 214,
+     "playerState": 2,
+     "videoData": {
+      "video_id": "dQw4w9WgXcQ",
+      "isLive": false
+     }
+    }
+   }
+  },
+  {
+   "ms": 83829,
+   "inFrame": true,
+   "data": {
+    "event": "onStateChange",
+    "info": 2,
+    "channel": "widget",
+    "id": 1
+   }
+  },
+  {
+   "ms": 83829,
+   "inFrame": true,
+   "data": {
+    "event": "infoDelivery",
+    "info": {
+     "currentTime": 191.405059
+    }
+   }
+  }
+ ]
+}

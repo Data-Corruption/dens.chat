@@ -1,5 +1,23 @@
 # Changelog
 
+## [v1.21.0] - 2026-12-12
+
+The Watch Party Update
+
+- Watch together: a room in each voice channel's call, to queue YouTube videos and watch them in step.
+- Move a call to a window of its own.
+
+### Added
+
+- **Watch together**: each voice channel has a room where everyone in the call queues YouTube videos and watches them in step. It's the first tile in the call. Paste a YouTube link, or add a text channel's YouTube links from the past day or week. YouTube's previews have to be on to play videos in Dens, and the tile asks to turn them on if they're off. The den needs to be updated.
+- Play, pause and seek in YouTube's player, by its buttons, its keys or a click on the video, and everyone follows. The buttons under the video skip to the next one and show the queue. If your player falls out of step, as when an ad plays, **Catch up** brings it back. With **Staff only** on, only staff change what plays and the queue. The room pauses when nobody has it open, and keeps its queue for next time.
+- Move a call to a window of its own, with the screens you watch and everyone in it, from the button at the top right of the call. Put it on another monitor and keep reading a channel, and close it to bring the call back. The window has mute, deafen, **Away** and leave. Sharing your screen, turning someone up, playing a sound and **Voice** settings stay in the main window.
+- On a computer, while you watch a screen or the room, the arrow at the call's top right hides everyone's tiles, and shows them again.
+
+### Changed
+
+- A screen you watch no longer opens in a window of its own. Move the whole call to one instead.
+
 ## [v1.20.0] - 2026-12-10
 
 The Kitchen Sink Update

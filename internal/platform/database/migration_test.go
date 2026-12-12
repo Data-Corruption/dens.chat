@@ -23,31 +23,37 @@ var releasedSchema = []struct {
 }{
 	// v1.0.0 through v1.6.0 shipped the initial step alone.
 	{"v1.6.0", 1, slices.Concat([]string{"sounds", "den_named_files", "den_reactions", "den_dm_reactions", "den_polls", "den_poll_votes"},
-		m16Tables, m17Tables, m19Tables, m23Tables, m25Tables, m26Tables)},
+		m16Tables, m17Tables, m19Tables, m23Tables, m25Tables, m26Tables, m28Tables)},
 	// v1.7.0 added own sounds and the soundboard.
-	{"v1.7.0", 3, slices.Concat([]string{"den_reactions", "den_dm_reactions", "den_polls", "den_poll_votes"}, m16Tables, m17Tables, m19Tables, m23Tables, m25Tables, m26Tables)},
+	{"v1.7.0", 3, slices.Concat([]string{"den_reactions", "den_dm_reactions", "den_polls", "den_poll_votes"}, m16Tables, m17Tables, m19Tables, m23Tables, m25Tables, m26Tables, m28Tables)},
 	// v1.8.0 added emoji, reactions and polls.
-	{"v1.8.0", 6, slices.Concat(m16Tables, m17Tables, m19Tables, m23Tables, m25Tables, m26Tables)},
+	{"v1.8.0", 6, slices.Concat(m16Tables, m17Tables, m19Tables, m23Tables, m25Tables, m26Tables, m28Tables)},
 	// v1.9.0 added identities, group DMs and disappearing messages.
-	{"v1.9.0", 9, slices.Concat(m17Tables, m19Tables, m23Tables, m25Tables, m26Tables)},
+	{"v1.9.0", 9, slices.Concat(m17Tables, m19Tables, m23Tables, m25Tables, m26Tables, m28Tables)},
 	// v1.10.0 added spoilers, notes, events, badges and hidden ones, and
 	// v1.10.1 nothing more.
-	{"v1.10.1", 14, slices.Concat(m19Tables, m23Tables, m25Tables, m26Tables)},
+	{"v1.10.1", 14, slices.Concat(m19Tables, m23Tables, m25Tables, m26Tables, m28Tables)},
 	// v1.11.0 added the chat background and name styles, and v1.12.0
 	// nothing more.
-	{"v1.12.0", 16, slices.Concat(m23Tables, m25Tables, m26Tables)},
+	{"v1.12.0", 16, slices.Concat(m23Tables, m25Tables, m26Tables, m28Tables)},
 	// v1.13.0 added call records, and v1.14.0 nothing more.
-	{"v1.14.0", 17, slices.Concat(m23Tables, m25Tables, m26Tables)},
+	{"v1.14.0", 17, slices.Concat(m23Tables, m25Tables, m26Tables, m28Tables)},
 	// v1.15.0 added the audit log.
-	{"v1.15.0", 18, slices.Concat(m25Tables, m26Tables)},
+	{"v1.15.0", 18, slices.Concat(m25Tables, m26Tables, m28Tables)},
 	// v1.16.0 added forwards and statuses, and removed group DMs.
-	{"v1.16.0", 22, slices.Concat(m25Tables, m26Tables)},
+	{"v1.16.0", 22, slices.Concat(m25Tables, m26Tables, m28Tables)},
 	// v1.17.0 added channel roles, forward links and collections, and
 	// v1.18.0 nothing more.
-	{"v1.18.0", 25, m26Tables},
+	{"v1.18.0", 25, slices.Concat(m26Tables, m28Tables)},
 	// v1.19.0 added person links and collection links.
-	{"v1.19.0", 27, nil},
+	{"v1.19.0", 27, m28Tables},
+	// v1.20.0 added the animated emoji's size.
+	{"v1.20.0", 28, m28Tables},
 }
+
+// m28Tables are the tables v1.21.0's steps add: each voice channel's room
+// and its queue.
+var m28Tables = []string{"den_watch", "den_watch_queue"}
 
 // m16Tables are the tables v1.9.0's steps add that stay: identities and
 // records.
@@ -142,7 +148,9 @@ var retiredKeys = []string{"den_dm_keys", "den_dm_key_members"}
 // and Collection links a personal collection's links, which start empty; a
 // database v1.19.0 left, with a link of each kind and a den waiting, keeps
 // them. Animated emoji size adds the den's limit for an animated emoji's
-// size, which starts at the 512 KiB every den held to.
+// size, which starts at the 512 KiB every den held to; a database v1.20.0
+// left, with an owner's size, keeps it. Watch together adds each voice
+// channel's room and its queue, which start empty.
 func TestMigrationFromReleasedSchemasKeepsEveryRow(t *testing.T) {
 	bi := build.BuildInfo{DefaultLogLevel: "warn"}
 	for _, released := range releasedSchema {
@@ -234,9 +242,13 @@ func TestMigrationFromReleasedSchemasKeepsEveryRow(t *testing.T) {
 				}
 				// An animated emoji takes what every release let it until
 				// the owner says otherwise, and never nothing.
+				animatedWant := 512 << 10
+				if released.version >= 28 {
+					animatedWant = 1 << 20
+				}
 				var animated int
-				if err := db.QueryRow(`SELECT emoji_animated_size FROM den`).Scan(&animated); err != nil || animated != 512<<10 {
-					t.Errorf("%s's den lets an animated emoji take %d, %v, not 512 KiB", what, animated, err)
+				if err := db.QueryRow(`SELECT emoji_animated_size FROM den`).Scan(&animated); err != nil || animated != animatedWant {
+					t.Errorf("%s's den lets an animated emoji take %d, %v, not %d", what, animated, err, animatedWant)
 				}
 				if _, err := db.Exec(`UPDATE den SET emoji_animated_size = 0`); err == nil {
 					t.Errorf("%s takes an animated emoji's size of 0", what)
@@ -801,6 +813,9 @@ func fillEveryTable(t *testing.T, db *sql.DB, version int) {
 	if version >= 27 {
 		rows = append(rows, `INSERT INTO den_collection_links (collection_id, den_id, channel_id, message_id, added_at) VALUES (2, zeroblob(32), 8, 9, 20)`)
 	}
+	if version >= 28 {
+		rows = append(rows, `UPDATE den SET emoji_animated_size = 1048576`)
+	}
 	for _, q := range rows {
 		if _, err := db.Exec(q); err != nil {
 			t.Fatalf("%s: %v", q, err)
@@ -1059,5 +1074,83 @@ func TestMigrationLeavesNoDeviceSeenBeforeItWasMade(t *testing.T) {
 				t.Fatalf("%d of %s's devices read as never signed in, %v", unused, released.release, err)
 			}
 		})
+	}
+}
+
+// Watch together's tables go with their channel, take a video's ID alone,
+// and never give an entry's ID twice, since a change names one.
+func TestWatchTogetherMigration(t *testing.T) {
+	dir := t.TempDir()
+	log, err := xlog.New(filepath.Join(t.TempDir(), "logs"), "error")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { log.Close() })
+	bi := build.BuildInfo{DefaultLogLevel: "warn"}
+	ctx := context.Background()
+
+	old, err := Open(filepath.Join(dir, FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, err := newMigrator(bi).Upto(28).Run(ctx, old, log); err != nil || v != 28 {
+		old.Close()
+		t.Fatalf("make v1.20.0's schema: version %d, %v", v, err)
+	}
+	fillEveryTable(t, old, 28)
+	if err := old.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db, err := New(dir, log, bi, ApplyPendingMigrations)
+	if err != nil {
+		t.Fatalf("migrate to the current schema: %v", err)
+	}
+	defer db.Close()
+
+	// Channel 2 is a voice channel; member 1 adds.
+	for _, q := range []string{
+		`INSERT INTO den_watch (channel_id, position_ms, counter, staff_controls) VALUES (2, 61500, 7, 1)`,
+		`INSERT INTO den_watch_queue (channel_id, video, added_by, place) VALUES (2, 'dQw4w9WgXcQ', 1, 1), (2, 'jNQXAC9IVRw', 1, 2)`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	for _, q := range []string{
+		`INSERT INTO den_watch_queue (channel_id, video, added_by, place) VALUES (2, 'dQw4w9WgXcQ', 1, 3)`,
+		`INSERT INTO den_watch_queue (channel_id, video, added_by, place) VALUES (2, 'short', 1, 3)`,
+		`INSERT INTO den_watch_queue (channel_id, video, added_by, place) VALUES (99, 'aaaaaaaaaaa', 1, 3)`,
+		`INSERT INTO den_watch_queue (channel_id, video, added_by, place) VALUES (2, 'aaaaaaaaaaa', 99, 3)`,
+		`INSERT INTO den_watch (channel_id) VALUES (99)`,
+		`UPDATE den_watch SET position_ms = -1`,
+		`UPDATE den_watch SET counter = -1`,
+		`UPDATE den_watch SET staff_controls = 2`,
+	} {
+		if _, err := db.Exec(q); err == nil {
+			t.Errorf("took %s", q)
+		}
+	}
+
+	var last int64
+	if err := db.QueryRow(`SELECT max(id) FROM den_watch_queue`).Scan(&last); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`DELETE FROM den_watch_queue WHERE id = ?`, last); err != nil {
+		t.Fatal(err)
+	}
+	var again int64
+	if err := db.QueryRow(`INSERT INTO den_watch_queue (channel_id, video, added_by, place) VALUES (2, 'jNQXAC9IVRw', 1, 2) RETURNING id`).Scan(&again); err != nil {
+		t.Fatal(err)
+	}
+	if again <= last {
+		t.Errorf("an entry's ID %d was given again after %d", again, last)
+	}
+
+	if _, err := db.Exec(`DELETE FROM den_channels WHERE id = 2`); err != nil {
+		t.Fatalf("delete the voice channel: %v", err)
+	}
+	var rooms, entries int
+	if err := db.QueryRow(`SELECT (SELECT count(*) FROM den_watch), (SELECT count(*) FROM den_watch_queue)`).Scan(&rooms, &entries); err != nil || rooms != 0 || entries != 0 {
+		t.Errorf("after its channel went, %d rooms and %d entries are left, %v", rooms, entries, err)
 	}
 }

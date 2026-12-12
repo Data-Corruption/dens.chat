@@ -465,11 +465,17 @@ async function chromium(port, { media, screen, autoplay, preload, size = [1400, 
     if (preload) await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `(${preload})()` });
     // Frames attach as they load, so frameEval can find them.
     await cdp('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
+    // A frame in one of the page's windows didn't attach with the page's,
+    // so it's attached as it's first asked for.
+    const frameSessions = new Map();
     const frame = async (match) => {
         const { targetInfos } = await cdp('Target.getTargets', {}, null);
         const t = targetInfos.filter((x) => x.type === 'iframe' && x.url.includes(match)).at(-1);
-        const attached = t && browser.events.find((e) => e.method === 'Target.attachedToTarget' && e.params.targetInfo.targetId === t.targetId);
-        return attached?.params.sessionId;
+        if (!t) return undefined;
+        const attached = browser.events.find((e) => e.method === 'Target.attachedToTarget' && e.params.targetInfo.targetId === t.targetId);
+        if (attached) return attached.params.sessionId;
+        if (!frameSessions.has(t.targetId)) frameSessions.set(t.targetId, (await browser.send('Target.attachToTarget', { targetId: t.targetId, flatten: true })).sessionId);
+        return frameSessions.get(t.targetId);
     };
     const mouse = (type, x, y, extra = {}) => cdp('Input.dispatchMouseEvent', { type, x, y, ...extra });
     const answers = new Map();
@@ -707,14 +713,15 @@ async function firefox(port, { media, screen, preload, prefs = {}, size = [1400,
         return r.value === undefined ? undefined : JSON.parse(r.value);
     };
     const pointer = (actions) => bidi.send('input.performActions', { context, actions: [{ type: 'pointer', id: 'mouse', actions }] });
+    // A frame in the page or in one of its windows, never a top-level one.
     const frame = async (match) => {
-        const { contexts } = await bidi.send('browsingContext.getTree', { root: context });
+        const { contexts } = await bidi.send('browsingContext.getTree', {});
         const found = [];
-        const walk = (c) => {
-            if (c.url.includes(match) && c.context !== context) found.push(c.context);
-            (c.children || []).forEach(walk);
+        const walk = (c, top) => {
+            if (!top && c.url.includes(match)) found.push(c.context);
+            (c.children || []).forEach((x) => walk(x, false));
         };
-        contexts.forEach(walk);
+        contexts.forEach((c) => walk(c, true));
         return found.at(-1);
     };
     return {

@@ -631,6 +631,10 @@ func (d *Den) readClient(ctx context.Context, cancel context.CancelFunc, c *webs
 				if json.Unmarshal(e.D, &req) == nil {
 					d.relaySignal(s, sock, req)
 				}
+			default:
+				if denproto.WatchFrame(e.T) {
+					d.watchFrame(ctx, s, sock, e.T, e.D)
+				}
 			}
 			// Unknown event types are ignored, as the protocol requires.
 		}

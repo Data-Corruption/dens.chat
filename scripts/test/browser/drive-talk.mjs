@@ -3,11 +3,9 @@
 // other member, in silence too, as the den passes it on, and never while
 // muted; bob's release delay keeps his gate open and his ring
 // lit on both pages for it after he lets go, and his deafen key deafens
-// him and hears again; a share bob watches opens in a window of its own,
-// plays there with its controls and his voice keys, and comes back to the
-// player as the window closes, by the player's button, and as watching or
-// the share stops; and the logs download from the settings with what the
-// call noted, on bob's side and the den's.
+// him and hears again; a share bob watches goes from his player as it
+// ends; and the logs download from the settings with what the call noted,
+// on bob's side and the den's.
 //
 //   run.sh talk chromium|firefox
 import fs from 'node:fs';
@@ -44,7 +42,6 @@ const click = (s, label, gesture = false) => s.b.eval(`(() => { const b = ${butt
 // A video plays at its size, as a page or a window shows it.
 const PLAYS = (video) => `(() => { const v = ${video}; return v && v.videoWidth > 0 && !v.paused ? v.videoWidth + 'x' + v.videoHeight : ''; })()`;
 const IN_PLAYER = PLAYS(`${PLAYER}?.querySelector('video')`);
-const IN_WINDOW = PLAYS(`document.querySelector('video')`);
 const LIVE = `[...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'LIVE')`;
 const sized = (x) => /^\d+x\d+$/.test(x);
 // silence quiets a page's microphone, so its own meter hears nothing, and
@@ -168,59 +165,10 @@ try {
     const first = await watch();
     report(sized(first), `bob's player plays alice's screen at ${first}`);
 
-    // Its own window plays it, with its controls, and the player says where
-    // it went.
-    const OPEN = "Open Alice's screen in a window of its own";
-    const windows = (n) => waitFor(async () => (await B.b.windows()) === n, `${n} windows`, 10000).then(() => true, () => false);
-    report(await click(B, OPEN, true) === 'clicked', 'bob opens the share in a window of its own');
-    const opened = await windows(1);
-    const there = await waitFor(() => B.b.windowEval(IN_WINDOW), "alice's screen in the window", 15000).catch((e) => e.message);
-    // The page's stylesheet loads in the window as in the page.
-    await waitFor(() => B.b.windowEval(`getComputedStyle(document.body).backgroundColor === 'rgb(0, 0, 0)'`), "the window's style", 5000).catch(() => {});
-    const look = JSON.parse(await B.b.windowEval(`JSON.stringify({
-        title: document.title, theme: document.documentElement.getAttribute('data-theme'), black: getComputedStyle(document.body).backgroundColor,
-        buttons: [...document.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') || b.textContent.trim()),
-        fills: Math.round(document.querySelector('video').getBoundingClientRect().width) === window.innerWidth,
-    })`));
-    const away = JSON.parse(await B.b.eval(`JSON.stringify({ said: ${PLAYER}?.innerText.includes("Alice's screen is in a window of its own"), back: !!${button('Bring it back')}, video: !!${PLAYER}?.querySelector('video') })`));
-    report(opened && sized(there) && look.title === "Alice's screen" && look.theme && look.black === 'rgb(0, 0, 0)' && look.fills &&
-        look.buttons.includes("Stop watching Alice's screen") && !look.buttons.includes(OPEN) && away.said && away.back && !away.video,
-        `the window plays alice's screen at ${there}: ${JSON.stringify(look)}; the player keeps its place ${JSON.stringify(away)}`);
-    await B.b.windowShot(`${HOME}/shot-talk-${which}-window.png`).catch((e) => console.log('shot', e.message));
-    await B.b.shot(`${HOME}/shot-talk-${which}-away.png`);
-    // His voice keys work while it has focus.
-    await B.b.windowEval(KEY('keydown'));
-    const keyed = await waitFor(() => rings(A, 'Bob'), "bob's ring from his window's key", 5000).catch(() => false);
-    await B.b.windowEval(KEY('keyup'));
-    const unkeyed = await waitFor(async () => !(await rings(A, 'Bob')), "bob's ring out", 5000).catch(() => false);
-    report(keyed === true && unkeyed === true, `push to talk from the window rings bob for alice (${keyed}), and lets go (${unkeyed})`);
-
-    // Closing the window brings the share back to the player, and so does
-    // the player's button.
-    await B.b.closeWindow();
-    const closedBack = await waitFor(() => B.b.eval(IN_PLAYER), 'the share back in the player', 10000).catch((e) => e.message);
-    report(sized(closedBack) && await windows(0), `closing the window brings the share back to the player: ${closedBack}`);
-    await click(B, OPEN, true);
-    await windows(1);
-    await waitFor(() => B.b.eval(`!!${button('Bring it back')}`), 'its place in the player', 5000);
-    await click(B, 'Bring it back');
-    const broughtBack = await waitFor(() => B.b.eval(IN_PLAYER), 'the share back again', 10000).catch((e) => e.message);
-    report(await windows(0) && sized(broughtBack), `Bring it back closes the window, and the player plays the share: ${broughtBack}`);
-
-    // Stopping watching in the window closes it, and the player; the share
-    // ending closes it too.
-    await click(B, OPEN, true);
-    await windows(1);
-    await waitFor(() => B.b.windowEval(`!!document.querySelector('button[aria-label="Stop watching Alice\\'s screen"]')`), "the window's controls", 10000);
-    await B.b.windowEval(`document.querySelector('button[aria-label="Stop watching Alice\\'s screen"]').click(), true`);
-    const stopped = await windows(0) && !(await B.b.eval(`!!${PLAYER}`));
-    report(stopped, `stopping watching in the window closes it, and the player: ${stopped}`);
-    const again = await watch();
-    await click(B, OPEN, true);
-    const reopened = await windows(1);
+    // The share ending takes it from the player.
     report(await click(A, 'Stop sharing your screen') === 'clicked', 'alice stops sharing');
-    const ended = await windows(0);
-    report(sized(again) && reopened && ended, `the share ending closes its window: watched again at ${again}, opened ${reopened}, closed ${ended}`);
+    const ended = await waitFor(async () => !(await B.b.eval(`!!${PLAYER}`)), "bob's player gone with the share", 10000).catch(() => false);
+    report(ended === true, "the share ending takes it from bob's player");
 
     // Bob's logs download from the settings, and say what the call did on
     // his side, naming no address.

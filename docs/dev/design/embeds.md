@@ -35,7 +35,8 @@ The setting says so, in fewer words:
 - YouTube sees the member's IP address for each video whose cover comes on screen, in channels and in DMs, and which videos they play. `youtube-nocookie.com` holds YouTube's cookies back until a video plays; after that, the browser's own rules on third-party cookies decide whether YouTube can tie the play to a Google account.
 - Several members of a den looking up one video at about the same time could let YouTube guess they know each other.
 - In a DM, a cover tells YouTube which video the member was sent. The den still can't read it.
-- Nobody but YouTube learns anything. Its addresses are fixed, so a member can't point anyone's Dens at a server of their own, which is why other links get no previews. With players off, links show as they always have, and nothing on the page contacts YouTube.
+- Of a cover, nobody but YouTube learns anything. Its addresses are fixed, so a member can't point anyone's Dens at a server of their own, which is why other links get no previews. With players off, links show as they always have, and nothing on the page contacts YouTube.
+- In a call's room, YouTube sees each viewer's IP address and the videos the room plays, each queued video whose row comes on screen, and, from every member of the call with players on, the video playing, whose title the room's tile shows. The den sees the queue, where it stands, who added each video and who watches, as it sees a channel's messages; a restricted channel's links added to the room show to the whole call.
 
 ### The player's frame
 
@@ -44,7 +45,7 @@ YouTube's player is a frame from another origin, so the browser keeps it from th
 - It's sandboxed to scripts, its own origin and popups: it can't navigate the page, download files or open dialogs. A popup, such as YouTube's "Watch on YouTube", opens in a new tab that can't reach the page, since the page's `Cross-Origin-Opener-Policy: same-origin` cuts it off.
 - It's allowed autoplay, encrypted media, picture-in-picture and full screen, and nothing else. The page's `Permissions-Policy` keeps the microphone and camera from it whatever it asks.
 - The page builds the frame's address from the ID and start time it checked itself, since a hostile den or sender could skip the den's rewrite. Its CSP takes frames only from `https://www.youtube-nocookie.com`.
-- The page listens for no messages from the frame, and doesn't use YouTube's player API, which would need it to.
+- A message's player is sent nothing, and the page listens for none of its messages. A call's room drives its player and reads it by `postMessage` ([The room](calls.md#the-room)), reading only what [security.md](security.md#client-page-and-listener) names. YouTube's `iframe_api` script is refused by the CSP, so the page speaks the frame's messages itself.
 
 ### The page's address
 
