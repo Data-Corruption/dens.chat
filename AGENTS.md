@@ -130,8 +130,10 @@ joined den, the vault and the local API, and any den member can send content,
 so all of it is hostile input. No raw HTML, ever: messages go through the
 escaping markdown subset, and usernames, filenames and embeds are untrusted
 text. Keep the CSP strict with no inline scripts. The only frame it allows is
-YouTube's player from `youtube-nocookie.com`, sandboxed, and the page never
-listens to a frame's messages. The client listener checks `Host` exactly, and
+YouTube's player from `youtube-nocookie.com`, sandboxed. The page listens to
+the room's player alone, and reads from its messages only the few numbers
+and flags `voice/roomplayer.jsx`'s header names, within bounds; it listens
+to no other frame. The client listener checks `Host` exactly, and
 `Origin` on every write and WebSocket upgrade. The page lives at `localhost`,
 not `127.0.0.1`: YouTube's player refuses a page at an IP address.
 
