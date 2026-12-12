@@ -1,8 +1,9 @@
 // The room's player, drawn without a browser: its frame made from the
 // room, its handshake said after the frame's load and again until the
 // player answers, its messages heard on the page's own window from the
-// frame alone, Dens's bar sending each of its frames through the call,
-// and the player's notices. A call is joined through voice.js, with
+// frame alone, the member's act in the frame sent once it settles, the
+// focus taken back, the stage's keys and Dens's bar sending their frames
+// through the call, and the member's step, with nothing over the frame. A call is joined through voice.js, with
 // stand-ins for the browser, the service and the den, as away.test.js has.
 
 import './dom.js';
@@ -36,6 +37,12 @@ Object.assign(document, {
     hasFocus: () => true,
     activeElement: null,
 });
+
+// The frame's document's window, the page's own here: its blur, which a
+// click in the frame brings, and which a test brings as the browser would.
+const blurs = new Set();
+globalThis.addEventListener = (type, fn) => type === 'blur' && blurs.add(fn);
+globalThis.removeEventListener = (type, fn) => type === 'blur' && blurs.delete(fn);
 
 // The page's window: its message listeners, which a test calls as the
 // browser would.
@@ -265,12 +272,12 @@ test("the player's frame is made from the room, says listening after its load an
     tell({ event: 'initialDelivery', info: { playerState: 1, currentTime: 30, duration: 213, videoData: { video_id: ID } } }, { origin: 'https://www.youtube.com' });
     second();
     assert.equal(win.posted.length, 12);
-    // The player's is, and the bar draws the length it reported.
+    // The player's is.
     tell({ event: 'initialDelivery', info: { playerState: 1, currentTime: 30, duration: 213.061, videoData: { video_id: ID, isLive: false } } });
     second();
     assert.equal(win.posted.length, 12);
     await wait(5);
-    assert.equal(find('data-room-seek').attributes.max, '213061');
+    assert.ok(find('data-room-next'));
 
     // A refusal from another window draws nothing.
     tell({ event: 'onError', info: 150 }, { source: {} });
@@ -278,38 +285,135 @@ test("the player's frame is made from the room, says listening after its load an
     assert.equal(find('data-room-failed'), null);
 });
 
-test("Dens's bar sends the room's play, pause, seek and next through the call, and shows where it stands to a member who may not", async () => {
-    const play = find('data-room-play');
-    assert.equal(play.attributes['aria-pressed'], 'true');
-    const from = sent.length;
-    play.dispatch('click');
-    const seek = find('data-room-seek');
-    seek.dispatch('change', { currentTarget: { value: '120000' } });
-    // Within the tolerance of the room, nothing.
-    seek.dispatch('change', { currentTarget: { value: '30500' } });
-    find('data-room-next').dispatch('click');
-    assert.deepEqual(sent.slice(from), [
-        { t: 'watch.play', d: { den: 'den1', room: { counter: 4, playing: false } } },
-        { t: 'watch.seek', d: { den: 'den1', room: { counter: 4, position_ms: 120000 } } },
-        { t: 'watch.next', d: { den: 'den1', room: { counter: 4 } } },
-    ]);
+// key is a keydown on the stage, as the browser gives one.
+const key = (k, more = {}) => {
+    const stage = find('data-room-stage');
+    const e = { key: k, target: stage, repeat: false, defaultPrevented: false, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false, ...more };
+    e.preventDefault = () => (e.defaultPrevented = true);
+    stage.dispatch('keydown', e);
+    return e;
+};
 
-    // The den's answer moves the player, and the bar.
+test("the stage's keys send the room's play, pause and seeks, Dens's bar its next, and Staff only leaves a member neither", async () => {
+    const from = sent.length;
+    assert.equal(key('k').defaultPrevented, true);
+    key(' ');
+    // The room stands at 30 s: 5 s on is past the tolerance, sent from
+    // where the room stands.
+    later(0);
+    key('ArrowRight');
+    key('j');
+    // A voice key the member set is heard first, and a key with Ctrl isn't
+    // YouTube's.
+    assert.equal(key('k', { defaultPrevented: true }).defaultPrevented, true);
+    assert.equal(key('k', { ctrlKey: true }).defaultPrevented, false);
+    assert.equal(key('x').defaultPrevented, false);
+    find('data-room-next').dispatch('click');
+    const got = sent.slice(from);
+    assert.deepEqual(got.map((m) => m.t), ['watch.play', 'watch.play', 'watch.seek', 'watch.seek', 'watch.next']);
+    assert.deepEqual(got[0].d.room, { counter: 4, playing: false });
+    assert.ok(Math.abs(got[2].d.room.position_ms - 35000) < 1000, `${got[2].d.room.position_ms}`);
+    assert.ok(Math.abs(got[3].d.room.position_ms - 20000) < 1000, `${got[3].d.room.position_ms}`);
+
+    // The den's answer moves the player.
     const win = frameOf().contentWindow;
     const posted = win.posted.length;
     say(room({ counter: 5, playing: false, position_ms: 31000 }));
     await wait();
     assert.deepEqual(win.posted.slice(posted).map((p) => p.data.func), ['pauseVideo']);
-    assert.equal(find('data-room-play').attributes['aria-pressed'], 'false');
 
-    // Staff only: the bar shows the room and sends nothing.
+    // Staff only: no next, and the keys send nothing.
     say(room({ counter: 6, staff_controls: true }));
     await wait();
-    for (const name of ['data-room-play', 'data-room-seek', 'data-room-next']) assert.ok('disabled' in find(name).attributes, name);
-    assert.equal(find('data-room-play').attributes['aria-pressed'], 'true');
+    assert.equal(find('data-room-next'), null);
+    const before = sent.length;
+    key('k');
+    key('ArrowLeft');
+    assert.equal(sent.length, before);
 });
 
-test("the notices: a member's own way with Catch up, YouTube's refusal with Try again, and Click to watch, in the window and where an autoplay is refused", async () => {
+test("a member's act in YouTube's player, the frame holding the focus, goes to the room once it settles, and the stage takes the focus back", async () => {
+    say(room({ counter: 20 }));
+    await wait();
+    const frame = frameOf();
+    let focused = 0;
+    find('data-room-stage').focus = () => {
+        focused += 1;
+        document.activeElement = null;
+    };
+    tell(info({ playerState: 1, currentTime: 31 }));
+    later(2500);
+    // Not held: the member's own, nothing sent.
+    let from = sent.length;
+    tell(info({ playerState: 2, currentTime: 33.4 }));
+    await wait(700);
+    assert.deepEqual(sent.slice(from).filter((m) => m.t.startsWith('watch.')), []);
+    assert.match(find('data-room-step').textContent, /Out of step/);
+    assert.equal(focused, 0);
+
+    // Held, once caught up: a pause goes as the room's, and the stage takes
+    // the focus back.
+    find('data-room-catch-up').dispatch('click');
+    tell(info({ playerState: 1, currentTime: 33.5 }));
+    later(2500);
+    document.activeElement = frame;
+    from = sent.length;
+    tell(info({ playerState: 2, currentTime: 36.1 }));
+    await wait(5);
+    assert.equal(sent.length, from, 'nothing before it settles');
+    assert.doesNotMatch(find('data-room-step').textContent, /Out of step/);
+    await wait(700);
+    assert.deepEqual(sent.slice(from), [{ t: 'watch.play', d: { den: 'den1', room: { counter: 20, playing: false } } }]);
+    assert.equal(focused, 1);
+    assert.doesNotMatch(find('data-room-step').textContent, /Out of step/, 'the den\'s answer is on its way');
+    document.activeElement = null;
+});
+
+test("the focus a click gave the frame is taken back 5 s on with no act; the stage's keys don't repeat, don't answer for a button in it, and catch up from the member's own way", async () => {
+    say(room({ counter: 30 }));
+    await wait();
+    const frame = frameOf();
+    let focused = 0;
+    find('data-room-stage').focus = () => {
+        focused += 1;
+        document.activeElement = null;
+    };
+    // A click in the frame: the page's window blurs, the frame active.
+    document.activeElement = frame;
+    for (const fn of blurs) fn();
+    await wait(80);
+    second();
+    assert.equal(focused, 0, 'not within 5 s of the click');
+    later(5001);
+    second();
+    assert.equal(focused, 1, 'taken back 5 s on');
+    // The frame active with no blur seen: taken back at the next second.
+    document.activeElement = frame;
+    second();
+    assert.equal(focused, 2);
+
+    const from = sent.length;
+    key('k', { repeat: true });
+    key('ArrowRight', { repeat: true });
+    key(' ', { target: {} });
+    assert.equal(sent.length, from, 'a held key, and a key on a button in the stage, send nothing');
+
+    // The member's own way: their play key catches up, the room untouched.
+    tell(info({ playerState: 1, currentTime: 31 }));
+    later(2500);
+    tell(info({ playerState: 2, currentTime: 33.4 }));
+    await wait(5);
+    assert.match(find('data-room-step').textContent, /Out of step/);
+    const win = frame.contentWindow;
+    const posted = win.posted.length;
+    key('k');
+    await wait(5);
+    assert.equal(sent.length, from);
+    assert.ok(win.posted.slice(posted).some((p) => p.data.func === 'playVideo'));
+    assert.equal(find('data-room-step').textContent, '');
+});
+
+test("the member's step: their own way with Catch up, YouTube's refusal in the frame's place with Try again, and a play to press, in the window and where an autoplay is refused", async () => {
     say(room({ counter: 7 }));
     await wait();
     const win = frameOf().contentWindow;
@@ -319,11 +423,12 @@ test("the notices: a member's own way with Catch up, YouTube's refusal with Try 
     later(2500);
     tell(info({ playerState: 2, currentTime: 31.2 }));
     await wait(5);
-    assert.match(find('data-room-behind').textContent, /Out of step/);
+    assert.match(find('data-room-step').textContent, /Out of step/);
     let posted = win.posted.length;
     find('data-room-catch-up').dispatch('click');
     await wait(5);
-    assert.equal(find('data-room-behind'), null);
+    assert.equal(find('data-room-catch-up'), null);
+    assert.equal(find('data-room-step').textContent, '');
     assert.ok(win.posted.slice(posted).some((p) => p.data.func === 'playVideo'));
     assert.deepEqual(roomSent().filter((m) => m.t !== 'watch.play' && m.t !== 'watch.seek' && m.t !== 'watch.next'), []);
 
@@ -332,6 +437,7 @@ test("the notices: a member's own way with Catch up, YouTube's refusal with Try 
     tell({ event: 'onError', info: 150 });
     await wait(5);
     assert.match(find('data-room-failed').textContent, /won't play/);
+    assert.equal(frameOf(), null, 'the line stands in the frame\'s place, not over it');
     assert.deepEqual(sent.slice(from), [{ t: 'watch.unplayable', d: { den: 'den1', room: { counter: 7 } } }]);
     const old = frameOf();
     find('data-room-retry').dispatch('click');
@@ -340,27 +446,28 @@ test("the notices: a member's own way with Catch up, YouTube's refusal with Try 
     assert.equal(find('data-room-failed'), null);
     framed();
 
-    // An autoplay refused asks for a click, which plays where the room is.
+    // An autoplay refused: the bar says to press play on the video, its
+    // own button, and once it plays, nothing.
     tell({ event: 'initialDelivery', info: { playerState: 5, currentTime: 0, duration: 213, videoData: { video_id: ID } } });
     tell({ event: 'onAutoplayBlocked', info: null });
     await wait(5);
-    const ask = find('data-room-click');
-    assert.ok(ask);
+    assert.equal(find('data-room-step').attributes['data-room-step'], 'press');
+    assert.equal(find('data-room-click'), null, 'nothing over the frame');
     posted = frameOf().contentWindow.posted.length;
-    ask.dispatch('click');
+    find('data-room-watch').dispatch('click');
     await wait(5);
-    assert.equal(find('data-room-click'), null);
-    assert.ok(frameOf().contentWindow.posted.slice(posted).some((p) => p.data.func === 'playVideo'));
+    assert.ok(frameOf().contentWindow.posted.slice(posted).some((p) => p.data.func === 'playVideo'), 'Watch, under the player, starts it');
+    tell(info({ playerState: 1, currentTime: 30 }));
+    await wait(5);
+    assert.equal(find('data-room-step').textContent, '');
+    assert.equal(find('data-room-watch'), null);
 
-    // In the call's window it asks before anything plays there.
+    // In the call's window it says so before anything plays there.
     mount(null, root);
     assert.equal(heard.size, 0, 'its listener goes with it');
     assert.equal(seconds.size, 0, 'and its second');
     await start(room({ counter: 8 }), 'window');
-    assert.ok(find('data-room-click'));
-    find('data-room-click').dispatch('click');
-    await wait(5);
-    assert.equal(find('data-room-click'), null);
+    assert.equal(find('data-room-step').attributes['data-room-step'], 'press');
     // An empty room has no frame, and no bar.
     say(room({ counter: 9, playing: false, queue: [] }));
     await wait();
@@ -381,7 +488,7 @@ test('One at a time: the playing room claims its turn, and another player starte
     claimPlay(other);
     await wait(5);
     assert.deepEqual(frame.contentWindow.posted.slice(posted).map((p) => p.data.func), ['pauseVideo']);
-    assert.match(find('data-room-behind').textContent, /Out of step/);
+    assert.match(find('data-room-step').textContent, /Out of step/);
     releasePlay(other);
     setOneAtATime(false);
 });

@@ -144,8 +144,11 @@ function delivery(info, video, first) {
 // Following the room ---------------------------------------------------
 
 // ECHO is how long after a command a report of what it asked for is taken
-// as its echo: Firefox's player played on 1.86 s after a seek.
+// as its echo: Firefox's player played on 1.86 s after a seek. A time at a
+// seek's target, as the clock has run on from it, is its echo for SOUGHT,
+// since the player's old time can cross it first.
 const ECHO = 2000;
+const SOUGHT = 5000;
 // JUMP, in seconds: a time further than this behind the last report, or
 // ahead of where the clock would have it, is a seek; within it, a report's
 // own jitter, and slower than the clock is buffering.
@@ -161,6 +164,13 @@ const CORRECTIONS = 2;
 const BURST = 1000;
 // MAX_POSITION is the den's bound on a position, in milliseconds.
 const MAX_POSITION = 1e10;
+// SETTLE is how long a member's act in the frame waits, with no new state
+// or jump, before it goes: a seek can pass through a pause, and a held key
+// jumps every 60 to 100 ms.
+export const SETTLE = 500;
+// SEEK, in seconds: a member's jump in the frame further than this from the
+// room is a seek for the room, whatever their tolerance.
+const SEEK = 2;
 const TIMED = new Set([1, 2, 3]);
 
 // following is a player's state before the room comes.
@@ -186,6 +196,13 @@ export function following() {
         // The last end and refusal said, { counter, at }.
         ended: null,
         unplayable: null,
+        // A member's act in the frame, settling: { counter, last, state,
+        // jumped }, as it departed; the play or pause it leaves for the den's
+        // answer to its seek, { after, position, playing }; and when the last
+        // went.
+        act: null,
+        then: null,
+        actedAt: -Infinity,
         ...framed(),
     };
 }
@@ -216,12 +233,16 @@ function framed() {
 // step takes a player's state s on by one event, at now, a performance.now()
 // reading, with the member's tolerance, tol, in seconds. It returns the
 // state after and what the page then does, each a command posted to the
-// frame, { post: { func, args } }, or a frame sent to the den,
-// { send: { t, body } }; and the den hears nothing but the bar's acts, an
-// end and a refusal. The events:
+// frame, { post: { func, args } }; a frame sent to the den,
+// { send: { t, body } }, marked act where it's the member's act in the
+// frame; or a tick wanted in ms, { wake }. The den hears the bar's acts and
+// the member's in the frame, an end and a refusal. The events:
 //   { t: 'room', room }       the den's room as it stands
-//   { t: 'heard', report }    one of readMessage's
-//   { t: 'tick' }             about every second
+//   { t: 'heard', report, held }   one of readMessage's; held where the
+//                             frame holds its document's focus, that
+//                             document visible, and the member may change
+//                             the room
+//   { t: 'tick' }             about every second, and when woken
 //   { t: 'sent', func, args } a command the page posted, as the rules post theirs
 //   { t: 'play' }, { t: 'seek', ms }, { t: 'next' }   the bar
 //   { t: 'catchUp' }          the member's catch up, or their click to watch
@@ -235,7 +256,7 @@ export function step(s, ev, now, tol) {
             fx = follow(n, ev.room, now, tol);
             break;
         case 'heard':
-            fx = heard(n, ev.report, now, tol);
+            fx = heard(n, ev.report, now, tol, !!ev.held);
             break;
         case 'tick':
             fx = tick(n, now, tol);
@@ -275,26 +296,48 @@ function follow(n, room, now, tol) {
         n.video = video;
         n.live = false;
         n.length = 0;
+        n.act = null;
+        n.then = null;
         settle(n);
         makeFrame(n, now);
         return [];
     }
     if (!room || before?.counter === room.counter) return [];
+    // A change settling is made against a room that's gone, which the den
+    // would drop.
+    n.act = null;
+    const then = n.then;
+    n.then = null;
     settle(n);
+    // The play or pause a member's seek left, on the den's answer to that
+    // seek alone, where the player still stands that way: a seek refused, or
+    // another's change first, leaves it.
+    if (then && room.counter === then.after + 1 && Math.abs(roomPosition(room, now) - then.position) <= SEEK * 1000 && n.answered && !n.lost) {
+        const moving = n.state === 1 || n.state === 3;
+        if (moving === then.playing && moving !== !!room.playing) {
+            n.own = true;
+            n.actedAt = now;
+            return [{ ...send('watch.play', { counter: room.counter, playing: then.playing }), act: true }];
+        }
+    }
     return align(n, now, tol);
 }
 
-// settle has the page follow the room again, with the judge's count anew.
+// settle has the page follow the room again, with the judge's count anew,
+// the den's answer to any act come.
 function settle(n) {
     n.own = false;
     n.behind = false;
     n.corrections = 0;
+    n.actedAt = -Infinity;
 }
 
 // makeFrame has the frame made again where the room stands, a live video's
 // with no start, since its player starts at its edge.
 function makeFrame(n, now) {
     Object.assign(n, framed());
+    n.act = null;
+    n.then = null;
     n.key += 1;
     const r = n.room;
     n.frame = n.video && r
@@ -309,12 +352,12 @@ function command(n, func, args, now) {
     const echo = { func, at: now };
     if (func === 'seekTo') {
         echo.target = args[0];
-        echo.from = n.time;
+        echo.from = playerAt(n, now);
         n.time = args[0];
         n.timeAt = now;
         n.sought = now;
     }
-    n.echoes = [...n.echoes.filter((e) => now - e.at <= ECHO), echo];
+    n.echoes = [...n.echoes.filter((e) => now - e.at <= SOUGHT), echo];
     return { post: { func, args } };
 }
 
@@ -323,11 +366,16 @@ function echoed(n, state, now) {
     return n.echoes.some((e) => now - e.at <= ECHO && (e.func === 'pauseVideo' ? state === 2 : (e.func === 'playVideo' || e.func === 'seekTo') && (state === 1 || state === 3)));
 }
 
-// sought says whether a time is a recent seek's: where it went, or where
-// the player was as it was sent, its reports crossing it.
+// sought says whether a time is a recent seek's: where it went, as the
+// clock has run on from it, or where the player was as it was sent, its
+// reports crossing it.
 function sought(n, time, now) {
-    return n.echoes.some((e) => e.func === 'seekTo' && now - e.at <= ECHO
-        && (Math.abs(time - e.target) <= JUMP || (e.from !== null && Math.abs(time - e.from) <= JUMP + (now - e.at) / 1000)));
+    return n.echoes.some((e) => {
+        if (e.func !== 'seekTo') return false;
+        const ran = (now - e.at) / 1000;
+        return (now - e.at <= SOUGHT && time >= e.target - JUMP && time <= e.target + ran + JUMP)
+            || (now - e.at <= ECHO && e.from !== null && Math.abs(time - e.from) <= JUMP + ran);
+    });
 }
 
 // playerAt is where the player stands, in seconds: before it has played,
@@ -378,7 +426,7 @@ function align(n, now, tol) {
 }
 
 // heard takes a report of the frame's.
-function heard(n, r, now, tol) {
+function heard(n, r, now, tol, held) {
     if (!n.frame || n.lost) return [];
     const first = !n.answered;
     n.answered = true;
@@ -416,7 +464,7 @@ function heard(n, r, now, tol) {
         else n.failed = true;
     }
     if (r.blocked) n.blocked = true;
-    const fx = r.state !== undefined || r.time !== undefined ? moved(n, r, now, tol, first) : [];
+    const fx = r.state !== undefined || r.time !== undefined ? moved(n, r, now, tol, first, held) : [];
     // The room changed while the frame loaded, which its address didn't
     // know of; or a live video, once its length says where its edge is.
     if (first && n.frame.counter !== n.room.counter) fx.push(...align(n, now, tol));
@@ -427,23 +475,30 @@ function heard(n, r, now, tol) {
 
 // moved takes a report of the player's state or time. No report names its
 // cause, so the page tells its own commands' by what it sent, and any other
-// change that takes the player from the room is its member's own, or its
-// player's (an ad, a suggestion, a phone's sound taken, a media key), which
-// read the same: a pause; a play from a pause or an end; a start while the
-// room's paused; and a time that jumps, a seek. A frame's first report is
-// where it stands, and acts on nothing.
-function moved(n, r, now, tol, first) {
+// change that takes the player from the room departs: a pause; a play from
+// a pause or an end; a start while the room's paused; and a time that
+// jumps, a seek. Held, the frame holding the focus a member's click or tap
+// gave it, a departure that takes the player from the room is the member's
+// act, which goes once the player settles; otherwise it's the member's own,
+// or their player's (an ad, a suggestion, a phone's sound taken, a media
+// key), which read the same. A departure toward the room, a late echo, is
+// never an act. A frame's first report is where it stands, and acts on
+// nothing.
+function moved(n, r, now, tol, first, held) {
     const prev = n.state;
     const started = n.started;
     let departed = false;
+    let played = false;
+    let jumped = false;
     if (!first) {
         if (r.state !== undefined && r.state !== prev && !echoed(n, r.state, now)) {
             if (r.state === 2) departed = true;
             else if (r.state === 1 || r.state === 3) departed = prev === 2 || prev === 0 || (prev !== 1 && prev !== 3 && !n.room.playing);
         }
+        played = departed;
         if (r.time !== undefined && started && n.time !== null && TIMED.has(r.state ?? prev) && !sought(n, r.time, now)) {
             const ran = prev === 1 ? (now - n.timeAt) / 1000 : 0;
-            if (r.time < n.time - JUMP || r.time > n.time + ran + JUMP) departed = true;
+            if (r.time < n.time - JUMP || r.time > n.time + ran + JUMP) departed = jumped = true;
         }
     }
     if (r.state !== undefined) {
@@ -458,15 +513,79 @@ function moved(n, r, now, tol, first) {
         n.time = r.time;
         n.timeAt = now;
     }
-    if (departed) n.own = true;
-    if (n.state !== 1) return [];
+    const fx = [];
+    // An act settling waits on every change of its player's.
+    if (n.act && (jumped || (r.state !== undefined && r.state !== prev))) {
+        n.act = { ...n.act, last: now, state: n.act.state || played, jumped: n.act.jumped || jumped };
+        fx.push({ wake: SETTLE });
+    } else if (departed) {
+        if (held && away(n, played, jumped, now)) {
+            n.act = { counter: n.room.counter, last: now, state: played, jumped };
+            fx.push({ wake: SETTLE });
+        }
+        n.own = true;
+    }
+    if (n.state !== 1) return fx;
     n.started = true;
     n.blocked = false;
     // A frame's first play is put where the room stands, uncounted: its
     // address's start is whole seconds, and its load takes a moment.
-    if (started || !n.room.playing || n.live || n.own) return [];
+    if (started || !n.room.playing || n.live || n.own) return fx;
     const want = roomPosition(n.room, now) / 1000;
-    return Math.abs(n.time - want) > tol ? [command(n, 'seekTo', [want, true], now)] : [];
+    if (Math.abs(n.time - want) > tol) fx.push(command(n, 'seekTo', [want, true], now));
+    return fx;
+}
+
+// away says whether a departure, as the player now stands, takes it from
+// the room: a play or a pause to where the room isn't, or a jump further
+// from the room than SEEK. A live video's act is a play alone; its pause
+// and its seek are its member's own.
+function away(n, played, jumped, now) {
+    const r = n.room;
+    const moving = n.state === 1 || n.state === 3;
+    if (n.live) return played && moving && !r.playing;
+    return (played && moving !== !!r.playing) || (jumped && far(n, now));
+}
+
+// far says whether the player stands further from the room than SEEK.
+function far(n, now) {
+    const at = playerAt(n, now);
+    return at !== null && Math.abs(at - roomPosition(n.room, now) / 1000) > SEEK;
+}
+
+// settleAct sends a member's act in the frame once its player has settled,
+// as one change made against the room it left, of what departed in it: a
+// seek where the player stands, a play or a pause, or a seek whose den's
+// answer the play or pause then waits on. An act that came back to the room
+// sends nothing.
+function settleAct(n, now, tol) {
+    const a = n.act;
+    if (!a || now - a.last < SETTLE) return [];
+    n.act = null;
+    const r = n.room;
+    if (!r || r.counter !== a.counter || !n.video || n.lost) return [];
+    const moving = n.state === 1 || n.state === 3;
+    const fx = [];
+    if (n.live) {
+        if (a.state && moving && !r.playing) fx.push(send('watch.play', { counter: r.counter, playing: true }));
+    } else {
+        const at = playerAt(n, now);
+        const seek = a.jumped && n.length > 0 && far(n, now);
+        const state = a.state && moving !== !!r.playing;
+        const position = Math.round(Math.min(Math.max((at ?? 0) * 1000, 0), n.length, MAX_POSITION));
+        if (seek) fx.push(send('watch.seek', { counter: r.counter, position_ms: position }));
+        if (state && seek) n.then = { after: r.counter, position, playing: moving };
+        else if (state) fx.push(send('watch.play', { counter: r.counter, playing: moving }));
+    }
+    if (!fx.length) {
+        // Back where the room is, the member follows it again; still apart,
+        // as a player One at a time paused, it stays their own.
+        const back = moving === !!r.playing && (n.live || Math.abs((playerAt(n, now) ?? 0) - roomPosition(r, now) / 1000) <= tol);
+        if (back) settle(n);
+        return [];
+    }
+    n.actedAt = now;
+    return fx.map((e) => ({ ...e, act: true }));
 }
 
 // tick says an end or a refusal again while it holds, and judges the
@@ -477,7 +596,7 @@ function moved(n, r, now, tol, first) {
 // to say.
 function tick(n, now, tol) {
     if (!n.frame || !n.room) return [];
-    const fx = [...sayEnd(n, now), ...sayUnplayable(n, now)];
+    const fx = [...settleAct(n, now, tol), ...sayEnd(n, now), ...sayUnplayable(n, now)];
     if (now - n.judged < JUDGE || now - n.sought < JUDGE) return fx;
     if (n.own || n.behind || !n.started || n.live || n.lost || n.failed || n.refused || n.blocked) return fx;
     if (n.state === 3 || n.state === 0) return fx;
@@ -515,9 +634,10 @@ function sayUnplayable(n, now) {
     return [send('watch.unplayable', { counter: r.counter })];
 }
 
-// bar takes the member's act on Dens's bar, which changes the room where
-// they may. A seek within their tolerance of the room isn't sent. A live
-// video has no seek, and its pause is its member's own, a second press
+// bar takes the member's act on Dens's bar or the stage's keys, which
+// changes the room where they may. A seek within a second of the room isn't
+// sent; any other is, whatever the tolerance, as the member asked for it. A
+// live video has no seek, and its pause is its member's own, a second press
 // catching up.
 function bar(n, ev, now, tol) {
     const r = n.room;
@@ -531,12 +651,14 @@ function bar(n, ev, now, tol) {
     }
     if (n.live || !(n.length > 0) || !Number.isFinite(ev.ms)) return [];
     const to = Math.round(Math.min(Math.max(ev.ms, 0), n.length, MAX_POSITION));
-    if (Math.abs(to - roomPosition(r, now)) <= tol * 1000) return [];
+    if (Math.abs(to - roomPosition(r, now)) <= JUMP * 1000) return [];
     return [send('watch.seek', { counter: r.counter, position_ms: to })];
 }
 
 // catchUp has the player follow the room again, from where it stands.
 function catchUp(n, now, tol) {
+    n.act = null;
+    n.then = null;
     settle(n);
     n.blocked = false;
     return align(n, now, tol);

@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-    MAX_MESSAGE, TOLERANCES, YOUTUBE, following, mayChange, readMessage, roomPosition, setTolerance, step, tolerance,
+    MAX_MESSAGE, SETTLE, TOLERANCES, YOUTUBE, following, mayChange, readMessage, roomPosition, setTolerance, step, tolerance,
 } from '../src/voice/room.js';
 import actsCommandsChromium from './testdata/player/acts-commands-chromium.json';
 import actsCommandsFirefox from './testdata/player/acts-commands-firefox.json';
@@ -16,6 +16,7 @@ import actsInFrameFirefox from './testdata/player/acts-in-frame-firefox.json';
 import actsMemberChromium from './testdata/player/acts-member-chromium.json';
 import bufferingChromium from './testdata/player/buffering-chromium.json';
 import commandsChromium from './testdata/player/commands-chromium.json';
+import controlsChromium from './testdata/player/controls-chromium.json';
 import endedChromium from './testdata/player/ended-chromium.json';
 import lateHandshakeWebview from './testdata/player/late-handshake-webview.json';
 import liveChromium from './testdata/player/live-chromium.json';
@@ -82,7 +83,7 @@ test("the tolerance is 2, 3 or 10 seconds, kept in the browser, and a v1.20.0 br
 
 const FIXTURES = [
     actsCommandsChromium, actsCommandsFirefox, actsInFrameFirefox, actsMemberChromium, bufferingChromium, commandsChromium, endedChromium,
-    lateHandshakeWebview, liveChromium, refusedChromium, seeksFirefox, stopAt42sChromium, windowNoClickChromium,
+    lateHandshakeWebview, liveChromium, refusedChromium, seeksFirefox, stopAt42sChromium, windowNoClickChromium, controlsChromium,
 ];
 
 // playing is a room playing video from its start at the clock's 0.
@@ -604,7 +605,7 @@ test("only the room's change commands the player: play, pause, and a seek past t
     assert.deepEqual(s.frame, { key: 2, id, start: 100, play: false, counter: 5 });
 });
 
-test("Dens's bar sends the room's play, pause, seek and next with the counter, and no seek within the tolerance", () => {
+test("Dens's bar and the stage's keys send the room's play, pause, seek and next with the counter, and no seek within a second of the room", () => {
     const tol = 3;
     const id = 'dQw4w9WgXcQ';
     let [s] = step(following(), { t: 'room', room: playing(id, { position_ms: 60000, at: 0 }) }, 0, tol);
@@ -612,10 +613,12 @@ test("Dens's bar sends the room's play, pause, seek and next with the counter, a
     const sent = (ev, now = 1000) => step(s, ev, now, tol)[1].map((e) => e.send);
     assert.deepEqual(sent({ t: 'play' }), [{ t: 'watch.play', body: { counter: 4, playing: false } }]);
     assert.deepEqual(sent({ t: 'next' }), [{ t: 'watch.next', body: { counter: 4 } }]);
-    // The room stands at 61 s: 3 s either way isn't sent; past it is, in
-    // whole milliseconds, held within the length the frame reported.
-    assert.deepEqual(sent({ t: 'seek', ms: 64000 }), []);
-    assert.deepEqual(sent({ t: 'seek', ms: 58000 }), []);
+    // The room stands at 61 s: a second either way isn't sent, whatever the
+    // tolerance; past it is, in whole milliseconds, held within the length
+    // the frame reported.
+    assert.deepEqual(sent({ t: 'seek', ms: 62000 }), []);
+    assert.deepEqual(sent({ t: 'seek', ms: 60000 }), []);
+    assert.deepEqual(sent({ t: 'seek', ms: 64000 }), [{ t: 'watch.seek', body: { counter: 4, position_ms: 64000 } }]);
     assert.deepEqual(sent({ t: 'seek', ms: 64001.4 }), [{ t: 'watch.seek', body: { counter: 4, position_ms: 64001 } }]);
     assert.deepEqual(sent({ t: 'seek', ms: 10 }), [{ t: 'watch.seek', body: { counter: 4, position_ms: 10 } }]);
     assert.deepEqual(sent({ t: 'seek', ms: 1e9 }), [{ t: 'watch.seek', body: { counter: 4, position_ms: 213061 } }]);
@@ -666,4 +669,279 @@ test('nothing a frame reports is sent to the den but an end and a refusal, whate
             }
         }
     }
+});
+
+// replayHeld plays a fixture whose messages say whether the frame held the
+// page's focus as each came, held as the page reads it, every 250 ms a
+// tick, beside a den of the test's own: it takes each frame sent against
+// its counter as the den does, and the fixture's own commands, which set
+// each act's starting state, as the room's change the page followed. Its
+// play and pause stand where the player stood, as an in-step room's do: the
+// fixture's player, which the rules' commands don't move, started late.
+function replayHeld(fx, { tol = 3, may = true } = {}) {
+    const items = [];
+    for (const x of fx.sent) items.push({ ms: x.ms, order: 1, sent: x.data });
+    for (const m of fx.messages) items.push({ ms: m.ms, order: 2, m });
+    const end = fx.messages.at(-1).ms + 3000;
+    for (let t = 250; t <= end; t += 250) items.push({ ms: t, order: 3 });
+    items.sort((a, b) => a.ms - b.ms || a.order - b.order);
+    const source = {};
+    let roomNow = { ...playing(fx.video), counter: 1, position_ms: 0, at: 0 };
+    let [s] = step(following(), { t: 'room', room: roomNow }, 0, tol);
+    const acts = [];
+    const change = (now, more) => {
+        roomNow = { ...roomNow, counter: roomNow.counter + 1, position_ms: Math.round(roomPosition(roomNow, now)), at: now, ...more };
+        [s] = step(s, { t: 'room', room: roomNow }, now, tol);
+    };
+    const standing = (now) => Math.round(((s.time ?? 0) + (s.state === 1 ? (now - s.timeAt) / 1000 : 0)) * 1000);
+    const take = (now, effects) => {
+        for (const e of effects.filter((x) => x.send)) {
+            const { t, body } = e.send;
+            if (t === 'watch.ended' || t === 'watch.unplayable') continue;
+            acts.push({ ms: now, t, body, act: !!e.act });
+            if (body.counter !== roomNow.counter) continue;
+            if (t === 'watch.play') change(now, { playing: body.playing, position_ms: standing(now) });
+            else if (t === 'watch.seek') change(now, { position_ms: body.position_ms });
+        }
+    };
+    for (const it of items) {
+        let effects = [];
+        if (it.sent) {
+            // The fixture's command as the room's change, where the player
+            // then stood, which the page followed.
+            const at = s.time ?? 0;
+            if (it.sent.func === 'pauseVideo') change(it.ms, { playing: false, position_ms: Math.round(at * 1000) });
+            else if (it.sent.func === 'playVideo') change(it.ms, { playing: true, position_ms: Math.round(at * 1000) });
+            [s, effects] = step(s, { t: 'sent', func: it.sent.func, args: it.sent.args }, it.ms, tol);
+        } else if (it.m) {
+            const report = readMessage(event(it.m.data, source), source, s.video);
+            if (!report) continue;
+            [s, effects] = step(s, { t: 'heard', report, held: it.m.inFrame && may }, it.ms, tol);
+        } else {
+            [s, effects] = step(s, { t: 'tick' }, it.ms, tol);
+        }
+        take(it.ms, effects);
+    }
+    return { s, acts, room: roomNow };
+}
+
+// between lists the acts sent from a mark to the next.
+function between(fx, acts, label) {
+    const i = fx.marks.findIndex((m) => m.label === label);
+    assert.ok(i >= 0, label);
+    const from = fx.marks[i].ms;
+    const to = fx.marks[i + 1]?.ms ?? Infinity;
+    return acts.filter((a) => a.ms >= from && a.ms < to).map((a) => (a.t === 'watch.seek' ? 'seek' : a.body.playing ? 'play' : 'pause'));
+}
+
+test("a member's click, tap or key in YouTube's player, the frame holding the focus, goes to the room as one act once the player settles", () => {
+    const fx = controlsChromium;
+    const { acts } = replayHeld(fx);
+    assert.ok(acts.every((a) => a.act), 'every frame sent is an act of the frame');
+    const expect = {
+        'click the video (pause)': ['pause'],
+        'click the video again (play)': ['play'],
+        'click its play button (pause)': ['pause'],
+        'click its play button again (play)': ['play'],
+        'click its progress bar at 30%, playing': ['seek'],
+        'key ArrowRight, playing': ['seek'],
+        // A held key's run is one seek.
+        'key ArrowRight held (8 repeats), playing': ['seek'],
+        'key k (play)': ['play'],
+        'key j (-10 s), paused': ['seek'],
+        'click its progress bar at 60%, paused': ['seek'],
+        'click the video, to put the focus there (pause)': ['pause'],
+        'click the video (pause), before the page takes the focus back': ['pause'],
+        'click the video again (play), after': ['play'],
+        'click the video (pause), then key k (play)': ['pause', 'play'],
+        // Its run goes on into the page's focus, and is still one seek.
+        'a held ArrowRight, the focus taken back halfway': ['seek'],
+        'click the video, to put the focus there': ['pause'],
+    };
+    for (const [label, want] of Object.entries(expect)) assert.deepEqual(between(fx, acts, label), want, label);
+    // The focus in the page: the player by itself is its member's own.
+    for (const label of ['hover over the video', 'click the page', 'click the page, before the player acts by itself',
+        'the player pauses itself, focus in the page', 'the player plays itself, focus in the page',
+        'the page takes the focus back', 'the page takes the focus back, again', 'key k, the focus in the page',
+        'click its settings button', 'the page takes the focus back, the menu open']) {
+        assert.deepEqual(between(fx, acts, label), [], label);
+    }
+    // The focus in the frame, the player by itself is the member's act: what
+    // the page takes its focus back for.
+    for (const [label, want] of [['the player plays itself, focus in the frame', ['play']], ['the player pauses itself, focus in the frame', ['pause']]]) {
+        assert.deepEqual(between(fx, acts, label), want, label);
+    }
+});
+
+test("a member who may not change the room has every act in the frame their own, the focus there or not", () => {
+    const { acts, s } = replayHeld(controlsChromium, { may: false });
+    assert.deepEqual(acts, []);
+    assert.equal(s.own, true);
+});
+
+// held puts a player of a room playing from 60 s at the clock's 0, the
+// frame's first report in, at now.
+function held(more = {}, tol = 3) {
+    const id = 'dQw4w9WgXcQ';
+    let [s] = step(following(), { t: 'room', room: playing(id, { position_ms: 60000, at: 0, ...more }) }, 0, tol);
+    [s] = step(s, { t: 'heard', report: { first: true, matched: true, state: more.playing === false ? 2 : 1, time: 60, length: 213.061 } }, 0, tol);
+    return s;
+}
+const heardAt = (s, report, now, isHeld = true, tol = 3) => step(s, { t: 'heard', report, held: isHeld }, now, tol);
+
+test("an act waits half a second with no new state or jump, then goes as one change; a tick before then sends nothing", () => {
+    let s = held();
+    let fx;
+    [s, fx] = heardAt(s, { state: 2, time: 61 }, 1000);
+    assert.deepEqual(fx, [{ wake: SETTLE }]);
+    assert.equal(s.own, true, 'the judge leaves it be meanwhile');
+    assert.deepEqual(step(s, { t: 'tick' }, 1000 + SETTLE - 1, 3)[1], []);
+    [s, fx] = step(s, { t: 'tick' }, 1000 + SETTLE, 3);
+    assert.deepEqual(fx, [{ send: { t: 'watch.play', body: { counter: 4, playing: false } }, act: true }]);
+    // The den's answer is the room following it, with nothing to command.
+    [s, fx] = step(s, { t: 'room', room: playing('dQw4w9WgXcQ', { counter: 5, playing: false, position_ms: 61000, at: 1500 }) }, 1600, 3);
+    assert.deepEqual(fx, []);
+    assert.equal(s.own, false);
+});
+
+test("a seek through a pause is one seek, and a pause and a seek both: the seek, then the pause once the den has taken it", () => {
+    let s = held();
+    let fx;
+    // The arrow key's 2, 3, 2, 3, 1 over a second, the time jumped 5 s.
+    for (const [ms, r] of [[1000, { state: 2, time: 61 }], [1010, { state: 3, time: 66 }], [1600, { state: 2, time: 66 }], [1700, { state: 3, time: 66 }], [2100, { state: 1, time: 66 }]]) {
+        [s, fx] = heardAt(s, r, ms);
+        assert.deepEqual(step(s, { t: 'tick' }, ms + SETTLE - 1, 3)[1], []);
+    }
+    [s, fx] = step(s, { t: 'tick' }, 2100 + SETTLE, 3);
+    assert.deepEqual(fx, [{ send: { t: 'watch.seek', body: { counter: 4, position_ms: 66500 } }, act: true }]);
+
+    // Paused, then sought back: the seek, then the pause on the den's answer.
+    s = held();
+    [s] = heardAt(s, { state: 2, time: 61 }, 1000);
+    [s] = heardAt(s, { time: 30 }, 1200);
+    [s, fx] = step(s, { t: 'tick' }, 1200 + SETTLE, 3);
+    assert.deepEqual(fx, [{ send: { t: 'watch.seek', body: { counter: 4, position_ms: 30000 } }, act: true }]);
+    [s, fx] = step(s, { t: 'room', room: playing('dQw4w9WgXcQ', { counter: 5, position_ms: 30000, at: 1800 }) }, 1800, 3);
+    assert.deepEqual(fx, [{ send: { t: 'watch.play', body: { counter: 5, playing: false } }, act: true }]);
+    assert.equal(s.own, true);
+    [s, fx] = step(s, { t: 'room', room: playing('dQw4w9WgXcQ', { counter: 6, playing: false, position_ms: 30000, at: 1900 }) }, 1900, 3);
+    assert.deepEqual(fx, []);
+    assert.equal(s.own, false);
+});
+
+test("a change toward the room is never an act: a late echo, a seek within the tolerance, a play where the room plays", () => {
+    // The room's pause commanded, its echo come past the 2 s window.
+    let s = held();
+    let fx;
+    [s] = step(s, { t: 'room', room: playing('dQw4w9WgXcQ', { counter: 5, playing: false, position_ms: 61000, at: 1000 }) }, 1000, 3);
+    [s, fx] = heardAt(s, { state: 2, time: 61 }, 3500);
+    assert.deepEqual(fx, []);
+    // A jump within the tolerance of the room, held.
+    s = held();
+    [s, fx] = heardAt(s, { state: 1, time: 63 }, 1000);
+    assert.deepEqual(fx.filter((e) => e.wake || e.send), []);
+    // A play from the member's own pause, where the room plays, the time
+    // run on: their own, not the room's.
+    s = held();
+    [s] = heardAt(s, { state: 2, time: 61 }, 1000, false);
+    [s, fx] = heardAt(s, { state: 1, time: 61 }, 5000);
+    assert.deepEqual(fx.filter((e) => e.wake || e.send), []);
+    assert.equal(s.own, true);
+});
+
+test("an act settling is dropped where the room changes first, and one that came back to the room sends nothing", () => {
+    let s = held();
+    let fx;
+    [s] = heardAt(s, { state: 2, time: 61 }, 1000);
+    [s, fx] = step(s, { t: 'room', room: playing('dQw4w9WgXcQ', { counter: 5, position_ms: 80000, at: 1200 }) }, 1200, 3);
+    assert.equal(s.act, null);
+    assert.deepEqual(step(s, { t: 'tick' }, 5000, 3)[1].filter((e) => e.send), []);
+    // Paused and played again within half a second: back in step.
+    s = held();
+    [s] = heardAt(s, { state: 2, time: 61 }, 1000);
+    [s] = heardAt(s, { state: 1, time: 61.2 }, 1200);
+    [s, fx] = step(s, { t: 'tick' }, 1200 + SETTLE, 3);
+    assert.deepEqual(fx, []);
+    assert.equal(s.own, false);
+});
+
+test("a live video's act is a play alone: its pause and its seek stay its member's own", () => {
+    let [s] = step(following(), { t: 'room', room: playing('jfKfPfyJRdk', { position_ms: 0 }) }, 0, 3);
+    [s] = step(s, { t: 'heard', report: { first: true, matched: true, live: true, state: 1, time: 9.9e6, length: 9.9e6 } }, 0, 3);
+    let fx;
+    [s, fx] = heardAt(s, { state: 2, time: 9.9e6 + 1 }, 1000);
+    assert.deepEqual(fx, []);
+    assert.equal(s.own, true);
+    // In a room paused, a play is the room's.
+    [s] = step(following(), { t: 'room', room: playing('jfKfPfyJRdk', { playing: false }) }, 0, 3);
+    [s] = step(s, { t: 'heard', report: { first: true, matched: true, live: true, state: 2, time: 9.9e6, length: 9.9e6 } }, 0, 3);
+    [s] = heardAt(s, { state: 1, time: 9.9e6 + 2 }, 1000);
+    [s, fx] = step(s, { t: 'tick' }, 1000 + SETTLE, 3);
+    assert.deepEqual(fx, [{ send: { t: 'watch.play', body: { counter: 4, playing: true } }, act: true }]);
+});
+
+test("the pause a seek left goes only on the den's answer to that seek, not on a later change after the seek was refused, nor on another member's", () => {
+    const id = 'dQw4w9WgXcQ';
+    const paused = () => {
+        let s = held();
+        [s] = heardAt(s, { state: 2, time: 61 }, 1000);
+        [s] = heardAt(s, { time: 30 }, 1200);
+        const [after, fx] = step(s, { t: 'tick' }, 1200 + SETTLE, 3);
+        assert.deepEqual(fx.map((e) => e.send.t), ['watch.seek']);
+        return after;
+    };
+    const plays = (fx) => fx.filter((e) => e.send?.t === 'watch.play');
+    // Another member's seek reached the den first.
+    let [s, fx] = step(paused(), { t: 'room', room: playing(id, { counter: 5, position_ms: 90000, at: 1800 }) }, 1800, 3);
+    assert.deepEqual(plays(fx), []);
+    // The seek refused; two minutes on, someone else's change.
+    [s, fx] = step(paused(), { t: 'room', room: playing(id, { counter: 5, position_ms: 140000, at: 120000 }) }, 120000, 3);
+    assert.deepEqual(plays(fx), []);
+});
+
+test("an act sends only what departed in the frame: a seek of a player One at a time paused sends no pause", () => {
+    let s = held();
+    let fx;
+    [s] = step(s, { t: 'yield' }, 1000, 3);
+    [s] = heardAt(s, { state: 2, time: 61 }, 1005, false);
+    assert.equal(s.own, true);
+    // The member drags the paused player's bar, the frame holding the focus.
+    [s] = heardAt(s, { time: 150 }, 9000);
+    [s, fx] = step(s, { t: 'tick' }, 9000 + SETTLE, 3);
+    assert.deepEqual(fx.map((e) => e.send.t), ['watch.seek']);
+    [s, fx] = step(s, { t: 'room', room: playing('dQw4w9WgXcQ', { counter: 5, position_ms: 150000, at: 9600 }) }, 9600, 3);
+    assert.deepEqual(fx.filter((e) => e.send), []);
+});
+
+test("a seek's echo come late, the old time crossing it first, is no act, at every tolerance", () => {
+    for (const tol of TOLERANCES) {
+        let s = held({}, tol);
+        let fx;
+        [s, fx] = step(s, { t: 'room', room: playing('dQw4w9WgXcQ', { counter: 5, position_ms: 120000, at: 1000 }) }, 1000, tol);
+        assert.deepEqual(fx.map((e) => e.post?.func), ['seekTo']);
+        [s] = heardAt(s, { state: 1, time: 61.1 }, 1100, true, tol);
+        [s, fx] = heardAt(s, { state: 1, time: 120 }, 3600, true, tol);
+        [s, fx] = step(s, { t: 'tick' }, 3600 + SETTLE, tol);
+        assert.deepEqual(fx.filter((e) => e.send), [], `tolerance ${tol}`);
+    }
+});
+
+test("a frame made again while an act settles drops the act", () => {
+    let s = held();
+    let fx;
+    [s] = heardAt(s, { state: 1, time: 61 }, 900);
+    [s] = heardAt(s, { state: 2, time: 61 }, 1000);
+    [s] = step(s, { t: 'retry' }, 1100, 3);
+    [s, fx] = step(s, { t: 'tick' }, 2000, 3);
+    assert.deepEqual(fx.filter((e) => e.send), []);
+});
+
+test("an explicit seek goes whatever the tolerance: the room's keys, and a jump in the frame past 2 s", () => {
+    let s = held({}, 10);
+    // The room stands at 61 s at 1 s on.
+    assert.deepEqual(step(s, { t: 'seek', ms: 66000 }, 1000, 10)[1].map((e) => e.send), [{ t: 'watch.seek', body: { counter: 4, position_ms: 66000 } }]);
+    let fx;
+    [s] = heardAt(s, { state: 1, time: 66 }, 1000, true, 10);
+    [s, fx] = step(s, { t: 'tick' }, 1000 + SETTLE, 10);
+    assert.deepEqual(fx.map((e) => e.send.t), ['watch.seek']);
 });

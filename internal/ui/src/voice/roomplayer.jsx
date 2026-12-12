@@ -1,6 +1,7 @@
-// The room's player: YouTube's frame, driven by the page's commands, Dens's
-// bar under it, which changes the room, and the player's notices. room.js
-// decides; this carries it out.
+// The room's player: YouTube's frame, driven by the page's commands, whose
+// own controls change the room as the member uses them, and Dens's bar
+// under it, with next and the member's step. room.js decides; this carries
+// it out. Nothing is drawn over the frame, as YouTube's rules ask.
 //
 // The frame's rule (readMessage, room.js): the page hears, on its own
 // window, the room's frame alone, where a message's origin is
@@ -9,13 +10,19 @@
 // length, finite, 0 to 10¹⁰ s; a state, one of the player's six; an error's
 // code; an autoplay refused; whether the video is live; and the video's ID,
 // compared with the room's first alone. It keeps nothing of them but the
-// length, which the seek bar draws, and sends the den nothing a report says
-// but an end and a refusal.
+// length, which an end is judged by, and sends the den, of what reports
+// say, an end, a refusal, and the member's act: a play, a pause or a time,
+// only while the frame holds the focus the member's click or tap gave it.
+//
+// The focus: the page takes it back to the stage once an act has gone, and
+// HOLD after a click that made none, so each click is its own sign, and
+// what the player does by itself later is the member's own. A frame in
+// fullscreen keeps it. While the stage holds it, the stage answers
+// YouTube's main keys itself.
 
-import { useEffect, useReducer, useRef, useState } from 'preact/hooks';
+import { useEffect, useReducer, useRef } from 'preact/hooks';
 import { YouTubeFrame, embedURL } from '../chat/youtube.jsx';
 import { claimPlay, onPlayChange, oneAtATime, releasePlay } from '../chat/playback.js';
-import { PlayIcon } from '../ui/icons.jsx';
 import { YOUTUBE, following, mayChange, readMessage, roomPosition, step, tolerance } from './room.js';
 import { sendRoom } from './voice.js';
 
@@ -28,9 +35,17 @@ const said = (func, args) => JSON.stringify({ event: 'command', func, args, id: 
 // listening again until the player answers, since one said before the
 // frame loaded is lost.
 const TICK = 1000;
+// HOLD is how long the frame keeps the focus a click gave it, with no act.
+const HOLD = 5000;
+// GRACE is how long an act's player may stand out of step before Dens's bar
+// says so: the den's answer brings it back.
+const GRACE = 3000;
+// KEYS are YouTube's main keys, which the stage answers while it has the
+// focus: a play or a pause, and a seek by so many seconds.
+const KEYS = { ' ': 0, k: 0, K: 0, ArrowLeft: -5, ArrowRight: 5, j: -10, l: 10 };
 
 // RoomPlayer draws the room's player where it shows: 'stage', 'float' or
-// 'window', the last asking for a click there before it plays, since the
+// 'window', the last waiting on YouTube's own play button, since the
 // page's click doesn't reach that window.
 export function RoomPlayer({ room, den, where }) {
     if (!room || !den || !where) return null;
@@ -44,21 +59,39 @@ function Player({ room, den, where }) {
         self.current = { s, frame: null, token: {} };
     }
     const me = self.current;
+    me.room = room;
+    me.den = den;
     const [, redraw] = useReducer((n) => n + 1, 0);
-    const [clicked, setClicked] = useState(where !== 'window');
-    // drag is where the member holds the seek bar, which the room's
-    // position doesn't move until they let go.
-    const [drag, setDrag] = useState(null);
+
+    // holds says whether the frame has its document's focus, a member's
+    // click or tap there, that document showing.
+    const holds = () => {
+        const f = me.frame;
+        const doc = f?.ownerDocument;
+        return !!doc && doc.activeElement === f && doc.visibilityState === 'visible';
+    };
+    // takeBack has the stage take the focus from the frame, but from a
+    // frame in fullscreen, or where the member has since gone elsewhere.
+    const takeBack = () => {
+        const f = me.frame;
+        if (!f || f.ownerDocument.activeElement !== f || f.ownerDocument.fullscreenElement === f) return;
+        me.stage?.focus({ preventScroll: true });
+    };
 
     // run takes the player on by ev, and carries out what the rules say.
     const run = (ev) => {
         const before = me.s;
         const [s, fx] = step(before, ev, performance.now(), tolerance());
         me.s = s;
+        let acted = false;
         for (const e of fx) {
             if (e.post) me.frame?.contentWindow?.postMessage(said(e.post.func, e.post.args), YOUTUBE);
-            else if (e.send) sendRoom(e.send.t, e.send.body);
+            else if (e.send) {
+                sendRoom(e.send.t, e.send.body);
+                acted ||= !!e.act;
+            } else if (e.wake) setTimeout(() => me.live && run({ t: 'tick' }), e.wake + 20);
         }
+        if (acted) takeBack();
         // The room's player is a video for One at a time, as it plays.
         if (s.state !== before.state) {
             if (s.state === 1) oneAtATime() && claimPlay(me.token);
@@ -75,24 +108,60 @@ function Player({ room, den, where }) {
     };
     const frameRef = useRef((el) => {
         me.frame = el;
+        // The focus leaves the frame's window as a click or tap goes into
+        // the frame, which has it a moment after.
+        const win = el?.ownerDocument?.defaultView;
+        if (!win?.addEventListener || me.blurOn === win) return;
+        me.unblur?.();
+        const blur = () => setTimeout(() => holds() && (me.heldAt = performance.now()), 50);
+        win.addEventListener('blur', blur);
+        me.blurOn = win;
+        me.unblur = () => win.removeEventListener('blur', blur);
     }).current;
+    const stageRef = useRef((el) => {
+        me.stage = el;
+    }).current;
+
+    // keys answers YouTube's main keys while the stage itself has the focus,
+    // the frame's having been taken back, as Dens's bar would, once a press:
+    // a voice key the member set, heard first, is theirs, and a key on a
+    // button in the stage is the button's. From the member's own way, the
+    // play key catches up.
+    const keys = (e) => {
+        if (e.target !== e.currentTarget || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+        if (e.key !== 'f' && !(e.key in KEYS)) return;
+        e.preventDefault();
+        if (e.repeat) return;
+        if (e.key === 'f') {
+            me.frame?.requestFullscreen?.()?.catch?.(() => {});
+            return;
+        }
+        if (!mayChange(me.room, me.den)) return;
+        const by = KEYS[e.key];
+        if (by) run({ t: 'seek', ms: roomPosition(me.room, performance.now()) + by * 1000 });
+        else run(me.s.own || me.s.behind ? { t: 'catchUp' } : { t: 'play' });
+    };
 
     useEffect(() => run({ t: 'room', room }), [room]);
 
     useEffect(() => {
         // The player answers the window whose code said listening, this
         // page's, wherever the frame is drawn.
+        me.live = true;
         const heard = (ev) => {
             const report = readMessage(ev, me.frame?.contentWindow, me.s.video);
-            if (report) run({ t: 'heard', report });
+            if (report) run({ t: 'heard', report, held: holds() && mayChange(me.room, me.den) });
         };
         window.addEventListener('message', heard);
         const timer = setInterval(() => {
             handshake();
             run({ t: 'tick' });
+            if (!me.s.act && holds() && performance.now() - (me.heldAt || 0) > HOLD) takeBack();
         }, TICK);
         const off = onPlayChange((now) => now !== null && now !== me.token && oneAtATime() && run({ t: 'yield' }));
         return () => {
+            me.live = false;
+            me.unblur?.();
             window.removeEventListener('message', heard);
             clearInterval(timer);
             off();
@@ -103,89 +172,59 @@ function Player({ room, den, where }) {
     const s = me.s;
     const src = s.frame && embedURL({ id: s.frame.id, start: s.frame.start }, { api: true, play: s.frame.play });
     const fails = s.refused || s.failed;
-    const watch = () => {
-        setClicked(true);
-        run({ t: 'catchUp' });
-    };
     return (
         <div class="absolute inset-0 flex flex-col bg-black text-white">
-            <div class="relative min-h-0 flex-1" data-room-stage={s.video}>
-                {src ? <YouTubeFrame key={s.frame.key} src={src} frameRef={frameRef} onLoad={handshake} data-room-frame="" /> : <Line>Nothing in the queue</Line>}
-                {src && fails && (
-                    <Line class="bg-black/80" data-room-failed>
+            <div ref={stageRef} tabIndex={-1} class="relative min-h-0 flex-1 outline-none" data-room-stage={s.video} onKeyDown={keys}>
+                {!src ? <Line>Nothing in the queue</Line> : fails ? (
+                    <Line data-room-failed>
                         {s.refused ? "YouTube won't play this video here." : "YouTube's player stopped."}
                         <button type="button" class="btn btn-sm" data-room-retry onClick={() => run({ t: 'retry' })}>Try again</button>
                     </Line>
-                )}
-                {src && !fails && ((!clicked && !s.started) || s.blocked) && (
-                    <button type="button" class="absolute inset-0 flex size-full cursor-pointer flex-col items-center justify-center gap-2 bg-black/60 text-sm font-medium"
-                        data-room-click onClick={watch}>
-                        <PlayIcon size="h-8 w-8" />
-                        Click to watch
-                    </button>
-                )}
-                {src && !fails && (s.own || s.behind) && (
-                    <div class="absolute left-2 top-2 flex items-center gap-2 rounded bg-black/70 py-1 pl-2 pr-1 text-xs" data-room-behind>
-                        {s.behind ? 'Behind the room' : 'Out of step with the room'}
-                        <button type="button" class="btn btn-xs" data-room-catch-up onClick={() => run({ t: 'catchUp' })}>Catch up</button>
-                    </div>
-                )}
+                ) : <YouTubeFrame key={s.frame.key} src={src} frameRef={frameRef} onLoad={handshake} data-room-frame="" />}
             </div>
-            {src && <Bar room={room} s={s} may={mayChange(room, den)} drag={drag} setDrag={setDrag} run={run} />}
+            {src && <Bar room={room} s={s} where={where} may={mayChange(room, den)} run={run} />}
         </div>
     );
 }
 
-// Bar is Dens's own bar, which changes the room where the member may and
-// shows where it stands otherwise. Its seek bar spans the length the frame
-// reported; a live video has none.
-function Bar({ room, s, may, drag, setDrag, run }) {
-    const at = Math.min(roomPosition(room, performance.now()), s.length || Infinity);
-    const live = s.live && room.playing;
-    const play = live ? (s.own ? 'Back to the live edge' : 'Pause, for you alone') : room.playing ? 'Pause' : 'Play';
-    const button = 'btn btn-ghost btn-xs btn-square shrink-0 text-white';
+// Bar is Dens's bar under the player: what YouTube's player lacks, next,
+// where the member may change the room, and the member's step.
+function Bar({ room, s, where, may, run }) {
+    const word = standing(s, room, where);
     return (
-        <div class="flex shrink-0 items-center gap-2 px-2 py-1" data-room-bar>
-            <button type="button" class={button} data-room-play aria-pressed={!!room.playing} aria-label={play} title={play} disabled={!may}
-                onClick={() => run({ t: 'play' })}>
-                {room.playing ? <PauseIcon /> : <PlayIcon />}
-            </button>
-            {s.live ? <span class="min-w-0 flex-1 text-xs font-semibold uppercase">Live</span> : (
-                <input type="range" class="range range-xs min-w-0 flex-1" data-room-seek min="0" max={s.length} step="1000" value={drag ?? at}
-                    aria-label="Seek" disabled={!may || !(s.length > 0)}
-                    onInput={(e) => setDrag(Number(e.currentTarget.value))}
-                    onChange={(e) => {
-                        setDrag(null);
-                        run({ t: 'seek', ms: Number(e.currentTarget.value) });
-                    }} />
+        <div class="flex min-h-8 shrink-0 items-center gap-2 px-2 py-1 text-xs" data-room-bar>
+            <span class="min-w-0 flex-1 truncate" data-room-step={word.mark}>{word.text}</span>
+            {word.mark === 'behind' && (
+                <button type="button" class="btn btn-xs" data-room-catch-up onClick={() => run({ t: 'catchUp' })}>Catch up</button>
             )}
-            {!s.live && <span class="shrink-0 text-xs tabular-nums">{clock(drag ?? at)}{s.length > 0 && ` / ${clock(s.length)}`}</span>}
-            <button type="button" class={button} data-room-next aria-label="Next" title="Next" disabled={!may} onClick={() => run({ t: 'next' })}>
-                <NextIcon />
-            </button>
+            {word.mark === 'press' && (
+                <button type="button" class="btn btn-xs" data-room-watch onClick={() => run({ t: 'catchUp' })}>Watch</button>
+            )}
+            {may && (
+                <button type="button" class="btn btn-ghost btn-xs btn-square shrink-0 text-white" data-room-next aria-label="Next" title="Next"
+                    onClick={() => run({ t: 'next' })}>
+                    <NextIcon />
+                </button>
+            )}
         </div>
     );
 }
 
-// clock reads ms as a video's time: 4:05, or 1:02:03.
-function clock(ms) {
-    const all = Math.floor(Math.max(0, ms) / 1000);
-    const h = Math.floor(all / 3600);
-    const m = Math.floor(all / 60) % 60;
-    const sec = String(all % 60).padStart(2, '0');
-    return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+// standing says the member's step, for Dens's bar: behind or out of step,
+// with Catch up, but while an act of theirs settles or its den's answer is
+// on its way; a play to press, where the page can't start the player, on
+// the video or Watch, whose click lets the page start it; a live video; or
+// nothing.
+function standing(s, room, where) {
+    if (s.behind) return { mark: 'behind', text: 'Behind the room' };
+    if (s.own && !s.act && performance.now() - s.actedAt > GRACE) return { mark: 'behind', text: 'Out of step with the room' };
+    if (!s.started && room.playing && (s.blocked || where === 'window')) return { mark: 'press', text: 'Press play on the video, or Watch' };
+    if (s.live) return { mark: 'live', text: 'Live' };
+    return { mark: '', text: '' };
 }
 
 function Line({ children, class: extra = '', ...rest }) {
     return <div class={`absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center text-sm text-white/90 ${extra}`} {...rest}>{children}</div>;
-}
-
-function PauseIcon() {
-    return (
-        <svg viewBox="0 0 16 16" class="h-3.5 w-3.5 shrink-0" fill="currentColor" aria-hidden="true">
-            <path d="M4 2.5h3v11H4zM9 2.5h3v11H9z" />
-        </svg>
-    );
 }
 
 function NextIcon() {
