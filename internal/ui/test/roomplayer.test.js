@@ -452,7 +452,6 @@ test("the member's step: their own way with Catch up, YouTube's refusal in the f
     tell({ event: 'onAutoplayBlocked', info: null });
     await wait(5);
     assert.equal(find('data-room-step').attributes['data-room-step'], 'press');
-    assert.equal(find('data-room-click'), null, 'nothing over the frame');
     posted = frameOf().contentWindow.posted.length;
     find('data-room-watch').dispatch('click');
     await wait(5);

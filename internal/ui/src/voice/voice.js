@@ -1237,8 +1237,8 @@ export function releaseButton() {
     releaseAction(voice.button);
 }
 
-// listenIn has another window of the page's, as a share's own, take
-// the voice keys while it has focus, as the page does, and returns a
+// listenIn has another window of the page's, the call's, take the voice
+// keys while it has focus, as the page does, and returns a
 // function that stops.
 export function listenIn(win) {
     const on = keyHandlers(win);

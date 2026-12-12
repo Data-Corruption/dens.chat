@@ -3,22 +3,19 @@
 // it by its bar and resize it from its corners, and the browser keeps
 // where it was and its size. It holds every share side by side; clicking
 // one makes it fill the player, while the others go on out of sight, and
-// clicking it again puts it back. A share they watch can play in a
-// window of its own, while the player keeps its place. The phone layout
-// docks it instead, across the top of the channel's pane. While the call's
-// pane shows, here or in its window, its stage plays the shares, with the
-// player's own tiles, and the player shows nothing. The room to watch
-// YouTube together, while it's open, plays in the player too, as the
-// member reads elsewhere.
+// clicking it again puts it back. The phone layout docks it instead,
+// across the top of the channel's pane. While the call's pane shows, here
+// or in its window, its stage plays the shares, with the player's own
+// tiles, and the player shows nothing. The room to watch YouTube together,
+// while it's open, plays in the player too, as the member reads elsewhere,
+// and fills it from its bar.
 
-import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Button } from '../ui/components.jsx';
 import { FullIcon, SoundIcon } from '../chat/files.jsx';
 import { holdLayout, useNarrow } from '../core/nav.js';
-import { canPopOut } from '../core/platform.js';
 import { clampBox, defaultBox, dockedShown, nextShown, readPlayer, resizeBox, tileLayout } from './player.js';
-import { onPopOut, popIn, popOut, poppedOut, useCallWindow } from './popout.js';
+import { useCallWindow } from './popout.js';
 import { closePlayer, setPreview, setShareVolume, speakerID, toggleShareMute, unwatchShare } from './voice.js';
 import { useCall } from './voice.jsx';
 import { usePaneShown } from './pane.js';
@@ -61,12 +58,10 @@ export function tilesOf(watched, share) {
     return [...watched, ...own];
 }
 
-// SharePlayer is the floating player, over every page in a wider window.
-// It stays on the phone layout, showing nothing, for the shares' own
-// windows, which it closes as their shares stop, and with the page. While
-// the call's pane shows, here or in its window, it fills the shares' own
-// windows alone, since a share's sound plays from its tile and the pane's
-// stage holds the rest. The open room plays among its shares.
+// SharePlayer is the floating player, over every page in a wider window,
+// and nothing on the phone layout or while the call's pane shows, here or
+// in its window, whose stage plays the shares. The open room plays among
+// its shares.
 export function SharePlayer() {
     return <FloatingPlayer {...useCall()} />;
 }
@@ -80,36 +75,25 @@ export function FloatingPlayer({ call, watched, share, room, den }) {
     const roomHere = roomPlace({ open: open && !!den?.watch, win: !!callWindow, pane, narrow }) === 'float';
     const [box, setBox] = useState(keptBox);
     const [focus, setFocus] = useState('');
-    const [windows, setWindows] = useState(poppedOut);
     const drag = useRef(null);
     useEffect(() => {
         const fit = () => setBox((b) => clampBox(b, viewport()));
         window.addEventListener('resize', fit);
         return () => window.removeEventListener('resize', fit);
     }, []);
-    useEffect(() => onPopOut(() => setWindows(poppedOut())), []);
-    // A share's window closes once the member stops watching it, as when
-    // they leave the call or the share ends, and with the player.
-    useEffect(() => {
-        for (const member of windows.keys()) if (!watched.some((w) => w.member === member)) popIn(member);
-    });
-    useEffect(() => () => [...poppedOut().keys()].forEach(popIn), []);
     const tiles = tilesOf(watched, share);
     const own = tiles.filter((w) => w.self);
-    if (narrow || (!tiles.length && !roomHere)) return null;
-    if (pane || callWindow) {
-        return (
-            <div hidden>
-                {tiles.filter((w) => windows.has(w.member)).map((w) => (
-                    <PoppedOut key={w.member} w={w} win={windows.get(w.member)} deafened={!!call?.deafened} />
-                ))}
-            </div>
-        );
-    }
-    const focused = tiles.some((w) => w.member === focus) ? focus : '';
-    const shown = focused ? tiles.filter((w) => w.member === focused) : tiles;
+    if (narrow || pane || callWindow || (!tiles.length && !roomHere)) return null;
+    // A click on a share fills the player with it; the room fills it from
+    // its bar, since its player takes clicks as YouTube's.
+    const filling = roomHere && tiles.length > 0;
+    const focused = focus === ROOM ? (filling ? ROOM : '') : tiles.some((w) => w.member === focus) ? focus : '';
+    useEffect(() => {
+        if (focus === ROOM && !filling) setFocus('');
+    }, [focus, filling]);
+    const shown = focused === ROOM ? [] : focused ? tiles.filter((w) => w.member === focused) : tiles;
     // The room keeps its player out of sight while a share fills this.
-    const roomShown = roomHere && !focused;
+    const roomShown = roomHere && (!focused || focused === ROOM);
     const { cols, rows } = tileLayout(shown.length + (roomShown ? 1 : 0), box.w, box.h - BAR);
 
     // A drag moves the player by its bar, or resizes it from a corner,
@@ -140,7 +124,7 @@ export function FloatingPlayer({ call, watched, share, room, den }) {
     const name = (w) => (w.self ? 'Your screen' : `Watching ${w.label}`);
     const sharesTitle = shown.length === 1 ? name(shown[0])
         : `Watching ${watched.length === 1 ? watched[0].label : `${watched.length} shares`}${own.length ? ', and your screen' : ''}`;
-    const title = !roomShown ? sharesTitle : !tiles.length ? 'Watch together' : `Watch together, and ${tiles.length === 1 ? 'a share' : `${tiles.length} shares`}`;
+    const title = !roomShown ? sharesTitle : !shown.length ? 'Watch together' : `Watch together, and ${tiles.length === 1 ? 'a share' : `${tiles.length} shares`}`;
     // Closing the player closes the room too, whose player it is.
     const close = () => {
         closePlayer();
@@ -163,13 +147,14 @@ export function FloatingPlayer({ call, watched, share, room, den }) {
                 </div>
                 <div class="grid min-h-0 flex-1 gap-px bg-base-300"
                     style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>
-                    {roomHere && <RoomCell room={room} den={den} where="float" hidden={!roomShown} />}
-                    {tiles.map((w) => (windows.has(w.member) ? (
-                        <PoppedOut key={w.member} w={w} win={windows.get(w.member)} deafened={!!call?.deafened} hidden={!!focused && w.member !== focused} />
-                    ) : (
+                    {roomHere && (
+                        <RoomCell room={room} den={den} where="float" hidden={!roomShown} filled={focused === ROOM}
+                            controls={{ fill: tiles.length ? { on: focused === ROOM, toggle: () => setFocus(focused === ROOM ? '' : ROOM) } : null }} />
+                    )}
+                    {tiles.map((w) => (
                         <Tile key={w.member} w={w} deafened={!!call?.deafened} hidden={!!focused && w.member !== focused} many={tiles.length + (roomHere ? 1 : 0) > 1}
                             focused={w.member === focused} onFocus={() => setFocus(w.member === focused ? '' : w.member)} />
-                    )))}
+                    ))}
                 </div>
             </div>
             {['nw', 'ne', 'sw', 'se'].map((corner) => (
@@ -187,17 +172,15 @@ export function FloatingPlayer({ call, watched, share, room, den }) {
 // height. It shows one share at a time, the one the member last began to
 // watch, with a button to the next; a tap on its picture plays it full
 // screen, which the Android app's shell shows (onShowCustomView), and its
-// ✕ stops watching it. A share in a window of its own holds its place, as
-// in the floating player, which keeps the windows. While the call's pane
-// is in its window, it fills the shares' own windows alone. The open room
-// is one of those it shows, whose player stays while a share shows, out
-// of sight, since a frame made again loads again.
+// ✕ stops watching it. While the call's pane is in its window, it shows
+// nothing. The open room is one of those it shows, whose player stays
+// while a share shows, out of sight, since a frame made again loads again.
 export function DockedPlayer() {
     return <DockedPlayerOf {...useCall()} />;
 }
 
-// ROOM is the room's key among the docked player's shares, which no
-// member's ID can be.
+// ROOM is the room's key among the players' shares, which no member's ID
+// can be.
 const ROOM = 'room';
 
 // DockedPlayerOf is DockedPlayer, for the call's snapshot.
@@ -209,9 +192,7 @@ export function DockedPlayerOf({ call, watched, share, room, den }) {
     const roomHere = roomPlace({ open: open && !!den?.watch, win: !!callWindow, pane, narrow }) === 'docked';
     const [shown, setShown] = useState('');
     const [sizes, setSizes] = useState({});
-    const [windows, setWindows] = useState(poppedOut);
     const known = useRef([]);
-    useEffect(() => onPopOut(() => setWindows(poppedOut())), []);
     const tiles = tilesOf(watched, share);
     const keys = [...tiles.map((w) => w.member), ...(roomHere ? [ROOM] : [])];
     const at = dockedShown(keys, known.current, shown);
@@ -219,16 +200,7 @@ export function DockedPlayerOf({ call, watched, share, room, den }) {
         known.current = keys;
         if (at !== shown) setShown(at);
     }, [keys.join(' ')]);
-    if (callWindow) {
-        const own = tiles.filter((t) => windows.has(t.member));
-        if (!own.length) return null;
-        return (
-            <div hidden>
-                {own.map((t) => <PoppedOut key={t.member} w={t} win={windows.get(t.member)} deafened={!!call?.deafened} />)}
-            </div>
-        );
-    }
-    if (!keys.length) return null;
+    if (callWindow || !keys.length) return null;
     const w = tiles.find((t) => t.member === at);
     const [width, height] = (w && sizes[w.member]) || [16, 9];
     const place = keys.length > 1 ? `${keys.indexOf(at) + 1}/${keys.length}` : '';
@@ -237,12 +209,10 @@ export function DockedPlayerOf({ call, watched, share, room, den }) {
         <section aria-label={w ? 'Screen shares' : 'Watch together'} data-docked class="w-full shrink-0 bg-black"
             style={w ? { aspectRatio: `${width} / ${height}`, maxHeight: '50vh' } : undefined}>
             {roomHere && <DockedRoom call={call} room={room} den={den} hidden={!!w} place={w ? '' : place} onNext={onNext} />}
-            {w && (windows.has(w.member) ? (
-                <PoppedOut key={w.member} w={w} win={windows.get(w.member)} deafened={!!call?.deafened} />
-            ) : (
+            {w && (
                 <Tile key={w.member} w={w} deafened={!!call?.deafened} docked place={place} onNext={onNext}
                     onSize={(x, y) => x > 0 && y > 0 && setSizes((s) => ({ ...s, [w.member]: [x, y] }))} />
-            ))}
+            )}
         </section>
     );
 }
@@ -264,38 +234,8 @@ function DockedRoom({ call, room, den, hidden, place, onNext }) {
                 <button type="button" class={`${button} w-6 px-0`} title="Close the room" aria-label="Close the room" onClick={() => openRoom(call, false)}>✕</button>
             </div>
             <div class="flex w-full" style={{ aspectRatio: '16 / 9', maxHeight: 'calc(50vh - 2rem)' }}>
-                <RoomCell room={room} den={den} where="float" />
+                <RoomCell room={room} den={den} where="docked" />
             </div>
-        </div>
-    );
-}
-
-// PoppedOut holds the place of a share that plays in a window of its own,
-// saying so, with a button that brings it back, and fills that window from
-// the page's own render: Preact makes the window's elements, which its
-// document takes in. The call's pane holds its place without filling it,
-// fill unset, since the player fills it while the pane shows.
-export function PoppedOut({ w, win, deafened, hidden, fill = true }) {
-    useEffect(() => {
-        if (!fill || win.closed) return;
-        try {
-            render(<Tile w={w} deafened={deafened} doc={win.document} alone />, win.document.body);
-        } catch {
-            // The window is closing; the page hears so soon.
-        }
-    });
-    useEffect(() => () => {
-        if (!fill) return;
-        try {
-            render(null, win.document.body);
-        } catch {
-            // As above.
-        }
-    }, [win]);
-    return (
-        <div class={`flex h-full min-h-0 min-w-0 flex-col items-center justify-center gap-2 bg-black p-2 text-center text-xs text-white/70 ${hidden ? 'hidden' : ''}`}>
-            <span>{w.label}'s screen is in a window of its own</span>
-            <Button size="xs" onClick={() => popIn(w.member)}>Bring it back</Button>
         </div>
     );
 }
@@ -303,18 +243,16 @@ export function PoppedOut({ w, win, deafened, hidden, fill = true }) {
 // Tile plays one share: its picture, its sound at the member's level here,
 // and controls of the page's own that show on hover or focus. The member's
 // own share shows without sound, and its ✕ hides it, while they go on
-// sharing. doc is the document the tile shows in: the page's, the call's
-// window's, or a share's own window's, where alone has it fill the
-// window. docked has it fill the docked player, where a tap on the
+// sharing. doc is the document the tile shows in: the page's, or the
+// call's window's. docked has it fill the docked player, where a tap on the
 // picture plays it full screen and, of several, place says which it is,
 // with a button to the next; and it says its share's size through onSize.
-export function Tile({ w, deafened, hidden, many, focused, onFocus, doc = document, alone, docked, place, onNext, onSize }) {
+export function Tile({ w, deafened, hidden, many, focused, onFocus, doc = document, docked, place, onNext, onSize }) {
     const frame = useRef(null);
     const video = useRef(null);
     const [playing, setPlaying] = useState(false);
     const [full, setFull] = useState(false);
     const [blocked, setBlocked] = useState(false);
-    const [popped, setPopped] = useState('');
     useEffect(() => {
         const el = video.current;
         el.srcObject = w.stream || null;
@@ -334,12 +272,6 @@ export function Tile({ w, deafened, hidden, many, focused, onFocus, doc = docume
         doc.addEventListener('fullscreenchange', onFull);
         return () => doc.removeEventListener('fullscreenchange', onFull);
     }, []);
-    // Why a window didn't open shows for a while.
-    useEffect(() => {
-        if (!popped) return undefined;
-        const t = setTimeout(() => setPopped(''), 6000);
-        return () => clearTimeout(t);
-    }, [popped]);
     // The page's layout holds while its share plays full screen.
     function toggleFull() {
         if (doc.fullscreenElement) {
@@ -349,9 +281,6 @@ export function Tile({ w, deafened, hidden, many, focused, onFocus, doc = docume
         if (doc === document) holdLayout(true);
         frame.current.requestFullscreen().catch(() => doc === document && holdLayout(false));
     }
-    function own() {
-        if (!popOut(w.member, w.label)) setPopped("This browser didn't open the window: allow pop-ups for Dens, and try again.");
-    }
     function play() {
         video.current.play().then(() => setBlocked(false), () => {});
     }
@@ -359,7 +288,7 @@ export function Tile({ w, deafened, hidden, many, focused, onFocus, doc = docume
     const button = 'flex h-6 w-6 shrink-0 items-center justify-center rounded hover:bg-white/20';
     const sized = (e) => onSize?.(e.currentTarget.videoWidth, e.currentTarget.videoHeight);
     return (
-        <div ref={frame} class={`group relative min-h-0 min-w-0 bg-black ${hidden ? 'hidden' : ''} ${focused ? 'col-span-full row-span-full' : ''} ${alone ? 'h-screen w-screen' : ''} ${docked ? 'h-full w-full' : ''}`}>
+        <div ref={frame} class={`group relative min-h-0 min-w-0 bg-black ${hidden ? 'hidden' : ''} ${focused ? 'col-span-full row-span-full' : ''} ${docked ? 'h-full w-full' : ''}`}>
             {/* A click makes one share of several fill the player, and
                 another puts it back; docked, it plays it full screen. */}
             <video ref={video} class={`h-full w-full object-contain ${many || docked ? 'cursor-pointer' : ''}`} autoplay playsinline muted={w.self}
@@ -376,7 +305,6 @@ export function Tile({ w, deafened, hidden, many, focused, onFocus, doc = docume
                     <Button onClick={play}>Play {w.label}'s screen</Button>
                 </span>
             )}
-            {popped && <span role="status" class="absolute inset-x-0 top-0 bg-black/70 p-2 text-center text-xs text-white">{popped}</span>}
             {/* A touch screen, which has no hover, always shows them. */}
             <div class="absolute inset-x-0 bottom-0 flex items-center gap-1 bg-linear-to-t from-black/70 to-transparent px-1 pb-1 pt-5 text-white opacity-0 transition-opacity group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 pointer-coarse:opacity-100">
                 <span class="min-w-0 flex-1 truncate px-1 text-xs">{w.label}</span>
@@ -393,14 +321,6 @@ export function Tile({ w, deafened, hidden, many, focused, onFocus, doc = docume
                         </div>
                     </div>
                 </div>
-                {/* From another window, Chromium opens none: the click
-                    there doesn't count for the page. */}
-                {!w.self && doc === document && canPopOut() && (
-                    <button type="button" class={button} onClick={own} title="Open in a window of its own"
-                        aria-label={`Open ${w.label}'s screen in a window of its own`}>
-                        <WindowIcon />
-                    </button>
-                )}
                 {place && (
                     <button type="button" class={`${button} w-auto gap-0.5 px-1.5 text-xs tabular-nums`} onClick={onNext}
                         aria-label={`The next share: this is ${place.replace('/', ' of ')}`}>
@@ -429,8 +349,7 @@ export function Tile({ w, deafened, hidden, many, focused, onFocus, doc = docume
     );
 }
 
-// WindowIcon is a window with an arrow going out of it, for a share's own
-// and the call's.
+// WindowIcon is a window with an arrow going out of it, for the call's.
 export function WindowIcon() {
     return (
         <svg viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true">

@@ -3,33 +3,34 @@
 // connected, its lock and its length; each member is a tile that rings as
 // they talk, with their marks and their menu; a share is a tile marked
 // LIVE until the member watches it, which puts it on the stage, the
-// members' tiles in a row under it; and the call's controls stand along
-// its foot, labeled. Where the den keeps rooms, the room to watch YouTube
-// together is a tile too, and open, its player takes the stage beside the
-// shares, its drawer on the right, or a sheet on the phone layout. The
+// members' tiles in a row under it, which the header hides and shows; and
+// the call's controls stand along its foot, labeled. Where the den keeps
+// rooms, the room to watch YouTube together is a tile too while it's
+// closed, and open, its player takes the stage beside the shares, its
+// queue's panel on the right, or a sheet on the phone layout. The
 // pane can move to a window of its own, which leaves to the main page the
 // menus, dialogs and profiles, share and the notices, while the main
 // pane's place says where it went.
 
 import { render } from 'preact';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Avatar, DenContext } from '../ui/avatar.jsx';
 import { CallLength } from './calltimer.jsx';
 import { CallLock } from './calllock.jsx';
 import { Button, StatusText } from '../ui/components.jsx';
 import { Name } from '../appearance/names.jsx';
-import { AwayIcon, CogIcon, LockIcon, ShieldIcon, SpeakerIcon, TagIcon } from '../ui/icons.jsx';
+import { AwayIcon, ChevronIcon, CogIcon, LockIcon, PlayIcon, ShieldIcon, SpeakerIcon, TagIcon } from '../ui/icons.jsx';
 import { ownsMenu, rightClick, underOf } from '../ui/menus.jsx';
 import { useNarrow } from '../core/nav.js';
 import { RoleMark } from '../people.jsx';
 import { canPopOut, canShare } from '../core/platform.js';
 import { openSettings } from '../ui/dialogs.js';
 import { useDen } from '../chat/denstore.js';
-import { closeCallWindow, onPopOut, openCallWindow, poppedOut, useCallWindow } from './popout.js';
-import { GAP, ROW_ROOM, paneLayout, shownCall, usePaneShown } from './pane.js';
-import { PoppedOut, Tile, WindowIcon, tilesOf } from './player.jsx';
+import { closeCallWindow, openCallWindow, useCallWindow } from './popout.js';
+import { GAP, ROW_ROOM, paneLayout, showMembers, shownCall, useMembersShown, usePaneShown } from './pane.js';
+import { Tile, WindowIcon, tilesOf } from './player.jsx';
 import { SoundboardButton } from './soundboard.jsx';
-import { RoomCell, RoomDrawer, RoomSaid, RoomSheet, RoomTile, roomPlace, useRoomView } from './roomview.jsx';
+import { RoomCell, RoomPanel, RoomSaid, RoomSheet, RoomTile, RoomWire, openRoom, roomPlace, showPanel, useRoomView } from './roomview.jsx';
 import { useStaffMarks } from '../ui/staffmarks.js';
 import { createPress, useCoarse, useHoldsButton } from '../core/touch.js';
 import {
@@ -39,6 +40,9 @@ import { byName, deafenedRings, leaveCall, rings, setAway, setDeafened, setMuted
 
 // WORDS says how a call stands while it isn't connected, in the header.
 const WORDS = { joining: 'Joining…', connecting: 'Connecting…', reconnecting: 'Reconnecting…' };
+// ROOM is the room's key among what fills the stage, which no member's ID
+// can be.
+const ROOM = 'room';
 // BLOCKED says why the call's window didn't open, for a while.
 const BLOCKED = "This browser didn't open the window: allow pop-ups for Dens, and try again.";
 
@@ -114,10 +118,10 @@ export function Pane({ denID, view, members, channel, staffMuted, lead, onProfil
     const foot = useRef(null);
     const [size, setSize] = useState({ w: 0, h: 0 });
     const [focus, setFocus] = useState('');
-    const [windows, setWindows] = useState(poppedOut);
     const [blocked, setBlocked] = useState(false);
-    const [queueOpen, setQueueOpen] = useState(false);
     const paneShown = usePaneShown();
+    const membersShown = useMembersShown();
+    const wire = useContext(RoomWire);
     const roomView = useRoomView(call);
     const me = view.me;
     // A change to the voice settings tells the call's listeners, so the
@@ -146,7 +150,6 @@ export function Pane({ denID, view, members, channel, staffMuted, lead, onProfil
             setFoot(0);
         };
     }, []);
-    useEffect(() => onPopOut(() => setWindows(poppedOut())), []);
     useEffect(() => {
         if (!blocked) return undefined;
         const t = setTimeout(() => setBlocked(false), 6000);
@@ -159,19 +162,28 @@ export function Pane({ denID, view, members, channel, staffMuted, lead, onProfil
     const stage = tilesOf(watched, share);
     const staged = new Set(stage.map((w) => (w.self ? me.id : w.member)));
     const shares = inIt.filter((m) => m.sharing && !staged.has(m.id) && (m.id !== me.id || share?.status === 'live'));
-    // The room, where the den keeps rooms: its player is on this stage
-    // while it's open and shows here, the page's or the window's, and its
-    // drawer beside it, but on the phone layout, whose sheet the tile
-    // opens.
+    // The room, where the den keeps rooms: a tile while it's closed; open,
+    // its player is on this stage while it shows here, the page's or the
+    // window's, with its queue's panel beside it where the member shows it,
+    // or on the phone layout in a sheet.
     const watch = !!den?.watch;
     const roomOpen = watch && roomView.open;
     const roomHere = roomPlace({ open: roomOpen, win: !!win, pane: paneShown, narrow }) === (win ? 'window' : 'stage');
     const sheet = narrow && !win;
+    const panel = roomHere && roomView.panel;
+    // The call's button floats over the main page's foot, where the
+    // members' row keeps it off the stage, so there the row stays.
+    const hides = !!win || !holds;
+    const layout = paneLayout(inIt.length + shares.length + (watch && !roomOpen ? 1 : 0), stage.length + (roomHere ? 1 : 0), size.w, size.h,
+        panel && !sheet, membersShown || !hides);
+    // A click on a share fills the stage with it; the room, whose player
+    // takes clicks as YouTube's, fills it from its bar, until it or the
+    // shares leave the stage.
+    const filling = roomHere && stage.length > 0;
+    const focused = focus === ROOM ? (filling ? ROOM : '') : stage.some((w) => w.member === focus) ? focus : '';
     useEffect(() => {
-        if (!roomOpen) setQueueOpen(false);
-    }, [roomOpen]);
-    const layout = paneLayout(inIt.length + shares.length + (watch ? 1 : 0), stage.length + (roomHere ? 1 : 0), size.w, size.h, roomHere && !sheet);
-    const focused = stage.some((w) => w.member === focus) ? focus : '';
+        if (focus === ROOM && !filling) setFocus('');
+    }, [focus, filling]);
     // A tile's menu opens at the pane's level, placed within the window, so
     // the row of tiles under a stage, which scrolls, doesn't clip it.
     const menuOf = !win && menu.menu && inIt.find((m) => m.id === menu.menu.id && m.id !== me.id);
@@ -179,22 +191,27 @@ export function Pane({ denID, view, members, channel, staffMuted, lead, onProfil
     // it would. The call's window says none of it: the page's block does,
     // and what a notice opens opens there.
     const lines = narrow && !win ? notices(call, notice, denID, staffMuted, shareNotice, holds) : [];
-    // The room's notices stand in its drawer, or on the phone layout under
-    // the stage while its sheet is closed.
-    if (sheet && roomOpen && !queueOpen && (roomSaid || roomView.passed)) {
+    // The room's notices stand in its panel, or in the pane's foot while
+    // the panel is hidden.
+    if (roomHere && !panel && (roomSaid || roomView.passed)) {
         lines.push(<RoomSaid key="room" said={roomSaid} passed={roomView.passed} channels={view.channels.filter((c) => c.kind === 'text')} />);
     }
-    const drawer = roomOpen && (
-        <RoomDrawer room={room} roomSaid={roomSaid} passed={roomView.passed} den={den} view={view} sheet={sheet}
+    const queuePanel = panel && (
+        <RoomPanel room={room} roomSaid={roomSaid} passed={roomView.passed} den={den} view={view} sheet={sheet}
             style={sheet ? undefined : { width: `${layout.stage?.drawer || 0}px` }} />
     );
+    const controls = {
+        queue: { open: panel, toggle: () => showPanel(!panel) },
+        fill: stage.length ? { on: focused === ROOM, toggle: () => setFocus(focused === ROOM ? '' : ROOM) } : null,
+        close: () => openRoom(call, false, wire),
+    };
     const box = { width: `${layout.tiles.w}px`, height: `${layout.tiles.h}px` };
     const openWindow = () => !openCallWindow(drawCall) && setBlocked(true);
     const tiles = (
         <>
-            {watch && <RoomTile call={call} room={room} den={den} box={box} onQueue={sheet ? () => setQueueOpen(true) : null} />}
+            {watch && !roomOpen && <RoomTile call={call} room={room} box={box} />}
             {inIt.map((m) => (
-                <MemberTile key={m.id} m={m} member={members.get(m.id)} me={me} box={box} big={layout.tiles.h >= 132}
+                <MemberTile key={m.id} m={m} member={members.get(m.id)} me={me} box={box} big={layout.tiles.h >= 132} watching={!!room?.viewers?.includes(m.id)}
                     talking={rings(m, me.id, speaking, sounding, !!call.deafened, ringsDeafened)} identities={view.keeps_identities ? view.identities : null}
                     since={call.since} menu={win ? null : menu} onProfile={win ? null : onProfile} />
             ))}
@@ -215,6 +232,13 @@ export function Pane({ denID, view, members, channel, staffMuted, lead, onProfil
                 {win ? <LockMark call={call} /> : <CallLock call={call} den={den} />}
                 <span class="flex-1"></span>
                 <span class="relative shrink-0"><CallLength call={mine} where="pane-" /></span>
+                {layout.stage && hides && (
+                    <button type="button" class="btn btn-ghost btn-xs btn-square shrink-0 touch-room" data-call-members aria-pressed={membersShown}
+                        aria-label="Members" title={membersShown ? 'Hide members' : 'Show members'}
+                        onClick={() => showMembers(!membersShown)}>
+                        <ChevronIcon down={membersShown} size="h-4 w-4" />
+                    </button>
+                )}
                 {!win && canPopOut() && (
                     <button type="button" class="btn btn-ghost btn-xs btn-square relative shrink-0 touch-room" data-call-window
                         aria-label="Open the call in a window of its own" title="Open in a window of its own" onClick={openWindow}>
@@ -228,18 +252,17 @@ export function Pane({ denID, view, members, channel, staffMuted, lead, onProfil
                     <div class="flex shrink-0" style={{ height: `${layout.stage.height}px`, gap: `${GAP}px` }}>
                         <div class="grid min-w-0 flex-1 gap-1 overflow-hidden rounded-box bg-base-300" data-call-stage
                             style={{ gridTemplateColumns: `repeat(${layout.stage.cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${layout.stage.rows}, minmax(0, 1fr))` }}>
-                            {roomHere && <RoomCell room={room} den={den} where={win ? 'window' : 'stage'} hidden={!!focused} />}
-                            {stage.map((w) => (windows.has(w.member) ? (
-                                <PoppedOut key={w.member} w={w} win={windows.get(w.member)} deafened={!!call.deafened} hidden={!!focused && w.member !== focused} fill={false} />
-                            ) : (
+                            {roomHere && <RoomCell room={room} den={den} where={win ? 'window' : 'stage'} hidden={!!focused && focused !== ROOM}
+                                filled={focused === ROOM} controls={controls} />}
+                            {stage.map((w) => (
                                 <Tile key={w.member} w={w} deafened={!!call.deafened} hidden={!!focused && w.member !== focused} many={stage.length + (roomHere ? 1 : 0) > 1}
                                     focused={w.member === focused} onFocus={() => setFocus(w.member === focused ? '' : w.member)} doc={win?.document} />
-                            )))}
+                            ))}
                         </div>
-                        {roomHere && !sheet && drawer}
+                        {!sheet && queuePanel}
                     </div>
                 )}
-                {layout.stage ? (
+                {layout.stage ? !layout.tiles.hidden && (
                     <div class="flex shrink-0 items-start overflow-x-auto"
                         style={{ gap: `${GAP}px`, marginTop: `${GAP}px`, height: `${ROW_ROOM}px`, justifyContent: 'safe center' }}
                         data-call-tiles>
@@ -253,7 +276,7 @@ export function Pane({ denID, view, members, channel, staffMuted, lead, onProfil
                 )}
             </div>
             {menuOf && menu.render(menuOf)}
-            {sheet && roomOpen && queueOpen && <RoomSheet onClose={() => setQueueOpen(false)}>{drawer}</RoomSheet>}
+            {sheet && queuePanel && <RoomSheet onClose={() => showPanel(false)}>{queuePanel}</RoomSheet>}
             {!win && menu.error && <StatusText kind="error" role="alert" class="px-4">{menu.error}</StatusText>}
             <div ref={foot} class="shrink-0 border-t border-base-300 bg-bar">
                 {lines.length > 0 && <div class="flex flex-col gap-1 px-4 pt-2 text-xs">{lines}</div>}
@@ -283,7 +306,7 @@ function LockMark({ call }) {
 // for their menu, which a right click opens at the pointer, and a long
 // press on a touch screen; the pane draws the menu. In the call's window
 // there's no menu, and their name opens no profile.
-function MemberTile({ m, member, me, box, big, talking, identities, since, menu, onProfile }) {
+function MemberTile({ m, member, me, box, big, talking, watching, identities, since, menu, onProfile }) {
     const touch = useCoarse();
     const marks = useStaffMarks();
     const press = useRef(null);
@@ -343,6 +366,11 @@ function MemberTile({ m, member, me, box, big, talking, identities, since, menu,
             {talking && <span class="sr-only">speaking</span>}
             <span class="flex min-h-4 items-center gap-1 text-base-content/70">
                 <MemberMarks m={m} name={name} other={other} identities={identities} since={since} where="tile-" />
+                {watching && (
+                    <span role="img" class="flex" aria-label="watching together" title="Watching together" data-watching>
+                        <PlayIcon size="h-3.5 w-3.5" />
+                    </span>
+                )}
             </span>
             {other && menu && (
                 <button type="button" class="btn btn-ghost btn-xs absolute right-1 top-1 opacity-0 touch-room focus:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"

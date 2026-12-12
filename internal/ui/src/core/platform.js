@@ -86,7 +86,7 @@ export function canSaveFile(doc = globalThis.document) {
     return !inApp(doc);
 }
 
-// canPopOut says whether the browser opens a share in a window of its own
+// canPopOut says whether the browser opens the call in a window of its own
 // that the member can move to another monitor. Phones' browsers and
 // Android's WebView open no such window, and capture no screen either,
 // which tells them apart.

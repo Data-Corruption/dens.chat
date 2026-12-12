@@ -402,23 +402,16 @@ test("the pane in its window shows no notices, narrow or not: the block in the p
     }
 });
 
-test("a share on the window's stage hears that window's full screen, and offers no window of its own", async () => {
+test("a share on the window's stage hears that window's full screen", async () => {
     const root = document.createElement('div');
     realm = realmOf();
     const watched = [{ member: '3', label: 'Cat', stream: null, volume: 1 }];
-    const opener = "Open Cat's screen in a window of its own";
     const win = paneWin();
     try {
         mount(h(Pane, paneProps({ win, watched })), root);
         await wait();
-        const stage = root.find(marked('data-call-stage'));
-        assert.ok(stage);
+        assert.ok(root.find(marked('data-call-stage')));
         assert.equal(win.document.heard.fullscreenchange.length, 1);
-        assert.ok(!labels(stage).includes(opener));
-        mount(null, root);
-        mount(h(Pane, paneProps({ watched })), root);
-        await wait();
-        assert.ok(labels(root.find(marked('data-call-stage'))).includes(opener), 'in the page it has one');
     } finally {
         mount(null, root);
     }

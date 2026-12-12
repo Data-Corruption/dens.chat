@@ -22,19 +22,19 @@ export const DRAWER = 288;
 const DRAWER_SHARE = 0.4;
 
 // paneLayout lays out a call's pane, width by height: count tiles, the
-// members', the shares not watched and the room's, and staged, the shares
-// on the stage and the room's player. Without a stage the tiles take the
-// pane, in the columns that make them largest; with one they take a row
-// along its foot, which scrolls sideways, and the stage the rest, laid out
-// as the player lays its shares, less the room's drawer on its right where
-// drawer says it stands there.
-export function paneLayout(count, staged, width, height, drawer = false) {
+// members', the shares not watched and the closed room's, and staged, the
+// shares on the stage and the room's player. Without a stage the tiles take
+// the pane, in the columns that make them largest; with one they take a row
+// along its foot, which scrolls sideways, unless row says the member hid
+// it, and the stage the rest, laid out as the player lays its shares, less
+// the room's panel on its right where drawer says it stands there.
+export function paneLayout(count, staged, width, height, drawer = false, row = true) {
     if (staged > 0) {
-        const stageHeight = Math.max(0, height - ROW_ROOM - GAP);
+        const stageHeight = Math.max(0, height - (row ? ROW_ROOM + GAP : 0));
         const side = drawer ? Math.min(DRAWER, Math.floor(width * DRAWER_SHARE)) : 0;
         return {
             stage: { ...tileLayout(staged, Math.max(0, width - side - (side ? GAP : 0)), stageHeight), height: stageHeight, drawer: side },
-            tiles: { row: true, w: Math.round(ROW * RATIO), h: ROW },
+            tiles: { row: true, hidden: !row, w: Math.round(ROW * RATIO), h: ROW },
         };
     }
     let best = { cols: 1, w: 0 };
@@ -51,6 +51,30 @@ export function paneLayout(count, staged, width, height, drawer = false) {
     }
     const w = Math.floor(best.w);
     return { stage: null, tiles: { row: false, cols: best.cols, w, h: Math.floor(w / RATIO) } };
+}
+
+// The members' row under a stage, which the member hides or shows from the
+// pane's header, in the page or the call's window, for as long as the page
+// is open.
+let membersShown = true;
+const membersListeners = new Set();
+
+export function showMembers(on) {
+    if (membersShown === on) return;
+    membersShown = on;
+    membersListeners.forEach((fn) => fn(on));
+}
+
+// useMembersShown is whether the members' row shows under a stage, kept
+// current.
+export function useMembersShown() {
+    const [on, setOn] = useState(membersShown);
+    useEffect(() => {
+        setOn(membersShown);
+        membersListeners.add(setOn);
+        return () => membersListeners.delete(setOn);
+    }, []);
+    return on;
 }
 
 // shownCall is what the call's window draws of call: the den's state and

@@ -1,11 +1,13 @@
 // The room as the pane and the players show it, without a browser: its
 // open state, the member's alone, kept while the page's call lasts; where
 // its one player shows; a pasted link's video, on the cases the den
-// rewrites; its tile, with players on and off; its drawer's
-// controls, drawn only where the member may change the room, and Staff
-// only for staff alone; an add YouTube refuses, with nothing sent; a
-// channel's links; each notice; and the room in the call's window, in the
-// floating player and in the docked one, and on the phone layout.
+// rewrites; its tile while it's closed, with players on and off; its bar's
+// buttons; its queue's panel, drawn only where the member may change the
+// room, with More holding Staff only for staff alone; an add YouTube
+// refuses, with nothing sent; a channel's links; each notice; the members'
+// row hidden and the room filling the stage; and the room in the call's
+// window, in the floating player and in the docked one, and on the phone
+// layout.
 
 import { answers, asked, findAll, has, kept, layout, settle, submit, type, until } from './page.js';
 import assert from 'node:assert/strict';
@@ -29,10 +31,14 @@ globalThis.ResizeObserver = class {
     observe() {}
     disconnect() {}
 };
+// A mouse, as a desktop's: the page's stub says wide to every query, the
+// pointer's too, which has the call's button keep the members' row.
+globalThis.window.matchMedia = (q) => ({ matches: q === '(pointer: coarse)' ? false : layout.wide, addEventListener() {}, removeEventListener() {} });
 
 const {
-    MAX_QUEUE, RoomWire, addedWords, dismissPassed, linkVideo, openRoom, passedWords, refusedWords, roomOpen, roomPlace, watching,
+    MAX_QUEUE, RoomWire, addedWords, dismissPassed, linkVideo, openRoom, passedWords, refusedWords, roomOpen, roomPlace,
 } = await import('../src/voice/roomview.jsx');
+const { showMembers } = await import('../src/voice/pane.js');
 const { Pane } = await import('../src/voice/callpane.jsx');
 const { DockedPlayerOf, FloatingPlayer } = await import('../src/voice/player.jsx');
 
@@ -202,11 +208,7 @@ test("the open room's player shows in one place: the call's window, the pane, or
     }
 });
 
-test("the room's words: who watches, each refusal by its reason alone, a channel's count, and a video passed over", () => {
-    assert.equal(watching([], names), 'Nobody watching');
-    assert.equal(watching(['1'], names), 'Ana watching');
-    assert.equal(watching(['1', '9'], names), 'Ana and Someone watching');
-    assert.equal(watching(['1', '2', '3'], names), 'Ana and 2 others watching');
+test("the room's words: each refusal by its reason alone, a channel's count, and a video passed over", () => {
     const reasons = ['staff_controls', 'staff_muted', 'queued', 'full', 'rate_limited', 'forbidden', 'not_found', 'failed'];
     const said = new Set(reasons.map((reason) => refusedWords({ what: 'watch.add', reason })));
     assert.equal(said.size, reasons.length, 'each reason its own words');
@@ -270,31 +272,53 @@ test("a den without rooms shows no room's tile, and one with them shows it, open
     mount(null, root);
 
     root = await draw(w, h(Pane, paneProps()));
-    const tile = one(root, 'data-room-tile');
-    assert.ok(tile);
-    assert.equal(tile.attributes['data-room-open'], undefined);
+    assert.ok(one(root, 'data-room-tile'));
     assert.equal(one(root, 'data-room-stage'), null, 'nothing plays until it opens');
     closeAll(w, root);
 });
 
-test('with players on, the tile shows the title of what plays and who watches, and a click opens the room and another closes it', async () => {
+test("with players on, the closed room's tile shows what plays, a viewer's tile is marked, the tile opens the room and leaves the row, and the bar shows the queue and closes it", async () => {
     setYouTubePlayers(true);
     setPaneShown(true);
     const w = wire({ call, room: roomOf({ viewers: ['2'] }), den: denOf() });
     const root = await draw(w, h(Pane, paneProps(denOf(), { room: roomOf({ viewers: ['2'] }) })));
     await until(() => /Never Gonna/.test(one(root, 'data-room-tile').textContent), 'the title');
-    assert.match(one(root, 'data-room-tile').textContent, /Bob watching/);
+    assert.ok(one(one(root, 'data-call-tile', '2'), 'data-watching'), "Bob's tile marked watching");
+    assert.equal(one(one(root, 'data-call-tile', '1'), 'data-watching'), null);
     click(one(root, 'data-room-tile'));
     await wait();
     assert.deepEqual(w.sent, [['watch.open', { open: true }]]);
-    assert.equal(one(root, 'data-room-tile').attributes['data-room-open'], 'true');
+    assert.equal(one(root, 'data-room-tile'), null, 'the open room leaves the row');
     assert.equal(one(root, 'data-room-stage').attributes['data-room-stage'], ID, "the room's player on the stage");
     assert.equal(one(root, 'data-room-cell').attributes['data-room-cell'], 'stage');
-    assert.ok(one(root, 'data-room-drawer'), 'its drawer beside it');
-    click(one(root, 'data-room-tile'));
+    assert.equal(one(root, 'data-room-panel'), null, 'a room that plays opens on the video, its panel hidden');
+    await until(() => /Never Gonna/.test(one(root, 'data-room-now')?.textContent || ''), "the bar's title");
+    assert.match(one(root, 'data-room-now').textContent, /added by Bob/);
+    const queue = one(root, 'data-room-queue');
+    assert.equal(queue.attributes['aria-label'], 'Queue: 2 up next');
+    assert.equal(queue.attributes['aria-pressed'], 'false');
+    assert.equal(one(root, 'data-room-fill'), null, 'nothing to fill beside');
+    click(queue);
+    await wait();
+    assert.ok(one(root, 'data-room-panel'), 'the panel beside it');
+    assert.equal(one(root, 'data-room-queue').attributes['aria-pressed'], 'true');
+    click(one(root, 'data-room-close'));
     await wait();
     assert.deepEqual(w.sent.at(-1), ['watch.open', { open: false }]);
     assert.equal(one(root, 'data-room-stage'), null);
+    assert.ok(one(root, 'data-room-tile'), 'the tile back');
+    closeAll(w, root);
+});
+
+test("an empty room opens on its panel", async () => {
+    setYouTubePlayers(true);
+    setPaneShown(true);
+    const w = wire({ call, room: roomOf({ queue: [] }), den: denOf() });
+    const root = await draw(w, h(Pane, paneProps(denOf(), { room: roomOf({ queue: [] }) })));
+    click(one(root, 'data-room-tile'));
+    await wait();
+    assert.ok(one(root, 'data-room-panel'));
+    assert.ok(one(root, 'data-room-close'), 'the bar draws for an empty room');
     closeAll(w, root);
 });
 
@@ -337,8 +361,14 @@ async function opened(den = denOf(), more = {}) {
     return { w, root };
 }
 
-test("the drawer's changes show only where the member may change the room, and Staff only for staff alone", async () => {
-    const changes = ['data-room-link', 'data-room-add', 'data-room-remove', 'data-room-up', 'data-room-down', 'data-room-clear', 'data-room-from'];
+// more opens the panel's More, which holds what's rarely changed.
+async function more(root) {
+    click(one(root, 'data-room-more'));
+    await wait();
+}
+
+test("the panel's changes show only where the member may change the room, Staff only for staff alone, behind More with the tolerance", async () => {
+    const changes = ['data-room-link', 'data-room-add', 'data-room-remove', 'data-room-up', 'data-room-down', 'data-room-from', 'data-room-clear'];
     for (const [den, room, may, staff] of [
         [denOf(), roomOf(), true, false],
         [denOf(), roomOf({ staff_controls: true }), false, false],
@@ -349,34 +379,38 @@ test("the drawer's changes show only where the member may change the room, and S
     ]) {
         const what = JSON.stringify({ role: den.role, staff: room.staff_controls, muted: den.calls[0].members[0].staff_muted });
         const { w, root } = await opened(den, { room });
-        const drawer = one(root, 'data-room-drawer');
-        assert.ok(drawer, what);
-        for (const name of changes) assert.equal(!!one(drawer, name), may, `${what}: ${name}`);
-        assert.equal(!!one(drawer, 'data-room-staff'), staff, `${what}: Staff only`);
-        assert.ok(one(drawer, 'data-room-tolerance'), `${what}: the tolerance, always`);
-        assert.equal(findAll(drawer, attr('data-room-entry')).length, 3);
+        const panel = one(root, 'data-room-panel');
+        assert.ok(panel, what);
+        assert.equal(one(panel, 'data-room-staff'), null, `${what}: Staff only waits behind More`);
+        assert.equal(one(panel, 'data-room-tolerance'), null, `${what}: and the tolerance`);
+        await more(root);
+        for (const name of changes) assert.equal(!!one(panel, name), may, `${what}: ${name}`);
+        assert.equal(!!one(panel, 'data-room-staff'), staff, `${what}: Staff only`);
+        assert.ok(one(panel, 'data-room-tolerance'), `${what}: the tolerance, always`);
+        assert.equal(!!one(panel, 'data-room-staff-only'), !may && !!room.staff_controls, `${what}: Staff only said in the add row's place`);
+        assert.equal(findAll(panel, attr('data-room-entry')).length, 2, `${what}: the videos up next`);
+        assert.equal(!!one(root, 'data-room-next'), may, `${what}: next, on the bar`);
         closeAll(w, root);
     }
 });
 
-test("the queue's rows: each by entry and video, its title as it shows, the first never moving and nothing moving above it", async () => {
+test("the rows up next: each by entry and video, its title as it shows, nothing moving above the one playing, and More clears the queue", async () => {
     const { w, root } = await opened();
     const rows = findAll(root, attr('data-room-entry'));
-    assert.deepEqual(rows.map((r) => [r.attributes['data-room-entry'], r.attributes['data-room-video']]), [['31', ID], ['32', OTHER], ['33', THIRD]]);
-    await until(() => /Second/.test(rows[1].textContent), "the second row's title");
-    assert.match(rows[0].textContent, /Playing/);
-    assert.equal(one(rows[0], 'data-room-up'), null);
-    assert.equal(one(rows[0], 'data-room-down'), null);
-    assert.equal(one(rows[1], 'data-room-up'), null, 'the second goes no higher');
-    assert.equal(one(rows[2], 'data-room-down'), null, 'the last goes no lower');
-    click(one(rows[1], 'data-room-down'));
-    click(one(rows[2], 'data-room-up'));
+    assert.deepEqual(rows.map((r) => [r.attributes['data-room-entry'], r.attributes['data-room-video']]), [['32', OTHER], ['33', THIRD]]);
+    await until(() => /Second/.test(rows[0].textContent), "the first row's title");
+    assert.match(rows[0].textContent, /Added by Bob/);
+    assert.equal(one(rows[0], 'data-room-up'), null, 'nothing moves above the one playing');
+    assert.equal(one(rows[1], 'data-room-down'), null, 'the last goes no lower');
+    click(one(rows[0], 'data-room-down'));
+    click(one(rows[1], 'data-room-up'));
     click(one(rows[0], 'data-room-remove'));
+    await more(root);
     click(one(root, 'data-room-clear'));
     assert.deepEqual(w.sent, [
         ['watch.move', { entry: '32', before: '' }],
         ['watch.move', { entry: '33', before: '32' }],
-        ['watch.remove', { entry: '31' }],
+        ['watch.remove', { entry: '32' }],
         ['watch.clear', {}],
     ]);
     closeAll(w, root);
@@ -427,22 +461,31 @@ test("a full queue refuses an add before asking YouTube", async () => {
     closeAll(w, root);
 });
 
-test("a channel's links: the den's text channels the member sees, the past day or week, sent as watch.channel", async () => {
+test("a channel's links, from the add row's #: the den's text channels the member sees, the past day or week, sent as watch.channel by its one Add", async () => {
     const { w, root } = await opened();
-    const from = one(root, 'data-room-from');
-    const options = findAll(one(from, 'data-room-from-channel'), (n) => n.localName === 'option');
-    assert.deepEqual(options.map((o) => [o.attributes.value ?? o.value, o.textContent]), [['10', '#general'], ['11', '#clips']], 'text channels alone, no DM');
-    click(one(from, 'data-room-from-add'));
-    choose(one(from, 'data-room-from-channel'), '11');
-    choose(one(from, 'data-room-days'), '1');
+    assert.equal(one(root, 'data-room-from-channel'), null, 'a pasted link until # is pressed');
+    click(one(root, 'data-room-from'));
     await wait();
-    click(one(root, 'data-room-from-add'));
+    assert.equal(one(root, 'data-room-link'), null, 'the link field gives way');
+    const options = findAll(one(root, 'data-room-from-channel'), (n) => n.localName === 'option');
+    assert.deepEqual(options.map((o) => [o.attributes.value ?? o.value, o.textContent]), [['10', '#general'], ['11', '#clips']], 'text channels alone, no DM');
+    const form = root.find((n) => n.localName === 'form');
+    submit(form);
+    assert.equal(one(root, 'data-room-day', '7').attributes['aria-pressed'], 'true', 'the past week unless picked');
+    choose(one(root, 'data-room-from-channel'), '11');
+    click(one(root, 'data-room-day', '1'));
+    await wait();
+    submit(form);
     assert.deepEqual(w.sent, [['watch.channel', { channel_id: '10', days: 7 }], ['watch.channel', { channel_id: '11', days: 1 }]]);
+    click(one(root, 'data-room-from'));
+    await wait();
+    assert.ok(one(root, 'data-room-link'), '# again, and the link field is back');
     closeAll(w, root);
 });
 
 test('Staff only sends watch.staff, and the tolerance is kept in the browser', async () => {
     const { w, root } = await opened(denOf({ role: 'owner' }));
+    await more(root);
     const staff = one(root, 'data-room-staff');
     staff.checked = true;
     staff.dispatch('change', { target: staff, currentTarget: staff });
@@ -477,7 +520,7 @@ test("the room's notices: the den's refusal, a channel's count and a video passe
     closeAll(w, root);
 });
 
-test("in the call's window the room plays on the window's stage, its drawer beside it", async () => {
+test("in the call's window the room plays on the window's stage, its panel beside it", async () => {
     setYouTubePlayers(true);
     // The page's own pane isn't shown while the call's is in its window.
     setPaneShown(false);
@@ -487,8 +530,9 @@ test("in the call's window the room plays on the window's stage, its drawer besi
     const root = await draw(w, h(Pane, paneProps(denOf(), { win })));
     assert.equal(one(root, 'data-room-cell').attributes['data-room-cell'], 'window');
     assert.equal(one(root, 'data-room-stage').attributes['data-room-stage'], ID);
-    assert.ok(one(root, 'data-room-drawer'));
-    assert.equal(one(root, 'data-room-queue'), null, 'no sheet');
+    assert.ok(one(root, 'data-room-panel'));
+    assert.equal(one(root, 'data-room-sheet'), null, 'no sheet');
+    assert.ok(one(root, 'data-call-members'), 'the members toggle, there too');
     closeAll(w, root);
 });
 
@@ -529,7 +573,7 @@ test('on the phone layout the room docks over a text channel, kept out of sight 
     const watched = [{ member: '2', label: 'Bob', stream: null, volume: 1 }];
     try {
         let root = await draw(w, h(DockedPlayerOf, { call, watched: [], share: null, room: roomOf(), den: denOf() }));
-        assert.equal(one(root, 'data-room-cell').attributes['data-room-cell'], 'float');
+        assert.equal(one(root, 'data-room-cell').attributes['data-room-cell'], 'docked');
         assert.ok(one(root, 'data-room-stage'));
         mount(null, root);
         root = await draw(w, h(DockedPlayerOf, { call, watched, share: null, room: roomOf(), den: denOf() }));
@@ -554,33 +598,28 @@ test('on the phone layout the room docks over a text channel, kept out of sight 
     }
 });
 
-test("on the phone layout the open room's tile opens its drawer as a sheet and its ✕ closes the room, and its notices stand under the stage while the sheet is closed", async () => {
+test("on the phone layout the queue's panel is a sheet, which the bar's Queue opens and its ✕ or Escape closes, the room's notices under the stage while it's closed", async () => {
     layout.wide = false;
     const roomSaid = { refused: { channel_id: '5', what: 'watch.add', reason: 'queued' }, at: 1 };
     const { w, root } = await opened(denOf(), { roomSaid });
     try {
         assert.ok(one(root, 'data-room-stage'), 'the player on the stage');
-        assert.equal(one(root, 'data-room-drawer'), null, 'no drawer beside it');
-        assert.match(one(root, 'data-call-foot').parentNode.textContent, /in the queue already/);
-        assert.ok(one(root, 'data-room-queue'), "the open tile's button is the queue's");
-        click(one(root, 'data-room-tile'));
-        await wait();
         const sheet = one(root, 'data-room-sheet');
-        assert.ok(one(sheet, 'data-room-drawer'));
+        assert.ok(one(sheet, 'data-room-panel'), 'the panel, as a sheet');
         assert.ok(one(sheet, 'data-room-said'));
         assert.doesNotMatch(one(root, 'data-call-foot').parentNode.textContent, /in the queue already/, 'said once');
-        assert.deepEqual(w.sent, [], 'the tile opened the sheet alone');
         click(sheet.find((n) => n.localName === 'button' && n.attributes['aria-label'] === 'Close'));
         await wait();
         assert.equal(one(root, 'data-room-sheet'), null);
-        // Escape closes it too, the sheet holding the focus.
-        click(one(root, 'data-room-tile'));
+        assert.match(one(root, 'data-call-foot').parentNode.textContent, /in the queue already/, 'under the stage while closed');
+        click(one(root, 'data-room-queue'));
         await wait();
         const again = one(root, 'data-room-sheet');
         assert.equal(String(again.attributes.tabIndex ?? again.tabIndex), '-1');
         again.dispatch('keydown', { key: 'Escape', target: again, preventDefault() {}, stopPropagation() {} });
         await wait();
         assert.equal(one(root, 'data-room-sheet'), null);
+        assert.deepEqual(w.sent, [], 'the sheet opened and closed alone');
         click(one(root, 'data-room-close'));
         await wait();
         assert.deepEqual(w.sent, [['watch.open', { open: false }]]);
@@ -588,5 +627,135 @@ test("on the phone layout the open room's tile opens its drawer as a sheet and i
     } finally {
         closeAll(w, root);
         layout.wide = true;
+    }
+});
+
+test("the members' row hides from the pane's header while there's a stage, and shows again", async () => {
+    const { w, root } = await opened();
+    try {
+        const toggle = one(root, 'data-call-members');
+        assert.equal(toggle.attributes['aria-label'], 'Members');
+        assert.equal(toggle.attributes['aria-pressed'], 'true');
+        assert.equal(toggle.attributes.title, 'Hide members');
+        assert.ok(one(root, 'data-call-tiles'));
+        click(toggle);
+        await wait();
+        assert.equal(one(root, 'data-call-tiles'), null);
+        assert.equal(one(root, 'data-call-members').attributes['aria-pressed'], 'false');
+        click(one(root, 'data-call-members'));
+        await wait();
+        assert.ok(one(root, 'data-call-tiles'));
+    } finally {
+        showMembers(true);
+        closeAll(w, root);
+    }
+    // With no stage, no toggle: the tiles are the pane.
+    const v = wire({ call, room: roomOf(), den: denOf() });
+    const plain = await draw(v, h(Pane, paneProps()));
+    assert.equal(one(plain, 'data-call-members'), null);
+    mount(null, plain);
+});
+
+test("beside a share, the room's bar fills the stage with the room, and again shows the shares", async () => {
+    const watched = [{ member: '2', label: 'Bob', stream: null, volume: 1 }];
+    const { w, root } = await opened(denOf(), { watched });
+    const share = () => root.find((n) => n.localName === 'video')?.parentNode;
+    assert.doesNotMatch(share().attributes.class, /\bhidden\b/);
+    const fill = one(root, 'data-room-fill');
+    assert.equal(fill.attributes['aria-label'], 'Fill the stage');
+    assert.equal(fill.attributes['aria-pressed'], 'false');
+    click(fill);
+    await wait();
+    assert.equal(one(root, 'data-room-cell').attributes['data-room-filled'], 'true');
+    assert.match(share().attributes.class, /\bhidden\b/, "the share out of sight");
+    assert.equal(one(root, 'data-room-fill').attributes['aria-pressed'], 'true');
+    assert.equal(one(root, 'data-room-fill').attributes.title, 'Show the shares');
+    click(one(root, 'data-room-fill'));
+    await wait();
+    assert.equal(one(root, 'data-room-cell').attributes['data-room-filled'], undefined);
+    assert.doesNotMatch(share().attributes.class, /\bhidden\b/);
+    closeAll(w, root);
+});
+
+// redraw draws root's pane again with more, as the page does as its state
+// moves.
+async function redraw(w, root, den, more) {
+    mount(h(RoomWire.Provider, { value: w }, h(Pane, paneProps(den, more))), root);
+    await wait();
+}
+
+test("Fill ends as the shares leave the stage, and a share watched later shows", async () => {
+    const watched = [{ member: '2', label: 'Bob', stream: null, volume: 1 }];
+    const { w, root } = await opened(denOf(), { watched });
+    click(one(root, 'data-room-fill'));
+    await wait();
+    assert.equal(one(root, 'data-room-cell').attributes['data-room-filled'], 'true');
+    await redraw(w, root, denOf(), { watched: [] });
+    assert.equal(one(root, 'data-room-fill'), null);
+    await redraw(w, root, denOf(), { watched });
+    assert.equal(one(root, 'data-room-cell').attributes['data-room-filled'], undefined, 'not filled again');
+    const share = root.find((n) => n.localName === 'video')?.parentNode;
+    assert.doesNotMatch(share.attributes.class, /\bhidden\b/, 'the share shows');
+    closeAll(w, root);
+});
+
+test("the room's player stays the same frame as the queue's panel, Fill and the members' row come and go", async () => {
+    const watched = [{ member: '2', label: 'Bob', stream: null, volume: 1 }];
+    const { w, root } = await opened(denOf(), { watched });
+    try {
+        const frame = root.find((n) => n.localName === 'iframe');
+        assert.ok(frame);
+        for (const mark of ['data-room-queue', 'data-room-fill', 'data-call-members', 'data-room-queue', 'data-room-fill', 'data-call-members']) {
+            click(one(root, mark));
+            await wait();
+            assert.equal(root.find((n) => n.localName === 'iframe'), frame, mark);
+        }
+    } finally {
+        showMembers(true);
+        closeAll(w, root);
+    }
+});
+
+test("a room waiting for the den's state, as after a rejoin, can still be closed", async () => {
+    const { w, root } = await opened(denOf(), { room: null });
+    assert.match(one(root, 'data-room-cell').textContent, /Waiting for the room/);
+    click(one(root, 'data-room-close'));
+    await wait();
+    assert.deepEqual(w.sent, [['watch.open', { open: false }]]);
+    closeAll(w, root);
+});
+
+test("on the phone layout an empty room opens on its player, its queue's sheet a tap on the bar away", async () => {
+    setYouTubePlayers(true);
+    setPaneShown(true);
+    layout.wide = false;
+    const w = wire({ call, room: roomOf({ queue: [] }), den: denOf() });
+    const root = await draw(w, h(Pane, paneProps(denOf(), { room: roomOf({ queue: [] }) })));
+    try {
+        click(one(root, 'data-room-tile'));
+        await wait();
+        assert.ok(one(root, 'data-room-cell'));
+        assert.equal(one(root, 'data-room-sheet'), null);
+        click(one(root, 'data-room-queue'));
+        await wait();
+        assert.ok(one(root, 'data-room-sheet'));
+    } finally {
+        closeAll(w, root);
+        layout.wide = true;
+    }
+});
+
+test("where the call's button floats over the pane's foot, as on a touch screen, the members' row stays, with no toggle", async () => {
+    const mouse = globalThis.window.matchMedia;
+    globalThis.window.matchMedia = (q) => ({ matches: q === '(pointer: coarse)' ? true : layout.wide, addEventListener() {}, removeEventListener() {} });
+    showMembers(false);
+    const { w, root } = await opened();
+    try {
+        assert.equal(one(root, 'data-call-members'), null);
+        assert.ok(one(root, 'data-call-tiles'), 'the row keeps the button off the stage');
+    } finally {
+        globalThis.window.matchMedia = mouse;
+        showMembers(true);
+        closeAll(w, root);
     }
 });

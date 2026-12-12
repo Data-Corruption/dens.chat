@@ -1,6 +1,7 @@
 // The room's player: YouTube's frame, driven by the page's commands, whose
 // own controls change the room as the member uses them, and Dens's bar
-// under it, with next and the member's step. room.js decides; this carries
+// under it: what plays, or the member's step, then next and the room's
+// buttons where it shows. room.js decides; this carries
 // it out. Nothing is drawn over the frame, as YouTube's rules ask.
 //
 // The frame's rule (readMessage, room.js): the page hears, on its own
@@ -22,6 +23,7 @@
 
 import { useEffect, useReducer, useRef } from 'preact/hooks';
 import { YouTubeFrame, embedURL } from '../chat/youtube.jsx';
+import { FullIcon } from '../chat/files.jsx';
 import { claimPlay, onPlayChange, oneAtATime, releasePlay } from '../chat/playback.js';
 import { YOUTUBE, following, mayChange, readMessage, roomPosition, step, tolerance } from './room.js';
 import { sendRoom } from './voice.js';
@@ -47,12 +49,12 @@ const KEYS = { ' ': 0, k: 0, K: 0, ArrowLeft: -5, ArrowRight: 5, j: -10, l: 10 }
 // RoomPlayer draws the room's player where it shows: 'stage', 'float' or
 // 'window', the last waiting on YouTube's own play button, since the
 // page's click doesn't reach that window.
-export function RoomPlayer({ room, den, where }) {
+export function RoomPlayer({ room, den, where, now, controls }) {
     if (!room || !den || !where) return null;
-    return <Player room={room} den={den} where={where} />;
+    return <Player room={room} den={den} where={where} now={now} controls={controls} />;
 }
 
-function Player({ room, den, where }) {
+function Player({ room, den, where, now, controls = {} }) {
     const self = useRef(null);
     if (!self.current) {
         const [s] = step(following(), { t: 'room', room }, performance.now(), tolerance());
@@ -182,28 +184,62 @@ function Player({ room, den, where }) {
                     </Line>
                 ) : <YouTubeFrame key={s.frame.key} src={src} frameRef={frameRef} onLoad={handshake} data-room-frame="" />}
             </div>
-            {src && <Bar room={room} s={s} where={where} may={mayChange(room, den)} run={run} />}
+            {(src || controls.queue) && <Bar room={room} s={s} where={where} may={mayChange(room, den)} run={run} now={src ? now : null} controls={controls} />}
         </div>
     );
 }
 
-// Bar is Dens's bar under the player: what YouTube's player lacks, next,
-// where the member may change the room, and the member's step.
-function Bar({ room, s, where, may, run }) {
+// Bar is Dens's bar under the player, never on it: what plays and who
+// added it, or the member's step, with Catch up or Watch; next, where the
+// member may change the room; and controls, as the place has them: the
+// queue's panel, with how many wait; filling the stage, while shares share
+// it; and closing the room. Its buttons take a title, not a tip, which
+// would open over the frame.
+function Bar({ room, s, where, may, run, now, controls }) {
     const word = standing(s, room, where);
+    const button = 'btn btn-ghost btn-xs shrink-0 text-white';
+    const waiting = Math.max(0, (room.queue?.length || 0) - 1);
+    const { queue, fill, close } = controls;
+    const queueWords = queue?.open ? 'Hide the queue' : 'Show the queue';
+    const fillWords = fill?.on ? 'Show the shares' : 'Fill the stage with the room';
     return (
-        <div class="flex min-h-8 shrink-0 items-center gap-2 px-2 py-1 text-xs" data-room-bar>
-            <span class="min-w-0 flex-1 truncate" data-room-step={word.mark}>{word.text}</span>
+        <div class="flex min-h-8 shrink-0 items-center gap-1 px-2 py-1 text-xs" data-room-bar>
+            <span class="flex min-w-0 flex-1 items-center gap-1">
+                <span class="truncate" data-room-step={word.mark}>{word.text}</span>
+                {!word.text && now && (
+                    <span class="min-w-0 truncate" data-room-now>
+                        {now.title}
+                        <span class="text-white/60"> · added by {now.by}</span>
+                    </span>
+                )}
+            </span>
             {word.mark === 'behind' && (
                 <button type="button" class="btn btn-xs" data-room-catch-up onClick={() => run({ t: 'catchUp' })}>Catch up</button>
             )}
             {word.mark === 'press' && (
                 <button type="button" class="btn btn-xs" data-room-watch onClick={() => run({ t: 'catchUp' })}>Watch</button>
             )}
-            {may && (
-                <button type="button" class="btn btn-ghost btn-xs btn-square shrink-0 text-white" data-room-next aria-label="Next" title="Next"
-                    onClick={() => run({ t: 'next' })}>
+            {may && room.queue?.length > 0 && (
+                <button type="button" class={`${button} btn-square`} data-room-next aria-label="Next" title="Next" onClick={() => run({ t: 'next' })}>
                     <NextIcon />
+                </button>
+            )}
+            {queue && (
+                <button type="button" class={`${button} gap-1 px-1.5 ${queue.open ? 'bg-white/20' : ''}`} data-room-queue aria-pressed={!!queue.open}
+                    aria-label={waiting ? `Queue: ${waiting} up next` : 'Queue'} title={queueWords} onClick={queue.toggle}>
+                    <QueueIcon />
+                    {waiting > 0 && <span class="tabular-nums">{waiting}</span>}
+                </button>
+            )}
+            {fill && (
+                <button type="button" class={`${button} btn-square`} data-room-fill aria-pressed={!!fill.on} aria-label="Fill the stage" title={fillWords}
+                    onClick={fill.toggle}>
+                    <FullIcon full={fill.on} />
+                </button>
+            )}
+            {close && (
+                <button type="button" class={`${button} btn-square`} data-room-close aria-label="Close the room" title="Close the room" onClick={close}>
+                    ✕
                 </button>
             )}
         </div>
@@ -225,6 +261,14 @@ function standing(s, room, where) {
 
 function Line({ children, class: extra = '', ...rest }) {
     return <div class={`absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center text-sm text-white/90 ${extra}`} {...rest}>{children}</div>;
+}
+
+function QueueIcon() {
+    return (
+        <svg viewBox="0 0 16 16" class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true">
+            <path d="M2.5 4h11M2.5 8h11M2.5 12h7" />
+        </svg>
+    );
 }
 
 function NextIcon() {

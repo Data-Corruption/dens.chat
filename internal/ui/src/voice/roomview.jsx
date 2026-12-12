@@ -1,20 +1,21 @@
 // The room, as the call's pane and the players show it: whether the
-// member has it open, which the page keeps while its call lasts, and
-// where its player shows, one place at a time; its tile among the call's;
-// and its drawer, the queue with what adds to it, beside the player, or a
-// sheet on the phone layout. The player itself is roomplayer.jsx's, and
-// the room's rules room.js's.
+// member has it open, and its queue's panel shown, which the page keeps
+// while its call lasts, and where its player shows, one place at a time;
+// its tile among the call's while it's closed; and its panel, the queue
+// with what adds to it, beside the player, or a sheet on the phone layout.
+// The player and the bar under it are roomplayer.jsx's, and the room's
+// rules room.js's.
 
 import { createContext } from 'preact';
 import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../core/api.js';
-import { useLayer } from '../core/nav.js';
+import { useLayer, useNarrow } from '../core/nav.js';
 import { onYouTubePlayers, setYouTubePlayers, youTubePlayers } from '../chat/links.js';
 import { videoID } from '../chat/youtube.jsx';
 import { inOrder } from '../chat/lists.js';
 import { isStaff } from '../people.jsx';
-import { Button, StatusText, Tip, Toggle, useBackdrop } from '../ui/components.jsx';
-import { ChevronIcon, PlayIcon } from '../ui/icons.jsx';
+import { Button, StatusText, Toggle, useBackdrop } from '../ui/components.jsx';
+import { ChevronIcon, HashIcon, PlayIcon } from '../ui/icons.jsx';
 import { Handle, useDragDown } from '../ui/sheet.jsx';
 import { TOLERANCES, mayChange, setTolerance, tolerance } from './room.js';
 import { RoomPlayer } from './roomplayer.jsx';
@@ -35,7 +36,8 @@ export const RoomWire = createContext({ send: sendRoom, onCall, clearSaid: clear
 // Open ----------------------------------------------------------------
 
 // opened is the room this page has open: the call's key, how it reaches
-// the call, and what it follows of the call's snapshots. A call is its
+// the call, what it follows of the call's snapshots, and whether its
+// queue's panel shows. A call is its
 // den, channel and start, so a move, which joins anew, and the call's end
 // close it, and a rejoin after a drop, which keeps the page's call, keeps
 // it open.
@@ -57,14 +59,16 @@ export function roomOpen(call) {
 
 // openRoom opens call's room, or with on false closes it, telling the
 // den; while open, the page follows the call's snapshots through wire.
-export function openRoom(call, on, wire = { send: sendRoom, onCall }) {
+// Its queue's panel shows as panel says: an empty room's opens on it, one
+// that plays on the video.
+export function openRoom(call, on, wire = { send: sendRoom, onCall }, { panel = true } = {}) {
     if (!call || on === roomOpen(call)) return;
     if (!on) {
         closeOpened();
         return;
     }
     drop();
-    const o = { key: callKey(call), send: wire.send, first: true, room: null, passed: '' };
+    const o = { key: callKey(call), send: wire.send, first: true, room: null, passed: '', panel };
     opened = o;
     o.send('watch.open', { open: true });
     const stop = wire.onCall((s) => follow(o, s));
@@ -120,6 +124,13 @@ function follow(o, s) {
 // YouTube's.
 onYouTubePlayers((on) => !on && closeOpened());
 
+// showPanel shows the open room's queue's panel, or hides it.
+export function showPanel(on) {
+    if (!opened || opened.panel === on) return;
+    opened.panel = on;
+    told();
+}
+
 // dismissPassed forgets the video the room passed over.
 export function dismissPassed() {
     if (!opened?.passed) return;
@@ -127,8 +138,9 @@ export function dismissPassed() {
     told();
 }
 
-// useRoomView is whether the page has call's room open, kept current,
-// and the video it passed over that the member hasn't dismissed.
+// useRoomView is whether the page has call's room open, kept current, the
+// video it passed over that the member hasn't dismissed, and whether its
+// queue's panel shows.
 export function useRoomView(call) {
     const [, setTick] = useState(0);
     useEffect(() => {
@@ -137,7 +149,7 @@ export function useRoomView(call) {
         return () => openListeners.delete(fn);
     }, []);
     const open = roomOpen(call);
-    return { open, passed: open ? opened.passed : '' };
+    return { open, passed: open ? opened.passed : '', panel: open && opened.panel };
 }
 
 // roomPlace is where the open room's player shows, one place at a time:
@@ -259,7 +271,7 @@ function useSeen(el) {
 // useTitle is a video's title, asked for once el comes on screen, while
 // YouTube's players are on, since YouTube hears of each video asked
 // about; '' until then.
-function useTitle(id, el) {
+export function useTitle(id, el) {
     const players = usePlayers();
     const seen = useSeen(el);
     const [about, setAbout] = useState(null);
@@ -276,42 +288,28 @@ function useTitle(id, el) {
 
 // The tile -------------------------------------------------------------
 
-// watching says who has the room open, by names, a member's display name
-// or Someone.
-export function watching(viewers, names) {
-    const named = (viewers || []).map((id) => names?.get?.(id) || 'Someone');
-    if (!named.length) return 'Nobody watching';
-    if (named.length === 1) return `${named[0]} watching`;
-    if (named.length === 2) return `${named[0]} and ${named[1]} watching`;
-    return `${named[0]} and ${named.length - 1} others watching`;
-}
-
-// RoomTile is the room among the call's tiles, box its size: what plays,
-// by its title where players are on, and who watches. A click opens the
-// room, or closes it; with YouTube's players off it first asks, in their
-// switch's words, since the room's player is YouTube's. On the phone
-// layout, with onQueue, a tap on the open room's tile opens the drawer's
-// sheet instead, and its ✕ closes the room.
-export function RoomTile({ call, room, den, box, onQueue }) {
+// RoomTile is the room among the call's tiles while it's closed, box its
+// size: what plays, by its title where players are on, or how many wait.
+// A click opens the room; with YouTube's players off it first asks, in
+// their switch's words, since the room's player is YouTube's.
+export function RoomTile({ call, room, box }) {
     const wire = useContext(RoomWire);
-    const { open } = useRoomView(call);
+    const narrow = useNarrow();
     const players = usePlayers();
     const [asking, setAsking] = useState(false);
     const self = useRef(null);
     const first = room?.queue?.[0]?.video || '';
     const title = useTitle(first, self);
     const count = room?.queue?.length || 0;
-    const what = !count ? 'Nothing queued' : players ? title || 'A YouTube video' : `${count} ${count === 1 ? 'video' : 'videos'} queued`;
-    const queue = open && !!onQueue;
-    const label = queue ? "The room's queue" : open ? 'Close the room' : 'Open the room to watch YouTube together';
-    // A click anywhere on the tile is its button's, as a share's tile is
-    // one; what the tile holds besides keeps its own clicks.
+    const what = players ? title : count ? `${count} ${count === 1 ? 'video' : 'videos'} queued` : '';
+    const label = 'Open the room to watch YouTube together';
+    // An empty room opens on its panel, but on the phone layout, where the
+    // panel is a sheet the member opens from the bar.
+    const open = () => openRoom(call, true, wire, { panel: !count && !narrow });
     function click() {
         if (asking && !players) return;
-        if (queue) onQueue();
-        else if (open) openRoom(call, false, wire);
-        else if (!youTubePlayers()) setAsking(true);
-        else openRoom(call, true, wire);
+        if (!youTubePlayers()) setAsking(true);
+        else open();
     }
     const own = (fn) => (e) => {
         e.stopPropagation();
@@ -319,7 +317,7 @@ export function RoomTile({ call, room, den, box, onQueue }) {
     };
     return (
         <div ref={self} class="relative flex shrink-0 cursor-pointer flex-col overflow-hidden rounded-box bg-neutral text-sm text-neutral-content" style={box}
-            data-room-tile data-room-open={open || undefined} onClick={click}>
+            data-room-tile onClick={click}>
             {asking && !players ? (
                 <div class="flex size-full flex-col items-center justify-center gap-1 overflow-y-auto p-2 text-center text-xs" role="group"
                     aria-label="Play YouTube videos in Dens?" data-room-players>
@@ -329,7 +327,7 @@ export function RoomTile({ call, room, den, box, onQueue }) {
                         <Button size="xs" kind="primary" data-room-players-on onClick={own(() => {
                             setAsking(false);
                             setYouTubePlayers(true);
-                            openRoom(call, true, wire);
+                            open();
                         })}>
                             Turn on
                         </Button>
@@ -337,44 +335,52 @@ export function RoomTile({ call, room, den, box, onQueue }) {
                     </span>
                 </div>
             ) : (
-                <button type="button" class="flex size-full min-w-0 flex-col items-center justify-center gap-1 px-6 py-2 text-center hover:brightness-110"
-                    aria-label={label} title={label} data-room-queue={queue || undefined}>
+                <button type="button" class="flex size-full min-w-0 flex-col items-center justify-center gap-1 px-3 py-2 text-center hover:brightness-110"
+                    aria-label={label} title={label}>
                     <span class="flex items-center gap-1 text-xs font-semibold">
                         <PlayIcon />
                         Watch together
                     </span>
-                    <span class="max-w-full truncate" data-room-what>{what}</span>
-                    <span class="max-w-full truncate text-xs opacity-70">{watching(room?.viewers, den?.names)}</span>
-                    <span class="text-xs opacity-70">{queue ? 'Queue' : open ? 'Close' : 'Open'}</span>
-                </button>
-            )}
-            {queue && (
-                <button type="button" class="btn btn-ghost btn-xs btn-square absolute right-1 top-1 text-neutral-content touch-room" data-room-close
-                    aria-label="Close the room" title="Close the room" onClick={own(() => openRoom(call, false, wire))}>
-                    ✕
+                    {what && <span class="max-w-full truncate text-xs opacity-80" data-room-what>{what}</span>}
                 </button>
             )}
         </div>
     );
 }
 
-// RoomCell holds the room's player where it shows: the player, or while
-// the room's state hasn't come, a line saying so. hidden keeps it, out of
-// sight, while a share fills the stage.
-export function RoomCell({ room, den, where, hidden }) {
+// RoomCell holds the room's player where it shows: the player, with the
+// video playing and who added it for its bar, or while the room's state
+// hasn't come, a line saying so. hidden keeps it, out of sight, while a
+// share fills the stage, and filled has it fill the stage. controls are
+// its bar's buttons beside next: the queue's panel, filling the stage and
+// closing the room, where the place has them.
+export function RoomCell({ room, den, where, hidden, filled, controls }) {
+    const self = useRef(null);
+    const first = room?.queue?.[0];
+    const title = useTitle(first?.video || '', self);
+    const now = first ? { title: title || 'A YouTube video', by: den?.names?.get?.(first.by) || 'Someone' } : null;
     return (
-        <div class={`relative size-full min-h-0 min-w-0 bg-black ${hidden ? 'hidden' : ''}`} data-room-cell={where}>
-            {room ? <RoomPlayer room={room} den={den} where={where} /> : (
-                <span class="absolute inset-0 flex items-center justify-center gap-2 p-2 text-center text-xs text-white/70">
-                    <span class="loading loading-spinner loading-xs"></span>
-                    Waiting for the room
+        <div ref={self} class={`relative size-full min-h-0 min-w-0 bg-black ${hidden ? 'hidden' : ''} ${filled ? 'col-span-full row-span-full' : ''}`}
+            data-room-cell={where} data-room-filled={filled || undefined}>
+            {room ? <RoomPlayer room={room} den={den} where={where} now={now} controls={controls} /> : (
+                <span class="absolute inset-0 flex flex-col text-xs text-white/70">
+                    <span class="flex min-h-0 flex-1 items-center justify-center gap-2 p-2 text-center">
+                        <span class="loading loading-spinner loading-xs"></span>
+                        Waiting for the room
+                    </span>
+                    {controls?.close && (
+                        <span class="flex shrink-0 justify-end px-2 py-1">
+                            <button type="button" class="btn btn-ghost btn-xs btn-square text-white" data-room-close aria-label="Close the room"
+                                title="Close the room" onClick={controls.close}>✕</button>
+                        </span>
+                    )}
                 </span>
             )}
         </div>
     );
 }
 
-// The drawer -----------------------------------------------------------
+// The panel ------------------------------------------------------------
 
 // refusedWords says why the den refused the member's change of the room,
 // from the reasons the page knows, whatever else the den said.
@@ -438,58 +444,67 @@ export function RoomSaid({ said, passed, channels }) {
     );
 }
 
-// RoomDrawer is the room's drawer: its notices; a pasted link added;
-// the queue, the first video the one playing; a channel's links added;
-// Staff only, for staff; and how far the member's player may stray from
-// the room. What changes the room shows only where the member may change
-// it. view is the den's, for its text channels; sheet has it fill the
-// phone's sheet. It's a part of the pane, not a menu, so the call's window
-// draws it too.
-export function RoomDrawer({ room, roomSaid, passed, den, view, sheet, style }) {
+// RoomPanel is the room's queue's panel: its notices; one row that adds
+// a pasted link, or a text channel's links of its past day or week; the
+// videos up next, after the one playing; and More, which opens in place on
+// clearing the queue, Staff only, for staff, and how far the member's
+// player may stray from the room. What changes the room shows only where
+// the member may change it. view is the den's, for its text channels; sheet
+// has it fill the phone's sheet. It's a part of the pane, not a menu, so the
+// call's window draws it too.
+export function RoomPanel({ room, roomSaid, passed, den, view, sheet, style }) {
     const wire = useContext(RoomWire);
     const may = mayChange(room, den);
     const queue = room?.queue || [];
     const channels = view ? inOrder(view).filter((c) => c.kind === 'text') : [];
     return (
         <aside class={`flex min-h-0 shrink-0 flex-col gap-3 overflow-y-auto p-2 text-sm ${sheet ? 'px-4 pb-4' : 'rounded-box bg-base-200'}`}
-            style={style} aria-label="Watch together" data-room-drawer>
+            style={style} aria-label="The room's queue" data-room-panel>
+            {may ? <AddRow queue={queue} channels={channels} send={wire.send} />
+                : room?.staff_controls ? <p class="text-base-content/70" data-room-staff-only>Staff only</p> : null}
             <RoomSaid said={roomSaid} passed={passed} channels={channels} />
-            {may && <AddLink queue={queue} send={wire.send} />}
-            <ol class="flex flex-col gap-1" aria-label="The queue">
-                {queue.map((e, i) => (
-                    <Entry key={e.id} entry={e} at={i} queue={queue} playing={!!room?.playing} may={may} names={den?.names} send={wire.send} />
-                ))}
-            </ol>
-            {!queue.length && <p class="text-base-content/70">Nothing queued.</p>}
-            {may && queue.length > 0 && (
-                <Button size="xs" kind="quiet" class="self-start" data-room-clear onClick={() => wire.send('watch.clear', {})}>Clear the queue</Button>
+            {queue.length > 1 && (
+                <section class="flex flex-col gap-1" aria-label="Up next">
+                    <h3 class="text-xs font-semibold text-base-content/60">Up next</h3>
+                    <ol class="flex flex-col gap-0.5">
+                        {queue.slice(1).map((e, i) => (
+                            <Entry key={e.id} entry={e} at={i + 1} queue={queue} may={may} names={den?.names} send={wire.send} />
+                        ))}
+                    </ol>
+                </section>
             )}
-            {may && channels.length > 0 && <FromChannel channels={channels} send={wire.send} />}
-            {isStaff(den?.role) && (
-                <Toggle id="room-staff" label="Staff only" hint="Only staff change what plays and the queue." checked={!!room?.staff_controls}
-                    onChange={(on) => wire.send('watch.staff', { on })} data-room-staff />
-            )}
-            <Tolerance />
+            <More room={room} den={den} may={may} queue={queue} send={wire.send} />
         </aside>
     );
 }
 
-// AddLink adds a pasted YouTube link to the queue, once the service says
-// YouTube has the video and plays it outside YouTube: a refusal is said
-// here, and nothing is sent. Nor is anything where the service couldn't
-// ask, since a video the page can't check is one it can't vouch for.
-function AddLink({ queue, send }) {
+// AddRow adds to the queue: a pasted YouTube link, once the service says
+// YouTube has the video and plays it outside YouTube, a refusal said here
+// and nothing sent, nor anything where the service couldn't ask, since a
+// video the page can't check is one it can't vouch for; or, with # pressed,
+// the YouTube links of a text channel's past day or week, which the den
+// finds.
+function AddRow({ queue, channels, send }) {
+    const [byChannel, setByChannel] = useState(false);
     const [link, setLink] = useState('');
+    const [from, setFrom] = useState('');
+    const [days, setDays] = useState(7);
     const [busy, setBusy] = useState(false);
     const [check, setCheck] = useState('');
     const asking = useRef(0);
     useEffect(() => () => {
         asking.current = -1;
     }, []);
+    const channel = byChannel && channels.length > 0;
+    const picked = channels.some((c) => c.id === from) ? from : channels[0]?.id;
     async function add(e) {
         e.preventDefault();
         const ask = ++asking.current;
         setCheck('');
+        if (channel) {
+            send('watch.channel', { channel_id: picked, days });
+            return;
+        }
         const id = linkVideo(link);
         const refused = !id ? "That isn't a link to a YouTube video."
             : queue.some((x) => x.video === id) ? 'That video is in the queue already.'
@@ -500,7 +515,7 @@ function AddLink({ queue, send }) {
         }
         setBusy(true);
         const about = await aboutVideo(id);
-        // A later add, or the drawer gone, leaves this one's answer.
+        // A later add, or the panel gone, leaves this one's answer.
         if (ask !== asking.current) return;
         setBusy(false);
         const unplayable = about.missing ? "YouTube doesn't have this video."
@@ -513,24 +528,52 @@ function AddLink({ queue, send }) {
         send('watch.add', { video: id });
         setLink('');
     }
+    const hash = channel ? 'Paste a link instead' : "Add a channel's links instead";
     return (
         <form class="flex flex-col gap-1" onSubmit={add}>
             <span class="flex gap-1">
-                <input class="input input-sm min-w-0 flex-1" type="text" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck={false}
-                    enterkeyhint="done" placeholder="Paste a YouTube link" aria-label="A YouTube link to add" value={link} data-room-link
-                    onInput={(e) => setLink(e.currentTarget.value)} />
-                <Button type="submit" size="sm" kind="primary" busy={busy} disabled={!link.trim()} data-room-add>Add</Button>
+                {channels.length > 0 && (
+                    <button type="button" class={`btn btn-sm btn-square shrink-0 ${channel ? 'btn-active' : ''}`} aria-pressed={channel} aria-label="A channel's links" title={hash}
+                        data-room-from onClick={() => {
+                            setCheck('');
+                            setByChannel(!channel);
+                        }}>
+                        <HashIcon />
+                    </button>
+                )}
+                {channel ? (
+                    <select class="select select-sm min-w-0 flex-1" aria-label="The channel" value={picked} data-room-from-channel
+                        onChange={(e) => setFrom(e.currentTarget.value)}>
+                        {channels.map((c) => <option key={c.id} value={c.id}>#{c.name}</option>)}
+                    </select>
+                ) : (
+                    <input class="input input-sm min-w-0 flex-1" type="text" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck={false}
+                        enterkeyhint="done" placeholder="Paste a YouTube link" aria-label="A YouTube link to add" value={link} data-room-link
+                        onInput={(e) => setLink(e.currentTarget.value)} />
+                )}
+                <Button type="submit" size="sm" kind="primary" class="shrink-0" busy={busy} disabled={!channel && !link.trim()} data-room-add>Add</Button>
             </span>
+            {channel && (
+                <span class="join self-end" role="group" aria-label="From" data-room-days>
+                    {DAYS.map(([n, words]) => (
+                        <button key={n} type="button" class={`btn btn-xs join-item ${days === n ? 'btn-active' : ''}`} aria-pressed={days === n}
+                            data-room-day={n} onClick={() => setDays(n)}>
+                            {words}
+                        </button>
+                    ))}
+                </span>
+            )}
             {check && <StatusText kind="warning" size="xs" role="status" data-room-check>{check}</StatusText>}
         </form>
     );
 }
 
-// Entry is a row of the queue: the video's title, asked for as the row
-// comes on screen, and who added it. The first is the one playing, which
-// doesn't move, and nothing moves above it; where the member may change
-// the room, the rest move up and down, and any is removed.
-function Entry({ entry, at, queue, playing, may, names, send }) {
+// Entry is a row of the videos up next: its place, the video's title,
+// asked for as the row comes on screen, and who added it. Where the member
+// may change the room, it moves up and down, short of the one playing, and
+// goes, its buttons showing on hover or focus, and always on a touch
+// screen.
+function Entry({ entry, at, queue, may, names, send }) {
     const self = useRef(null);
     const title = useTitle(entry.video, self);
     const by = names?.get?.(entry.by) || 'Someone';
@@ -538,54 +581,58 @@ function Entry({ entry, at, queue, playing, may, names, send }) {
     const move = (before) => send('watch.move', { entry: entry.id, before });
     const button = 'btn btn-ghost btn-xs btn-square touch-room';
     return (
-        <li ref={self} class={`flex items-center gap-2 rounded px-1 py-1 ${at === 0 ? 'bg-base-300' : ''}`} data-room-entry={entry.id} data-room-video={entry.video}>
-            <span class="w-5 shrink-0 text-center text-xs text-base-content/60">{at === 0 ? <PlayIcon /> : at + 1}</span>
+        <li ref={self} class="group flex items-center gap-2 rounded px-1 py-1 hover:bg-base-300" data-room-entry={entry.id} data-room-video={entry.video}>
+            <span class="w-5 shrink-0 text-center text-xs text-base-content/60">{at}</span>
             <span class="flex min-w-0 flex-1 flex-col">
                 <span class="truncate" title={title || undefined}>{name}</span>
-                <span class="truncate text-xs text-base-content/60">
-                    {at === 0 ? `${playing ? 'Playing' : 'Paused'} · added by ${by}` : `Added by ${by}`}
-                </span>
+                <span class="truncate text-xs text-base-content/60">Added by {by}</span>
             </span>
-            {may && at > 1 && (
-                <button type="button" class={button} aria-label={`Move ${name} up`} data-room-up onClick={() => move(queue[at - 1].id)}>
-                    <ChevronIcon size="h-4 w-4" />
-                </button>
-            )}
-            {may && at > 0 && at < queue.length - 1 && (
-                <button type="button" class={button} aria-label={`Move ${name} down`} data-room-down onClick={() => move(queue[at + 2]?.id || '')}>
-                    <ChevronIcon down size="h-4 w-4" />
-                </button>
-            )}
             {may && (
-                <button type="button" class={button} aria-label={at === 0 ? `Skip ${name}` : `Remove ${name}`} title={at === 0 ? 'Skip' : 'Remove'}
-                    data-room-remove onClick={() => send('watch.remove', { entry: entry.id })}>
-                    ✕
-                </button>
+                <span class="flex shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100">
+                    {at > 1 && (
+                        <button type="button" class={button} aria-label={`Move ${name} up`} title="Up" data-room-up onClick={() => move(queue[at - 1].id)}>
+                            <ChevronIcon size="h-4 w-4" />
+                        </button>
+                    )}
+                    {at < queue.length - 1 && (
+                        <button type="button" class={button} aria-label={`Move ${name} down`} title="Down" data-room-down onClick={() => move(queue[at + 2]?.id || '')}>
+                            <ChevronIcon down size="h-4 w-4" />
+                        </button>
+                    )}
+                    <button type="button" class={button} aria-label={`Remove ${name}`} title="Remove" data-room-remove
+                        onClick={() => send('watch.remove', { entry: entry.id })}>
+                        ✕
+                    </button>
+                </span>
             )}
         </li>
     );
 }
 
-// FromChannel adds the YouTube links of a text channel's past day or
-// week, which the den finds.
-function FromChannel({ channels, send }) {
-    const [from, setFrom] = useState('');
-    const [days, setDays] = useState(7);
-    const picked = channels.some((c) => c.id === from) ? from : channels[0].id;
+// More opens in place, a menu being what the call's window can't hold:
+// clearing the queue, where the member may; Staff only, for staff; and the
+// member's tolerance.
+function More({ room, den, may, queue, send }) {
+    const [open, setOpen] = useState(false);
     return (
-        <div class="flex flex-col gap-1" role="group" aria-label="Add a channel's links" data-room-from>
-            <span>Add a channel's links</span>
-            <span class="flex flex-wrap gap-1">
-                <select class="select select-sm min-w-0 flex-1" aria-label="The channel" value={picked} data-room-from-channel
-                    onChange={(e) => setFrom(e.currentTarget.value)}>
-                    {channels.map((c) => <option key={c.id} value={c.id}>#{c.name}</option>)}
-                </select>
-                <select class="select select-sm w-auto" aria-label="From" value={String(days)} data-room-days
-                    onChange={(e) => setDays(Number(e.currentTarget.value))}>
-                    {DAYS.map(([n, words]) => <option key={n} value={String(n)}>{words}</option>)}
-                </select>
-                <Button size="sm" data-room-from-add onClick={() => send('watch.channel', { channel_id: picked, days })}>Add</Button>
-            </span>
+        <div class="flex flex-col gap-3">
+            <button type="button" class="flex items-center gap-1 self-start text-xs text-base-content/70 hover:text-base-content" aria-expanded={open}
+                data-room-more onClick={() => setOpen(!open)}>
+                More
+                <ChevronIcon down={!open} size="h-3.5 w-3.5" />
+            </button>
+            {open && (
+                <div class="flex flex-col gap-3" data-room-more-open>
+                    {may && queue.length > 0 && (
+                        <Button size="xs" kind="quiet" class="self-start" data-room-clear onClick={() => send('watch.clear', {})}>Clear the queue</Button>
+                    )}
+                    {isStaff(den?.role) && (
+                        <Toggle id="room-staff" label="Staff only" hint="Only staff change what plays and the queue." checked={!!room?.staff_controls}
+                            onChange={(on) => send('watch.staff', { on })} data-room-staff />
+                    )}
+                    <Tolerance />
+                </div>
+            )}
         </div>
     );
 }
@@ -596,12 +643,7 @@ function Tolerance() {
     const [seconds, setSeconds] = useState(tolerance);
     return (
         <div class="flex items-center gap-2">
-            <span class="flex min-w-0 flex-1 items-center">
-                In step within
-                <Tip id="room-tolerance-tip" label="About In step within" wrap="-my-1 inline-flex">
-                    How far your player may drift from the room before Dens brings it back.
-                </Tip>
-            </span>
+            <span class="min-w-0 flex-1">In step within</span>
             <select class="select select-sm w-auto" aria-label="In step within" value={String(seconds)} data-room-tolerance
                 onChange={(e) => {
                     const n = Number(e.currentTarget.value);
@@ -613,7 +655,7 @@ function Tolerance() {
     );
 }
 
-// RoomSheet is the drawer on the phone layout: a sheet from the screen's
+// RoomSheet is the queue's panel on the phone layout: a sheet from the screen's
 // foot, which a swipe down, a tap above it, Back and Escape close. Its
 // fields keep Tab, which a menu's sheet takes for closing. It takes the
 // focus itself rather than the link's field, whose keyboard would cover
