@@ -85,6 +85,15 @@ Ideas and fixes no milestone has taken up yet. A lot of these are still loose, a
 - A page the service read from what it kept of a den that isn't connected says so (`kept_offline`), which a link's card goes by. A link to a message followed then still says the message is gone (`follow` and `followForward` in `chat/msglinks.jsx`, and Forward's "That message is gone." in `denclient/forward.go`), and a card whose channel is missing from the kept state reads as gone for the 150 ms between its den's row turning connected and its state loading, which the store has no word for (`denstore.js`).
 - In `denclient/carry.go`, by reading: a Relay box that arrives as a carry's key closes is taken for the carry's and dropped (`carryBox`); a den past a list's hundredth, which only a broken Dens sends, is brought and never stopped (`carryIn.add`); and a carry's context is never cancelled (`carryOut.stop`, `carryIn.stop`).
 
+- Watch together's live streams and ads: no check holds a YouTube stream live or shows an ad, so the room's live path rests on the page's tests replaying the player spike's reports (`internal/ui/test/testdata/player`); an ad, a pre-roll on a late join and a live stream by hand are untried.
+- Whether a room's sound comes back through a member's microphone on speakers, echo cancellation on, is untried.
+- The client's `den.updated` to the page carries no `away` (`denclient/conn.go`), so a den's settings changed mid-call hide the pane's Away.
+- Two adds from channels in flight at once name the first's count for the second's channel; a `from` on `watch.added` would tell them apart.
+- A refused close of the room says why nowhere, since the room has closed by then.
+- On Windows, whether a host's sleep adds to a playing room's count is unread; Linux's monotonic clock stops with the host.
+- A second sign of a member's act in the room's player, beside the focus: `navigator.userActivation`, set in the page by a click in the frame in Chromium, unmeasured in Firefox. With it, the player acting by itself in the seconds after a click, or while it's fullscreen, would stay the member's own.
+- A member tile's ⋯ menu in the row under the room may open upward over its player, unlooked at in a browser.
+
 ## Probably not doing
 
 - A picture behind the whole page, under every pane, sheet and menu: each would go translucent, and every text's contrast would depend on the picture. Dens puts one behind the message list alone, under a scrim the member dims.
