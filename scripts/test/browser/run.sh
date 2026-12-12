@@ -318,6 +318,11 @@
 #                               back as it closes, by Bring it back and by its reload; a share's own
 #                               window playing on beside it; and leaving from it, or reloading the
 #                               page, closing it
+#   watch BROWSER BROWSER       the call's room: players asked for on its tile, a video added from its
+#                               link, two players within the tolerance after a play, a seek, a pause
+#                               and a late join; a channel's day of links added; next, and an end
+#                               emptying the queue; the call's window asking for a click; and Staff
+#                               only leaving a member watching
 # BROWSER is chromium or firefox.
 
 set -euo pipefail

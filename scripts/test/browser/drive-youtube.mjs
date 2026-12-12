@@ -30,11 +30,13 @@ const PRELOAD = `() => {
     }).observe({ type: 'resource', buffered: true });
 }`;
 
-// What YouTube's player says inside its frame.
+// What YouTube's player says inside its frame, its errors read from its
+// text too, since Error 153 shows outside .ytp-error.
 const STATE = `JSON.stringify((() => {
     const v = document.querySelector('video');
-    const err = document.querySelector('.ytp-error');
-    return { error: err ? err.innerText.replace(/\\s+/g, ' ').trim().slice(0, 120) : null, ad: !!document.querySelector('.ad-showing'),
+    const text = (document.body?.innerText || '').replace(/\\s+/g, ' ').trim();
+    const err = document.querySelector('.ytp-error')?.innerText || (/\\bError \\d+|An error occurred|Video unavailable|This video is unavailable/i.test(text) ? text : '');
+    return { error: err ? err.replace(/\\s+/g, ' ').trim().slice(0, 120) : null, ad: !!document.querySelector('.ad-showing'),
         time: v ? Math.round(v.currentTime * 10) / 10 : null, paused: v ? v.paused : null, muted: v ? v.muted : null };
 })())`;
 
