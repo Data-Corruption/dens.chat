@@ -283,6 +283,12 @@ soundboard work as you'd expect. What's different:
 - **Calls** open in the middle of the page as you join: everyone in the
   call, lit as they talk, the screens you watch, and the call's buttons.
   Open any channel and the call goes on, its buttons under the channel list.
+  The button at the top right of the call moves it to a window of its own,
+  to put on another monitor; close the window to bring the call back. That
+  window has no menus: share your screen, turn someone up, play a sound or
+  open **Voice** settings from the main window. While you watch a screen or
+  the room, the arrow beside it hides everyone's tiles, and shows them
+  again.
   **Away** mutes you and shows everyone who can see the call that you're
   away, until you unmute or push to talk. Calls are end-to-end encrypted:
   the lock among the call's buttons lists who's in the call, to compare
@@ -297,6 +303,22 @@ soundboard work as you'd expect. What's different:
   push to talk's **Release delay**, a **Toggle deafen** shortcut, and **Show
   who's talking while deafened**, off until you turn it on. **Settings** →
   **Screen share** sets a share's resolution, frame rate and sound.
+- **Watch together**: each voice channel has a room, the first tile in its
+  call, where everyone in the call queues YouTube videos and watches them in
+  step. Open it from the tile, which asks to turn YouTube's previews on if
+  they're off. The queue button under the video shows the queue: paste a
+  link to add a video, or press **#** to add a text channel's YouTube links
+  from the past day or week. Play, pause and seek in YouTube's player, by
+  its buttons, its keys or a click on the video, and everyone follows; the
+  next button skips to the next video. What the player does by itself, as
+  an ad, stays with your player, and **Catch up** brings it back. Under the
+  queue, **More** holds how closely Dens keeps your player with the room,
+  within 3 seconds, or 2 or 10, and for staff **Staff only**, with which
+  staff alone change the room and everyone else watches. A video YouTube
+  won't play for anyone in the room is skipped. The room pauses when nobody
+  has it open, and keeps its queue for next time. Moved to the call's own
+  window, the video starts once you press play on it there, or **Watch**
+  under it.
 - **Getting around**: **Ctrl+K**, or the magnifier at the top of a den's
   channel list and of your direct messages, finds any channel, DM or den
   you're in by a few letters, what's unread first. **Alt+↑** and **Alt+↓** go

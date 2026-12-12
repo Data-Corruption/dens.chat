@@ -15,6 +15,7 @@ protect you from.
 | Messages and files in a channel | Members who can see the channel, and the den |
 | Staff-only channels | Moderators, the owner, and the den |
 | Calls and screen shares | Only everyone in the call: they're end-to-end encrypted. The den carries them but can't hear or see them; it sees who's in a call, and when. On a den running an older Dens, calls aren't, and the den could listen in or watch: the lock beside the call says which |
+| A call's room: its queue, where it stands, who added each video and who watches | Everyone in the call, and the den. Links added from a channel show to everyone in the call, even those who can't see that channel |
 | Who plays which sound on the soundboard | Everyone in the call hears it and sees who played it, and the den knows who played which, as it knows who's in a call |
 | DMs, and the photos and files in them | Only the two of you: they're end-to-end encrypted |
 | Your notes to self, and the files in them | Only your own devices: they're end-to-end encrypted. The den sees that you write in them, and when |
@@ -57,7 +58,9 @@ it.
   software center does too, on its own schedule.
 - **To YouTube**, only with YouTube's link previews on, which a browser asks
   about the first time it opens Dens: your IP address for each video whose
-  cover shows, and which videos you play.
+  cover shows, and which videos you play. In a call, the video its room
+  plays, for the room's tile, and while you have it open, the videos it
+  plays and those in its queue you scroll to.
 - **To Steam**, only with Steam's link previews on: your IP address for each
   game whose card shows, and which screenshots or trailers you play.
 
