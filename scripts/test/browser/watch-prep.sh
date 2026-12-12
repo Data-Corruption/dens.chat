@@ -8,6 +8,7 @@ fresh
 general=$(channel general)
 send alice "$general" 'tonight https://www.youtube.com/watch?v=dQw4w9WgXcQ' >/dev/null
 send alice "$general" 'and the zoo https://www.youtube.com/watch?v=jNQXAC9IVRw' >/dev/null
+# shellcheck disable=SC2016 # markdown's code span, not a command
 send alice "$general" 'not this `https://www.youtube.com/watch?v=M7lc1UVf-VE`' >/dev/null
 send alice "$general" 'nor this ||https://www.youtube.com/watch?v=kJQP7kiw5Fk||' >/dev/null
 speak
