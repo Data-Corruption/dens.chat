@@ -7,9 +7,8 @@
 // and nowhere in the page; a mute pressed there mutes him, and its tip
 // pinned there closes on Escape there; closing the window brings the pane
 // back, the player taking the share while he reads a channel, and so do
-// Bring it back and a reload of the window; a share's own window opened
-// before it plays on beside it and after it; and leaving from it, or
-// reloading the page, closes it.
+// Bring it back and a reload of the window; his deafen key pressed there
+// deafens him; and leaving from it, or reloading the page, closes it.
 //
 //   run.sh window chromium|firefox
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -70,6 +69,12 @@ try {
     B.b = await launch(which, 9542, { media: which === 'firefox' ? 'pulse' : true, screen: true, hover: true });
     for (const s of [A, B]) {
         await pair(s.b, s);
+        // Bob deafens on D, from the call's window too.
+        if (s === B) {
+            const keys = await s.b.eval(`fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ voiceKeys: { toggleDeafen: { code: 'KeyD', label: 'D' } } }) }).then((r) => r.status)`);
+            if (keys !== 200) throw new Error(`bob's keys: ${keys}`);
+        }
         await s.b.go(`http://localhost:${s.port}/den/${den}/${general}`);
         await waitFor(() => s.b.eval(`!!document.querySelector('button[title^="Join the call"]')`), `${s.name} voice channel`);
         await s.b.eval(`document.querySelector('button[title^="Join the call"]').click(), true`, true);
@@ -114,10 +119,9 @@ try {
     const watching = await B.b.windowEval(`(() => { const b = document.querySelector('[data-share-tile]'); if (!b) return 'missing'; b.click(); return 'clicked'; })()`);
     report(live === true && watching === 'clicked', "bob watches alice's share from its tile in the window");
     const staged = await waitFor(() => B.b.windowEval(PLAYS(`document.querySelector('[data-call-stage] video')`)), "alice's screen on the window's stage", 20000).catch((e) => e.message);
-    const ownButton = await B.b.windowEval(`!!${button("Open Alice's screen in a window of its own")}`);
     await sleep(1500);
     const inPage = await B.b.eval(`!!${PLAYER}?.querySelector('video')`);
-    report(sized(staged) && !ownButton && !inPage, `the window's stage plays alice's screen at ${staged}, without its own window's button (${ownButton}), and the page plays nothing (${inPage})`);
+    report(sized(staged) && !inPage, `the window's stage plays alice's screen at ${staged}, and the page plays nothing (${inPage})`);
     await B.b.windowShot(`${HOME}/shot-window-${which}-stage.png`).catch(() => {});
 
     // A mute pressed in the window mutes bob, as alice sees.
@@ -137,6 +141,15 @@ try {
     const unpinned = await waitFor(() => B.b.windowEval(`document.getElementById(${TIP}.getAttribute('aria-describedby')).hidden`), 'the tip closed', 3000).catch(() => false);
     report(pinned === true && unpinned === true, `bob's muted tip opens on a click in the window (${pinned}) and closes on Escape there (${unpinned})`);
     await clickIn('Unmute');
+    // His deafen key, pressed in the window, deafens him, and again hears.
+    const KEY = (type) => `(document.body.dispatchEvent(new KeyboardEvent('${type}', { code: 'KeyD', key: 'd', bubbles: true })), true)`;
+    await B.b.windowEval(KEY('keydown'));
+    await B.b.windowEval(KEY('keyup'));
+    const deaf = await waitFor(() => B.b.eval(`!!${button('Undeafen')}`), "bob deafened from the window's key", 5000).catch(() => false);
+    await B.b.windowEval(KEY('keydown'));
+    await B.b.windowEval(KEY('keyup'));
+    const hears = await waitFor(() => B.b.eval(`!!${button('Deafen')}`), 'bob hearing again', 5000).catch(() => false);
+    report(deaf === true && hears === true, `bob's deafen key in the call's window deafens him (${deaf}) and hears again (${hears})`);
 
     // Closing the window: the player takes the share while bob reads a
     // channel, and the pane is back at the call's channel, its stage
@@ -161,24 +174,6 @@ try {
     const reloaded = await windows(0) && await waitFor(() => B.b.eval(`!!${PANE}`), 'the pane back after the reload', 5000).catch(() => false);
     report(reloaded === true, `a reload of the window closes it, and the pane is back: ${reloaded}`);
 
-    // A share's own window, opened from the pane before the call's, plays
-    // on beside it, the call's stage keeping its place, and after it.
-    const OWN = "Open Alice's screen in a window of its own";
-    const own = await B.b.eval(`(() => { const b = ${button(OWN)}; if (!b) return 'missing'; b.click(); return 'clicked'; })()`, true);
-    const ownOpen = await windows(1) && await waitFor(() => B.b.windowEval(PLAYS(`document.querySelector('video')`)), "alice's screen in its own window", 15000).catch((e) => e.message);
-    report(own === 'clicked' && sized(ownOpen), `bob opens alice's screen in its own window: ${ownOpen}`);
-    const pressed = await B.b.eval(`(() => { const b = ${OPEN}; if (!b) return 'missing'; b.click(); return 'clicked'; })()`, true);
-    const both = pressed === 'clicked' && await windows(2) && await waitFor(() => B.b.windowEval(`!!${PANE}`), 'the call in its window beside the share\'s', 10000).catch(() => false);
-    const besides = both === true && {
-        held: await B.b.windowEval(`!!document.querySelector('[data-call-stage]')?.innerText.includes("Alice's screen is in a window of its own")`),
-        plays: await B.b.windowEval(PLAYS(`document.querySelector('video')`), false, 0),
-    };
-    report(besides && besides.held && sized(besides.plays), `the call's window holds the share's place while its own window plays it: ${JSON.stringify(besides)}`);
-    await B.b.closeWindow();
-    const after = await windows(1) && await B.b.windowEval(PLAYS(`document.querySelector('video')`));
-    report(sized(after), `closing the call's window, the share's own window plays on: ${after}`);
-    await B.b.closeWindow();
-    await windows(0);
     report(await click(A, 'Stop sharing your screen') === 'clicked', 'alice stops sharing');
 
     // Leaving from the window closes it; so does reloading the page.

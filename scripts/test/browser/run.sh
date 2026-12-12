@@ -66,10 +66,9 @@
 #                               another den, where alice and carol open it; and a DM's list of
 #                               tasks ticked, edited, replied to and forwarded, on both its
 #                               members' pages
-#   talk BROWSER                push to talk ringing in silence for the call, a watched share
-#                               in a window of its own and back, and the logs downloaded; and a
-#                               release delay holding the gate and the rings open after the key's
-#                               release, and the deafen key
+#   talk BROWSER                push to talk ringing in silence for the call, a watched share gone
+#                               as it ends, and the logs downloaded; and a release delay holding the
+#                               gate and the rings open after the key's release, and the deafen key
 #   callaudio BROWSER BROWSER   a call played as Android's app plays it, through a context
 #                               made once the microphone is open, and played again on resume
 #   notify BROWSER              a DM's notification from a tab in the background, its click,
@@ -315,14 +314,15 @@
 #   window BROWSER              the call's pane in a window of its own, its tiles fitted to it,
 #                               no share or menus, the page's line in its place; a share watched on
 #                               its stage, a mute pressed there and its tip closed there; the pane
-#                               back as it closes, by Bring it back and by its reload; a share's own
-#                               window playing on beside it; and leaving from it, or reloading the
-#                               page, closing it
+#                               back as it closes, by Bring it back and by its reload; the deafen
+#                               key pressed there; and leaving from it, or reloading the page,
+#                               closing it
 #   watch BROWSER BROWSER       the call's room: players asked for on its tile, a video added from its
-#                               link, two players within the tolerance after a play, a seek, a pause
-#                               and a late join; a channel's day of links added; next, and an end
-#                               emptying the queue; the call's window asking for a click; and Staff
-#                               only leaving a member watching
+#                               link, two players within the tolerance after a play, a seek by the
+#                               room's key, a pause in a member's own player, which gives the room the
+#                               focus back, and a late join; a channel's day of links added; next, and
+#                               an end emptying the queue; the call's window waiting for Watch; and
+#                               Staff only leaving a member watching, their pause their own
 # BROWSER is chromium or firefox.
 
 set -euo pipefail

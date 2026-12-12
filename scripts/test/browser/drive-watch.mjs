@@ -2,12 +2,14 @@
 // first to turn YouTube's players on, with nothing fetched until they say
 // yes. Alice adds a video from its link, and both players, read inside
 // their frames as the youtube check reads one, stay within the room's
-// tolerance after a play, a seek, a pause and a late join; alice adds the
-// links of a text channel's day, none from code or a spoiler, skips to
-// the next, and its end empties the queue. Bob's room in the call's
-// window asks for a click there and plays after it. With Staff only on,
-// bob watches and changes nothing. Every frame is read for YouTube's
-// errors in its text, Error 153 among them, which .ytp-error misses.
+// tolerance after a play, a seek by the room's keys, a pause in alice's
+// own player, which gives the room the focus back, and a late join; alice
+// adds the links of a text channel's day, none from code or a spoiler,
+// skips to the next, and its end empties the queue. Bob's room in the
+// call's window waits for a click there and plays after Watch. With Staff
+// only on, bob watches, his pause is his own, and Catch up brings him
+// back. Every frame is read for YouTube's errors in its text, Error 153
+// among them, which .ytp-error misses.
 // YouTube is on the internet, so this check needs it, and plays videos
 // YouTube plays in the container's browsers.
 //
@@ -56,7 +58,35 @@ const set = (s, sel, value) => s.b.eval(`(() => { const e = ${q(sel)}; if (!e) r
     const proto = e instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(proto, 'value').set.call(e, ${JSON.stringify(String(value))});
     e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); return 'set'; })()`);
-const queue = (s) => s.b.eval(`JSON.stringify([...document.querySelectorAll('[data-room-entry]')].map((e) => e.getAttribute('data-room-video')))`).then(JSON.parse);
+// key presses a key on the room's stage, which answers YouTube's keys
+// while it holds the focus.
+const key = (s, k) => s.b.eval(`(() => { const st = ${q('[data-room-stage]')}; if (!st) return 'missing'; st.focus();
+    st.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, bubbles: true, cancelable: true })); return 'pressed'; })()`, true);
+// pauseInPlayer pauses a member's player as their click on the video does,
+// which gives the frame the page's focus; where the browser's input doesn't
+// reach inside the frame, as Firefox's BiDi doesn't, the video is paused
+// there as the click would have.
+async function pauseInPlayer(s, id) {
+    const at = JSON.parse(await s.b.eval(`(() => { const r = ${q('[data-room-frame]')}.getBoundingClientRect(); return JSON.stringify({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); })()`));
+    await s.b.click(at.x, at.y);
+    await sleep(400);
+    if ((await frameState(s, id))?.paused !== true) await s.b.frameEval(EMBED(id), `(document.querySelector('video').pause(), true)`);
+}
+const stageHasFocus = (s) => s.b.eval(`!!document.activeElement?.hasAttribute('data-room-stage')`);
+// queue is the room's queue as a member's page shows it: the video on the
+// stage, then the rows up next, in the panel, which it shows.
+async function queue(s) {
+    if (await s.b.eval(`!!${q('[data-room-cell]')}`)) await panel(s);
+    return JSON.parse(await s.b.eval(`JSON.stringify([document.querySelector('[data-room-stage]')?.getAttribute('data-room-stage'),
+        ...[...document.querySelectorAll('[data-room-entry]')].map((e) => e.getAttribute('data-room-video'))].filter(Boolean))`));
+}
+// panel shows the room's queue's panel, from the bar's Queue where it's hidden.
+async function panel(s) {
+    if (await s.b.eval(`!!${q('[data-room-panel]')}`)) return true;
+    await press(s, '[data-room-queue]');
+    return waitFor(() => s.b.eval(`!!${q('[data-room-panel]')}`), `${s.name}'s panel`, 5000).catch(() => false);
+}
+const shot = (s, name) => s.b.shot(`${process.env.HOME}/shot-watch-${s.browser}-${s.name}-${name}.png`).catch(() => {});
 
 // playing waits for a member's player of id to play past from, with its
 // sound, and reports what it found.
@@ -92,8 +122,8 @@ async function openRoom(s, ask) {
         report(asked === true && before === '{"frames":0,"asked":0}', `${s.name}'s tile asks about YouTube's players, and nothing loads first: ${before}`);
         report(await press(s, '[data-room-players-on]') === 'clicked', `${s.name} turns players on from the tile`);
     }
-    const open = await waitFor(() => s.b.eval(`!!${q('[data-room-tile][data-room-open]')} && !!${q('[data-room-drawer]')}`), `${s.name}'s room open`, 10000).catch(() => false);
-    report(open === true, `${s.name}'s room is open, its drawer showing`);
+    const open = await waitFor(() => s.b.eval(`!!${q('[data-room-cell]')} && !${q('[data-room-tile]')}`), `${s.name}'s room open`, 10000).catch(() => false);
+    report(open === true, `${s.name}'s room is open on the stage, its tile gone from the row`);
 }
 
 async function joinCall(s) {
@@ -112,35 +142,53 @@ try {
     }
     await waitFor(async () => (await B.b.eval(`document.querySelectorAll('ul[aria-label="In the call"] li').length`)) === 2, 'both in the call');
 
-    // Alice opens the room and adds a video by its link, which plays.
+    // Alice opens the room, empty, on its panel, and adds a video by its
+    // link, which plays.
     await openRoom(A, true);
+    report(await A.b.eval(`!!${q('[data-room-panel]')}`), "alice's empty room opens on its panel");
+    await shot(A, 'empty');
     await set(A, '[data-room-link]', `https://youtu.be/${RICK}?si=abc`);
     report(await press(A, '[data-room-add]') === 'clicked', "alice adds a video from a youtu.be link");
     const added = await waitFor(async () => JSON.stringify(await queue(A)) === JSON.stringify([RICK]), "alice's queue", 10000).catch(() => false);
     report(added === true, `alice's queue holds the video: ${JSON.stringify(await queue(A))}`);
     await playing(A, RICK, 1, 'the video added to an empty room');
 
-    // Bob opens it late, and starts where the room stands.
+    // Bob opens it late, on the video, and starts where the room stands.
     await openRoom(B, true);
+    report(!(await B.b.eval(`!!${q('[data-room-panel]')}`)), "bob's room, playing, opens on the video, its panel hidden");
     await playing(B, RICK, 2, "bob's room opened as it plays");
+    await shot(B, 'playing');
     await sleep(6000);
     await together(RICK, 'after a play');
 
-    // A seek on alice's bar reaches bob.
-    report(await set(A, '[data-room-seek]', 60000) === 'set', 'alice seeks to a minute on the room\'s bar');
-    await playing(A, RICK, 59, 'after the seek');
-    await playing(B, RICK, 59, 'after the seek');
+    // A seek by the room's key reaches bob.
+    const before = (await frameState(A, RICK))?.time || 0;
+    report(await key(A, 'l') === 'pressed', "alice seeks 10 s on with the room's key");
+    await playing(A, RICK, before + 8, 'after the seek');
+    await playing(B, RICK, before + 8, 'after the seek');
     await sleep(6000);
     await together(RICK, 'after a seek');
 
-    // A pause, and a play.
-    report(await press(A, '[data-room-play]') === 'clicked', 'alice pauses the room');
+    // A pause in alice's own player is the room's, and the room takes the
+    // focus back; its key plays it again.
+    await pauseInPlayer(A, RICK);
     const paused = await waitFor(async () => (await frameState(B, RICK))?.paused === true, "bob's player paused", 8000).catch(() => false);
-    report(paused === true, "bob's player pauses with the room");
+    report(paused === true, "alice's pause in YouTube's player pauses bob's");
     await together(RICK, 'paused', true);
-    report(await press(A, '[data-room-play]') === 'clicked', 'alice plays the room again');
+    report(await stageHasFocus(A), 'the room takes the focus back from alice\'s player once her pause has gone');
+    report(await key(A, 'k') === 'pressed', "alice plays the room again with its key");
     await sleep(6000);
     await together(RICK, 'after playing again');
+
+    // The queue's panel and the members' row come and go around the same
+    // frame: a mark left in it stays, which a frame loaded again wouldn't.
+    await A.b.frameEval(EMBED(RICK), '(window.__kept = 1, true)');
+    for (const sel of ['[data-room-queue]', '[data-call-members]', '[data-call-members]', '[data-room-queue]']) {
+        await press(A, sel);
+        await sleep(500);
+    }
+    const kept = await A.b.frameEval(EMBED(RICK), 'window.__kept === 1');
+    report(kept === true && (await frameState(A, RICK))?.paused === false, `alice's player is the same frame, playing, after the queue and the members' row came and went (${kept})`);
 
     // Bob leaves the call and joins again: a late joiner starts where the
     // room stands.
@@ -155,14 +203,18 @@ try {
 
     // A channel's day of links: the one not queued yet is added, and none
     // from code or a spoiler.
-    report(await set(A, '[data-room-from-channel]', general) === 'set' && await set(A, '[data-room-days]', 1) === 'set', "alice picks general's past day");
-    report(await press(A, '[data-room-from-add]') === 'clicked', "alice adds the channel's links");
+    report(await panel(A), "alice's panel shows");
+    report(await press(A, '[data-room-from]') === 'clicked', "alice turns the add row to a channel's links");
+    report(await set(A, '[data-room-from-channel]', general) === 'set' && await press(A, '[data-room-day="1"]') === 'clicked', "alice picks general's past day");
+    report(await press(A, '[data-room-add]') === 'clicked', "alice adds the channel's links");
     const said = await waitFor(() => A.b.eval(`${q('[data-room-said]')}?.innerText.replace(/\\s+/g, ' ') || ''`), 'the count', 10000).catch(() => '');
     const both = await waitFor(async () => {
         const [a, b] = [await queue(A), await queue(B)];
         return JSON.stringify(a) === JSON.stringify([RICK, ZOO]) && JSON.stringify(b) === JSON.stringify(a) ? a : false;
     }, 'the zoo in both queues', 10000).catch(async () => ({ alice: await queue(A), bob: await queue(B) }));
     report(Array.isArray(both) && /1/.test(said), `the channel's links add the zoo alone, in both queues: ${JSON.stringify(both)}, saying "${said}"`);
+    await press(A, '[data-room-more]');
+    await shot(A, 'panel');
 
     // Next plays the zoo for both, and its end empties the queue.
     report(await press(A, '[data-room-next]') === 'clicked', 'alice skips to the next video');
@@ -172,17 +224,19 @@ try {
     const ended = await waitFor(async () => (await queue(A)).length === 0 && (await queue(B)).length === 0, 'the queue empty after the zoo ends', 45000).catch(() => false);
     report(ended === true, `the zoo's end empties both queues: alice ${JSON.stringify(await queue(A))}, bob ${JSON.stringify(await queue(B))}`);
 
-    // Bob's room in the call's window asks for a click there, and plays
-    // after it.
+    // Bob's room in the call's window waits for a click there, and plays
+    // after Watch, under the player.
+    await panel(A);
+    if (await A.b.eval(`!!${q('[data-room-from][aria-pressed="true"]')}`)) await press(A, '[data-room-from]');
     await set(A, '[data-room-link]', `https://www.youtube.com/watch?v=${RICK}`);
     await press(A, '[data-room-add]');
     await playing(A, RICK, 1, 'the video added again');
     report(await press(B, 'button[data-call-window]') === 'clicked', 'bob opens the call in its window');
-    const ask = await waitFor(async () => (await B.b.windows()) === 1 && await B.b.windowEval(`!!${q('[data-room-click]')}`), "the window's click to watch", 15000).catch(() => false);
+    const ask = await waitFor(async () => (await B.b.windows()) === 1 && await B.b.windowEval(`!!${q('[data-room-watch]')}`), "the window's Watch", 15000).catch(() => false);
     const inPage = await B.b.eval(`document.querySelectorAll('[data-room-frame]').length`);
-    report(ask === true && inPage === 0, `the call's window asks bob for a click before the room plays there (${ask}), and the page has no player (${inPage})`);
-    report(await B.b.windowEval(`(() => { const b = ${q('[data-room-click]')}; if (!b) return 'missing'; b.click(); return 'clicked'; })()`, true) === 'clicked', 'bob clicks to watch in the window');
-    await playing(B, RICK, 1, "the window's player after the click");
+    report(ask === true && inPage === 0, `the call's window has bob press Watch before the room plays there (${ask}), and the page has no player (${inPage})`);
+    report(await B.b.windowEval(`(() => { const b = ${q('[data-room-watch]')}; if (!b) return 'missing'; b.click(); return 'clicked'; })()`, true) === 'clicked', 'bob presses Watch in the window');
+    await playing(B, RICK, 1, "the window's player after Watch");
     await together(RICK, 'with bob in the window');
     await B.b.closeWindow();
     await waitFor(async () => (await B.b.windows()) === 0, 'the window closed');
@@ -191,18 +245,35 @@ try {
         const v = await frameState(B, RICK);
         return v && v.paused === false && v.time > 1 ? v : false;
     }, "bob's player back in the page", 20000).catch(async () => ({ frame: await frameState(B, RICK),
-        page: await B.b.eval(`JSON.stringify(['[data-room-click]', '[data-room-failed]', '[data-room-behind]', '[data-room-stage]'].map((s) => [s, document.querySelector(s)?.innerText?.slice(0, 80) ?? null]))`) }));
+        page: await B.b.eval(`JSON.stringify(['[data-room-watch]', '[data-room-failed]', '[data-room-step]', '[data-room-stage]'].map((s) => [s, document.querySelector(s)?.innerText?.slice(0, 80) ?? null]))`) }));
     report(back.paused === false, `closing the window, bob's player plays on in the page by itself: ${JSON.stringify(back)}`);
 
-    // With Staff only on, bob watches and changes nothing.
-    report(await press(A, '[data-room-staff]') === 'clicked', 'alice, the owner, turns Staff only on');
+    // With Staff only on, bob watches, and his pause in his player is his
+    // own, which Catch up ends. A second video queued gives the rows
+    // buttons to look for.
+    await panel(A);
+    if (await A.b.eval(`!!${q('[data-room-from][aria-pressed="true"]')}`)) await press(A, '[data-room-from]');
+    await set(A, '[data-room-link]', `https://www.youtube.com/watch?v=${ZOO}`);
+    await press(A, '[data-room-add]');
+    await waitFor(async () => (await queue(B)).length === 2, 'two in the queue', 10000).catch(() => {});
+    if (!(await A.b.eval(`!!${q('[data-room-staff]')}`))) await press(A, '[data-room-more]');
+    report(await press(A, '[data-room-staff]') === 'clicked', 'alice, the owner, turns Staff only on from More');
+    await panel(B);
+    if (!(await B.b.eval(`!!${q('[data-room-tolerance]')}`))) await press(B, '[data-room-more]');
     const held = await waitFor(() => B.b.eval(`(() => {
         const live = (sel) => [...document.querySelectorAll(sel)].some((e) => !e.disabled);
-        return !live('[data-room-play]') && !live('[data-room-seek]') && !live('[data-room-next]') && !live('[data-room-add]') && !live('[data-room-remove]') && !live('[data-room-clear]') && !document.querySelector('[data-room-staff]');
+        return !!document.querySelector('[data-room-staff-only]') && !!document.querySelector('[data-room-tolerance]') && document.querySelectorAll('[data-room-entry]').length === 1
+            && !['[data-room-next]', '[data-room-add]', '[data-room-link]', '[data-room-from]', '[data-room-remove]', '[data-room-up]', '[data-room-down]', '[data-room-clear]', '[data-room-staff]'].some(live);
     })()`), "bob's controls gone", 8000).catch(() => false);
     const watching = await frameState(B, RICK);
     report(held === true && watching && watching.paused === false, `with Staff only on, bob has no control of the room and still watches: ${JSON.stringify(watching)}`);
-    report(await press(A, '[data-room-play]') === 'clicked', 'alice still pauses the room');
+    await pauseInPlayer(B, RICK);
+    const own = await waitFor(() => B.b.eval(`${q('[data-room-step]')}?.getAttribute('data-room-step') === 'behind'`), "bob's own way", 8000).catch(() => false);
+    const aliceOn = await frameState(A, RICK);
+    report(own === true && aliceOn?.paused === false, `bob's pause is his own, alice's plays on: ${JSON.stringify(aliceOn)}`);
+    report(await press(B, '[data-room-catch-up]') === 'clicked', 'bob catches up');
+    await playing(B, RICK, (aliceOn?.time || 0), 'bob caught up');
+    report(await key(A, 'k') === 'pressed', 'alice still pauses the room');
     const staffPaused = await waitFor(async () => (await frameState(B, RICK))?.paused === true, "bob's player paused by staff", 8000).catch(() => false);
     report(staffPaused === true, "staff's pause reaches bob");
 } catch (e) {
