@@ -62,6 +62,9 @@ type call struct {
 	// live event's badge counts from; taking a held call back keeps
 	// it. It goes with the call.
 	joined time.Time
+	// viewing is whether the member has the channel's room open, through
+	// a hold, until they close it or the call ends.
+	viewing bool
 }
 
 // callRoom is a voice channel's call, and the sound that plays in it, if
@@ -81,6 +84,8 @@ type callRoom struct {
 	record int64
 	kept   int64
 	counts bool
+	// watch is what the call keeps of its channel's room.
+	watch roomWatch
 }
 
 // sounding is a sound of the soundboard's playing in a call: the member
@@ -181,6 +186,7 @@ func (d *Den) StopCalls() error {
 	now := d.now()
 	for cid, room := range r.rooms {
 		d.recordLocked(cid, room, now)
+		d.watchStoppedLocked(cid, room)
 	}
 	clear(r.byMember)
 	clear(r.rooms)
@@ -364,6 +370,7 @@ func (d *Den) joinCall(ctx context.Context, s *Session, sock *socket, sub *Sub, 
 	d.publishCallsLocked(changed...)
 	d.publishTalkingLocked(cid, sock)
 	d.publishSoundingLocked(cid, sock)
+	d.watchCallStartedLocked(nc, sock)
 	// As when they move their call to another device, the others' keys may
 	// hold a copy for them already.
 	d.passKeysLocked(nc)
@@ -410,6 +417,7 @@ func (d *Den) resumeCall(sock *socket, cid int64, channel string) {
 		// while the socket was away, and the others' keys.
 		d.publishTalkingLocked(c.channel, sock)
 		d.publishSoundingLocked(c.channel, sock)
+		d.watchCallStartedLocked(c, sock)
 		d.passKeysLocked(c)
 		d.log.Infof("The call of member %d in channel %d resumed", c.member, c.channel)
 		return
@@ -634,6 +642,7 @@ func (d *Den) socketClosed(sock *socket) {
 	c.peer.Hold()
 	// The member's page can't let go of push to talk while it's away.
 	d.stopTalkingLocked(c)
+	d.watchHeldLocked(c)
 	c.hold = time.AfterFunc(d.CallHold, func() { d.endHeld(c) })
 	d.log.Infof("The call of member %d in channel %d is held", c.member, c.channel)
 }
@@ -676,8 +685,8 @@ func (d *Den) endCallLocked(c *call, reason string) {
 
 // dropCallLocked takes a call out and hangs up its peer, which retires
 // its sections in the others' calls, its share's among them. A sound the
-// member played ends as they leave. The caller holds the
-// registry's lock, and publishes the change.
+// member played ends as they leave, and they stop viewing the room. The
+// caller holds the registry's lock, and publishes the change.
 func (d *Den) dropCallLocked(c *call) {
 	r := &d.calls
 	delete(r.byMember, c.member)
@@ -689,6 +698,7 @@ func (d *Den) dropCallLocked(c *call) {
 		if room.sound != nil && room.sound.member == c.member {
 			d.endSoundLocked(c.channel, room)
 		}
+		d.watchDroppedLocked(c, room)
 	}
 	d.stopTalkingLocked(c)
 	if c.hold != nil {
@@ -1060,6 +1070,8 @@ func (d *Den) channelChanged(c denproto.Channel, deleted bool) {
 	room.staffOnly = c.StaffOnly
 	room.gated = len(c.RoleIDs) > 0
 	room.roles = mask
+	// The channel's room went with its rows, so its calls' ends leave none.
+	room.watch.gone = room.watch.gone || deleted
 	for _, x := range slices.Clone(room.members) {
 		switch {
 		case deleted:

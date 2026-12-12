@@ -19,6 +19,9 @@ type linkCase struct {
 	Text  string   `json:"text"`
 	Links []string `json:"links"`
 	Clean *string  `json:"clean"`
+	// Videos are what VideosIn finds in the text as the den keeps it, its
+	// clean form: none where the case leaves them out.
+	Videos []string `json:"videos"`
 }
 
 func readLinkCases(t testing.TB) []linkCase {
@@ -61,6 +64,26 @@ func TestLinks(t *testing.T) {
 		if again := CleanLinks(got); again != got {
 			t.Errorf("CleanLinks(%q) = %q, not itself", got, again)
 		}
+	}
+}
+
+// TestVideosIn checks the videos a room takes from a channel's messages
+// against the cases the page's covers are checked on.
+func TestVideosIn(t *testing.T) {
+	found := 0
+	for _, c := range readLinkCases(t) {
+		written := c.Text
+		if c.Clean != nil {
+			written = *c.Clean
+		}
+		got := VideosIn(written)
+		found += len(got)
+		if !slices.Equal(got, c.Videos) {
+			t.Errorf("videos in %q = %q, want %q", written, got, c.Videos)
+		}
+	}
+	if found < 20 {
+		t.Errorf("only %d videos in the cases", found)
 	}
 }
 

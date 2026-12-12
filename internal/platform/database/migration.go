@@ -1027,6 +1027,36 @@ func newMigrator(buildInfo build.BuildInfo) *migrator.Migrator {
 		return nil
 	})
 
+	// Watch together: a voice channel's room, where its queue's first video
+	// stood at the room's last change, the counter that orders changes,
+	// and whether staff alone change it; and the queue, the first video the
+	// one playing. Whether a room plays, and since when, is the den's
+	// memory alone, since every restart leaves a room paused. A change
+	// names an entry, so an entry's ID is never given twice.
+	m.Add("Watch together", func(ctx context.Context, tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `
+			CREATE TABLE den_watch (
+				channel_id     INTEGER PRIMARY KEY REFERENCES den_channels (id) ON DELETE CASCADE,
+				position_ms    INTEGER NOT NULL DEFAULT 0 CHECK (position_ms >= 0),
+				counter        INTEGER NOT NULL DEFAULT 0 CHECK (counter >= 0),
+				staff_controls INTEGER NOT NULL DEFAULT 0 CHECK (staff_controls IN (0, 1))
+			) STRICT;
+
+			CREATE TABLE den_watch_queue (
+				id         INTEGER PRIMARY KEY AUTOINCREMENT,
+				channel_id INTEGER NOT NULL REFERENCES den_channels (id) ON DELETE CASCADE,
+				video      TEXT NOT NULL CHECK (length(video) = 11),
+				added_by   INTEGER NOT NULL REFERENCES den_members (id),
+				place      INTEGER NOT NULL,
+				UNIQUE (channel_id, video)
+			) STRICT;
+			CREATE INDEX den_watch_queue_place ON den_watch_queue (channel_id, place);
+		`); err != nil {
+			return fmt.Errorf("add watch together: %w", err)
+		}
+		return nil
+	})
+
 	return m
 }
 

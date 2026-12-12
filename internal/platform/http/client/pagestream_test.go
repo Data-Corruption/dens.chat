@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Data-Corruption/dens.chat/internal/denclient"
+	"github.com/Data-Corruption/dens.chat/internal/denproto"
 	"github.com/Data-Corruption/dens.chat/internal/shortcuts"
 
 	"github.com/coder/websocket"
@@ -53,7 +55,7 @@ func TestPageStreamSaysWhyItClosed(t *testing.T) {
 		t.Run(c.want, func(t *testing.T) {
 			ctx, stop := context.WithCancel(context.Background())
 			defer stop()
-			calls := make(chan denclient.CallEvent)
+			calls := newPageCalls()
 			stream := make(chan denclient.PageEvent)
 			p := pageServer{
 				view:    func(context.Context) (densView, error) { return densView{Epoch: "e"}, nil },
@@ -88,7 +90,7 @@ func TestPageStreamSaysWhyItClosed(t *testing.T) {
 				c.page(ws)
 			}
 			if c.feed != nil {
-				go c.feed(calls, stream, stop)
+				go c.feed(calls.queue, stream, stop)
 			}
 			select {
 			case got := <-why:
@@ -99,5 +101,69 @@ func TestPageStreamSaysWhyItClosed(t *testing.T) {
 				t.Fatal("the stream didn't close")
 			}
 		})
+	}
+}
+
+// TestPageGetsItsRoomsNewestState checks that a burst of a room's states
+// reaches the page as the newest of them, with the call's queue full, and
+// after the call's events that came before it.
+func TestPageGetsItsRoomsNewestState(t *testing.T) {
+	calls := newPageCalls()
+	talking := []string{"1"}
+	for range cap(calls.queue) {
+		calls.deliver(denclient.CallEvent{DenID: "d", Channel: "41", Talking: &talking})
+	}
+	for counter := range int64(2) {
+		calls.deliver(denclient.CallEvent{DenID: "d", Channel: "41", Room: &denproto.WatchState{ChannelID: "41", Counter: counter + 1}})
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	p := pageServer{
+		view:    func(context.Context) (densView, error) { return densView{Epoch: "e"}, nil },
+		changes: make(chan struct{}),
+		calls:   calls,
+		stream:  make(chan denclient.PageEvent),
+		keys:    make(chan shortcuts.Event),
+		handle:  func(context.Context, pageMessage) {},
+		times:   pageTimes{ping: time.Minute, pong: time.Minute, write: time.Minute},
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ws, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer ws.CloseNow()
+		p.serve(ctx, ws)
+	}))
+	defer srv.Close()
+	ws, _, err := websocket.Dial(context.Background(), "ws"+strings.TrimPrefix(srv.URL, "http"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ws.CloseNow()
+	rctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	before := 0
+	for {
+		_, data, err := ws.Read(rctx)
+		if err != nil {
+			t.Fatalf("the page got %d of the call's events and no room: %v", before, err)
+		}
+		var msg struct {
+			T string              `json:"t"`
+			D denclient.CallEvent `json:"d"`
+		}
+		if err := json.Unmarshal(data, &msg); err != nil {
+			t.Fatal(err)
+		}
+		switch {
+		case msg.T != "call":
+		case msg.D.Room == nil:
+			before++
+		case msg.D.Room.Counter != 2 || before != cap(calls.queue):
+			t.Fatalf("the page got the room at counter %d after %d of the call's events", msg.D.Room.Counter, before)
+		default:
+			return
+		}
 	}
 }

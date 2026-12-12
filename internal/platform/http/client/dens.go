@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/Data-Corruption/dens.chat/internal/denclient"
@@ -188,13 +189,7 @@ func (rt *router) handleEvents(w http.ResponseWriter, r *http.Request) {
 	// requests' context first, and leaves the call alone: the den holds it
 	// once the service's connection drops, for the page to take back when
 	// the service is back.
-	calls := make(chan denclient.CallEvent, 16)
-	deliver := func(e denclient.CallEvent) {
-		select {
-		case calls <- e:
-		default:
-		}
-	}
+	calls := newPageCalls()
 	defer func() {
 		if r.Context().Err() == nil {
 			rt.a.Dens.DropPage(page)
@@ -236,11 +231,59 @@ func (rt *router) handleEvents(w http.ResponseWriter, r *http.Request) {
 			if msg.T == "voice.note" && !notes.Allow() {
 				return
 			}
-			rt.pageMessage(ctx, page, msg, deliver)
+			rt.pageMessage(ctx, page, msg, calls.deliver)
 		},
 		times: pageTiming,
 	}.serve(r.Context(), c)
 	rt.a.Log.Infof("Page %s's stream closed after %s: %s", page, time.Since(opened).Round(time.Second), why)
+}
+
+// pageCalls is what a page's stream carries of the call the page holds:
+// its events in order, the newest dropped once the queue is full, and its
+// room's newest state in a slot of its own. Each state replaces the last,
+// so a burst of them keeps the newest and pushes out none of the call's
+// own events.
+type pageCalls struct {
+	queue chan denclient.CallEvent
+	// roomed says a state waits in room.
+	roomed chan struct{}
+	mu     sync.Mutex
+	room   *denclient.CallEvent
+}
+
+func newPageCalls() *pageCalls {
+	return &pageCalls{queue: make(chan denclient.CallEvent, 16), roomed: make(chan struct{}, 1)}
+}
+
+// deliver hands the page one of its call's events; it never blocks, since
+// the den's connection calls it.
+func (p *pageCalls) deliver(e denclient.CallEvent) {
+	if e.Room != nil {
+		p.mu.Lock()
+		p.room = &e
+		p.mu.Unlock()
+		select {
+		case p.roomed <- struct{}{}:
+		default:
+		}
+		return
+	}
+	select {
+	case p.queue <- e:
+	default:
+	}
+}
+
+// takeRoom returns the room's state that waits, if one does.
+func (p *pageCalls) takeRoom() (denclient.CallEvent, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	e := p.room
+	p.room = nil
+	if e == nil {
+		return denclient.CallEvent{}, false
+	}
+	return *e, true
 }
 
 // pageTimes are how often a page's stream is pinged, how long its pong may
@@ -263,7 +306,7 @@ const closeHeard = 200 * time.Millisecond
 type pageServer struct {
 	view    func(context.Context) (densView, error)
 	changes <-chan struct{}
-	calls   <-chan denclient.CallEvent
+	calls   *pageCalls
 	stream  <-chan denclient.PageEvent
 	keys    <-chan shortcuts.Event
 	notes   <-chan notify.Event
@@ -344,8 +387,19 @@ func (p pageServer) serve(ctx context.Context, c *websocket.Conn) string {
 			return endedBy()
 		case <-p.changes:
 			why = send()
-		case e := <-p.calls:
+		case e := <-p.calls.queue:
 			why = write("call", e)
+		case <-p.calls.roomed:
+			// The call's events queued before go first, so a room's state
+			// never overtakes its call's end.
+			for range len(p.calls.queue) {
+				if why = write("call", <-p.calls.queue); why != "" {
+					break
+				}
+			}
+			if e, ok := p.calls.takeRoom(); ok && why == "" {
+				why = write("call", e)
+			}
 		case e, ok := <-p.stream:
 			if !ok {
 				return behind()
@@ -433,7 +487,8 @@ func (p pageServer) read(ctx context.Context, cancel context.CancelFunc, c *webs
 // its call: joining or resuming it, answering the den's offers, asking for
 // an ICE restart, muting, sharing its screen and watching others',
 // holding push to talk and its notes for the log, playing one of the
-// den's sounds, asking for its keys again, and leaving;
+// den's sounds, asking for its keys again, and leaving, and its room's
+// frames, watch.*, each with its body as the wire has it in room;
 // "page", whether it's on screen and whether the browser
 // lets it notify; and "relay.key", a press of the call's button on a page
 // that holds no call, for the call another of the member's devices holds.
@@ -459,6 +514,7 @@ type pageMessage struct {
 		Color    string              `json:"color"`
 		Action   string              `json:"action"`
 		Down     bool                `json:"down"`
+		Room     json.RawMessage     `json:"room"`
 	} `json:"d"`
 }
 
@@ -511,6 +567,10 @@ func (rt *router) pageMessage(ctx context.Context, page string, msg pageMessage,
 		rt.a.Dens.LeaveCall(page, msg.D.Den)
 	case "relay.key":
 		rt.a.Shortcuts.PagePress(shortcuts.Press{Action: msg.D.Action, Down: msg.D.Down})
+	default:
+		if denproto.WatchFrame(msg.T) {
+			rt.a.Dens.SendRoom(page, msg.D.Den, msg.T, msg.D.Room)
+		}
 	}
 }
 
