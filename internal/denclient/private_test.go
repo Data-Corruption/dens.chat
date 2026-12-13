@@ -57,6 +57,7 @@ func openDM(t *testing.T, a, b *denclient.Manager, denID string) string {
 // member's Dens keeps the DM as it was, and nothing it sends there
 // reaches the den unsealed.
 func TestADMStaysADM(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, _ := chatDen(t)
 	dm := openDM(t, owner, member, denID)
 	readyDM(t, owner, member, denID, dm)
@@ -104,6 +105,7 @@ func TestADMStaysADM(t *testing.T) {
 // notification and history as a message that doesn't open, with nothing
 // the den wrote, its text, poll, reactions or editors.
 func TestDensOwnTextInADM(t *testing.T) {
+	parallel(t)
 	heard := &notices{}
 	h, owner, member, denID, _ := chatDen(t, func(m *denclient.Manager) { m.Notices = heard })
 	dm := openDM(t, owner, member, denID)
@@ -195,6 +197,7 @@ func history(t *testing.T, m *denclient.Manager, denID, channel string) []dencli
 // what it can't open, and the other member reads it all, with replies,
 // edits, ticks and photos, which the sender's Dens strips and previews.
 func TestDMsStaySealed(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	dm := openDM(t, owner, member, denID)
@@ -283,6 +286,7 @@ func TestDMsStaySealed(t *testing.T) {
 // first message's can be, fetches the DM's keys rather than reading the
 // message as changed.
 func TestADMsHistoryFetchesAKeyItLacks(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, _ := chatDen(t)
 	dm := openDM(t, owner, member, denID)
 	readyDM(t, owner, member, denID, dm)
@@ -303,6 +307,7 @@ func TestADMsHistoryFetchesAKeyItLacks(t *testing.T) {
 // The den can't read a DM to take tracking out of its links, so the sender's
 // Dens does before sealing it, on sends and edits.
 func TestDMLinksLoseTheirTracking(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	dm := openDM(t, owner, member, denID)
@@ -330,6 +335,7 @@ func TestDMLinksLoseTheirTracking(t *testing.T) {
 // though not to the other member, whose Dens sees the member's keys
 // change, and whose next message makes the DM a new key.
 func TestNewDevicesAndStartingOver(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	dm := openDM(t, owner, member, denID)
@@ -403,6 +409,7 @@ func TestNewDevicesAndStartingOver(t *testing.T) {
 // A device signed in with a recovery code has no seal, so DMs say so until
 // the member types the one they saved.
 func TestRecoveredDeviceTypesTheSeal(t *testing.T) {
+	parallel(t)
 	h, owner, _, denID, _ := chatDen(t)
 	ctx := context.Background()
 	desk := h.client(t, noOwnDen)

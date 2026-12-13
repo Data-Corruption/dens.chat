@@ -14,6 +14,7 @@ import (
 // empty or at an already-read message), ban bulk deletes, and disappearing
 // messages, while deleting an older message leaves the channel unread.
 func TestDeleteClearsUnreadLive(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, channelID := chatDen(t)
 	ctx := context.Background()
 

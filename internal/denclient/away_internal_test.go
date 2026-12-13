@@ -13,6 +13,7 @@ import (
 // one it heard, and takes a den.updated that leaves it out as a den that
 // keeps none.
 func TestADenUpdatedTellsThePageOfAway(t *testing.T) {
+	parallel(t)
 	o := readOlderDen(t)
 	c, m, _ := olderConn(t, o)
 	ctx := context.Background()

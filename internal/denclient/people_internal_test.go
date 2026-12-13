@@ -9,9 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Data-Corruption/dens.chat/internal/build"
 	"github.com/Data-Corruption/dens.chat/internal/denproto"
-	"github.com/Data-Corruption/dens.chat/internal/platform/database"
 	"github.com/Data-Corruption/dens.chat/internal/platform/database/vaultstore"
 	"github.com/Data-Corruption/dens.chat/internal/vault"
 	"github.com/Data-Corruption/dens.chat/pkg/xlog"
@@ -27,7 +25,7 @@ func peopleInstall(t *testing.T) *Manager {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { log.Close() })
-	db, err := database.New(filepath.Join(dir, "db"), log, build.BuildInfo{DefaultLogLevel: "warn"}, database.ApplyPendingMigrations)
+	db, err := MigratedDB(filepath.Join(dir, "db"), log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,6 +94,7 @@ func isInputError(err error) bool {
 // an account of each. An account taken out leaves the rest together, and
 // one left alone is nobody's.
 func TestThePeopleTheMemberPutTogether(t *testing.T) {
+	parallel(t)
 	m := peopleInstall(t)
 	ctx := context.Background()
 	a, b, c, d := denOf(t, m, "2", "3"), denOf(t, m, "2"), denOf(t, m, "2"), denOf(t, m, "2")
@@ -163,6 +162,7 @@ func TestThePeopleTheMemberPutTogether(t *testing.T) {
 
 // Two persons with an account each in one den stay two.
 func TestTwoPersonsOfOneDenStayTwo(t *testing.T) {
+	parallel(t)
 	m := peopleInstall(t)
 	ctx := context.Background()
 	a, b, c := denOf(t, m, "2", "3"), denOf(t, m, "2"), denOf(t, m, "2")
@@ -184,6 +184,7 @@ func TestTwoPersonsOfOneDenStayTwo(t *testing.T) {
 // A link names another member, still in a den this device is in, by an
 // account in each of two dens.
 func TestWhatALinkRefuses(t *testing.T) {
+	parallel(t)
 	m := peopleInstall(t)
 	ctx := context.Background()
 	a, b := denOf(t, m, "2", "3"), denOf(t, m, "2", "4")
@@ -229,6 +230,7 @@ func TestWhatALinkRefuses(t *testing.T) {
 // accounts are kept: signed in again, the person is whole. The member's
 // own account there, as after signing in as another member, is nobody's.
 func TestPeopleFollowTheDensThisDeviceIsIn(t *testing.T) {
+	parallel(t)
 	m := peopleInstall(t)
 	ctx := context.Background()
 	a, b, c := denOf(t, m, "2"), denOf(t, m, "2"), denOf(t, m, "2")
@@ -284,6 +286,7 @@ func linkRows(t *testing.T, m *Manager) int {
 // the next start, with no den for the page to reach them by. They go
 // then, with whoever that leaves alone.
 func TestTheLinksOfADenGoneGoAtStart(t *testing.T) {
+	parallel(t)
 	m := peopleInstall(t)
 	ctx := context.Background()
 	a, b, c := denOf(t, m, "2"), denOf(t, m, "2"), denOf(t, m, "2", "3")
@@ -321,6 +324,7 @@ func TestTheLinksOfADenGoneGoAtStart(t *testing.T) {
 // An account the member linked and then signed in as is nobody's, and the
 // page shows no person for it; it stands in no other account's way.
 func TestAnAccountSignedInAsGivesWay(t *testing.T) {
+	parallel(t)
 	m := peopleInstall(t)
 	ctx := context.Background()
 	a, b := denOf(t, m, "2", "3"), denOf(t, m, "2")
@@ -348,6 +352,7 @@ func TestAnAccountSignedInAsGivesWay(t *testing.T) {
 // of can't be one, and the refusal says where: the page shows neither
 // account to separate.
 func TestALinkRefusedOverADenSignedOutOf(t *testing.T) {
+	parallel(t)
 	m := peopleInstall(t)
 	ctx := context.Background()
 	a, b, z := denOf(t, m, "2"), denOf(t, m, "2"), denOf(t, m, "2", "3")
@@ -372,6 +377,7 @@ func TestALinkRefusedOverADenSignedOutOf(t *testing.T) {
 // A link to a den forgotten between its check and its write is refused:
 // nothing would drop it.
 func TestNoLinkToADenForgotten(t *testing.T) {
+	parallel(t)
 	m := peopleInstall(t)
 	a, b := denOf(t, m, "2"), denOf(t, m, "2")
 	if _, err := m.db.Exec(`DELETE FROM joined_dens WHERE den_id = ?`, []byte(m.conns[1].j.denID)); err != nil {
@@ -389,6 +395,7 @@ func TestNoLinkToADenForgotten(t *testing.T) {
 // A den this device is out of answers no start_over: nothing can finish
 // it there.
 func TestADenThisDeviceIsOutOfWaitsForNothing(t *testing.T) {
+	parallel(t)
 	c := &conn{m: &Manager{}, j: &joined{denID: denproto.Random(denproto.IDSize), startOver: true}, state: StateConnected}
 	if !c.status().StartOver {
 		t.Fatal("a den waiting on Start over everywhere doesn't say so")

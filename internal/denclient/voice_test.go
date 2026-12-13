@@ -216,6 +216,7 @@ func showsCall(channel string, want ...string) func(denclient.View) bool {
 }
 
 func TestCallThroughTheClient(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, _ := chatDen(t)
 	h.startCalls()
 	name := "Lounge"
@@ -306,6 +307,7 @@ func TestCallThroughTheClient(t *testing.T) {
 // own clock, which the page counts from, and both get the channel's record
 // as the call began.
 func TestCallLengthOnEveryClock(t *testing.T) {
+	// Serial: it reads a call within a second of its start, which tests beside it could slow past.
 	const behind = 10 * time.Minute
 	h, owner, member, denID, _ := chatDen(t, func(m *denclient.Manager) {
 		m.Now = func() time.Time { return time.Now().Add(-behind) }
@@ -396,6 +398,7 @@ func TestCallLengthOnEveryClock(t *testing.T) {
 // install's connection to the den drops, and that its page takes it back
 // once the connection returns, with its media flowing throughout.
 func TestCallRidesOutADroppedConnection(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, _ := chatDen(t)
 	h.startCalls()
 	name := "Lounge"
@@ -439,6 +442,7 @@ func TestCallRidesOutADroppedConnection(t *testing.T) {
 }
 
 func TestCallRefusalsReachThePage(t *testing.T) {
+	parallel(t)
 	_, owner, _, denID, general := chatDen(t)
 	a := newPage(t, owner, "page-a")
 	// The den has no calls running: no media ports in this test.
@@ -455,6 +459,7 @@ func TestCallRefusalsReachThePage(t *testing.T) {
 // which it joins as it would any other; and a refusal comes back as the
 // den's.
 func TestMovesThroughTheClient(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, _ := chatDen(t)
 	h.startCalls()
 	ctx := context.Background()
@@ -509,6 +514,7 @@ func TestMovesThroughTheClient(t *testing.T) {
 // marks reaching the views, the share reaching its viewer, and a refusal
 // reaching the page that asked.
 func TestShareThroughTheClient(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, _ := chatDen(t)
 	h.startCalls()
 	name := "Lounge"
@@ -586,6 +592,7 @@ func (p *page) waitTalking(want ...string) {
 // reaches the den through its install, and the den's word of it the other
 // page in the call.
 func TestPushToTalkThroughTheClient(t *testing.T) {
+	// Serial: 300 ms for another page's word to reach the den may not be enough with tests beside it.
 	h, owner, member, denID, _ := chatDen(t)
 	h.startCalls()
 	name := "Lounge"
@@ -644,6 +651,7 @@ func (p *page) waitSounding(want string) {
 // hears whose sound plays and receives it, and a refusal reaches the page
 // that asked.
 func TestTheSoundboardThroughTheClient(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, _ := chatDen(t)
 	h.startCalls()
 	ctx := context.Background()
@@ -728,6 +736,7 @@ func TestTheSoundboardThroughTheClient(t *testing.T) {
 // keys whole, without those of a member who left; a page asks for them
 // again; and a development build withholds a member's from its pages.
 func TestCallKeysThroughTheClient(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, _ := chatDen(t)
 	h.startCalls()
 	name := "Lounge"

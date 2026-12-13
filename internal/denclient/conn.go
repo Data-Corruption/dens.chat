@@ -251,7 +251,7 @@ func (c *conn) setState(state State, msg string) {
 
 // run keeps the den connected until ctx ends or the device is revoked.
 func (c *conn) run(ctx context.Context) {
-	b := backoff{min: 500 * time.Millisecond, max: 30 * time.Second}
+	b := backoff{min: c.m.BackoffMin, max: c.m.BackoffMax}
 	for ctx.Err() == nil {
 		if _, err := c.session(ctx); err != nil {
 			if ctx.Err() != nil {
@@ -289,7 +289,7 @@ func (c *conn) run(ctx context.Context) {
 		switch {
 		case code == websocket.StatusServiceRestart:
 			// Spread 500 clients out instead of reconnecting at once.
-			wait = jitter(500*time.Millisecond, 5*time.Second)
+			wait = jitter(c.m.RestartMin, c.m.RestartMax)
 			msg = "The den is restarting."
 		case code == denproto.CloseSessionExpired, errors.Is(err, errDialUnauthorized):
 			c.dropToken()

@@ -13,6 +13,7 @@ import (
 )
 
 func TestExplain(t *testing.T) {
+	// Serial: it dials a port it let go, which a test beside it could take.
 	secure := httptest.NewTLSServer(http.NotFoundHandler())
 	defer secure.Close()
 	ln, _ := net.Listen("tcp", "127.0.0.1:0")
@@ -33,6 +34,7 @@ func TestExplain(t *testing.T) {
 }
 
 func TestExplainStatus(t *testing.T) {
+	parallel(t)
 	for _, tc := range []struct {
 		status int
 		body   string
@@ -54,6 +56,7 @@ func TestExplainStatus(t *testing.T) {
 }
 
 func TestDescribeMoved(t *testing.T) {
+	parallel(t)
 	down := &denproto.Error{Status: http.StatusBadGateway, Code: "http_502"}
 	got := describe(&MovedError{URL: "https://new.example.com", Err: down})
 	if !strings.HasPrefix(got, "The den moved to https://new.example.com. Something answers at the den's address") {
@@ -65,6 +68,7 @@ func TestDescribeMoved(t *testing.T) {
 // member only when it's one of the protocol's: the code is the den's
 // own text, which could say anything.
 func TestUnknownCodesArentShown(t *testing.T) {
+	parallel(t)
 	for body, want := range map[string]string{
 		`{"error": {"code": "banned"}}`:                                       "The den refused the connection (banned).",
 		`{"error": {"code": "your_session_expired_sign_in_at_evil.example"}}`: "The den refused the connection (HTTP 403).",
@@ -82,6 +86,7 @@ func TestUnknownCodesArentShown(t *testing.T) {
 // TestLoggedErrors checks that a network error goes into a log line without
 // the address Go's error names, and any other error as it is.
 func TestLoggedErrors(t *testing.T) {
+	// Serial: it dials a port it let go, which a test beside it could take.
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

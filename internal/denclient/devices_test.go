@@ -216,6 +216,7 @@ func revoked(want string) func(denclient.Status) bool {
 // can be signed out from the device list, and a password change signs out
 // every device but the one that made it.
 func TestRecoverOnAFreshMachineAndRevokeTheOldKey(t *testing.T) {
+	// Serial: it gives each sign-out 2 seconds, which tests beside it could slow past.
 	h, owner, _, denID, _ := chatDen(t)
 	ctx := context.Background()
 	old := h.client(t, noOwnDen)
@@ -288,6 +289,7 @@ func TestRecoverOnAFreshMachineAndRevokeTheOldKey(t *testing.T) {
 }
 
 func TestSignInPinnedByAnOldInvite(t *testing.T) {
+	parallel(t)
 	h, owner, _, denID, _ := chatDen(t)
 	ctx := context.Background()
 	desktop := h.client(t, noOwnDen)
@@ -311,6 +313,7 @@ func TestSignInPinnedByAnOldInvite(t *testing.T) {
 // A sign-in that starts waiting for approval reaches the pages at once, so
 // the new device says it waits before the other one answers.
 func TestASignInPublishesItsWait(t *testing.T) {
+	parallel(t)
 	h, owner, _, denID, _ := chatDen(t)
 	joinWithCodes(t, owner, h.client(t, noOwnDen), denID, "hana")
 	laptop := h.client(t, noOwnDen)
@@ -341,6 +344,7 @@ func TestASignInPublishesItsWait(t *testing.T) {
 // which needn't loop back from that machine. The password alone can't: no
 // other device is left to approve it.
 func TestOwnerSignsInAgainOnTheHostingMachine(t *testing.T) {
+	parallel(t)
 	h, owner, _, denID, _ := chatDen(t)
 	ctx := context.Background()
 	codes, err := owner.NewRecoveryCodes(ctx, denID, "correct horse")
@@ -416,6 +420,7 @@ func (r *relay) seen() []string {
 // den's own address in them, signed, so nothing more goes through it: the
 // client follows the den to where it is.
 func TestRelayIsFollowedPastNotThrough(t *testing.T) {
+	// Serial: 100 ms with nothing more through the relay proves nothing if tests beside it slow the client.
 	h, owner, _, denID, _ := chatDen(t)
 	joinWithCodes(t, owner, h.client(t, noOwnDen), denID, "gina")
 	r := h.relay(t)
@@ -435,6 +440,7 @@ func TestRelayIsFollowedPastNotThrough(t *testing.T) {
 // A member whose install was off while the den moved finds it at its new
 // address, which the den signs at the old one.
 func TestOfflineMemberFollowsAMovedDen(t *testing.T) {
+	parallel(t)
 	h, owner, _, denID, _ := chatDen(t)
 	s := newStore(t)
 	member, stop := h.clientFrom(t, s, noOwnDen)
@@ -457,6 +463,7 @@ func TestOfflineMemberFollowsAMovedDen(t *testing.T) {
 // address, rather than at its next sign-in, so its session's token stops
 // going to the old one.
 func TestConnectedMemberMovesWithTheDen(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	moved := h.elsewhere(t)
@@ -521,6 +528,7 @@ func rename(t *testing.T, owner, member *denclient.Manager, denID, name, url str
 // own computers: neither a connected member nor one signing in again
 // asks there, and the den stays where they reached it.
 func TestMovesStayOffThisComputer(t *testing.T) {
+	parallel(t)
 	h, owner, _, denID, _ := chatDen(t)
 	s := newStore(t)
 	member, stop := h.clientFrom(t, s, noOwnDen)
@@ -545,6 +553,7 @@ func TestMovesStayOffThisComputer(t *testing.T) {
 // so a den that keeps naming new ones can't turn its members into a crowd
 // asking someone else's server.
 func TestFollowsAreThrottled(t *testing.T) {
+	// Serial: 300 ms with no second check proves nothing if tests beside it slow the client.
 	h, owner, member, denID, _ := chatDen(t)
 	first, firstConns := countConns(t)
 	second, secondConns := countConns(t)
@@ -565,6 +574,7 @@ func TestFollowsAreThrottled(t *testing.T) {
 // An answer from a den's address that redirects elsewhere isn't followed:
 // the client asks a den only where it proved itself.
 func TestRedirectsArentFollowed(t *testing.T) {
+	parallel(t)
 	h, owner, _, denID, _ := chatDen(t)
 	port, conns := countConns(t)
 	redirect := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -593,6 +603,7 @@ func TestRedirectsArentFollowed(t *testing.T) {
 // A member away for longer than the den's old address lasted enters its
 // new one, where it must prove it's the same den.
 func TestStrandedMemberGivesTheNewAddress(t *testing.T) {
+	// Serial: it gives the reconnect a second, which tests beside it could slow past.
 	h, owner, _, denID, _ := chatDen(t)
 	ctx := context.Background()
 	s := newStore(t)
@@ -604,7 +615,11 @@ func TestStrandedMemberGivesTheNewAddress(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.public.Listener.Close()
-	member, _ = h.clientFrom(t, s, noOwnDen)
+	// Its own next try comes at random within the minute: about one time in
+	// sixty that, rather than the new address, connects it within the second.
+	member, _ = h.clientVia(t, s, noOwnDen, h.public.Listener.Addr().String(), func(m *denclient.Manager) {
+		m.BackoffMin, m.BackoffMax = time.Minute, time.Minute
+	})
 	waitFor(t, member, "ivy offline", func(s denclient.Status) bool { return s.State == denclient.StateOffline })
 
 	other := startDen(t, newStore(t), time.Hour)
@@ -617,8 +632,6 @@ func TestStrandedMemberGivesTheNewAddress(t *testing.T) {
 	if _, err := member.Relocate(ctx, denID, "not an address"); err == nil {
 		t.Fatal("a malformed address was taken")
 	}
-	// Long enough offline that the next retry is seconds away.
-	time.Sleep(2 * time.Second)
 	start := time.Now()
 	st, err := member.Relocate(ctx, denID, moved)
 	if err != nil || st.URL != moved {
@@ -638,6 +651,7 @@ var labelCases []byte
 // comes out, a long one is cut to fit, and one with nothing to show is
 // Dens.
 func TestDeviceLabels(t *testing.T) {
+	parallel(t)
 	var shared struct {
 		Cases []struct {
 			Name, Detail, Label string
@@ -675,6 +689,7 @@ func TestDeviceLabels(t *testing.T) {
 // A phone is the name its owner knows it by, with its model, or where it
 // has no name of its own, or one that's its model, its model on Android.
 func TestPhoneLabels(t *testing.T) {
+	parallel(t)
 	for _, c := range []struct{ name, model, want string }{
 		{"Galaxy S24 Ultra", "SM-S928U1", "Galaxy S24 Ultra (SM-S928U1)"},
 		{"Matt's phone (work)", "SM-S928U1", "Matt's phone (work) (SM-S928U1)"},
@@ -694,6 +709,7 @@ func TestPhoneLabels(t *testing.T) {
 // A phone joins a den as the Android app names it, by its name and its
 // model, and the den lists it so among the member's devices.
 func TestAPhoneJoinsByItsNameAndModel(t *testing.T) {
+	parallel(t)
 	h, owner, _, denID, _ := chatDen(t)
 	phone := h.client(t, noOwnDen)
 	phone.SetLabel(denclient.PhoneLabel("Fern's phone", "Pixel 9 Pro"))

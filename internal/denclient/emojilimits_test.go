@@ -16,6 +16,7 @@ import (
 // took. A den that sends a size within its bounds is kept with it, and one
 // that sends a size outside them is refused, as for any limit.
 func TestAnOlderDenSetsNoAnimatedEmojiSize(t *testing.T) {
+	parallel(t)
 	o := readOlderDen(t)
 	denID, me := o.Ready.Den.ID, o.Ready.Me
 	if l := o.Ready.Den.EmojiLimits; l == nil || l.AnimatedSize != 0 {

@@ -106,6 +106,11 @@ type Manager struct {
 	RenewRetry   time.Duration
 	PingInterval time.Duration
 	PingTimeout  time.Duration
+	// A connection that fails waits up to BackoffMin to try again, the
+	// most doubling to BackoffMax as it goes on failing; one a den closed
+	// as it restarts waits between RestartMin and RestartMax.
+	BackoffMin, BackoffMax time.Duration
+	RestartMin, RestartMax time.Duration
 	// Now reads the wall clock, which a session's expiry and how long a
 	// connection lasted go by; tests move it ahead, as a phone's
 	// goes ahead of its monotonic clock while it sleeps.
@@ -272,6 +277,10 @@ func New(db *sql.DB, v *vault.Vault, log *xlog.Logger, userAgent string, own Own
 		RenewRetry:    30 * time.Second,
 		PingInterval:  20 * time.Second,
 		PingTimeout:   10 * time.Second,
+		BackoffMin:    500 * time.Millisecond,
+		BackoffMax:    30 * time.Second,
+		RestartMin:    500 * time.Millisecond,
+		RestartMax:    5 * time.Second,
 		RecordEvery:   DefaultRecordEvery,
 		IconTimeout:   requestTimeout,
 		Now:           time.Now,

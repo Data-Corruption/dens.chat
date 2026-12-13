@@ -53,6 +53,7 @@ func identityOf(t *testing.T, denID []byte, seal byte) *denproto.IdentityKeys {
 // the identity kept for its maker, and its copy opens to the key it
 // commits to.
 func TestCallKeyChecks(t *testing.T) {
+	parallel(t)
 	ctx := context.Background()
 	den := bytes.Repeat([]byte{9}, denproto.IDSize)
 	alice, bob, carol := identityOf(t, den, 7), identityOf(t, den, 8), identityOf(t, den, 9)

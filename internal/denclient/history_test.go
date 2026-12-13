@@ -32,6 +32,7 @@ func pageOf(t *testing.T, m *denclient.Manager, denID, channel string, q denclie
 }
 
 func TestHistoryComesFromTheCache(t *testing.T) {
+	parallel(t)
 	h, owner, _, denID, channelID := chatDen(t)
 	for i := range 60 {
 		send(t, owner, denID, channelID, fmt.Sprintf("message %d", i))
@@ -100,6 +101,7 @@ func TestHistoryComesFromTheCache(t *testing.T) {
 // synced. The den forgets nothing as it prunes, and after its restart the
 // member's cache reads whole, with the message that came after.
 func TestTheCacheOutlastsADensRestart(t *testing.T) {
+	parallel(t)
 	ctx := context.Background()
 	h := startDen(t, newStore(t), time.Hour)
 	h.d.RelaxLimits()
@@ -181,7 +183,8 @@ func TestTheCacheOutlastsADensRestart(t *testing.T) {
 
 // A client restarted after a day offline downloads only what changed.
 func TestADayAwayDownloadsOnlyWhatChanged(t *testing.T) {
-	h, owner, _, denID, channelID := chatDen(t)
+	parallel(t)
+	h, owner, bob, denID, channelID := chatDen(t)
 	ctx := context.Background()
 	s := newCachedStore(t)
 	member, stop := cachedMember(t, h, owner, denID, s)
@@ -210,17 +213,35 @@ func TestADayAwayDownloadsOnlyWhatChanged(t *testing.T) {
 	if _, err := owner.UpdateProfile(ctx, denID, denproto.ProfileRequest{DisplayName: &name}); err != nil {
 		t.Fatal(err)
 	}
+	// The den's other members connect again before the member does, so
+	// the upgrades after theirs are the member's alone.
+	others := map[string]*denclient.Manager{"alice": owner, "bob": bob}
+	since := map[string]int64{}
+	for who, m := range others {
+		since[who] = m.Statuses()[0].Since
+	}
 	h.restart()
+	for who, m := range others {
+		since[who] = waitFor(t, m, who+" connected again", func(s denclient.Status) bool { return connected(s) && s.Since > since[who] }).Since
+	}
+	h.upgradeMu.Lock()
+	upgraded := len(h.upgrades)
+	h.upgradeMu.Unlock()
 	historyBefore, changesBefore, filesBefore := h.history.Load(), h.changes.Load(), h.files.Load()
 	member, stop = restartMember(t, h, s, stop)
 	defer stop()
 
 	// The snapshot sent only the members that changed.
+	for who, m := range others {
+		if now := m.Statuses()[0]; !connected(now) || now.Since != since[who] {
+			t.Fatalf("%s connected again as the member did: %+v", who, now)
+		}
+	}
 	h.upgradeMu.Lock()
-	cursor := h.upgrades[len(h.upgrades)-1]
+	mine := slices.Clone(h.upgrades[upgraded:])
 	h.upgradeMu.Unlock()
-	if cursor == "" {
-		t.Fatal("the member's upgrade didn't name its list of members")
+	if len(mine) == 0 || slices.Contains(mine, "") {
+		t.Fatalf("the member's upgrades named its list of members as %q", mine)
 	}
 	viewOf(t, member, denID, "the owner's new name, and everyone", func(v denclient.View) bool {
 		return len(v.Members) == 3 && slices.ContainsFunc(v.Members, func(m denproto.Member) bool { return m.DisplayName == name })
@@ -249,6 +270,7 @@ func TestADayAwayDownloadsOnlyWhatChanged(t *testing.T) {
 }
 
 func TestOfflineReading(t *testing.T) {
+	// Serial: it gives the answer a second, which tests beside it could slow past.
 	h, owner, _, denID, channelID := chatDen(t)
 	s := newCachedStore(t)
 	member, stop := cachedMember(t, h, owner, denID, s)
@@ -300,6 +322,7 @@ func TestOfflineReading(t *testing.T) {
 }
 
 func TestRetentionReachesTheCache(t *testing.T) {
+	parallel(t)
 	h, owner, _, denID, channelID := chatDen(t)
 	ctx := context.Background()
 	s := newCachedStore(t)

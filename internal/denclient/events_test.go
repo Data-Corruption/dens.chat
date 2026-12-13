@@ -46,6 +46,7 @@ func eventsIn(t *testing.T, m *denclient.Manager, denID string) string {
 // member's Dens notifies them, naming it and its voice channel, and
 // carol's, not interested, doesn't; End now takes the notice back.
 func TestEvents(t *testing.T) {
+	parallel(t)
 	heard := &notices{}
 	carolHeard := &notices{}
 	h, owner, member, denID, _ := chatDen(t, func(m *denclient.Manager) { m.Notices = heard })
@@ -170,6 +171,7 @@ func TestEvents(t *testing.T) {
 // it; an ended one from the den, saying so with its badge; and one the
 // member can't see not at all.
 func TestEventCards(t *testing.T) {
+	// Serial: it counts the den's requests across a read, and beside other tests an install's own late one lands among them.
 	h, owner, member, denID, _ := chatDen(t)
 	h.d.StartTimer()
 	ctx := context.Background()

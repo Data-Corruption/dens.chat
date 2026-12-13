@@ -48,6 +48,7 @@ func fakeDen(t *testing.T, lo, hi int) (*httptest.Server, func() []int) {
 // once, at the newest it speaks, and requests go at that from then on,
 // until it says it speaks a newer one, as once it updates.
 func TestVersionsNegotiated(t *testing.T) {
+	parallel(t)
 	ctx := context.Background()
 	old, seen := fakeDen(t, 1, 1)
 	a := &api{base: old.URL, client: old.Client()}
@@ -85,6 +86,7 @@ func TestVersionsNegotiated(t *testing.T) {
 // the newer, rather than going without notes until it reconnects, and
 // one a den older than this build refuses dials again at the den's.
 func TestSocketDialsAtTheSharedVersion(t *testing.T) {
+	parallel(t)
 	ctx := context.Background()
 	updated, seen := fakeDen(t, 1, denproto.Version)
 	a := &api{base: updated.URL, client: updated.Client()}

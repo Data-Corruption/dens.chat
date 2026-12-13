@@ -75,6 +75,7 @@ func side(t *testing.T, data []byte) int {
 // den, a member's, and a member's with a cache, which shows it with the
 // den away.
 func TestTheDensIcon(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	s := newCachedStore(t)
@@ -211,6 +212,7 @@ func TestTheDensIcon(t *testing.T) {
 // neither named in the dens list nor given to the page, whether the den
 // sent it at first or once the member's Dens let its copy go.
 func TestAnIconThatIsntOne(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	s := newCachedStore(t)
@@ -387,6 +389,7 @@ func linkedMember(t *testing.T, h *denHost, owner *denclient.Manager, denID stri
 // and as the den comes back on the same socket, resumed, which brings no
 // snapshot to ask by.
 func TestAnIconIsAskedForAgain(t *testing.T) {
+	parallel(t)
 	h, owner, _, denID, _ := chatDen(t)
 	ctx := context.Background()
 	s := newCachedStore(t)
@@ -465,6 +468,7 @@ func heldIcon(t *testing.T) (h *denHost, owner, carol *denclient.Manager, denID,
 // A den that holds its icon's body back keeps a page's request for it only
 // as long as a read of an icon may take.
 func TestAHeldIconEndsAPagesRequest(t *testing.T) {
+	// Serial: the icon's first read gets 2 seconds, which tests beside it could slow past.
 	_, _, carol, denID, icon := heldIcon(t)
 	start := time.Now()
 	asked := make(chan error, 1)
@@ -488,6 +492,7 @@ func TestAHeldIconEndsAPagesRequest(t *testing.T) {
 // behind that read: the den goes from this Dens once the read's time
 // passes.
 func TestLeavingADenThatHoldsItsIcon(t *testing.T) {
+	// Serial: 200 ms for the icon's worker to reach its wait may not be enough with tests beside it.
 	h, owner, carol, denID, icon := heldIcon(t)
 	ctx := context.Background()
 	asked := make(chan error, 1)

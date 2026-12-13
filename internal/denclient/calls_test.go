@@ -12,6 +12,7 @@ import (
 // before it reaches the page: who shares and watches, a voice
 // channel's bitrate, the den's limits and its refusals.
 func TestDenCallsAreChecked(t *testing.T) {
+	parallel(t)
 	call := func(members ...denproto.CallMember) denproto.Call {
 		return denproto.Call{ChannelID: "41", Members: members}
 	}
@@ -110,6 +111,7 @@ func TestDenCallsAreChecked(t *testing.T) {
 // reach the page: each checks out, once, and no more than a den
 // keeps.
 func TestDenSoundsAreChecked(t *testing.T) {
+	parallel(t)
 	sound := func(id, name string) denproto.Sound {
 		return denproto.Sound{ID: id, Name: name, FileID: "5", Duration: 1000, AddedBy: "1", AddedAt: 1}
 	}

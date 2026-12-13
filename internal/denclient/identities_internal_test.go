@@ -21,6 +21,7 @@ func hashOf(b byte) denproto.Bytes { return bytes.Repeat([]byte{b}, denproto.Ide
 // as a change: the one kept later stands, the other joins the past, and
 // where the member verified the older, the DM holds.
 func TestMergingWhatDevicesKept(t *testing.T) {
+	parallel(t)
 	x, y := hashOf(1), hashOf(2)
 	for _, c := range []struct {
 		name         string
@@ -136,6 +137,7 @@ func allStates() []holdState { return []holdState{neverHeld, holding, compared, 
 // At one identity, two or three devices hold wherever any held, unless any
 // verified the member or sent anyway, in whatever order they merge.
 func TestMergingHoldsAtOneIdentity(t *testing.T) {
+	parallel(t)
 	for n := 2; n <= 3; n++ {
 		var each func(ks []keptAs)
 		each = func(ks []keptAs) {
@@ -168,6 +170,7 @@ func TestMergingHoldsAtOneIdentity(t *testing.T) {
 // At two identities, the newer stands, held where either held or the
 // older was verified, unless the newer is verified or let go at.
 func TestMergingHoldsAtTwoIdentities(t *testing.T) {
+	parallel(t)
 	for _, o := range allStates() {
 		for _, n := range allStates() {
 			older, newer := keptAs{1, 1, o}, keptAs{2, 5, n}
@@ -188,6 +191,7 @@ func TestMergingHoldsAtTwoIdentities(t *testing.T) {
 // let-go at the older lifted it there, which an order may miss but never
 // make up. Without such a let-go, the order doesn't matter.
 func TestMergingHoldsThroughAThirdDevice(t *testing.T) {
+	parallel(t)
 	var cases [][]keptAs
 	for _, a := range []byte{1, 2} {
 		for _, b := range []byte{1, 2} {
@@ -247,6 +251,7 @@ func TestMergingHoldsThroughAThirdDevice(t *testing.T) {
 
 // Merging a merge again with either side of it changes nothing.
 func TestMergingAgainChangesNothing(t *testing.T) {
+	parallel(t)
 	for _, hs := range [][2]byte{{1, 1}, {1, 2}} {
 		for _, sa := range allStates() {
 			for _, sb := range allStates() {
@@ -277,6 +282,7 @@ const (
 // one an older Dens writes after, which leaves out where its member sent
 // anyway, leaves the hold standing, and a newer device's let-go lifts it.
 func TestRecordAsV1150WroteIt(t *testing.T) {
+	parallel(t)
 	var r identityRecord
 	if err := json.Unmarshal([]byte(recordV1150), &r); err != nil {
 		t.Fatal(err)
@@ -330,6 +336,7 @@ func TestRecordAsV1150WroteIt(t *testing.T) {
 // Meeting an identity keeps it the first time it's needed, and sees a
 // change in one kept, which drops the mark and holds where it was set.
 func TestMeetingIdentities(t *testing.T) {
+	parallel(t)
 	r := identityRecord{Members: map[string]*keptIdentity{}}
 	if r.meet("2", hashOf(1), 10, false) || r.meet("2", nil, 10, true) {
 		t.Fatal("kept one not needed, or none")
@@ -375,6 +382,7 @@ func TestMeetingIdentities(t *testing.T) {
 // verified or held, never one who is, and keeps the member's own
 // identities from before they started over.
 func TestRecordFits(t *testing.T) {
+	parallel(t)
 	r := identityRecord{Members: map[string]*keptIdentity{}, Own: []denproto.Bytes{denproto.Random(32), denproto.Random(32)}}
 	for i := range 4000 {
 		k := &keptIdentity{Hash: denproto.Random(denproto.IdentityHashSize), KeptAt: int64(i), Changes: []int64{1, 2, 3, 4},
@@ -459,6 +467,7 @@ func makeKey(t *testing.T, c *conn, id string, maker *denproto.IdentityKeys, mak
 // that names another identity for this member is refused, and so is a
 // copy that opens to another key than the one committed to.
 func TestCheckingSignedKeys(t *testing.T) {
+	parallel(t)
 	c, mine, bob := testConn(t)
 	other, _ := denproto.DeriveIdentity(denproto.NewSeal(), c.j.denID)
 	defer other.Close()
@@ -532,6 +541,7 @@ func TestCheckingSignedKeys(t *testing.T) {
 // A member's own identities before they started over join from every
 // device's record, each once, the latest eight kept.
 func TestRecordKeepsOwnPast(t *testing.T) {
+	parallel(t)
 	ours := identityRecord{Members: map[string]*keptIdentity{}, Own: []denproto.Bytes{hashOf(1)}}
 	theirs := identityRecord{Members: map[string]*keptIdentity{}, Own: []denproto.Bytes{hashOf(1), hashOf(2)}}
 	if !ours.merge(theirs) || len(ours.Own) != 2 || !bytes.Equal(ours.Own[1], hashOf(2)) {
@@ -551,6 +561,7 @@ func TestRecordKeepsOwnPast(t *testing.T) {
 // A channel the den answered with keeps its kind before its event comes:
 // a DM just opened can't arrive as a text channel.
 func TestAnAnswersKindHolds(t *testing.T) {
+	parallel(t)
 	c, _, _ := testConn(t)
 	if err := c.holdKind("9", denproto.KindDM); err != nil {
 		t.Fatal(err)
@@ -568,6 +579,7 @@ func TestAnAnswersKindHolds(t *testing.T) {
 // that doesn't check, which a member with the den can have a Dens keep,
 // takes none of the others with it.
 func TestKeptForGoodByEntry(t *testing.T) {
+	parallel(t)
 	k := keptState{Kinds: map[string]string{"7": denproto.KindDM, "x": denproto.KindText}}
 	if kinds := k.forGood(); len(kinds) != 1 || kinds["7"] != denproto.KindDM {
 		t.Errorf("kinds kept: %v", kinds)

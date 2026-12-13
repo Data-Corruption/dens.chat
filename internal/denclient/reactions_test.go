@@ -80,6 +80,7 @@ func react(t *testing.T, m *denclient.Manager, denID, channelID, messageID strin
 // them with their message, applying each change to it; staff take an
 // emoji's reactions off; and a reaction that isn't an emoji goes nowhere.
 func TestChannelReactions(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, channelID := chatDen(t)
 	carol, stop := cachedMember(t, h, owner, denID, newCachedStore(t))
 	defer stop()
@@ -131,6 +132,7 @@ func TestChannelReactions(t *testing.T) {
 // back: the den's change log names their message, though its revision
 // stayed, and the client's cache takes it again as the den has it.
 func TestReactionsWhileAway(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, channelID := chatDen(t)
 	s := newCachedStore(t)
 	carol, stop := cachedMember(t, h, owner, denID, s)
@@ -163,6 +165,7 @@ func TestReactionsWhileAway(t *testing.T) {
 // it; the den's emoji go in it by name; and two of a member's devices
 // reacting at once each keep the other's.
 func TestDMReactionsStaySealed(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, _ := chatDen(t)
 	dm := openDM(t, owner, member, denID)
 	readyDM(t, owner, member, denID, dm)

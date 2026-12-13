@@ -42,6 +42,7 @@ func readTold(t *testing.T, stream <-chan denclient.PageEvent, channel, what str
 // delete moves the last message back; and so does the state a Dens kept,
 // with the den away.
 func TestLastMessageTimesReachThePage(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, channelID := chatDen(t)
 	ctx := context.Background()
 	s := newCachedStore(t)
@@ -121,6 +122,7 @@ func TestLastMessageTimesReachThePage(t *testing.T) {
 // its DMs', and how many members are in its calls, which it knows only
 // while the den is connected; the pages hear as each changes.
 func TestStatusCountsDMsAndCalls(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, channelID := chatDen(t)
 	ctx := context.Background()
 	h.startCalls()

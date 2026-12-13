@@ -50,6 +50,7 @@ func me(t *testing.T, m *denclient.Manager, denID string) denproto.Member {
 // A ban closes the member's sockets right away, and their name can't come
 // back.
 func TestBanClosesSocketsRightAway(t *testing.T) {
+	// Serial: it gives a ban's close 2 seconds, which tests beside it could slow past.
 	_, owner, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	bob := me(t, member, denID).ID
@@ -78,6 +79,7 @@ func TestBanClosesSocketsRightAway(t *testing.T) {
 // A removed member joins again with a new invite as themselves, in place
 // of the entry the den stopped accepting.
 func TestRemovedMemberRejoinsAsThemselves(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, channelID := chatDen(t)
 	ctx := context.Background()
 	bob := me(t, member, denID).ID
@@ -104,6 +106,7 @@ func TestRemovedMemberRejoinsAsThemselves(t *testing.T) {
 }
 
 func TestLeaveForgetsTheDen(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	bob := me(t, member, denID).ID
@@ -131,6 +134,7 @@ func TestLeaveForgetsTheDen(t *testing.T) {
 // too, on a computer that doesn't host it. A den that answers
 // doesn't, nor does the den this computer hosts.
 func TestForgettingADenThatsGone(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	code, err := h.d.OwnerInvite(ctx)
@@ -169,6 +173,7 @@ func asInput(err error, target **denclient.InputError) bool {
 }
 
 func TestPresenceAndTyping(t *testing.T) {
+	// Serial: 300 ms with no typing proves nothing if tests beside it slow the den.
 	_, owner, member, denID, channelID := chatDen(t)
 	bob := me(t, member, denID).ID
 	viewOf(t, owner, denID, "bob online", func(v denclient.View) bool { return slices.Contains(v.Online, bob) })
@@ -219,6 +224,7 @@ func TestPresenceAndTyping(t *testing.T) {
 }
 
 func TestDMsBetweenClients(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	bob := me(t, member, denID).ID
@@ -263,6 +269,7 @@ func TestDMsBetweenClients(t *testing.T) {
 }
 
 func TestRoleChangeShowsStaffChannels(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	bob := me(t, member, denID).ID
@@ -286,6 +293,7 @@ func TestRoleChangeShowsStaffChannels(t *testing.T) {
 }
 
 func TestProfilesAndBans(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	bob := me(t, member, denID).ID
@@ -352,6 +360,7 @@ func TestProfilesAndBans(t *testing.T) {
 // through their Dens, which checks each answer, and a member is refused;
 // a page's cursor that isn't a line's ID asks the den nothing.
 func TestAuditLogAndLastSeen(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	bob := me(t, member, denID).ID

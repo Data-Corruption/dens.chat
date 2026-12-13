@@ -9,6 +9,7 @@ import (
 )
 
 func TestMediaAddrs(t *testing.T) {
+	parallel(t)
 	local := []netip.Addr{netip.MustParseAddr("192.168.1.10"), netip.MustParseAddr("fd00::10")}
 	parse := func(ips ...string) []netip.Addr {
 		var out []netip.Addr

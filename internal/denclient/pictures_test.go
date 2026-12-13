@@ -20,6 +20,7 @@ import (
 // A refusal writes a size as the page does, from the cases the page's
 // tests read too.
 func TestFormatSizeIsThePages(t *testing.T) {
+	parallel(t)
 	data, err := os.ReadFile(filepath.Join("testdata", "sizes.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -42,6 +43,7 @@ func TestFormatSizeIsThePages(t *testing.T) {
 // past a limit reads as past it, and a limit down; and a video's refusals
 // say what it is and what's taken, in seconds and sizes.
 func TestSeconds(t *testing.T) {
+	parallel(t)
 	for _, c := range []struct {
 		us   int64
 		up   bool
@@ -81,6 +83,7 @@ func TestSeconds(t *testing.T) {
 // hasn't come; and a badge to 512 KiB whatever the owner set. A profile's
 // pictures aren't fitted.
 func TestAnAnimatedPicturesLimit(t *testing.T) {
+	parallel(t)
 	c := &conn{}
 	for _, l := range []*denproto.EmojiLimits{nil, {Emojis: 50}, {Emojis: 50, AnimatedSize: 1 << 20}, {Emojis: 50, AnimatedSize: 128 << 10}} {
 		want := 512 << 10
@@ -122,6 +125,7 @@ func TestAnAnimatedPicturesLimit(t *testing.T) {
 // A refusal for size says what the GIF came out as at its smallest, then
 // what the den takes, each as the page writes a size, and no other size.
 func TestAFitsRefusalSaysBothSizes(t *testing.T) {
+	parallel(t)
 	size := regexp.MustCompile(`[0-9][0-9.,]* (?:KB|MB)`)
 	for _, picture := range []string{animatedEmoji, animatedBadge, "video"} {
 		err := fitRefusal(picture, &media.FitError{Size: 151552, Max: 128 << 10})
@@ -140,6 +144,7 @@ func TestAFitsRefusalSaysBothSizes(t *testing.T) {
 // panic, as a module's answer once could bring one about, gives its turn
 // up like any other: the next is made.
 func TestAnAnimationsTurnIsGivenUpHoweverItEnds(t *testing.T) {
+	parallel(t)
 	m := &Manager{animating: make(chan struct{}, 1)}
 	ctx := context.Background()
 	func() {
@@ -181,6 +186,7 @@ func (s *sizedSource) Close() error                      { s.closed = true; retu
 // larger than the most an owner can let an emoji be, whatever the den
 // sends: that one is closed, and left at the den.
 func TestAnEmojisFileIsHeldToTheMostAnEmojiCanBe(t *testing.T) {
+	parallel(t)
 	most := &sizedSource{size: denproto.MaxAnimatedEmojiSize}
 	if src, err := emojiSource(most); err != nil || src != cache.Source(most) || most.closed {
 		t.Errorf("an emoji of the most one can be: %v, closed %v", err, most.closed)

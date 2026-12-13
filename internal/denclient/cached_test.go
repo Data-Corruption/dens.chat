@@ -117,6 +117,7 @@ func gone(t *testing.T, m *denclient.Manager, denID, channel, message, id string
 }
 
 func TestCachedFilesOutlastRestarts(t *testing.T) {
+	parallel(t)
 	h, owner, _, denID, channelID := chatDen(t)
 	s := newCachedStore(t)
 	member, stop := cachedMember(t, h, owner, denID, s)
@@ -176,6 +177,7 @@ func TestCachedFilesOutlastRestarts(t *testing.T) {
 }
 
 func TestFilesThatWentLeaveTheCache(t *testing.T) {
+	parallel(t)
 	h, owner, _, denID, channelID := chatDen(t)
 	ctx := context.Background()
 	s := newCachedStore(t)
@@ -232,6 +234,7 @@ func TestFilesThatWentLeaveTheCache(t *testing.T) {
 }
 
 func TestANewEpochStartsTheCacheAgain(t *testing.T) {
+	parallel(t)
 	h, owner, _, denID, channelID := chatDen(t)
 	s := newCachedStore(t)
 	member, stop := cachedMember(t, h, owner, denID, s)
@@ -257,6 +260,7 @@ func TestANewEpochStartsTheCacheAgain(t *testing.T) {
 }
 
 func TestRemovalDropsTheCache(t *testing.T) {
+	parallel(t)
 	h, owner, _, denID, channelID := chatDen(t)
 	ctx := context.Background()
 	s := newCachedStore(t)
@@ -285,6 +289,7 @@ func TestRemovalDropsTheCache(t *testing.T) {
 }
 
 func TestTheOwnDenIsntCached(t *testing.T) {
+	parallel(t)
 	h := startDen(t, newStore(t), time.Hour)
 	code, err := h.d.Create(context.Background(), "Own Den", "https://example.com")
 	if err != nil {
@@ -322,6 +327,7 @@ func TestTheOwnDenIsntCached(t *testing.T) {
 // on: what the den answered then is no part of what the page shows under
 // that message, which the den, away, no longer gives.
 func TestAFileAskedForUnderNoMessageIsNotItsMessages(t *testing.T) {
+	parallel(t)
 	h, owner, _, denID, channelID := chatDen(t)
 	member, stop := cachedMember(t, h, owner, denID, newCachedStore(t))
 	defer stop()
@@ -341,6 +347,7 @@ func TestAFileAskedForUnderNoMessageIsNotItsMessages(t *testing.T) {
 // so, since a message newer than what was kept is missing from it as from
 // the channel's end; a connected den's answer doesn't, from the cache or not.
 func TestHistoryKeptOfADenAwaySaysSo(t *testing.T) {
+	parallel(t)
 	h, owner, _, denID, channelID := chatDen(t)
 	s := newCachedStore(t)
 	member, stop := cachedMember(t, h, owner, denID, s)

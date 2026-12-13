@@ -13,6 +13,7 @@ func strPtr(s string) *string { return &s }
 // clears unread marks live, ignores stale out-of-order deletes, stays
 // compatible with older dens that omit it, and rejects malformed values.
 func TestMessageDeletedUpdatesReadState(t *testing.T) {
+	parallel(t)
 	me := denproto.Member{ID: "7"}
 	apply := func(t *testing.T, s *denState, seq uint64, d denproto.MessageDeleted) error {
 		t.Helper()
@@ -103,6 +104,7 @@ func TestMessageDeletedUpdatesReadState(t *testing.T) {
 // closed DM and the member's notes aside, and the members in the den's
 // calls.
 func TestMarksCountDMsAndCalls(t *testing.T) {
+	parallel(t)
 	s := newState()
 	s.channels["1"] = denproto.Channel{ID: "1", Kind: denproto.KindText}
 	s.channels["2"] = denproto.Channel{ID: "2", Kind: denproto.KindDM, Members: []string{"7", "8"}}
@@ -131,6 +133,7 @@ func TestMarksCountDMsAndCalls(t *testing.T) {
 // keeps it, and it goes with the last message. A negative one is a den
 // breaking the protocol.
 func TestLastMessageAtMovesWithTheMessage(t *testing.T) {
+	parallel(t)
 	me := denproto.Member{ID: "7"}
 	s := newState()
 	s.channels["1"] = denproto.Channel{ID: "1", Kind: denproto.KindText, Name: "general"}

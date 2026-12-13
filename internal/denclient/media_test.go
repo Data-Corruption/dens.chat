@@ -54,6 +54,7 @@ func attach(t *testing.T, m *denclient.Manager, denID, channel string, files ...
 // A phone video with a location arrives without it, with its preview, as
 // an MP4 the page plays inline.
 func TestVideoArrivesStripped(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, channelID := chatDen(t)
 	ctx := context.Background()
 	up := upload(t, member, denID, "IMG_0001.MOV", mediaFile(t, "with-gps.mov"))
@@ -84,6 +85,7 @@ func TestVideoArrivesStripped(t *testing.T) {
 // In a DM, the sender's service makes the preview, and the den gets only
 // what it can't open.
 func TestDMVideo(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	dm := openDM(t, owner, member, denID)
@@ -118,6 +120,7 @@ func TestDMVideo(t *testing.T) {
 
 // An iPhone's HEIC arrives as a JPEG, upright, named for what it is now.
 func TestHEICArrivesAsJPEG(t *testing.T) {
+	parallel(t)
 	if raceOn {
 		t.Skip("decoding 48 tiles under the race detector takes half a minute")
 	}
@@ -136,6 +139,7 @@ func TestHEICArrivesAsJPEG(t *testing.T) {
 }
 
 func TestMediaRefusals(t *testing.T) {
+	parallel(t)
 	_, _, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	try := func(name string, data []byte, says string) {
@@ -171,6 +175,7 @@ func testPreview(t *testing.T, w, h int) []byte {
 // A video the media module can't decode gets the preview the page draws,
 // in a channel and in a DM.
 func TestPagePreviews(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, channelID := chatDen(t)
 	ctx := context.Background()
 	setThumb := func(m *denclient.Manager, id string, img []byte) (denclient.Uploaded, error) {
@@ -222,6 +227,7 @@ func TestPagePreviews(t *testing.T) {
 // Files too large to keep in memory are read by ranges, sealed or not, as
 // a player seeking through a video reads them.
 func TestLargeFilesReadByRanges(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, channelID := chatDen(t)
 	ctx := context.Background()
 	big := make([]byte, 9<<20)

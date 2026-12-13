@@ -11,6 +11,7 @@ import (
 // carries, each once and fit to show, and hidden only on the
 // member's own.
 func TestCleanBadges(t *testing.T) {
+	parallel(t)
 	badge := func(event, title string) denproto.MemberBadge {
 		return denproto.MemberBadge{EventID: event, Title: title, Image: denproto.Image{ID: "9", Width: 128, Height: 128},
 			Event: "Game night", StartsAt: 1, EarnedAt: 2}

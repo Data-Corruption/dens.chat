@@ -15,6 +15,7 @@ import (
 // gating, hidden-role privacy for non-staff, preserving RoleIDs across
 // member.updated profile edits, fail-closed deletion, and cache restore.
 func TestRolesSyncPrivacyAndFailClosedDelete(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	bobID := me(t, member, denID).ID

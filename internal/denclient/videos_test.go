@@ -101,6 +101,7 @@ func openVersion(t *testing.T, m *denclient.Manager, denID, id string, which den
 // compares the two and switches to full size and back; and the owner gets
 // the copy, which the den strips again, with its preview.
 func TestVideoGoesSmaller(t *testing.T) {
+	parallel(t)
 	if raceOn {
 		t.Skip("encoding in the module under the race detector takes minutes")
 	}
@@ -186,6 +187,7 @@ func TestVideoGoesSmaller(t *testing.T) {
 // A DM's video goes as a smaller copy too, sealed with the preview made
 // from its full size, and opens for the other member.
 func TestDMVideoGoesSmaller(t *testing.T) {
+	parallel(t)
 	if raceOn {
 		t.Skip("encoding in the module under the race detector takes minutes")
 	}
@@ -226,6 +228,7 @@ func TestDMVideoGoesSmaller(t *testing.T) {
 // waiting for its copy, and one sent full size by the setting gets none. A
 // video the module can't copy, and audio, go full size.
 func TestVideoCopyRules(t *testing.T) {
+	parallel(t)
 	if raceOn {
 		t.Skip("encoding in the module under the race detector takes minutes")
 	}

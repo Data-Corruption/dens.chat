@@ -32,6 +32,7 @@ func ForgetCollectionLinks(m *Manager, denID string) error {
 // A den's link events change the kept collection's count of links, and
 // reach the page as the den sent them; a malformed one changes nothing.
 func TestCollectionLinkEventsApply(t *testing.T) {
+	parallel(t)
 	denID := denproto.Random(denproto.IDSize)
 	away := denproto.Random(denproto.IDSize)
 	ready := func() denproto.Ready {
@@ -147,6 +148,7 @@ func fakeLinksDen(t *testing.T, denID, other []byte, answer func(r *http.Request
 // What a den answers of links is checked whole before the page sees any of
 // it: one link amiss and nothing passes.
 func TestCollectionLinksFromAHostileDen(t *testing.T) {
+	parallel(t)
 	denID := denproto.Random(denproto.IDSize)
 	away := denproto.Random(denproto.IDSize)
 	ctx := context.Background()
@@ -242,6 +244,7 @@ func TestCollectionLinksFromAHostileDen(t *testing.T) {
 // keeps the collection, before anything is asked; a removal needs only its
 // shape.
 func TestCollectionLinkSources(t *testing.T) {
+	parallel(t)
 	denID := denproto.Random(denproto.IDSize)
 	away := denproto.Random(denproto.IDSize)
 	stranger := denproto.Bytes(denproto.Random(denproto.IDSize))

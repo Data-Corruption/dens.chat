@@ -43,6 +43,7 @@ func readOlderGroups(t *testing.T) olderGroups {
 // unread, with its keys and read state, and the rest of the den reads on;
 // its ID keeps its kind, so the den can't hand it out again as a channel.
 func TestAnOlderDensGroupDropped(t *testing.T) {
+	parallel(t)
 	g := readOlderGroups(t)
 	denID := g.Ready.Den.ID
 	me := g.Ready.Me
@@ -108,6 +109,7 @@ func TestAnOlderDensGroupDropped(t *testing.T) {
 // An older den's group message, as its event reaches the connection, goes
 // nowhere: not to the page, nor into the cache.
 func TestAnOlderDensGroupMessageGoesNowhere(t *testing.T) {
+	parallel(t)
 	g := readOlderGroups(t)
 	m := testManager(t)
 	m.Now = time.Now
@@ -147,6 +149,7 @@ func TestAnOlderDensGroupMessageGoesNowhere(t *testing.T) {
 // Nothing goes to an ID kept as a group's, sent or forwarded, unsealed
 // or sealed: there's no key to send under.
 func TestNothingGoesToAGroupsID(t *testing.T) {
+	parallel(t)
 	c, _, _ := testConn(t)
 	c.den.kinds["3"] = denproto.KindGroupDM
 	ctx := context.Background()
@@ -161,6 +164,7 @@ func TestNothingGoesToAGroupsID(t *testing.T) {
 // A kept state as v1.15.0 wrote it, with a group DM, its key and its
 // state, reads without them; the group's ID keeps its kind.
 func TestKeptStateWithAGroup(t *testing.T) {
+	parallel(t)
 	k := readOlderGroups(t).Kept
 	s, err := restore(nil, k, nil)
 	if err != nil {

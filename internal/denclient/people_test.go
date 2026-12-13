@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/Data-Corruption/dens.chat/internal/denclient"
 )
@@ -34,11 +35,19 @@ func nobody(t *testing.T, m *denclient.Manager) bool {
 // the dens; is whole again once it signs in there again, which replaces
 // what the install kept of the den; and goes when Bob leaves a den.
 func TestAPersonPutTogetherByHand(t *testing.T) {
+	// Serial: it counts the dens' requests across a link, and beside other tests an install's own late one lands among them.
 	l := newTwoDens(t)
 	ctx := context.Background()
 	a := denclient.LinkedAccount{DenID: l.den1, MemberID: memberAt(t, l.bob, l.den1, "alice")}
 	b := denclient.LinkedAccount{DenID: l.den2, MemberID: memberAt(t, l.bob, l.den2, "alice")}
-	requests := l.h1.requests.Load() + l.h2.requests.Load()
+	// Alice's install is still asking the second den what follows a join:
+	// the count starts once both dens have heard nothing for a moment.
+	var requests int64
+	for quiet := time.Now(); time.Since(quiet) < 200*time.Millisecond; time.Sleep(10 * time.Millisecond) {
+		if got := l.h1.requests.Load() + l.h2.requests.Load(); got != requests {
+			requests, quiet = got, time.Now()
+		}
+	}
 	if err := l.bob.LinkPeople(ctx, a, b); err != nil {
 		t.Fatal(err)
 	}
@@ -89,6 +98,7 @@ func TestAPersonPutTogetherByHand(t *testing.T) {
 // it, as a den left does. Accounts of a den the install keeps nothing of,
 // as a sign-in again that never finished leaves them, go as it starts.
 func TestADenRemovedTakesItsLinks(t *testing.T) {
+	parallel(t)
 	l := newTwoDens(t)
 	ctx := context.Background()
 	a := denclient.LinkedAccount{DenID: l.den1, MemberID: memberAt(t, l.bob, l.den1, "alice")}

@@ -10,6 +10,7 @@ import (
 // have, which a later den may send and the page shows as none, and refused
 // with anything that isn't a font's name or a color.
 func TestCleanMemberChecksTheNameStyle(t *testing.T) {
+	parallel(t)
 	member := func(s denproto.NameStyle) denproto.Member {
 		return denproto.Member{ID: "7", Username: "bob", DisplayName: "Bob", Role: denproto.RoleMember, JoinedAt: 1, NameStyle: s}
 	}

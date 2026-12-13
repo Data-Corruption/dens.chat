@@ -18,6 +18,7 @@ var updateCodes = flag.Bool("update", false, "rewrite testdata/qrcodes.json, the
 // TestQRCode checks a code's rows are the encoder's modules, for every
 // sign-in code that reads.
 func TestQRCode(t *testing.T) {
+	parallel(t)
 	data, err := os.ReadFile("../denproto/testdata/signincodes.json")
 	if err != nil {
 		t.Fatal(err)
@@ -90,6 +91,7 @@ func withMask(t *testing.T, text string, m coding.Mask) *coding.Code {
 // address the comment on MaxCodeVersion promises, with the longest
 // username, and refuses one longer.
 func TestCodesFit(t *testing.T) {
+	parallel(t)
 	address := func(n int) string {
 		host := strings.Repeat("a", n-len("https://")-len(".example.com"))
 		for i := 60; i < len(host); i += 61 {
@@ -213,6 +215,7 @@ func pageCodes(t *testing.T) []pageCode {
 // TestPageCodes checks testdata/qrcodes.json holds the codes pageCodes
 // makes; -update writes them.
 func TestPageCodes(t *testing.T) {
+	parallel(t)
 	var b bytes.Buffer
 	b.WriteString("{\n  \"about\": \"QR codes made by rsc.io/qr, as the service makes them (M22.6): sign-in codes, then each mask, each error correction level, each version up to 10 and each kind of segment, each with what made it and its modules, a row of hex each, the first module the top bit. denclient's TestPageCodes writes this file (go test ./internal/denclient -run TestPageCodes -args -update), and the page's reader is tested on it.\",\n  \"codes\": [\n")
 	codes := pageCodes(t)

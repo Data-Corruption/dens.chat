@@ -32,6 +32,7 @@ func messageIn(t *testing.T, m *denclient.Manager, denID, channel, id string) (d
 // A member at their limit frees space by swapping and deleting files:
 // the list shows what uses each, and the others see the change.
 func TestManagingFiles(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, channelID := chatDen(t)
 	ctx := context.Background()
 	limits := denproto.Limits{FileSize: 1 << 20, MemberStorage: 1 << 20, DenStorage: 1 << 30}
@@ -108,6 +109,7 @@ func TestManagingFiles(t *testing.T) {
 // A DM's files are listed opened, and swap and delete as a channel's do,
 // with the message sealed again.
 func TestManagingDMFiles(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	dm := openDM(t, owner, member, denID)
@@ -160,6 +162,7 @@ func TestManagingDMFiles(t *testing.T) {
 // the den keeps nothing of it; a file swapped into its place is one too,
 // and a spoiler names one of the message's files.
 func TestSpoilersReachTheOtherMember(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, channelID := chatDen(t)
 	ctx := context.Background()
 	photo := gpsJPEG(t)

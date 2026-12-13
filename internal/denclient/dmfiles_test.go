@@ -85,6 +85,7 @@ func sendFiles(t *testing.T, m *denclient.Manager, denID, channel string) sentFi
 // sent, from the cache too while the den is away. Asked for in a channel
 // under the message's ID, the file is the den's, and carol's copy stays.
 func TestDMFileWithNoKeyHeld(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, general := chatDen(t)
 	s := newCachedStore(t)
 	carol, stop := cachedMember(t, h, alice, denID, s)
@@ -182,6 +183,7 @@ func TestDMFileWithNoKeyHeld(t *testing.T) {
 // own leaves his picture opening as the page asks for it, under no
 // message, for alice and for carol through her cache.
 func TestDMMessageNamingAPicture(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, _ := chatDen(t)
 	carol, stop := cachedMember(t, h, alice, denID, newCachedStore(t))
 	defer stop()

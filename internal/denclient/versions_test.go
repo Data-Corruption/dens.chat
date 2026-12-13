@@ -112,6 +112,7 @@ func upright(t *testing.T, data []byte, w, h int) {
 // before it's sent. It's narrow, so it costs the race detector, which
 // slows the module some fifty times over, little.
 func TestPhotoGoesSmaller(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, channelID := chatDen(t)
 	ctx := context.Background()
 	// 2,600 × 400 turned a quarter shows 400 × 2,600, and its copy fits
@@ -193,6 +194,7 @@ func TestPhotoGoesSmaller(t *testing.T) {
 // can't switch to full size; one whose copy wouldn't save a quarter goes
 // full size, as does what has no copy.
 func TestPhotoCopyRules(t *testing.T) {
+	parallel(t)
 	if raceOn {
 		t.Skip("covered without the race detector")
 	}
@@ -253,6 +255,7 @@ func readTestdata(t *testing.T, name string) []byte {
 // A PNG larger than a copy stays a PNG, with its transparency, scaled
 // down so a screenshot's text stays sharp.
 func TestPNGCopy(t *testing.T) {
+	parallel(t)
 	if raceOn {
 		t.Skip("covered without the race detector")
 	}
@@ -292,6 +295,7 @@ func TestPNGCopy(t *testing.T) {
 // A DM's photo goes as a smaller copy too, sealed, and opens for the other
 // member.
 func TestDMPhotoGoesSmaller(t *testing.T) {
+	parallel(t)
 	if raceOn {
 		t.Skip("covered without the race detector")
 	}
@@ -330,6 +334,7 @@ func TestDMPhotoGoesSmaller(t *testing.T) {
 // An iPhone's HEIC goes as a smaller copy that keeps its colors and its
 // turn, and its full size is the JPEG it would be sent as.
 func TestHEICGoesSmaller(t *testing.T) {
+	parallel(t)
 	if raceOn {
 		t.Skip("decoding 48 tiles under the race detector takes half a minute")
 	}

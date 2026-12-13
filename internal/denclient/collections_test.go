@@ -19,6 +19,7 @@ import (
 // personal collections after a den restart without loading DM history first,
 // and role-loss visibility filtering of both items and counts.
 func TestCollectionsSyncDMOpeningAndRoleFiltering(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, general := chatDen(t)
 	ctx := context.Background()
 	bobID := me(t, bob, denID).ID
@@ -208,6 +209,7 @@ func TestCollectionsSyncDMOpeningAndRoleFiltering(t *testing.T) {
 // pages cleanly end to end, and that the den and client agree on Unicode
 // name folding for both roles and collections.
 func TestCollectionsOversizedMultiPageAndNameFolding(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, general := chatDen(t)
 	ctx := context.Background()
 

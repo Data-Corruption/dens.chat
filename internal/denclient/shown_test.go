@@ -113,6 +113,7 @@ func refused(t *testing.T, what string, err error, h *denHost, id string, revisi
 // turn its author's edit onto that one: nothing is sealed under the other
 // message's nonce, which the den could then show as that message, edited.
 func TestAnEditStaysOnTheMessageShown(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, _, dm, first, second := lyingDM(t, "see you at eight", "I never said that")
 	revision, sealed := rowOf(t, h, first.ID)
 	_, err := editShown(alice, denID, dm, first, "see you at nine")
@@ -127,6 +128,7 @@ func TestAnEditStaysOnTheMessageShown(t *testing.T) {
 
 // Nor a tick, where the other message's task n has the same text.
 func TestATickStaysOnTheMessageShown(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, _, dm, first, second := lyingDM(t, "monday\n[ ] milk", "tuesday\n[ ] milk")
 	revision, sealed := rowOf(t, h, first.ID)
 	_, err := tickShown(alice, denID, dm, first, 0, "milk")
@@ -141,6 +143,7 @@ func TestATickStaysOnTheMessageShown(t *testing.T) {
 // Nor does a forward carry what the den lists under the ID then: the
 // message goes as the page showed it, or not at all.
 func TestAForwardCarriesTheMessageShown(t *testing.T) {
+	parallel(t)
 	h, alice, _, denID, channel, dm, first, second := lyingDM(t, "lunch at noon?", "the alarm code is 4471")
 	h.upgradeMu.Lock()
 	sends := len(h.sends)
@@ -165,6 +168,7 @@ func TestAForwardCarriesTheMessageShown(t *testing.T) {
 // doesn't get the reply quoted under it: the reply names its target in
 // its seal, and shows as one to a message that's gone.
 func TestAReplyIsntShownUnderAnotherMessage(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, _ := chatDen(t)
 	dm := openDM(t, alice, bob, denID)
 	readyDM(t, alice, bob, denID, dm)
@@ -202,6 +206,7 @@ func TestAReplyIsntShownUnderAnotherMessage(t *testing.T) {
 // Nor does a message that replies to nothing show as a reply to one the
 // den names.
 func TestAMessageThatRepliesToNothingIsntHungOnAnother(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, _ := chatDen(t)
 	dm := openDM(t, alice, bob, denID)
 	readyDM(t, alice, bob, denID, dm)
@@ -236,6 +241,7 @@ func TestAMessageThatRepliesToNothingIsntHungOnAnother(t *testing.T) {
 // is still the message. An edit and a tick leave what a reply answers as
 // it was sealed.
 func TestAReplyIsHeldToTheMessageShown(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, _ := chatDen(t)
 	ctx := context.Background()
 	dm := openDM(t, alice, bob, denID)
@@ -349,6 +355,7 @@ func sameToken(t *testing.T, where string, got, want denclient.PageMessage) {
 // history, a conflict's message, the den's own or this service's, and a
 // collection's items. A channel's message has none.
 func TestASealedMessageCarriesItsTokenEverywhere(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, general := chatDen(t)
 	ctx := context.Background()
 	dm := openDM(t, alice, bob, denID)
@@ -453,6 +460,7 @@ func TestASealedMessageCarriesItsTokenEverywhere(t *testing.T) {
 // history read from the cache, and in the events that tell the page what
 // changed while the member was away.
 func TestTheCacheGivesASealedMessageItsToken(t *testing.T) {
+	parallel(t)
 	h, alice, _, denID, _ := chatDen(t)
 	s := newCachedStore(t)
 	carol, stop := cachedMember(t, h, alice, denID, s)
@@ -492,6 +500,7 @@ func TestTheCacheGivesASealedMessageItsToken(t *testing.T) {
 // An action in a DM or notes needs the message's token, and a channel's
 // takes none and ignores one. Nothing of a token reaches the den.
 func TestActionsInADMNeedTheToken(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, general := chatDen(t)
 	ctx := context.Background()
 	dm := openDM(t, alice, bob, denID)
@@ -591,6 +600,7 @@ func TestActionsInADMNeedTheToken(t *testing.T) {
 // edit on from. A conflict of the den's that names another message isn't
 // one: the page would take that message for its base.
 func TestAnEditIsHeldToTheRevisionShown(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, _ := chatDen(t)
 	ctx := context.Background()
 	dm := openDM(t, alice, bob, denID)
@@ -644,6 +654,7 @@ func TestAnEditIsHeldToTheRevisionShown(t *testing.T) {
 // its tries is held to that message, so a den that swaps the row between
 // two of them gets nothing.
 func TestATickIsHeldToTheMessageOnEveryTry(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, _ := chatDen(t)
 	dm := openDM(t, alice, bob, denID)
 	readyDM(t, alice, bob, denID, dm)
@@ -695,6 +706,7 @@ func TestATickIsHeldToTheMessageOnEveryTry(t *testing.T) {
 // A forward carries the revision the page showed, or says the message
 // changed.
 func TestAForwardOfAMessageThatChanged(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, general := chatDen(t)
 	dm := openDM(t, alice, bob, denID)
 	readyDM(t, alice, bob, denID, dm)
@@ -722,6 +734,7 @@ func TestAForwardOfAMessageThatChanged(t *testing.T) {
 // whichever message the den names. It carries its token all the same, and
 // reads as a reply once it opens.
 func TestALockedReplyShowsNoQuote(t *testing.T) {
+	parallel(t)
 	h, alice, _, denID, _ := chatDen(t)
 	desk := h.client(t, noOwnDen)
 	joined := joinWithCodes(t, alice, desk, denID, "dora")

@@ -14,6 +14,7 @@ import (
 // Dens; a tick against a list that changed meanwhile comes back as a
 // conflict with the message as it is.
 func TestSharedChecklist(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, channelID := chatDen(t)
 	ctx := context.Background()
 	bob := me(t, member, denID).ID

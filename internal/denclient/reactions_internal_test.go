@@ -38,6 +38,7 @@ func said(m denproto.Message) string {
 // the emoji with them, and staff's clearing takes those it names; a DM's
 // set replaces the member's where it's newer.
 func TestApplyingReactions(t *testing.T) {
+	parallel(t)
 	m := denproto.Message{ID: "5", ChannelID: "2", AuthorID: "1", Revision: 1, Text: "hi"}
 	change := func(member, emoji string) denproto.ReactionChange {
 		c := denproto.ReactionChange{MessageID: "5", ChannelID: "2", MemberID: member, Emoji: emoji}
@@ -136,6 +137,7 @@ func TestApplyingReactions(t *testing.T) {
 // The ring hands back the events that came after a mark, while it still
 // holds them, and what it holds once more come than it keeps.
 func TestTallyRing(t *testing.T) {
+	parallel(t)
 	var r tallyRing
 	at := r.mark()
 	for i := range 3 {
