@@ -50,7 +50,10 @@ func TestRunner(log func(string), args ...string) *Runner {
 		exe = os.Args[0]
 	}
 	return NewRunner(append([]string{exe}, args...), func(cmd *exec.Cmd) error {
-		cmd.Env = append(os.Environ(), TestWorkerEnv+"=1")
+		// A worker built with the race detector sleeps a second as it exits
+		// unless told not to, once a job; a GORACE the run sets comes later
+		// and wins.
+		cmd.Env = append(os.Environ(), TestWorkerEnv+"=1", "GORACE=atexit_sleep_ms=0 "+os.Getenv("GORACE"))
 		return cmd.Start()
 	}, log)
 }

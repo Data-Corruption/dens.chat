@@ -186,12 +186,16 @@ func TestRelayBoxesHaveALimit(t *testing.T) {
 	}
 	r.desktop.send(denproto.EventRelaySignal, denproto.RelaySignal{Box: filled('y')})
 	got := 0
-	deadline := time.After(3 * time.Second)
+	// The den reads the boxes in the order sent, so any past the limit
+	// would come right behind the last it lets through.
+	deadline := time.After(10 * time.Second)
 	for {
 		select {
 		case e := <-r.laptop.events:
 			if aBox(r.desktopKey, nil, 'x')(e) {
-				got++
+				if got++; got == denproto.RelaySignalsPer10s-1 {
+					deadline = time.After(3 * time.Second)
+				}
 			}
 			continue
 		case <-deadline:

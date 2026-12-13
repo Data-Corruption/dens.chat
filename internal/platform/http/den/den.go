@@ -27,20 +27,31 @@ import (
 type handler struct {
 	d   *dens.Den
 	log *xlog.Logger
+	// bodyDeadline is how long a request's body has to arrive in full, as
+	// an upload has for each read (uploadIdle), so a client sending slowly
+	// can't hold a handler and what it reads forever. Tests shorten it.
+	bodyDeadline time.Duration
 }
 
 // New returns the den listener's handler.
 func New(a *app.App) http.Handler {
+	return newHandler(a).router()
+}
+
+func newHandler(a *app.App) *handler {
+	return &handler{d: a.Den, log: a.Log, bodyDeadline: time.Minute}
+}
+
+func (h *handler) router() http.Handler {
 	r := chi.NewRouter()
-	routes(r, a)
+	routes(r, h)
 	return r
 }
 
-func routes(r chi.Router, a *app.App) {
-	h := &handler{d: a.Den, log: a.Log}
+func routes(r chi.Router, h *handler) {
 	r.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-			next.ServeHTTP(w, req.WithContext(xlog.IntoContext(req.Context(), a.Log)))
+			next.ServeHTTP(w, req.WithContext(xlog.IntoContext(req.Context(), h.log)))
 		})
 	})
 	r.Use(guard.SecurityHeaders)
@@ -270,15 +281,10 @@ func (h *handler) limitIP(w http.ResponseWriter, r *http.Request, kind int) bool
 	return true
 }
 
-// bodyDeadline is how long a request's body has to arrive in full, as an
-// upload has for each read (uploadIdle), so a client sending slowly can't
-// hold a handler and what it reads forever. Tests shorten it.
-var bodyDeadline = time.Minute
-
 // decode reads a JSON body of at most MaxBody bytes. Unknown fields are
 // ignored, as the protocol requires; the den checks every field it uses.
 func (h *handler) decode(w http.ResponseWriter, r *http.Request, v any) bool {
-	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(bodyDeadline))
+	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(h.bodyDeadline))
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, denproto.MaxBody))
 	if err != nil {
 		var tooBig *http.MaxBytesError

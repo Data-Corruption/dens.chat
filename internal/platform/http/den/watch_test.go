@@ -184,6 +184,7 @@ func (r *roomTest) joined(token denproto.Bytes) *voiceSocket {
 // first video or where it stands raises the counter.
 func TestRoomOrdersItsChanges(t *testing.T) {
 	r := roomCall(t, 0)
+	r.holdLimits()
 	alice, bob := r.alice, r.bob
 	alice.openRoom(true)
 	alice.roomState("alice viewing", viewersAre(alice.me))

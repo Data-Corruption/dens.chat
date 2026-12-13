@@ -13,7 +13,7 @@ import (
 // path without a word.
 func TestNoRouteTwice(t *testing.T) {
 	r := routetest.New(chi.NewRouter())
-	routes(r, &app.App{})
+	routes(r, newHandler(&app.App{}))
 	for _, route := range r.Twice() {
 		t.Errorf("%s is registered twice", route)
 	}

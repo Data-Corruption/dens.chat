@@ -85,6 +85,7 @@ func TestReactionsOverHTTP(t *testing.T) {
 	}
 
 	// Reactions count toward other writes: 30 every 10 seconds.
+	f.holdLimits()
 	limited := false
 	for i := range 40 {
 		emoji := []string{"😀", "😃"}[i%2]

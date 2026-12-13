@@ -43,7 +43,7 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	db, err := database.New(filepath.Join(dir, "db"), log, build.BuildInfo{DefaultLogLevel: "warn"}, database.ApplyPendingMigrations)
+	db, err := openMigrated(filepath.Join(dir, "db"), log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,51 @@ func TestMain(m *testing.M) {
 	if os.Getenv(ffmpeg.TestWorkerEnv) == "1" {
 		os.Exit(ffmpeg.Work(os.Stdin, os.Stdout))
 	}
+	var err error
+	if migrated, err = migrate(); err != nil {
+		fmt.Fprintln(os.Stderr, "migrate the tests' database:", err)
+		os.Exit(1)
+	}
 	os.Exit(m.Run())
+}
+
+// migrated is a database the migrations ran on, once for the package,
+// which each fixture opens a copy of: they take a third of a second
+// under the race detector, and a copy opens in milliseconds.
+var migrated []byte
+
+func migrate() ([]byte, error) {
+	dir, err := os.MkdirTemp("", "den-test-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+	log, err := xlog.New(filepath.Join(dir, "logs"), "error")
+	if err != nil {
+		return nil, err
+	}
+	defer log.Close()
+	db, err := database.New(filepath.Join(dir, "db"), log, build.BuildInfo{DefaultLogLevel: "warn"}, database.ApplyPendingMigrations)
+	if err != nil {
+		return nil, err
+	}
+	// Closing checkpoints the write-ahead log into the file.
+	if err := db.Close(); err != nil {
+		return nil, err
+	}
+	return os.ReadFile(filepath.Join(dir, "db", database.FileName))
+}
+
+// openMigrated opens a copy of the migrated database in dir, as
+// database.New opens an install's.
+func openMigrated(dir string, log *xlog.Logger) (*sql.DB, error) {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(filepath.Join(dir, database.FileName), migrated, 0o600); err != nil {
+		return nil, err
+	}
+	return database.New(dir, log, build.BuildInfo{DefaultLogLevel: "warn"}, database.RequireCurrentSchema)
 }
 
 // drain takes a subscription's events waiting now, by type.
@@ -563,6 +607,8 @@ func TestOldestNonceGoes(t *testing.T) {
 // of text at once, then 16 KiB a second.
 func TestMessageBudget(t *testing.T) {
 	f := newFixture(t)
+	now := time.Now()
+	f.d.SetLimitClock(func() time.Time { return now })
 	for i := range 10 {
 		if err := f.d.AllowMessage(1, 100); err != nil {
 			t.Fatalf("message %d: %v", i+1, err)
@@ -579,9 +625,63 @@ func TestMessageBudget(t *testing.T) {
 		}
 	}
 	wantCode(t, f.d.AllowMessage(3, 64<<10), denproto.CodeRateLimited)
-	time.Sleep(time.Second)
+	now = now.Add(time.Second)
 	if err := f.d.AllowMessage(3, 15<<10); err != nil {
 		t.Fatalf("after a second's refill: %v", err)
+	}
+}
+
+// TestShippedWaits pins the waits and limits tests shorten or step to the
+// values the den ships with, from docs/dev/protocol.md and its parts.
+func TestShippedWaits(t *testing.T) {
+	f := newFixture(t)
+	for _, w := range []struct {
+		name      string
+		got, want time.Duration
+	}{
+		{"a session token's lifetime", f.d.TokenLifetime, time.Hour},
+		{"the presence delay", f.d.PresenceDelay, 1500 * time.Millisecond},
+		{"the poll delay", f.d.PollDelay, 1500 * time.Millisecond},
+		{"a call's hold", f.d.CallHold, 30 * time.Second},
+		{"the ping interval", f.d.PingInterval, 30 * time.Second},
+	} {
+		if w.got != w.want {
+			t.Errorf("%s is %s, not %s", w.name, w.got, w.want)
+		}
+	}
+	if f.d.ShortTimes {
+		t.Error("the den opens with short times")
+	}
+	l := f.d.limits
+	for _, x := range []struct {
+		name  string
+		l     *limiter
+		burst int
+		every time.Duration
+	}{
+		{"challenge", l.challenge, 30, 2 * time.Second},
+		{"join", l.join, 10, 6 * time.Minute},
+		{"login", l.login, 30, 2 * time.Second},
+		{"socket", l.socket, 20, 3 * time.Second},
+		{"write", l.write, 30, time.Second / 3},
+		{"send", l.send, 5, time.Second},
+		{"typing", l.typing, 1, 2 * time.Second},
+		{"upload", l.upload, 20, 3 * time.Second},
+		{"password", l.password, 10, 6 * time.Minute},
+		{"password's name", l.passwordName, 10, 6 * time.Minute},
+		{"call", l.call, 10, 6 * time.Second},
+		{"talk", l.talk, 5, time.Second / 5},
+		{"voice key", l.voiceKey, 30, 10 * time.Second / 30},
+		{"relay", l.relay, 30, 10 * time.Second / 30},
+		{"messages", l.messages, 10, time.Second / 2},
+		{"message bytes", l.messageBytes, 256 << 10, time.Second / (16 << 10)},
+	} {
+		if x.l.burst != x.burst || x.l.every != x.every || x.l.cap != 100_000 {
+			t.Errorf("the %s limit allows %d, one more every %s, for %d keys", x.name, x.l.burst, x.l.every, x.l.cap)
+		}
+		if at := x.l.now(); time.Since(at).Abs() > time.Minute {
+			t.Errorf("the %s limit refills by a clock at %s", x.name, at)
+		}
 	}
 }
 
