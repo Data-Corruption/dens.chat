@@ -66,6 +66,9 @@ fi
 # Whole, since grep -q leaves incus writing to a closed pipe, which
 # pipefail counts as failing.
 grep -q '^Status: RUNNING' <<<"$(incus info "$CONTAINER")" || incus start "$CONTAINER"
+# all.sh copies the container into its lanes by the stamp this writes
+# last, so a setup that fails partway leaves none to copy by.
+incus exec "$CONTAINER" -- rm -f /home/tester/setup-stamp
 
 # What the container needs, which each run sees to.
 packages=(chromium firefox-esr xvfb xauth pulseaudio pulseaudio-utils dbus-user-session python3 curl ca-certificates
@@ -139,4 +142,6 @@ as_tester sh -c 'rm -rf site && mkdir site && tar -C site -xzf site.tgz && rm si
 # isn't from a phone.
 as_tester sh -c '[ -s speech.wav ] || espeak-ng -s 150 -w speech.wav -f browser/speech.txt'
 as_tester sh -c '[ -s photo.jpg ] || ./node browser/make-photo.mjs photo.jpg'
+# Each setup's own, so that all.sh's lanes are copied again after it.
+as_tester sh -c "echo '$(date -u +%Y-%m-%dT%H:%M:%SZ) $SRANDOM$SRANDOM' >setup-stamp"
 echo "Ready: run a check with scripts/test/browser/run.sh CHECK [BROWSER...]"
