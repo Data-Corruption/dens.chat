@@ -1,0 +1,50 @@
+      the apps playing, as the service lists them: {"apps":{"Chromium":5,"Clicker":1,"Firefox":4,"Game":2,"Music":1,"Noise":1,"Silence":1}}
+
+OK   alice's chromium shares
+OK   the share says sound as it starts, with nothing picked: [{"den":"-oTs62sCL4pkC_hyz9lOvApw_NSHNQkUsS96_eihfk0","on":true,"sound":true,"at":9877.399999976158}]
+      bob (firefox) plays the share at 800x450
+      carol (firefox) plays the share at 800x450
+      bob listens: listening at 48000
+      bob's receiver of the share's sound: {"found":true,"mid":"5","remote":"a=fmtp:111 maxplaybackrate=0;stereo=1;useinbandfec=1;maxaveragebitrate=128000 | a=rtpmap:111 opus/48000/2","local":"a=fmtp:111 maxplaybackrate=48000;stereo=1;useinbandfec=1 | a=rtpmap:111 opus/48000/2","settings":{}}
+      carol listens: listening at 48000
+      carol's receiver of the share's sound: {"found":true,"mid":"5","remote":"a=fmtp:111 maxplaybackrate=0;stereo=1;useinbandfec=1;maxaveragebitrate=128000 | a=rtpmap:111 opus/48000/2","local":"a=fmtp:111 maxplaybackrate=48000;stereo=1;useinbandfec=1 | a=rtpmap:111 opus/48000/2","settings":{}}
+      the sound sender: {"found":true,"mid":"5","track":"audio","label":"MediaStreamAudioDestinationNode","srd":4,"nn":0,"bytes":0,"packets":0,"codecId":"COT01_111_maxaveragebitrate=128000;minptime=10;sprop-stereo=1;stereo=1;useinbandfec=1","codec":{"mime":"audio/opus","channels":2,"fmtp":"maxaveragebitrate=128000;minptime=10;sprop-stereo=1;stereo=1;useinbandfec=1"},"remote":"a=rtpmap:111 opus/48000/2 | a=fmtp:111 maxaveragebitrate=128000;minptime=10;sprop-stereo=1;stereo=1;useinbandfec=1","local":"a=rtpmap:111 opus/48000/2 | a=fmtp:111 minptime=10;useinbandfec=1"}
+OK   alice's sound sender is sealed (its transform's) and carries the page's track
+      nothing picked: sealed 0/s; sent 0 kbps 0 packets/s; offers 4->4, negotiationneeded 0->0; app {"ctx":"running","rate":48000,"channels":2,"picks":0,"last":null,"track":"live","settings":{"channelCount":2,"deviceId":"WebAudio-61ccbb3c-5e37-4223-9dc5-32e5e8d43765","latency":0.01,"sampleRate":48000,"sampleSize":16}}
+        bob (firefox) heard {"440":"-999/-999","550":"-999/-999","660":"-999/-999","1000":"-999/-999","seconds":3,"channels":2,"rms":"-999/-999"}; opened 0/s, dropped 0
+        carol (firefox) heard {"440":"-999/-999","550":"-999/-999","660":"-999/-999","1000":"-999/-999","seconds":3,"channels":2,"rms":"-999/-999"}; opened 0/s, dropped 0
+BAD  nothing picked: silence, sealed and opened at 0 and 0 frames a second
+      pick Game: picked
+      Game (440 left, 550 right): sealed 50/s; sent 137 kbps 50 packets/s; offers 4->4, negotiationneeded 0->0; app {"ctx":"running","rate":48000,"channels":2,"picks":1,"last":{"packets":796,"lost":0,"stale":0,"dry":0,"skips":0,"playing":true,"target":46,"least":14.7,"depth":33.4,"steer":-2624,"level":-23,"stride":24,"rate":48000},"track":"live","settings":{"channelCount":2,"deviceId":"WebAudio-61ccbb3c-5e37-4223-9dc5-32e5e8d43765","latency":0.01,"sampleRate":48000,"sampleSize":16}}
+        bob (firefox) heard {"440":"-20.1/-77.1","550":"-81.2/-20.1","660":"-93.3/-86.3","1000":"-111.1/-108.1","seconds":3,"channels":2,"rms":"-23/-23"}; opened 50/s, dropped 0
+        carol (firefox) heard {"440":"-20.1/-77.7","550":"-81.6/-20.1","660":"-93.9/-86.5","1000":"-110.6/-106.6","seconds":3,"channels":2,"rms":"-23/-23"}; opened 50/s, dropped 0
+OK   Game alone reaches bob, sealed: 440 Hz -20.1/-77.1, 550 Hz -81.2/-20.1, Music's 660 Hz -93.3/-86.3 (left/right, dBFS)
+OK   in stereo at bob's firefox: 440 Hz left -20.1 right -77.1, 550 Hz left -81.2 right -20.1
+OK   in stereo at carol's firefox: 440 Hz left -20.1 right -77.7, 550 Hz left -81.6 right -20.1
+      pick Music: picked
+      Music (660): sealed 50/s; sent 138 kbps 50 packets/s; offers 4->4, negotiationneeded 0->0; app {"ctx":"running","rate":48000,"channels":2,"picks":2,"last":{"packets":796,"lost":0,"stale":0,"dry":0,"skips":0,"playing":true,"target":46,"least":20,"depth":41.7,"steer":-991,"level":-23,"stride":23,"rate":48000},"track":"live","settings":{"channelCount":2,"deviceId":"WebAudio-61ccbb3c-5e37-4223-9dc5-32e5e8d43765","latency":0.01,"sampleRate":48000,"sampleSize":16}}
+        bob (firefox) heard {"440":"-103.3/-103.3","550":"-90.3/-90.3","660":"-20/-20","1000":"-106.7/-106.7","seconds":3,"channels":2,"rms":"-23/-23"}; opened 50/s, dropped 0
+        carol (firefox) heard {"440":"-104/-104","550":"-90.6/-90.6","660":"-20/-20","1000":"-107/-107","seconds":3,"channels":2,"rms":"-23/-23"}; opened 50/s, dropped 0
+OK   another app picked, the sound follows with no offer: 660 Hz -20/-20, Game's -103.3/-103.3 and -90.3/-90.3; offers 0, negotiations 0
+      replaceTrack onto the sealed sender: {"before":{"track":"fdc873d8-68fa-48c6-9e4c-51839390f545","transform":true,"carries":true},"after":{"track":"4b8a05b3-3fcf-4843-b33a-ab460d84e6d9","transform":true,"carries":true,"same":true}}
+      Music, on a new track by replaceTrack: sealed 51/s; sent 139 kbps 51 packets/s; offers 4->4, negotiationneeded 0->0; app {"ctx":"running","rate":48000,"channels":2,"picks":2,"last":{"packets":1996,"lost":0,"stale":0,"dry":0,"skips":0,"playing":true,"target":46,"least":21.8,"depth":43.6,"steer":-553,"level":-23,"stride":24,"rate":48000},"track":"live","settings":{"channelCount":2,"deviceId":"WebAudio-02b83cf7-ca72-4a7b-8d71-70c215d258b3","latency":0.01,"sampleRate":48000,"sampleSize":16}}
+        bob (firefox) heard {"440":"-99.9/-99.9","550":"-92.6/-92.6","660":"-20/-20","1000":"-109.2/-109.2","seconds":3,"channels":2,"rms":"-23/-23"}; opened 51/s, dropped 0
+        carol (firefox) heard {"440":"-100.7/-100.7","550":"-91.9/-91.9","660":"-20/-20","1000":"-108.6/-108.6","seconds":3,"channels":2,"rms":"-23/-23"}; opened 51/s, dropped 0
+OK   a new track by replaceTrack goes on sealed, with no offer: 660 Hz -20/-20, sealed 51/s, offers 0, negotiations 0
+      pick Noise: picked
+      Noise, for the bitrate: sealed 50/s; sent 138 kbps 50 packets/s; offers 4->4, negotiationneeded 0->0; app {"ctx":"running","rate":48000,"channels":2,"picks":3,"last":{"packets":1196,"lost":0,"stale":0,"dry":0,"skips":0,"playing":true,"target":46,"least":14.4,"depth":36.2,"steer":-2447,"level":-16.5,"stride":24,"rate":48000},"track":"live","settings":{"channelCount":2,"deviceId":"WebAudio-02b83cf7-ca72-4a7b-8d71-70c215d258b3","latency":0.01,"sampleRate":48000,"sampleSize":16}}
+        bob (firefox) heard {"440":"-44.1/-44.3","550":"-42.5/-42.9","660":"-44/-43.7","1000":"-42.6/-42.8","seconds":4,"channels":2,"rms":"-16.9/-16.9"}; opened 50/s, dropped 0
+        carol (firefox) heard {"440":"-44.3/-43.9","550":"-42.6/-42.5","660":"-44/-44.3","1000":"-43.1/-43.7","seconds":4,"channels":2,"rms":"-16.9/-16.9"}; opened 50/s, dropped 0
+      the sound sender now: {"found":true,"mid":"5","track":"audio","label":"MediaStreamAudioDestinationNode","srd":4,"nn":0,"bytes":411754,"packets":1204,"codecId":"COT01_111_maxaveragebitrate=128000;minptime=10;sprop-stereo=1;stereo=1;useinbandfec=1","codec":{"mime":"audio/opus","channels":2,"fmtp":"maxaveragebitrate=128000;minptime=10;sprop-stereo=1;stereo=1;useinbandfec=1"},"remote":"a=rtpmap:111 opus/48000/2 | a=fmtp:111 maxaveragebitrate=128000;minptime=10;sprop-stereo=1;stereo=1;useinbandfec=1","local":"a=rtpmap:111 opus/48000/2 | a=fmtp:111 minptime=10;useinbandfec=1"}
+OK   white noise sends at 138 kbps, 50 packets a second
+      pick Clicker: picked
+      the picture turned white 0 times and the sound started 7 times: {"video":[],"audio":[41464,43473,45470,47475,49472,51482,53479]}
+BAD  the sound against the picture at bob, positive when the sound comes later: [] ms by the frame's callback, median undefined; by its expected display, median undefined
+      pick none: none
+      none again: sealed 0/s; sent 0 kbps 0 packets/s; offers 4->4, negotiationneeded 0->0; app {"ctx":"running","rate":48000,"channels":2,"picks":5,"last":{"packets":2792,"lost":0,"stale":0,"dry":0,"skips":0,"playing":true,"target":46,"least":25.8,"depth":43.3,"steer":-589,"level":-26,"stride":24,"rate":48000},"track":"live","settings":{"channelCount":2,"deviceId":"WebAudio-02b83cf7-ca72-4a7b-8d71-70c215d258b3","latency":0.01,"sampleRate":48000,"sampleSize":16}}
+        bob (firefox) heard {"440":"-999/-999","550":"-999/-999","660":"-999/-999","1000":"-999/-999","seconds":3,"channels":2,"rms":"-999/-999"}; opened 0/s, dropped 0
+        carol (firefox) heard {"440":"-999/-999","550":"-999/-999","660":"-999/-999","1000":"-999/-999","seconds":3,"channels":2,"rms":"-999/-999"}; opened 0/s, dropped 0
+BAD  None picked: silence again, still sealed (0/s)
+      the apps after the share: {"apps":{"Chromium":5,"Clicker":1,"Firefox":2,"Game":2,"Music":1,"Noise":1,"Silence":1}}
+
+SOME BAD

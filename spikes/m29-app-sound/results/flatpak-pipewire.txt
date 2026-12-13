@@ -1,0 +1,269 @@
+server: PulseAudio (on PipeWire 1.4.2)
+### the streams, listed from the sandbox
+sink-input #69 client #67 sink #52 s16le 2ch 48000Hz corked=false muted=false vol=[65536 65536] name="Music" media="Music 660Hz track 1"
+  input adapt.follower.spa-node=""
+  input application.name="Music"
+  input client.api="pipewire-pulse"
+  input client.id="55"
+  input clock.quantum-limit="8192"
+  input factory.id="7"
+  input library.name="audioconvert/libspa-audioconvert"
+  input media.class="Stream/Output/Audio"
+  input media.name="Music 660Hz track 1"
+  input module-stream-restore.id="sink-input-by-application-name:Music"
+  input node.autoconnect="true"
+  input node.driver-id="50"
+  input node.latency="480/48000"
+  input node.loop.name="data-loop.0"
+  input node.name="Music"
+  input node.rate="1/48000"
+  input node.want-driver="true"
+  input object.id="57"
+  input object.register="false"
+  input object.serial="69"
+  input port.group="stream.0"
+  input pulse.attr.maxlength="4194304"
+  input pulse.attr.minreq="1920"
+  input pulse.attr.prebuf="3844"
+  input pulse.attr.tlength="5760"
+  input pulse.corked="false"
+  input pulse.server.type="unix"
+  input stream.is-live="true"
+  client application.language="en_US.UTF-8"
+  client application.name="Music"
+  client application.process.binary="pipewire"
+  client application.process.host="dens-m29-spike-fp"
+  client application.process.id="1042"
+  client application.process.user="alice"
+  client client.api="pipewire-pulse"
+  client clock.power-of-two-quantum="true"
+  client config.name="pipewire-pulse.conf"
+  client core.name="pipewire-alice-1042"
+  client core.version="1.4.2"
+  client cpu.max-align="64"
+  client default.clock.max-quantum="2048"
+  client default.clock.min-quantum="32"
+  client default.clock.quantum="1024"
+  client default.clock.quantum-floor="4"
+  client default.clock.quantum-limit="8192"
+  client default.clock.rate="48000"
+  client default.video.height="480"
+  client default.video.rate.denom="1"
+  client default.video.rate.num="25"
+  client default.video.width="640"
+  client link.max-buffers="64"
+  client log.level="2"
+  client mem.allow-mlock="true"
+  client mem.warn-mlock="false"
+  client module.id="2"
+  client object.id="55"
+  client object.serial="67"
+  client pipewire.access="unrestricted"
+  client pipewire.protocol="protocol-native"
+  client pipewire.sec.gid="1000"
+  client pipewire.sec.label="kernel"
+  client pipewire.sec.pid="1042"
+  client pipewire.sec.socket="pipewire-0"
+  client pipewire.sec.uid="1000"
+  client pulse.server.type="unix"
+  client settings.check-quantum="false"
+  client settings.check-rate="false"
+sink-input #70 client #68 sink #52 s16le 2ch 48000Hz corked=false muted=false vol=[65536 65536] name="Game" media="Game 440Hz track 1"
+  input adapt.follower.spa-node=""
+  input application.name="Game"
+  input client.api="pipewire-pulse"
+  input client.id="56"
+  input clock.quantum-limit="8192"
+  input factory.id="7"
+  input library.name="audioconvert/libspa-audioconvert"
+  input media.class="Stream/Output/Audio"
+  input media.name="Game 440Hz track 1"
+  input module-stream-restore.id="sink-input-by-application-name:Game"
+  input node.autoconnect="true"
+  input node.driver-id="50"
+  input node.latency="480/48000"
+  input node.loop.name="data-loop.0"
+  input node.name="Game"
+  input node.rate="1/48000"
+  input node.want-driver="true"
+  input object.id="58"
+  input object.register="false"
+  input object.serial="70"
+  input port.group="stream.0"
+  input pulse.attr.maxlength="4194304"
+  input pulse.attr.minreq="1920"
+  input pulse.attr.prebuf="3844"
+  input pulse.attr.tlength="5760"
+  input pulse.corked="false"
+  input pulse.server.type="unix"
+  input stream.is-live="true"
+  client application.language="en_US.UTF-8"
+  client application.name="Game"
+  client application.process.binary="pipewire"
+  client application.process.host="dens-m29-spike-fp"
+  client application.process.id="1042"
+  client application.process.user="alice"
+  client client.api="pipewire-pulse"
+  client clock.power-of-two-quantum="true"
+  client config.name="pipewire-pulse.conf"
+  client core.name="pipewire-alice-1042"
+  client core.version="1.4.2"
+  client cpu.max-align="64"
+  client default.clock.max-quantum="2048"
+  client default.clock.min-quantum="32"
+  client default.clock.quantum="1024"
+  client default.clock.quantum-floor="4"
+  client default.clock.quantum-limit="8192"
+  client default.clock.rate="48000"
+  client default.video.height="480"
+  client default.video.rate.denom="1"
+  client default.video.rate.num="25"
+  client default.video.width="640"
+  client link.max-buffers="64"
+  client log.level="2"
+  client mem.allow-mlock="true"
+  client mem.warn-mlock="false"
+  client module.id="2"
+  client object.id="56"
+  client object.serial="68"
+  client pipewire.access="unrestricted"
+  client pipewire.protocol="protocol-native"
+  client pipewire.sec.gid="1000"
+  client pipewire.sec.label="kernel"
+  client pipewire.sec.pid="1042"
+  client pipewire.sec.socket="pipewire-0"
+  client pipewire.sec.uid="1000"
+  client pulse.server.type="unix"
+  client settings.check-quantum="false"
+  client settings.check-rate="false"
+sink-input #80 client #79 sink #52 s16le 2ch 48000Hz corked=false muted=false vol=[65536 65536] name="FlatGame" media="FlatGame 550Hz track 1"
+  input adapt.follower.spa-node=""
+  input application.name="FlatGame"
+  input client.api="pipewire-pulse"
+  input client.id="67"
+  input clock.quantum-limit="8192"
+  input factory.id="7"
+  input library.name="audioconvert/libspa-audioconvert"
+  input media.class="Stream/Output/Audio"
+  input media.name="FlatGame 550Hz track 1"
+  input module-stream-restore.id="sink-input-by-application-name:FlatGame"
+  input node.autoconnect="true"
+  input node.driver-id="50"
+  input node.latency="480/48000"
+  input node.loop.name="data-loop.0"
+  input node.name="FlatGame"
+  input node.rate="1/48000"
+  input node.want-driver="true"
+  input object.id="68"
+  input object.register="false"
+  input object.serial="80"
+  input pipewire.client.access="flatpak"
+  input port.group="stream.0"
+  input pulse.attr.maxlength="4194304"
+  input pulse.attr.minreq="1920"
+  input pulse.attr.prebuf="3844"
+  input pulse.attr.tlength="5760"
+  input pulse.corked="false"
+  input pulse.server.type="unix"
+  input stream.is-live="true"
+  client application.language="en_US.UTF-8"
+  client application.name="FlatGame"
+  client application.process.binary="pipewire"
+  client application.process.host="dens-m29-spike-fp"
+  client application.process.id="1042"
+  client application.process.user="alice"
+  client client.api="pipewire-pulse"
+  client clock.power-of-two-quantum="true"
+  client config.name="pipewire-pulse.conf"
+  client core.name="pipewire-alice-1042"
+  client core.version="1.4.2"
+  client cpu.max-align="64"
+  client default.clock.max-quantum="2048"
+  client default.clock.min-quantum="32"
+  client default.clock.quantum="1024"
+  client default.clock.quantum-floor="4"
+  client default.clock.quantum-limit="8192"
+  client default.clock.rate="48000"
+  client default.video.height="480"
+  client default.video.rate.denom="1"
+  client default.video.rate.num="25"
+  client default.video.width="640"
+  client link.max-buffers="64"
+  client log.level="2"
+  client mem.allow-mlock="true"
+  client mem.warn-mlock="false"
+  client module.id="2"
+  client object.id="67"
+  client object.serial="79"
+  client pipewire.access="flatpak"
+  client pipewire.access.effective="flatpak"
+  client pipewire.client.access="flatpak"
+  client pipewire.protocol="protocol-native"
+  client pipewire.sec.gid="1000"
+  client pipewire.sec.label="kernel"
+  client pipewire.sec.pid="1042"
+  client pipewire.sec.socket="pipewire-0"
+  client pipewire.sec.uid="1000"
+  client pulse.server.type="unix"
+  client settings.check-quantum="false"
+  client settings.check-rate="false"
+### Game, recorded from the sandbox
+  0.040 recording sink-input #70 "Game 440Hz track 1" (Game) as stream 0, source-output #87 on "main.monitor", s16le 2ch 48000Hz, frag 960
+  0.052 beside: the default output's monitor, 48000Hz
+  1.053 mix: 440Hz=-20.1 550Hz=-81.8 660Hz=-81.4 rms=-23.1/-23.1 (streams 1)
+  1.053 beside: 440Hz=-20.0 550Hz=-20.0 660Hz=-20.0 rms=-18.2/-18.2
+  2.053 mix: 440Hz=-20.0 550Hz=-inf 660Hz=-inf rms=-23.0/-23.0 (streams 1)
+  2.053 beside: 440Hz=-20.0 550Hz=-20.0 660Hz=-20.0 rms=-18.2/-18.2
+  3.053 mix: 440Hz=-20.0 550Hz=-inf 660Hz=-inf rms=-23.0/-23.0 (streams 1)
+  3.053 beside: 440Hz=-20.0 550Hz=-20.0 660Hz=-20.0 rms=-18.2/-18.2
+  4.052 stream 0 on sink-input #70 still open: 192480 frames, first after 40ms, short 0, dropped 0
+summary: recorded 192480 frames on open streams (47500/s)
+summary: app="Game" mixed=192240 frames (47441/s) cpu=5.92% of a core, gaps(ms)=[], killed=[]
+summary: median levels 440Hz=-20.0 550Hz=-inf 660Hz=-inf rms=-23.0/-23.0
+summary: beside, the default monitor: 192000 frames (47382/s)
+### FlatGame, recorded from the sandbox
+  0.018 recording sink-input #80 "FlatGame 550Hz track 1" (FlatGame) as stream 0, source-output #103 on "main.monitor", s16le 2ch 48000Hz, frag 960
+  0.034 beside: the default output's monitor, 48000Hz
+  1.035 mix: 440Hz=-80.9 550Hz=-20.1 660Hz=-80.9 rms=-23.1/-23.1 (streams 1)
+  1.035 beside: 440Hz=-20.1 550Hz=-20.1 660Hz=-20.1 rms=-18.3/-18.3
+  2.035 mix: 440Hz=-inf 550Hz=-20.0 660Hz=-inf rms=-23.0/-23.0 (streams 1)
+  2.035 beside: 440Hz=-20.0 550Hz=-20.0 660Hz=-20.0 rms=-18.2/-18.2
+  3.035 mix: 440Hz=-inf 550Hz=-20.0 660Hz=-inf rms=-23.0/-23.0 (streams 1)
+  3.035 beside: 440Hz=-20.0 550Hz=-20.0 660Hz=-20.0 rms=-18.2/-18.2
+  4.035 mix: 440Hz=-inf 550Hz=-20.0 660Hz=-inf rms=-23.0/-23.0 (streams 1)
+  4.035 beside: 440Hz=-20.0 550Hz=-20.0 660Hz=-20.0 rms=-18.2/-18.2
+  4.035 stream 0 on sink-input #80 still open: 192720 frames, first after 19ms, short 0, dropped 0
+summary: recorded 192720 frames on open streams (47758/s)
+summary: app="FlatGame" mixed=192240 frames (47639/s) cpu=5.45% of a core, gaps(ms)=[], killed=[]
+summary: median levels 440Hz=-inf 550Hz=-20.0 660Hz=-inf rms=-23.0/-23.0
+summary: beside, the default monitor: 192000 frames (47580/s)
+### Game's tracks, recorded from the sandbox
+  0.919 new sink-input #120 "Game 440Hz track 1" of "Game"
+  0.932 recording sink-input #120 "Game 440Hz track 1" (Game) as stream 0, source-output #121 on "main.monitor", s16le 2ch 48000Hz, frag 960
+  1.004 mix: 440Hz=-46.0 550Hz=-70.3 660Hz=-inf rms=-36.0/-36.0 (streams 1)
+  2.004 mix: 440Hz=-20.0 550Hz=-inf 660Hz=-inf rms=-23.0/-23.0 (streams 1)
+  2.939 sink-input #120 removed
+  2.939 source-output #121 (ours) changed: now on "main.monitor"
+  3.005 mix: 440Hz=-20.5 550Hz=-80.9 660Hz=-81.8 rms=-23.3/-23.3 (streams 1)
+  3.237 new sink-input #132 "Game 440Hz track 2" of "Game"
+  3.250 recording sink-input #132 "Game 440Hz track 2" (Game) as stream 1, source-output #133 on "main.monitor", s16le 2ch 48000Hz, frag 960
+  3.250 after its stream went, stream 0 still records, on "main.monitor"
+  4.004 mix: 440Hz=-22.7 550Hz=-73.3 660Hz=-77.2 rms=-24.4/-24.4 (streams 2)
+  5.004 mix: 440Hz=-20.0 550Hz=-inf 660Hz=-inf rms=-23.0/-23.0 (streams 2)
+  5.259 sink-input #132 removed
+  5.260 source-output #133 (ours) changed: now on "main.monitor"
+  5.557 new sink-input #144 "Game 440Hz track 3" of "Game"
+  5.570 recording sink-input #144 "Game 440Hz track 3" (Game) as stream 2, source-output #145 on "main.monitor", s16le 2ch 48000Hz, frag 960
+  5.570 after its stream went, stream 1 still records, on "main.monitor"
+  6.004 mix: 440Hz=-25.2 550Hz=-80.0 660Hz=-86.4 rms=-24.7/-24.7 (streams 3)
+  7.004 mix: 440Hz=-20.0 550Hz=-inf 660Hz=-inf rms=-23.0/-23.0 (streams 3)
+  7.579 sink-input #144 removed
+  7.579 source-output #145 (ours) changed: now on "main.monitor"
+  7.880 after its stream went, stream 2 still records, on "main.monitor"
+  8.004 mix: 440Hz=-24.7 550Hz=-72.3 660Hz=-77.5 rms=-25.3/-25.3 (streams 3)
+  8.004 stream 0 on sink-input #120 still open: 96000 frames, first after 15ms, short 1011, dropped 0
+  8.004 stream 1 on sink-input #132 still open: 96000 frames, first after 18ms, short 547, dropped 0
+  8.004 stream 2 on sink-input #144 still open: 96000 frames, first after 18ms, short 83, dropped 0
+summary: recorded 288000 frames on open streams (35982/s)
+summary: app="Game" mixed=384240 frames (48006/s) cpu=3.75% of a core, gaps(ms)=[950 325 325], killed=[]
+summary: median levels 440Hz=-20.5 550Hz=-80.0 660Hz=-86.4 rms=-23.3/-23.3

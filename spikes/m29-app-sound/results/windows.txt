@@ -1,0 +1,56 @@
+default output: mix rate 48000 Hz (<nil>)
+### list: the audio sessions on the default output
+list: session of tone B (660 Hz), pid 55100 (winloop.exe), state 1, peak 0.000305, display name ""
+list: session of tone A (440 Hz), pid 30560 (winloop.exe), state 1, peak 0.000305, display name ""
+list: 5 other sessions, 2 of them active (not named here)
+### include: tone A's process (440 Hz) alone, tone B (660 Hz) playing, both at -70 dBFS
+A: process loopback of 30560 (mode 0) at 48000 Hz, GetMixFormat: HRESULT 0x80004001
+A   1.01 440Hz=-70.3 550Hz=-121.2 660Hz=-128.3/-134.1 1000Hz=-143.3/-131.4 rms=-73.2/-73.2
+A   2.01 440Hz=-70.1 550Hz=-144.6/-147.9 660Hz=-132.0/-133.0 1000Hz=-141.0/-134.2 rms=-73.0/-73.0
+A   3.01 440Hz=-70.1 550Hz=-148.7/-146.9 660Hz=-130.9/-131.5 1000Hz=-133.6/-142.7 rms=-73.0/-73.0
+include A: 191520 frames (47880/s), 0 silent, first packet after 15ms, ended with <nil>; median 440=-70.1 550=-144.6 660=-130.9 1000=-141.0 dBFS
+### tree: a parent whose child plays 550 Hz; the parent's tree, then the child alone
+tone parent 31020 started child 76716
+tree: process loopback of 31020 (mode 0) at 48000 Hz, GetMixFormat: HRESULT 0x80004001
+tree   1.01 440Hz=-121.1 550Hz=-70.3 660Hz=-123.8/-118.8 1000Hz=-134.9/-140.1 rms=-73.2/-73.2
+tree   2.01 440Hz=-149.0/-146.8 550Hz=-70.1 660Hz=-132.0/-133.0 1000Hz=-138.2/-137.2 rms=-73.0/-73.0
+parent's tree: 143040 frames (47680/s), 0 silent, first packet after 17ms, ended with <nil>; median 440=-121.1 550=-70.1 660=-123.8 1000=-134.9 dBFS
+### exit: a tone of 3 s at 1000 Hz, its capture held 7 s
+exit: capture starts at 11:43:09.759
+exit: process loopback of 39164 (mode 0) at 48000 Hz, GetMixFormat: HRESULT 0x80004001
+exit   1.01 440Hz=-134.1/-136.3 550Hz=-135.6/-144.8 660Hz=-125.6/-inf 1000Hz=-70.4 rms=-73.2/-73.2
+exit   2.01 440Hz=-149.0/-146.8 550Hz=-144.6/-147.9 660Hz=-132.0/-133.0 1000Hz=-70.1 rms=-73.1/-73.1
+exit: the tone's process ended at 11:43:12.511
+exit   3.03 440Hz=-139.4/-143.8 550Hz=-143.4/-144.1 660Hz=-136.7/-126.6 1000Hz=-73.0 rms=-74.5/-74.5
+exit   4.03 440Hz=-inf 550Hz=-inf/-147.7 660Hz=-131.1 1000Hz=-137.4/-139.0 rms=-96.7/-96.7
+exit   5.03 440Hz=-146.2/-149.3 550Hz=-inf/-148.4 660Hz=-131.8/-132.7 1000Hz=-136.0/-137.6 rms=-96.7/-96.7
+exit   6.03 440Hz=-145.1/-inf 550Hz=-inf 660Hz=-131.2/-132.1 1000Hz=-138.2/-136.8 rms=-96.7/-96.7
+after exit: 334560 frames (47794/s), 0 silent, first packet after 18ms, ended with <nil>; median 440=-145.1 550=-144.6 660=-131.2 1000=-73.0 dBFS
+### before: the capture opened on a process that opens its output 2 s later
+before: process loopback of 78164 (mode 0) at 48000 Hz, GetMixFormat: HRESULT 0x80004001
+before   1.01 440Hz=-149.6/-147.5 550Hz=-146.2/-144.0 660Hz=-131.6 1000Hz=-139.7 rms=-96.7/-96.7
+before   2.02 440Hz=-143.0/-135.7 550Hz=-133.4/-131.9 660Hz=-136.1/-133.0 1000Hz=-86.1 rms=-81.0/-81.0
+before   3.02 440Hz=-147.6/-149.9 550Hz=-149.2/-145.7 660Hz=-132.6/-131.7 1000Hz=-70.1 rms=-73.1/-73.1
+before   4.02 440Hz=-inf/-143.0 550Hz=-147.1/-149.0 660Hz=-131.6/-131.0 1000Hz=-70.1 rms=-73.1/-73.1
+opened before: 238560 frames (47712/s), 0 silent, first packet after 16ms, ended with <nil>; median 440=-147.6 550=-146.2 660=-131.6 1000=-70.1 dBFS
+### convert: tone A's process asked for at 44.1 and 96 kHz
+include A at 44100 Hz: 131859 frames (43953/s), 0 silent, first packet after 16ms, ended with <nil>; median 440=-70.1 550=-122.6 660=-134.7 1000=-133.8 dBFS
+include A at 96000 Hz: 287040 frames (95680/s), 0 silent, first packet after 16ms, ended with <nil>; median 440=-70.1 550=-121.6 660=-135.1 1000=-131.3 dBFS
+### default: the default output's loopback, as Relay reads it, asked for other rates (frames counted, nothing measured)
+default at 0 (mix 48000): 96000 frames in 2 s (48000/s), first packet after 11ms, err <nil>
+default at 48000 (mix 48000): 95520 frames in 2 s (47760/s), first packet after 11ms, err <nil>
+default at 44100 (mix 48000): 88169 frames in 2 s (44084/s), first packet after 6ms, err <nil>
+default at 96000 (mix 48000): 191040 frames in 2 s (95520/s), first packet after 11ms, err <nil>
+### cpu: 30 s each: the default loopback alone, tone A's process alone, both at once
+cpu default alone: 0.94% of a core over 30.021s, default 1440000 frames
+cpu process alone: 1.20% of a core over 30.014s, process 1439520 frames
+cpu both: 1.72% of a core over 30.023s, default 1440000 frames, process 1439520 frames
+### edge: a headless Edge of a throwaway profile playing 1000 Hz, captured by its first process's tree
+edge: started, first process 57636
+edge: session of Edge's tree, pid 53724 (msedge.exe), state 1, peak 0.000316, display name ""
+edge: 7 other sessions, 4 of them active (not named here)
+edge: process loopback of 57636 (mode 0) at 48000 Hz, GetMixFormat: HRESULT 0x80004001
+edge   1.01 440Hz=-134.3/-137.4 550Hz=-132.4/-140.0 660Hz=-125.1/-143.1 1000Hz=-70.3 rms=-73.1/-73.1
+edge   2.01 440Hz=-inf 550Hz=-inf/-137.5 660Hz=-132.7 1000Hz=-70.0 rms=-73.0/-73.0
+Edge's tree: 143520 frames (47840/s), 0 silent, first packet after 17ms, ended with <nil>; median 440=-134.3 550=-132.4 660=-125.1 1000=-70.0 dBFS
+edge: closed through its protocol: <nil>
