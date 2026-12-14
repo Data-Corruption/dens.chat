@@ -107,20 +107,36 @@
 # Usage:
 #   ./scripts/test-android-e2e.sh              # build first: the den's binary, then the APKs
 #   ./scripts/test-android-e2e.sh --no-build   # use the builds already in out/
+#   ./scripts/test-android-e2e.sh --build-only # build, and run nothing: test.sh -all's first step
+#
+# It holds dens-browsers as a browser pass does, by all.sh's lock, and
+# waits for one under way to end.
 #
 # Logs go to out/android-e2e-logs/<run>/.
 
 set -euo pipefail
 exec </dev/null
+
+# flock holds the lock and runs this script again as its child, without
+# the lock's descriptor, so what the run leaves behind in the background
+# can't keep dens-browsers taken.
+LOCK=/tmp/dens-browser-pass-dens-browsers.lock
+if [[ -z "${DENS_BROWSERS_HELD:-}" ]]; then
+  flock -n "$LOCK" true || echo ">> Waiting for dens-browsers: $(cat "$LOCK" 2>/dev/null)"
+  DENS_BROWSERS_HELD=1 exec flock -o "$LOCK" bash "$0" "$@"
+fi
+echo "the Android e2e, PID $$, started $(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$LOCK"
+
 cd "$(dirname "$0")/.."
 # shellcheck source=build/go.sh
 source scripts/build/go.sh
 
-build=true
+build=true build_only=false
 case ${1:-} in
   --no-build) build=false ;;
+  --build-only) build_only=true ;;
   "") ;;
-  *) echo "usage: $0 [--no-build]" >&2; exit 2 ;;
+  *) echo "usage: $0 [--no-build|--build-only]" >&2; exit 2 ;;
 esac
 [[ "$(uname -m)" == x86_64 ]] || { echo "error: the Android e2e needs an x86_64 host" >&2; exit 1; }
 
@@ -314,11 +330,9 @@ finish() {
   fi
   exit "$status"
 }
-trap finish EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
-
-if $build; then
+# builds makes what the run installs: the den's binary, in dens-browsers,
+# the APKs, and the fixture releases.
+builds() {
   echo ">> Building the den's binary, and putting it in dens-browsers"
   scripts/test/browser/setup.sh >"$RUN_LOG_DIR/browser-setup.log" 2>&1 || { tail -n 30 "$RUN_LOG_DIR/browser-setup.log"; fail "setting up dens-browsers"; }
   echo ">> Building the APKs"
@@ -327,6 +341,21 @@ if $build; then
   rm -rf out/android-releases
   scripts/test/android/releases.sh out/android-releases >"$RUN_LOG_DIR/releases.log" 2>&1 ||
     { tail -n 30 "$RUN_LOG_DIR/releases.log"; fail "building the fixture releases"; }
+}
+
+# Before the trap: nothing has started that finish would stop.
+if $build_only; then
+  builds
+  rm -rf "$RUN_LOG_DIR"
+  exit 0
+fi
+
+trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+if $build; then
+  builds
 fi
 built=$RUN_LOG_DIR
 RUN_LOG_DIR="$PWD/out/android-e2e-logs/$(date -u +%Y%m%dT%H%M%SZ)-$$"
