@@ -47,7 +47,7 @@ A pick marked *proposed* is the planning session's and stands unless it's change
 
 | Step | Branch | Merge | Scope |
 | --- | --- | --- | --- |
-| M29.0 Faster tests | `m29-faster-tests` | The session, once CI is reported green | This plan; the `away` fix, first; the checks side by side; the sound's spike |
+| M29.0 Faster tests | `m29-faster-tests` | Once reviewed, and CI is reported green | This plan; the `away` fix, first; the checks side by side; the sound's spike |
 | M29.1 An app's sound | `m29-app-sound` | By hand: v1.22.0, after its review | The capture, the helper's second stream and the page's picker. The release's last step: its review, the manual test and `Release v1.22.0` |
 
 Should the spike's Linux leg not hold, M29 ends with M29.0, the `away` fix goes out alone as v1.21.1, and the idea goes back to [loose-ideas.md](loose-ideas.md) with what was found. Should Windows' not, v1.22.0 is Linux's and the Flatpak's.
@@ -94,7 +94,8 @@ The floor of a pass is its longest entry or its work over its lanes, whichever i
 - *Firefox's hang was a deadlock, and the page's to avoid.* On PulseAudio's protocol, PipeWire's too, Firefox ESR 153 deadlocks between its tab's and its audio's processes when a page reads `AudioContext.getOutputTimestamp()` as its output starts, which the page did at each change of a call's connection. In Firefox the page reads `currentTime` instead ([calls.md](design/calls.md#whats-logged)): 0 of 37 joins hung where 10 of 38 had. So no entry runs again alone, and it's a member's fix, with a changelog line.
 - *The race suite ends in 4 minutes 15, from 9, not within 3, and WSL holds it.* Under WSL's mirrored networking the machine binds 100 sockets a second in all, and the suite binds about 15,000 ([testing.md](testing.md#what-every-harness-needs)): a test that times a call fails once other packages' binds queue ahead of its own, with the cores idle. So the client's package runs first, its tests side by side, then the den router's, then the rest at once as they did, and nothing runs beside the suite. Untried: the suite under WSL's NAT networking or on Linux itself, where a bind costs microseconds.
 - *The den's and the den router's tests gained too,* since the suite's time wasn't only the client's: each test's database is a copy of one migrated once, and a test's media worker skips the second the race detector sleeps as it exits. Alone, the client's package takes 85 seconds from 513, the den's 75 from 180 and the den router's 62 from 122, their tests one at a time but the client's.
-- *`-all` runs its builds and the race suite first,* then the four harnesses at once with the short suites beside them: 25 minutes, from about an hour, the Android e2e's 19 its floor. The Android e2e takes the browsers' container's lock.
+- *`-all` runs its builds and the race suite first,* then the four harnesses at once with the short suites beside them: 24 minutes 45 and 25 minutes 14 in its two runs, from about an hour, against 25. The Android e2e's 18 to 19 minutes, after the builds' 2 and the race suite's 4 to 5, are what holds it. The Android e2e takes the browsers' container's lock.
+- *It's reviewed before it merges.* The den's tests gained a clock for its rate limits (`Den.SetLimitClock`) and the den router's body deadline moved into its handler, both under the security checklist's [den listener](design/security.md#den-listener). Neither value changed, and each package's `TestShippedWaits` holds them, but the step touches the item.
 
 **M29 picks: an app's sound (M29.1).**
 
