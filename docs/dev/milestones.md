@@ -109,6 +109,7 @@ The floor of a pass is its longest entry or its work over its lanes, whichever i
 - *Sound said at the start.* Where an app's sound is on offer, a share says `sound` as it starts, and sends silence until one is picked, so nothing new is asked of a den or of a watcher's page. Options: a second `voice.share` as an app is picked, which the den takes (`Peer.Share`) but no released page has met while watching. *(proposed)*
 - *The worklet's resampling.* Relay's worklet steps between rates with no low-pass, which this path would carry into a call: every capture comes at 48 kHz, or the worklet gains one, whichever the spike shows is less.
 - *Nothing kept.* The pick isn't remembered: a share starts with the browser's sound, or none. *(proposed)*
+- *A watcher hears a share in stereo.* By its answer a Chromium watcher decodes a share's sound in mono, a tab's too (the spike's findings, above). The step measures that on a share as shipped first, a tone on one side alone; if it holds, the watcher's answer asks for stereo in a share's sound section, a change of the watcher's page alone, and `appsound` holds the two sides apart.
 - *Left out:* a share of sound alone, which takes a den's change; one app's sound over Relay; a phone as the computer's microphone; and the picker in the call's window, whose shares start from the main page.
 
 **M29 workers.** The session coordinates, and owns what's named for it and every file two workers touch. The files are by reading; the coordinator may move one. Workers run on Opus.
