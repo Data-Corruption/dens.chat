@@ -97,6 +97,7 @@ func fetchIn(t *testing.T, m *denclient.Manager, denID, channel, message, id str
 // A phone photo with GPS data arrives stripped: the den never gets the
 // location, and the other member gets the photo, upright, with a preview.
 func TestPhotoArrivesStripped(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, channelID := chatDen(t)
 	ctx := context.Background()
 	photo := gpsJPEG(t)
@@ -152,6 +153,7 @@ func TestPhotoArrivesStripped(t *testing.T) {
 }
 
 func TestUploadRefusalsAndLimits(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	video := append([]byte("\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom"), make([]byte, 64)...)
@@ -183,6 +185,7 @@ func TestUploadRefusalsAndLimits(t *testing.T) {
 const alphaWebP = "UklGRnAAAABXRUJQVlA4WAoAAAAQAAAAHwAAFwAAQUxQSAoAAAABB9C/iAhERP8DVlA4IEAAAABQAwCdASogABgAPpFCnEolo6KhqAgAsBIJZQDGqoAAQFEcAAD+7qY//sWctgXj//ucD/ucD/ucD+NspCdnCgAA"
 
 func TestWebPStripped(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, channelID := chatDen(t)
 	ctx := context.Background()
 	clean, err := base64.StdEncoding.DecodeString(alphaWebP)
@@ -208,6 +211,7 @@ func TestWebPStripped(t *testing.T) {
 }
 
 func TestAvatar(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	img := image.NewNRGBA(image.Rect(0, 0, 256, 256))
@@ -274,6 +278,7 @@ func animatedGIF(t *testing.T, w, h, frames int) []byte {
 // the part framed, at its size within a picture's, and the den and the
 // other members see it as animated.
 func TestAnimatedPicture(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	send := func(picture string, crop image.Rectangle, data []byte, replaces string) (denclient.Uploaded, error) {
@@ -361,6 +366,7 @@ func noisyGIF(t *testing.T, w, h, frames int) []byte {
 // A failed upload leaves the rest of its body to the caller, which drains
 // it for the browser's sake; nothing else may still be reading it.
 func TestFailedUploadHandsBackItsBody(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	limits := denproto.Limits{FileSize: 32 << 20, MemberStorage: 32 << 20, DenStorage: 1 << 30}

@@ -97,6 +97,7 @@ func devicesAt(t *testing.T, m *denclient.Manager, den string) []denproto.Device
 // den lists it by its own label. The window's end leaves the key it used,
 // and what the device kept outlasts a restart.
 func TestACarrySignsANewDeviceInToTheOtherDen(t *testing.T) {
+	parallel(t)
 	p := newCarryPair(t)
 	seal, err := p.bob.ShowSeal(p.den2)
 	if err != nil {
@@ -184,6 +185,7 @@ func TestACarrySignsANewDeviceInToTheOtherDen(t *testing.T) {
 // refused. Signed in to by hand, it shows done, and the entry goes by
 // itself once the window has ended.
 func TestACarryLeavesADenItsDeviceCantReach(t *testing.T) {
+	// Serial: 400 ms with no offer proves nothing if tests beside it slow the devices.
 	p := newCarryPair(t)
 	ctx := context.Background()
 	url := statusAt(p.bob, p.den2).URL
@@ -233,6 +235,7 @@ func TestACarryLeavesADenItsDeviceCantReach(t *testing.T) {
 // An entry with a den still left stays once the window ends, no longer
 // active, until the member dismisses it.
 func TestWhatACarryLeftStaysUntilDismissed(t *testing.T) {
+	parallel(t)
 	p := newCarryPair(t)
 	takeDown(t, p.h2, p.bob, p.den2)
 	approveBob(t, p.laptop, p.bob, p.den1)
@@ -256,6 +259,7 @@ func TestWhatACarryLeftStaysUntilDismissed(t *testing.T) {
 // device hears that nothing comes and lists nothing, and no key is
 // registered anywhere.
 func TestACarryDeclinedBringsNothing(t *testing.T) {
+	// Serial: 600 ms with nothing brought proves nothing if tests beside it slow the devices.
 	p := newCarryPair(t)
 	approveBob(t, p.laptop, p.bob, p.den1)
 	offer := offerFrom(t, p.bob, p.den1, denclient.CarryOffer)
@@ -297,6 +301,7 @@ func refuse(h *denHost, path string) *atomic.Bool {
 // in with is taken back as the window ends: the den lists one device
 // again. The new device shows the den as one it wasn't brought into.
 func TestAKeyNobodyUsedIsTakenBack(t *testing.T) {
+	parallel(t)
 	p := newCarryPair(t)
 	// The den takes no sign-in by key, so the new one is never used.
 	refuse(p.h2, "/api/auth/login")
@@ -339,6 +344,7 @@ func TestAKeyNobodyUsedIsTakenBack(t *testing.T) {
 // with nothing left to sign in to, and ends with the den to sign in to by
 // hand.
 func TestACarryWaitingOnASignInAsItEndsKeepsItsList(t *testing.T) {
+	parallel(t)
 	p := newCarryPair(t)
 	// The den holds the new key's sign-in until let go, then refuses it.
 	out, let := make(chan struct{}, 64), make(chan struct{})
@@ -387,6 +393,7 @@ func TestACarryWaitingOnASignInAsItEndsKeepsItsList(t *testing.T) {
 // device registers no key, and tells the new device, which shows the den
 // as one to sign in to by hand.
 func TestAStartOverSinceTheListLeavesTheDen(t *testing.T) {
+	parallel(t)
 	p := newCarryPair(t)
 	ctx := context.Background()
 	// The new device can't reach the den to ask for its key to be
@@ -423,6 +430,7 @@ func TestAStartOverSinceTheListLeavesTheDen(t *testing.T) {
 // replaced, with the new seal in use, which is its install's from the
 // first sign-in on.
 func TestACarryBringsBackADeviceSignedOutOfBoth(t *testing.T) {
+	parallel(t)
 	p := newCarryPair(t)
 	ctx := context.Background()
 	approveBob(t, p.laptop, p.bob, p.den1)
@@ -470,6 +478,7 @@ func TestACarryBringsBackADeviceSignedOutOfBoth(t *testing.T) {
 // its install's seal stays, and once the den's check is the seal's again
 // the device uses it, nothing typed.
 func TestACarriedSealTheDenDisownsIsSetAside(t *testing.T) {
+	parallel(t)
 	p := newCarryPair(t)
 	held, err := p.bob.ShowSeal(p.den2)
 	if err != nil {
@@ -521,6 +530,7 @@ func TestACarriedSealTheDenDisownsIsSetAside(t *testing.T) {
 // would otherwise have a member's device ask a host of its choosing every
 // few seconds for the carry's ten minutes.
 func TestACarriedDeviceChecksADensNewAddressOnce(t *testing.T) {
+	// Serial: a second for every device to check the address may not be enough with tests beside it.
 	p := newCarryPair(t)
 	block := refuse(p.h2, "/api/auth/challenge")
 	approveBob(t, p.laptop, p.bob, p.den1)
@@ -556,6 +566,7 @@ func TestACarriedDeviceChecksADensNewAddressOnce(t *testing.T) {
 // the address that proved the den, so it's signed in within seconds, not
 // at one try a minute.
 func TestACarryFollowsADenThatMoved(t *testing.T) {
+	parallel(t)
 	p := newCarryPair(t)
 	block := refuse(p.h2, "/api/auth/challenge")
 	approveBob(t, p.laptop, p.bob, p.den1)

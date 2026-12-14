@@ -162,6 +162,7 @@ func sameFile(t *testing.T, what string, from *denclient.Manager, fromDen, fromC
 // What reads it opens its photo; nobody edits or ticks it after. A DM's
 // mark is its seal's, never the den's, and a page's send marks nothing.
 func TestForwardWithItsFiles(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, _ := chatDen(t)
 	ctx := context.Background()
 	general := channelIn(t, alice, denID, "general")
@@ -293,6 +294,7 @@ func TestForwardWithItsFiles(t *testing.T) {
 // A video the media module can't decode forwards with the preview its
 // original had, which the page drew.
 func TestForwardKeepsAPagesPreview(t *testing.T) {
+	parallel(t)
 	_, alice, bob, denID, general := chatDen(t)
 	ctx := context.Background()
 	clip := upload(t, alice, denID, "clip.mp4", mediaFile(t, "meta.mp4"))
@@ -333,6 +335,7 @@ func randomFile(n int) []byte {
 // A forward goes to another den, from a channel and from a DM, where
 // another member reads it, marked, and opens its photo.
 func TestForwardToAnotherDen(t *testing.T) {
+	parallel(t)
 	_, alice, bob, denID, general := chatDen(t)
 	h2, carol, den2, lobby := secondDen(t, bob)
 	src, err := alice.Send(context.Background(), denID, general, denclient.PageSend{SendRequest: denproto.SendRequest{Nonce: denproto.Random(16), Text: "look",
@@ -380,6 +383,7 @@ func TestForwardToAnotherDen(t *testing.T) {
 // that den is down, its state from the cache says nothing of forwards:
 // Forward says the den is offline, not that it's too old.
 func TestForwardThroughTheCache(t *testing.T) {
+	parallel(t)
 	h, alice, _, denID, _ := chatDen(t)
 	ctx := context.Background()
 	s := newCachedStore(t)
@@ -429,6 +433,7 @@ func TestForwardThroughTheCache(t *testing.T) {
 // which tells its DM from its channel, and each one's text goes to a den
 // that's up.
 func TestForwardFromADenThatsDown(t *testing.T) {
+	parallel(t)
 	h, alice, _, denID, general := chatDen(t)
 	ctx := context.Background()
 	s := newCachedStore(t)
@@ -470,6 +475,7 @@ func TestForwardFromADenThatsDown(t *testing.T) {
 // A file larger than the place's den takes, or past the member's space
 // there, sends nothing: nothing goes up, and no message goes.
 func TestForwardWithinThePlacesLimits(t *testing.T) {
+	parallel(t)
 	_, alice, bob, denID, general := chatDen(t)
 	h2, carol, den2, lobby := secondDen(t, bob)
 	ctx := context.Background()
@@ -521,6 +527,7 @@ func TestForwardWithinThePlacesLimits(t *testing.T) {
 // a place this Dens doesn't hold; and a DM that holds since the other
 // member's keys changed. None of its files goes up first.
 func TestForwardRefusals(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, _ := chatDen(t)
 	ids := []string{me(t, alice, denID).ID, me(t, bob, denID).ID}
 	ctx := context.Background()
@@ -592,6 +599,7 @@ func TestForwardRefusals(t *testing.T) {
 // before the den's word of them comes: the notes' kind, kept from the den's
 // answer, is enough to seal under.
 func TestForwardToNotesJustMade(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, general := chatDen(t)
 	ctx := context.Background()
 	src := send(t, alice, denID, general, "for later")
@@ -618,6 +626,7 @@ func TestForwardToNotesJustMade(t *testing.T) {
 // a source; hostile unsealed forward_source on a DM is rejected/stripped; and
 // an older den without forward_links still accepts channel forwards cleanly.
 func TestForwardLinks(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, general := chatDen(t)
 	ctx := context.Background()
 	denBytes, err := denproto.ParseBytes(denID, denproto.IDSize)

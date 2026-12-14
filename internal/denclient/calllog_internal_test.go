@@ -10,6 +10,7 @@ import (
 // notes on its call: their own fields, words from the lists alone and
 // numbers within reason, whatever else the page sends.
 func TestCallNotesLogTheirFieldsAlone(t *testing.T) {
+	parallel(t)
 	for _, c := range []struct {
 		note string
 		want string

@@ -13,6 +13,7 @@ import (
 )
 
 func TestCleanCollectionsAndHostileInputs(t *testing.T) {
+	parallel(t)
 	denID := denproto.Random(denproto.IDSize)
 	baseReady := func() denproto.Ready {
 		return denproto.Ready{
@@ -146,6 +147,7 @@ func TestCleanCollectionsAndHostileInputs(t *testing.T) {
 }
 
 func TestCollectionItemsPagingHostileDenAndUnknownChannel(t *testing.T) {
+	parallel(t)
 	denID := denproto.Random(denproto.IDSize)
 	mkItem := func(msgID, chID string, at int64) denproto.CollectionItem {
 		return denproto.CollectionItem{

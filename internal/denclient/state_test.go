@@ -11,6 +11,7 @@ import (
 // A retention pass clears the unread marks of channels it emptied,
 // and leaves the rest, and the den's period checks like its limits.
 func TestMessagesExpired(t *testing.T) {
+	parallel(t)
 	s := newState()
 	s.reads["1"] = denproto.ReadState{ChannelID: "1", LastMessage: "10", ReadPosition: "4", MentionCount: 2}
 	s.reads["2"] = denproto.ReadState{ChannelID: "2", LastMessage: "30", ReadPosition: "4", MentionCount: 1}
@@ -53,6 +54,7 @@ func TestMessagesExpired(t *testing.T) {
 // each file, which is twice as many as a channel's message holds; a client
 // refusing that would miss the delete, and drop its connection over it.
 func TestDeletedDMFiles(t *testing.T) {
+	parallel(t)
 	s := newState()
 	files := make([]string, denproto.MaxDMFiles)
 	for i := range files {
@@ -79,6 +81,7 @@ func TestDeletedDMFiles(t *testing.T) {
 // later snapshot, or deletes it and makes a channel of its ID, and across
 // the cache: taken, the member's next message there would go unsealed.
 func TestAChannelKeepsItsKind(t *testing.T) {
+	parallel(t)
 	dm := denproto.Channel{ID: "9", Kind: denproto.KindDM, Members: []string{"7", "8"}}
 	text := denproto.Channel{ID: "9", Kind: denproto.KindText, Name: "general"}
 	me := denproto.Member{ID: "7"}
@@ -155,6 +158,7 @@ func TestAChannelKeepsItsKind(t *testing.T) {
 // A den hands a member only their own notes, and one: another's, or a
 // second, breaks the protocol.
 func TestOwnNotesAlone(t *testing.T) {
+	parallel(t)
 	for what, channels := range map[string][]denproto.Channel{
 		"another member's notes": {{ID: "9", Kind: denproto.KindNotes, Members: []string{"8"}}},
 		"a second notes channel": {{ID: "9", Kind: denproto.KindNotes, Members: []string{"7"}}, {ID: "10", Kind: denproto.KindNotes, Members: []string{"7"}}},

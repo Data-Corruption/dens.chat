@@ -10,6 +10,7 @@ import (
 // again before the member types theirs: what it doesn't hold is kept as
 // nothing, not as something no seal opens.
 func TestASignInWithNoSealStartsAgain(t *testing.T) {
+	parallel(t)
 	h, owner, _, denID, _ := chatDen(t)
 	desk := h.client(t, noOwnDen)
 	joined := joinWithCodes(t, owner, desk, denID, "dora")

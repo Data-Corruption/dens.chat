@@ -618,6 +618,7 @@ func moved(from, to string) (string, func(denproto.Event) bool) {
 // channel's already, stays as they are.
 func TestStaffMoveMembers(t *testing.T) {
 	f := newFixture(t)
+	f.holdLimits()
 	f.startCalls(sfu.Config{})
 	ctx := context.Background()
 	aliceToken, _ := f.owner()
@@ -718,7 +719,9 @@ func TestStaffMoveMembers(t *testing.T) {
 		"call.moved by carol on bob " + from + " channel:Lounge>Games",
 	})
 
-	// A held call has no page to tell.
+	// A held call has no page to tell. Carol asks until the den has
+	// noticed, each time a write, so her limit refills as it ships.
+	f.d.SetLimitClock(time.Now)
 	bob.c.Close(websocket.StatusGoingAway, "")
 	deadline := time.Now().Add(5 * time.Second)
 	for {
@@ -737,6 +740,7 @@ func TestStaffMoveMembers(t *testing.T) {
 
 func TestCallRefusals(t *testing.T) {
 	f := newFixture(t)
+	f.holdLimits()
 	f.startCalls(sfu.Config{})
 	aliceToken, _ := f.owner()
 	owner := f.session(aliceToken)
@@ -907,6 +911,7 @@ func (v *voiceSocket) lit(member string, d time.Duration) int {
 // who holds it already.
 func TestPushToTalkRings(t *testing.T) {
 	f := newFixture(t)
+	step := f.holdLimits()
 	f.startCalls(sfu.Config{})
 	aliceToken, _ := f.owner()
 	owner := f.session(aliceToken)
@@ -963,11 +968,15 @@ func TestPushToTalkRings(t *testing.T) {
 	if err := f.d.SetStaffMute(context.Background(), owner, bob.me, false); err != nil {
 		t.Fatal(err)
 	}
+	// Carol has heard every ring before the presses once she hears the
+	// unmute, which came after them.
+	carol.wait(staffMuted(lounge.ID, bob.me, true))
+	carol.wait(staffMuted(lounge.ID, bob.me, false))
 
 	// Twenty presses at once light Bob's ring five times, from a full
 	// bucket, and once more for each fifth of a second they take.
 	talk(bob, false)
-	time.Sleep(1100 * time.Millisecond)
+	step(1100 * time.Millisecond)
 	carol.drain()
 	start := time.Now()
 	for range 20 {
@@ -981,7 +990,7 @@ func TestPushToTalkRings(t *testing.T) {
 
 	// Leaving puts it out, and so does a socket closing, which holds the
 	// call.
-	time.Sleep(300 * time.Millisecond)
+	step(300 * time.Millisecond)
 	talk(bob, true)
 	carol.wait(talking(lounge.ID, bob.me))
 	bob.send(denproto.EventVoiceLeave, struct{}{})

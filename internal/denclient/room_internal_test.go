@@ -102,6 +102,7 @@ func rawEvent(name, d string) denproto.Event {
 // call there, and only as the wire has it: one that doesn't read as a
 // room's frame goes nowhere.
 func TestARoomsFramesGoToTheDenForTheCall(t *testing.T) {
+	parallel(t)
 	c, m, o := roomConn(t, true)
 	den := o.Ready.Den.ID.String()
 	frames := denSocket(t, c)
@@ -158,6 +159,7 @@ func TestARoomsFramesGoToTheDenForTheCall(t *testing.T) {
 // while no call is held, goes nowhere, and so does one that doesn't check
 // out, which leaves the den's connection up.
 func TestARoomsEventsReachThePageHoldingTheCall(t *testing.T) {
+	parallel(t)
 	c, m, o := roomConn(t, true)
 	ctx := context.Background()
 	den := o.Ready.Den.ID.String()
@@ -325,6 +327,7 @@ func TestARoomsEventsReachThePageHoldingTheCall(t *testing.T) {
 // state the cache keeps, and a den that says none, as a v1.20.0 den
 // says none, gives none.
 func TestADenSaysWhetherItKeepsRooms(t *testing.T) {
+	parallel(t)
 	b, err := os.ReadFile("testdata/v1.17.0-den.json")
 	if err != nil {
 		t.Fatal(err)
@@ -421,6 +424,7 @@ func TestADenSaysWhetherItKeepsRooms(t *testing.T) {
 // A den that keeps no rooms, as a v1.20.0 den, sends no watch.*: a call
 // there goes as it did, its page's events carrying nothing of a room.
 func TestACallWhereTheDenKeepsNoRooms(t *testing.T) {
+	parallel(t)
 	c, m, o := roomConn(t, false)
 	ctx := context.Background()
 	den := o.Ready.Den.ID.String()

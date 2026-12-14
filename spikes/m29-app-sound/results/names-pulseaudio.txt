@@ -1,0 +1,135 @@
+### chromium
+  0.237 event new client #174
+  0.238 event change client #174
+  0.240 event new client #175
+  0.241 event change client #175
+  0.242 event new sink input #68
+  0.243 event change sink input #68
+  0.255 event new client #176
+  0.255 event change client #176
+  0.256 event new sink input #69
+  0.257 event change sink input #69
+  1.501 event new client #177
+  1.501 event change client #177
+sink-input #68 client #175 sink #2 float32le 2ch 44100Hz corked=false muted=false vol=[65536 65536] name="Chromium" media="Playback"
+  input application.icon_name="chromium-browser"
+  input application.language="C.UTF-8"
+  input application.name="Chromium"
+  input application.process.binary="chromium"
+  input application.process.host="dens-m29-spike"
+  input application.process.id="1344"
+  input application.process.machine_id="6f3fdb549e0d4bd68f03a6d3a16fff4a"
+  input application.process.user="tester"
+  input media.name="Playback"
+  input module-stream-restore.id="sink-input-by-application-name:Chromium"
+  input native-protocol.peer="UNIX socket client"
+  input native-protocol.version="35"
+  input window.x11.display=":99"
+  client application.icon_name="chromium"
+  client application.language="C.UTF-8"
+  client application.name="Chromium"
+  client application.process.binary="chromium"
+  client application.process.host="dens-m29-spike"
+  client application.process.id="1344"
+  client application.process.machine_id="6f3fdb549e0d4bd68f03a6d3a16fff4a"
+  client application.process.user="tester"
+  client native-protocol.peer="UNIX socket client"
+  client native-protocol.version="35"
+  client window.x11.display=":99"
+sink-input #69 client #176 sink #2 float32le 2ch 44100Hz corked=false muted=false vol=[65536 65536] name="Chromium" media="Playback"
+  input application.icon_name="chromium-browser"
+  input application.language="C.UTF-8"
+  input application.name="Chromium"
+  input application.process.binary="chromium"
+  input application.process.host="dens-m29-spike"
+  input application.process.id="1344"
+  input application.process.machine_id="6f3fdb549e0d4bd68f03a6d3a16fff4a"
+  input application.process.user="tester"
+  input media.name="Playback"
+  input module-stream-restore.id="sink-input-by-application-name:Chromium"
+  input native-protocol.peer="UNIX socket client"
+  input native-protocol.version="35"
+  input window.x11.display=":99"
+  client application.icon_name="chromium"
+  client application.language="C.UTF-8"
+  client application.name="Chromium"
+  client application.process.binary="chromium"
+  client application.process.host="dens-m29-spike"
+  client application.process.id="1344"
+  client application.process.machine_id="6f3fdb549e0d4bd68f03a6d3a16fff4a"
+  client application.process.user="tester"
+  client native-protocol.peer="UNIX socket client"
+  client native-protocol.version="35"
+  client window.x11.display=":99"
+  1.502 event remove client #177
+  3.242 event change sink input #68
+  8.242 event remove sink input #68
+  8.243 event remove client #175
+### firefox
+  0.664 event new client #179
+  0.664 event change client #179
+  0.675 event new sink input #70
+  0.677 event change sink input #70
+  1.501 event new client #180
+  1.502 event change client #180
+sink-input #70 client #179 sink #2 float32le 2ch 44100Hz corked=false muted=false vol=[65536 65536] name="Firefox" media="names"
+  input application.icon_name="firefox-esr"
+  input application.language="C.UTF-8"
+  input application.name="Firefox"
+  input application.process.binary="firefox-esr"
+  input application.process.host="dens-m29-spike"
+  input application.process.id="1403"
+  input application.process.machine_id="6f3fdb549e0d4bd68f03a6d3a16fff4a"
+  input application.process.user="tester"
+  input media.name="names"
+  input module-stream-restore.id="sink-input-by-application-name:Firefox"
+  input native-protocol.peer="UNIX socket client"
+  input native-protocol.version="35"
+  input window.x11.display=":99"
+  client application.icon_name="firefox-esr"
+  client application.language="C.UTF-8"
+  client application.name="Firefox"
+  client application.process.binary="firefox-esr"
+  client application.process.host="dens-m29-spike"
+  client application.process.id="1403"
+  client application.process.machine_id="6f3fdb549e0d4bd68f03a6d3a16fff4a"
+  client application.process.user="tester"
+  client native-protocol.peer="UNIX socket client"
+  client native-protocol.version="35"
+  client window.x11.display=":99"
+  1.507 event remove client #180
+  3.683 event change sink input #70
+  3.684 event remove sink input #70
+  4.674 event new sink input #71
+  4.675 event change sink input #71
+  4.676 event change sink input #71
+  8.723 event change sink input #71
+  8.724 event remove sink input #71
+  9.167 event new sink input #72
+  9.168 event change sink input #72
+  9.169 event change sink input #72
+### pacat
+sink-input #73 client #181 sink #2 s16le 2ch 48000Hz corked=false muted=false vol=[65536 65536] name="pacat" media="pacat"
+  input application.language="C.UTF-8"
+  input application.name="pacat"
+  input application.process.binary="pacat"
+  input application.process.host="dens-m29-spike"
+  input application.process.id="1832"
+  input application.process.machine_id="6f3fdb549e0d4bd68f03a6d3a16fff4a"
+  input application.process.user="tester"
+  input media.name="pacat"
+  input module-stream-restore.id="sink-input-by-application-name:pacat"
+  input native-protocol.peer="UNIX socket client"
+  input native-protocol.version="35"
+  input window.x11.display=":99"
+  client application.language="C.UTF-8"
+  client application.name="pacat"
+  client application.process.binary="pacat"
+  client application.process.host="dens-m29-spike"
+  client application.process.id="1832"
+  client application.process.machine_id="6f3fdb549e0d4bd68f03a6d3a16fff4a"
+  client application.process.user="tester"
+  client media.name="pacat"
+  client native-protocol.peer="UNIX socket client"
+  client native-protocol.version="35"
+  client window.x11.display=":99"

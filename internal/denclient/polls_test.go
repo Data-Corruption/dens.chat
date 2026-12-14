@@ -63,6 +63,7 @@ func sendPoll(t *testing.T, m *denclient.Manager, denID, channelID, question str
 // their vote is final; its author ends it early, and everyone hears the
 // final totals. A poll that can't go doesn't reach the den.
 func TestPolls(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, channelID := chatDen(t)
 	carol, stop := cachedMember(t, h, owner, denID, newCachedStore(t))
 	defer stop()
@@ -139,6 +140,7 @@ func TestPolls(t *testing.T) {
 // the den's change log names the poll's message, though its revision
 // stayed, and the client's cache takes it again as the den has it.
 func TestPollsWhileAway(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, channelID := chatDen(t)
 	s := newCachedStore(t)
 	carol, stop := cachedMember(t, h, owner, denID, s)
@@ -162,6 +164,7 @@ func TestPollsWhileAway(t *testing.T) {
 // notices as an @everyone, told from a mention by name; a member's is a
 // mention of the member named everyone, if there is one.
 func TestEveryoneArrives(t *testing.T) {
+	parallel(t)
 	heard := &notices{}
 	_, owner, member, denID, general := chatDen(t, func(m *denclient.Manager) { m.Notices = heard })
 	everyone := send(t, owner, denID, general, "@everyone lunch")

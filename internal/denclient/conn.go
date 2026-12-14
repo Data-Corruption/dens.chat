@@ -251,7 +251,7 @@ func (c *conn) setState(state State, msg string) {
 
 // run keeps the den connected until ctx ends or the device is revoked.
 func (c *conn) run(ctx context.Context) {
-	b := backoff{min: 500 * time.Millisecond, max: 30 * time.Second}
+	b := backoff{min: c.m.BackoffMin, max: c.m.BackoffMax}
 	for ctx.Err() == nil {
 		if _, err := c.session(ctx); err != nil {
 			if ctx.Err() != nil {
@@ -289,7 +289,7 @@ func (c *conn) run(ctx context.Context) {
 		switch {
 		case code == websocket.StatusServiceRestart:
 			// Spread 500 clients out instead of reconnecting at once.
-			wait = jitter(500*time.Millisecond, 5*time.Second)
+			wait = jitter(c.m.RestartMin, c.m.RestartMax)
 			msg = "The den is restarting."
 		case code == denproto.CloseSessionExpired, errors.Is(err, errDialUnauthorized):
 			c.dropToken()
@@ -827,7 +827,7 @@ func (c *conn) apply(ctx context.Context, e denproto.Event) (denproto.Event, boo
 		out, err := denproto.NewEvent(e.T, e.Seq, denproto.Den{ID: c.j.denID, Name: c.status().Name, Limits: d.Limits,
 			CallLimits: d.CallLimits, Retention: d.Retention, SoundLimits: d.SoundLimits, EmojiLimits: d.EmojiLimits,
 			SealedCalls: d.SealedCalls, ForwardLinks: d.ForwardLinks, Roles: d.Roles, Collections: d.Collections, CollectionLinks: d.CollectionLinks, Icons: d.Icons,
-			Watch: d.Watch})
+			Watch: d.Watch, Away: d.Away})
 		return out, err == nil, err
 	case denproto.EventVoiceOffer, denproto.EventVoiceEnded, denproto.EventVoiceResumed, denproto.EventVoiceRefused, denproto.EventVoiceTalking,
 		denproto.EventVoiceSounding, denproto.EventVoiceKey, denproto.EventVoiceMove,

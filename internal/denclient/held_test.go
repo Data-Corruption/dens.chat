@@ -94,6 +94,7 @@ func asListed(t *testing.T, h *denHost, m *denclient.Manager, denID, channel, id
 // nothing of it: not another message of the DM, under its own ID or the
 // one ticked, nor words of the den's own under that ID.
 func TestADensAnswerToATickIsHeld(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, general := chatDen(t)
 	dm := openDM(t, alice, bob, denID)
 	readyDM(t, alice, bob, denID, dm)
@@ -133,6 +134,7 @@ func TestADensAnswerToATickIsHeld(t *testing.T) {
 // Nor the message ticked itself, as the tick left it, under another ID:
 // the page would put it where the den said.
 func TestADensAnswerToATickKeepsItsID(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, _ := chatDen(t)
 	dm := openDM(t, alice, bob, denID)
 	readyDM(t, alice, bob, denID, dm)
@@ -166,6 +168,7 @@ func TestADensAnswerToATickKeepsItsID(t *testing.T) {
 // Nor does a channel's tick, answered with a sealed message of a DM, put
 // that message opened in the channel's pane.
 func TestAChannelsTickIsntAnsweredWithADMs(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, general := chatDen(t)
 	dm := openDM(t, alice, bob, denID)
 	readyDM(t, alice, bob, denID, dm)
@@ -188,6 +191,7 @@ func TestAChannelsTickIsntAnsweredWithADMs(t *testing.T) {
 // older one the den lists again: sealing that again would raise old text
 // above the newest.
 func TestATickDoesntLandOnAnOlderRevision(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, _ := chatDen(t)
 	dm := openDM(t, alice, bob, denID)
 	readyDM(t, alice, bob, denID, dm)
@@ -215,6 +219,7 @@ func TestATickDoesntLandOnAnOlderRevision(t *testing.T) {
 // revision of the message itself would take the tick: nothing is sealed
 // under the other message's nonce.
 func TestNothingLandsOnAnotherMessageAtALaterRevision(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, _ := chatDen(t)
 	dm := openDM(t, alice, bob, denID)
 	readyDM(t, alice, bob, denID, dm)
@@ -243,6 +248,7 @@ func TestNothingLandsOnAnotherMessageAtALaterRevision(t *testing.T) {
 // for its base, and its next Save seal the new text onto the old
 // revision's files.
 func TestAnEditDoesntLandOnAnOlderRevision(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, general := chatDen(t)
 	ctx := context.Background()
 	dm := openDM(t, alice, bob, denID)
@@ -295,6 +301,7 @@ func TestAnEditDoesntLandOnAnOlderRevision(t *testing.T) {
 // as a conflict's message, which the page would edit on from, or as what
 // the edit left, which it would show.
 func TestADensAnswerToAnEditIsntAnOlderRevision(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, _ := chatDen(t)
 	dm := openDM(t, alice, bob, denID)
 	readyDM(t, alice, bob, denID, dm)
@@ -381,6 +388,7 @@ func oneFileID(t *testing.T, h *denHost, alice, bob *denclient.Manager, denID st
 // on. The den gives a file its ID, and can give one to two messages'
 // files, so the ID in a message's seal doesn't say it's that message.
 func TestAFileChangesOnItsOwnMessageOnly(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, _ := chatDen(t)
 	ctx := context.Background()
 	dm, first, second, file, _ := oneFileID(t, h, alice, bob, denID)
@@ -423,6 +431,7 @@ func TestAFileChangesOnItsOwnMessageOnly(t *testing.T) {
 // listed it at or a later one, never on an older one the den lists again:
 // sealing that again would raise old text above the newest.
 func TestAFilesChangeDoesntLandOnAnOlderRevision(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, _ := chatDen(t)
 	ctx := context.Background()
 	dm := openDM(t, alice, bob, denID)
@@ -464,6 +473,7 @@ func TestAFilesChangeDoesntLandOnAnOlderRevision(t *testing.T) {
 // the page uploads a swap to the channel listed, which says whether it
 // goes sealed.
 func TestAFileListedInAnotherChannelIsLocked(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, general := chatDen(t)
 	ctx := context.Background()
 	dm := openDM(t, alice, bob, denID)
@@ -526,6 +536,7 @@ func TestAFileListedInAnotherChannelIsLocked(t *testing.T) {
 // clear. Nor is a message read to forward, which would be held to no
 // token.
 func TestNothingIsSentBeforeTheDensStateIsHere(t *testing.T) {
+	parallel(t)
 	h, alice, _, denID, general := chatDen(t)
 	ctx := context.Background()
 	// Carol's Dens keeps no cache, so it starts with nothing of the den.
@@ -634,6 +645,7 @@ func TestNothingIsSentBeforeTheDensStateIsHere(t *testing.T) {
 // has only the den's word for its author and nonce, which the reply's seal
 // would then name as its own.
 func TestNothingRepliesToARowThatDoesntOpen(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, _ := chatDen(t)
 	dm := openDM(t, alice, bob, denID)
 	readyDM(t, alice, bob, denID, dm)
@@ -667,6 +679,7 @@ func TestNothingRepliesToARowThatDoesntOpen(t *testing.T) {
 // and a nonce that are the den's word alone, over text this device never
 // read. And a forward carries none.
 func TestNothingEditsARowThatDoesntOpen(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, general := chatDen(t)
 	dm := openDM(t, alice, bob, denID)
 	readyDM(t, alice, bob, denID, dm)
@@ -728,6 +741,7 @@ func fromTheCache(t *testing.T, h *denHost, m *denclient.Manager, denID, channel
 // its ID as a channel's message, in the clear, with a later revision,
 // doesn't take its place there, to be read back as the DM's.
 func TestADensClearMessageIsntCachedAsADMs(t *testing.T) {
+	parallel(t)
 	h, _, alice, carol, stop, denID, general, dm, private := cachedDM(t)
 	defer stop()
 	stream, stopStream := carol.Stream()
@@ -760,6 +774,7 @@ func TestADensClearMessageIsntCachedAsADMs(t *testing.T) {
 // is asked, and its copy takes the row back, though its revision is the
 // lower, so the cache answers for the DM again.
 func TestACachedRowOfAnotherChannelIsReadAsAMiss(t *testing.T) {
+	parallel(t)
 	h, s, alice, carol, stop, denID, general, dm, private := cachedDM(t)
 	defer stop()
 	me := viewOf(t, alice, denID, "alice", func(denclient.View) bool { return true }).Me.ID
@@ -807,6 +822,7 @@ func TestACachedRowOfAnotherChannelIsReadAsAMiss(t *testing.T) {
 // doesn't take that message's place in the cache, to be read back in the
 // channel, opened.
 func TestANoteIsntCachedAsAChannelsMessage(t *testing.T) {
+	parallel(t)
 	h, s, _, carol, stop, denID, general, _, _ := cachedDM(t)
 	notes := openNotes(t, carol, denID).ID
 	note := sendDM(t, carol, denID, notes, "the alarm code is 4471")
@@ -917,6 +933,7 @@ func reactedInTheClear(t *testing.T, h *denHost, author *denclient.Manager, stre
 // that names its ID, and a channel the member sees, changes nothing of the
 // copy the cache holds, nor of what's read from it.
 func TestAClearReactionIsntCachedOnADMsMessage(t *testing.T) {
+	parallel(t)
 	h, s, alice, carol, stop, denID, general, dm, private := cachedDM(t)
 	defer stop()
 	stream, stopStream := carol.Stream()
@@ -935,6 +952,7 @@ func TestAClearReactionIsntCachedOnADMsMessage(t *testing.T) {
 // while the page was out applies again to a channel's messages, not to
 // these.
 func TestAClearReactionIsntReplayedOntoADMsMessage(t *testing.T) {
+	parallel(t)
 	h, alice, _, denID, general := chatDen(t)
 	s := newCachedStore(t)
 	carol, stop := cachedMember(t, h, alice, denID, s)
@@ -1010,6 +1028,7 @@ func TestAClearReactionIsntReplayedOntoADMsMessage(t *testing.T) {
 // A sealed row the cache holds with a reaction in the clear, as an older
 // Dens let the den put there, reads back with none.
 func TestACachedClearReactionOnADMsMessageIsntShown(t *testing.T) {
+	parallel(t)
 	h, s, alice, carol, stop, denID, _, dm, private := cachedDM(t)
 	defer stop()
 	me := viewOf(t, alice, denID, "alice", func(denclient.View) bool { return true }).Me.ID
@@ -1030,6 +1049,7 @@ func TestACachedClearReactionOnADMsMessageIsntShown(t *testing.T) {
 // forward: its seal's files would go out under the row's names, and a row
 // that lists more than its seal holds would have nothing to open.
 func TestNothingForwardsASealedRowWithAFileInTheClear(t *testing.T) {
+	parallel(t)
 	h, s, _, carol, stop, denID, general, dm, private := cachedDM(t)
 	defer stop()
 	cacheRow(t, s, dm, private.ID, func(row *denproto.Message) {
@@ -1050,6 +1070,7 @@ func TestNothingForwardsASealedRowWithAFileInTheClear(t *testing.T) {
 // ID names by the same file ID, which the den gave both, when the den
 // lists that row while the forward waits on the place's storage.
 func TestAForwardCarriesItsOwnMessagesFiles(t *testing.T) {
+	parallel(t)
 	h, alice, bob, denID, general := chatDen(t)
 	ctx := context.Background()
 	dm, first, second, file, others := oneFileID(t, h, alice, bob, denID)

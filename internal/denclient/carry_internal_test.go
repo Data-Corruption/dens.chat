@@ -3,6 +3,7 @@ package denclient
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"strings"
 	"testing"
@@ -19,6 +20,7 @@ import (
 // seal there is in use and no start over waits; every other den is left,
 // with the reason the new device shows.
 func TestWhyACarryLeavesADen(t *testing.T) {
+	parallel(t)
 	seal, err := vault.NewSecret(denproto.NewSeal())
 	if err != nil {
 		t.Fatal(err)
@@ -51,6 +53,7 @@ func TestWhyACarryLeavesADen(t *testing.T) {
 // A v1.17.0 den's ready says nothing of taking a device from another, so
 // a carry leaves it for a sign-in by hand.
 func TestAnOlderDenTakesNoCarry(t *testing.T) {
+	parallel(t)
 	o := readOlderDen(t)
 	if o.Ready.Den.Vouch || o.Ready.Den.CollectionLinks {
 		t.Fatal("v1.17.0's capture says what it couldn't")
@@ -68,6 +71,28 @@ func TestAnOlderDenTakesNoCarry(t *testing.T) {
 	if got := carryWhyLocked(c); got != denproto.CarryOld {
 		t.Fatalf("an older den: %q", got)
 	}
+}
+
+// nowhere is an address nothing answers at: it hangs up on what
+// connects, where a dial to a closed port waits out its time limit under
+// WSL's mirrored networking.
+func nowhere(t *testing.T) string {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			c.Close()
+		}
+	}()
+	return "http://" + ln.Addr().String()
 }
 
 // approvalAt is a manager with one den, at an address nothing answers,
@@ -91,7 +116,7 @@ func approvalAt(t *testing.T, key []byte) (m *Manager, den, request, digits stri
 	check := strings.Repeat("12345678", denproto.CheckDigits/8)
 	r := denproto.DeviceRequest{ID: denproto.Random(denproto.RequestIDSize), KeyID: denproto.Random(denproto.IDSize),
 		ExpiresAt: time.Now().Add(time.Minute).UnixMilli()}
-	c := &conn{m: m, j: &joined{denID: id, key: device, seal: seal}, api: &api{base: "http://127.0.0.1:1", client: &http.Client{Timeout: 2 * time.Second}},
+	c := &conn{m: m, j: &joined{denID: id, key: device, seal: seal}, api: &api{base: nowhere(t), client: &http.Client{Timeout: 2 * time.Second}},
 		approvals: map[string]*approval{r.ID.String(): {context: []byte("x"), result: &denproto.Result{Key: key, Check: check}, request: r}}}
 	m.conns = []*conn{c}
 	return m, id.String(), r.ID.String(), denproto.FormatCheckHalf(denproto.CheckHalf(check, true))
@@ -103,6 +128,7 @@ func approvalAt(t *testing.T, key []byte) (m *Manager, den, request, digits stri
 // v1.18.0 copied the key's slice outside the lock, and sealed with
 // whatever it held by then.
 func TestAnApprovalWithAClearedKeyHandsNothingOver(t *testing.T) {
+	parallel(t)
 	m, den, request, digits := approvalAt(t, make([]byte, denproto.DMKeySize))
 	err := m.ApproveSignIn(context.Background(), den, request, digits)
 	var input *InputError
@@ -126,6 +152,7 @@ func TestAnApprovalWithAClearedKeyHandsNothingOver(t *testing.T) {
 // A sign-in that fails as it's kept lets its device key go, and leaves
 // nothing a dismissal after it would let go twice.
 func TestAFailedFinishLetsTheKeyGo(t *testing.T) {
+	parallel(t)
 	m := testManager(t)
 	m.Now = time.Now
 	m.signIns = map[string]*pendingSignIn{}
@@ -158,6 +185,7 @@ func TestAFailedFinishLetsTheKeyGo(t *testing.T) {
 // request has the member do, keeps the carry there is: its answer stands,
 // and it still has its keys to take back.
 func TestASecondApprovalKeepsTheCarry(t *testing.T) {
+	parallel(t)
 	m := testManager(t)
 	m.Now = time.Now
 	m.carries, m.carried, m.bringing = map[string]*carryOut{}, map[string]*carryIn{}, map[string]string{}

@@ -23,6 +23,7 @@ func readIn(v denclient.View, channel string) denproto.ReadState {
 // their pages as one event: what passed the period goes, and a channel
 // left empty has nothing unread.
 func TestRetention(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, channelID := chatDen(t)
 	ctx := context.Background()
 	old := send(t, owner, denID, channelID, "old news")

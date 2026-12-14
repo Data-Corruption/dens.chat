@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Data-Corruption/dens.chat/internal/app"
 	"github.com/Data-Corruption/dens.chat/internal/denproto"
 )
 
@@ -15,6 +16,7 @@ import (
 // limit still holds within it.
 func TestMessageBudgetAcrossChannels(t *testing.T) {
 	f := newFixture(t)
+	f.holdLimits()
 	token, _ := f.owner()
 	s := f.session(token)
 	send := func(channel denproto.Channel) int {
@@ -43,13 +45,13 @@ func TestMessageBudgetAcrossChannels(t *testing.T) {
 	}
 }
 
-// TestSlowBodyIsCutOff checks that a request's body has bodyDeadline to
-// arrive, so a client that stops sending doesn't hold its handler.
+// TestSlowBodyIsCutOff checks that a request's body has the handler's
+// bodyDeadline to arrive, so a client that stops sending doesn't hold its
+// handler.
 func TestSlowBodyIsCutOff(t *testing.T) {
 	f := newFixture(t)
+	f.h.bodyDeadline = 200 * time.Millisecond
 	f.owner()
-	defer func(d time.Duration) { bodyDeadline = d }(bodyDeadline)
-	bodyDeadline = 200 * time.Millisecond
 
 	body, w := io.Pipe()
 	defer w.Close()
@@ -66,6 +68,14 @@ func TestSlowBodyIsCutOff(t *testing.T) {
 	}
 	wantError(t, resp, http.StatusBadRequest, denproto.CodeMalformed)
 	if took := time.Since(start); took > 3*time.Second {
-		t.Fatalf("the den waited %s for a body with a %s deadline", took, bodyDeadline)
+		t.Fatalf("the den waited %s for a body with a %s deadline", took, f.h.bodyDeadline)
+	}
+}
+
+// TestShippedWaits pins the wait tests shorten to the one the den ships
+// with.
+func TestShippedWaits(t *testing.T) {
+	if got := newHandler(&app.App{}).bodyDeadline; got != time.Minute {
+		t.Errorf("a request's body has %s to arrive, not a minute", got)
 	}
 }

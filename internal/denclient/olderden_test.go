@@ -65,6 +65,7 @@ func readOf(reads []denproto.ReadState, channel string) denproto.ReadState {
 // icon, and a channel's last message has a time only once the den sends
 // the message itself.
 func TestAnOlderDenSaysNoTimes(t *testing.T) {
+	parallel(t)
 	o := readOlderDen(t)
 	denID, me := o.Ready.Den.ID, o.Ready.Me
 	s := newState()
@@ -163,6 +164,7 @@ func olderConn(t *testing.T, o olderDen) (*conn, *Manager, <-chan PageEvent) {
 // state the page loads and in each read state its stream carries, and none
 // where it kept nothing.
 func TestAnOlderDensTimesComeFromWhatsKept(t *testing.T) {
+	parallel(t)
 	o := readOlderDen(t)
 	c, m, stream := olderConn(t, o)
 	ctx := context.Background()
@@ -274,6 +276,7 @@ func TestAnOlderDensTimesComeFromWhatsKept(t *testing.T) {
 // The state v1.17.0 kept reads with no icon and no times, and what this
 // version keeps beside them reads back.
 func TestKeptStateFromBeforeIcons(t *testing.T) {
+	parallel(t)
 	o := readOlderDen(t)
 	s, err := restore(o.Ready.Den.ID, o.Kept, o.Members)
 	if err != nil {

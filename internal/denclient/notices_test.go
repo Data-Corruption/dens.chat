@@ -95,6 +95,7 @@ func (n *notices) waitSaid(t *testing.T, what string) {
 // back: the member's own message, reading the channel, a delete, and
 // leaving the den.
 func TestNotices(t *testing.T) {
+	parallel(t)
 	heard := &notices{}
 	_, owner, member, denID, general := chatDen(t, func(m *denclient.Manager) { m.Notices = heard })
 	ctx := context.Background()
@@ -215,6 +216,7 @@ func (p *hubPage) took() (shown, sounded, withdrawn []string) {
 // notifies of such a message no more. One at Nothing notifies of a mention
 // no more.
 func TestAllMessagesNotify(t *testing.T) {
+	parallel(t)
 	heard := &notices{}
 	hub, page := newHub(t, types.Notifications{})
 	_, owner, _, denID, general := chatDen(t, func(m *denclient.Manager) { m.Notices = tee{hub, heard} })
@@ -282,6 +284,7 @@ func TestAllMessagesNotify(t *testing.T) {
 // DM shows, and nothing it held does. Until the member turns it off, no
 // clock ends it.
 func TestDoNotDisturbHolds(t *testing.T) {
+	parallel(t)
 	heard := &notices{}
 	hub, page := newHub(t, types.Notifications{DMs: true, Mentions: true})
 	var mu sync.Mutex

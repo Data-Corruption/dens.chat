@@ -8,6 +8,7 @@ import (
 )
 
 func TestCleanRolesAndHostileRoleInputs(t *testing.T) {
+	parallel(t)
 	// Rejects contradictory staff_only + role_ids, role_ids on DM/Notes, and invalid IDs.
 	if _, ok := cleanChannel(denproto.Channel{ID: "1", Kind: denproto.KindText, Name: "bad", StaffOnly: true, RoleIDs: []string{"10"}}); ok {
 		t.Error("cleanChannel accepted staff_only with role_ids")

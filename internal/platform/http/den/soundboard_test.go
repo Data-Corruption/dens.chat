@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -84,6 +85,17 @@ func heardSound(t *testing.T, who string, c *sfutest.Caller, from, to int) {
 	}
 }
 
+// heardTo waits up to a few seconds for a caller to hear a sound's packet
+// at place to, or one past it, on the soundboard, for heardSound to check
+// what came.
+func heardTo(c *sfutest.Caller, to int) {
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		if got := c.Board(); len(got) > 0 && sfutest.PlaceOf(got[len(got)-1].Payload) >= to {
+			return
+		}
+	}
+}
+
 // TestTheSoundboardOverHTTP checks the soundboard's routes: staff add,
 // rename and delete sounds, and a member can't.
 func TestTheSoundboardOverHTTP(t *testing.T) {
@@ -134,6 +146,10 @@ func TestTheSoundboardOverHTTP(t *testing.T) {
 // them, with the soundboard off, or that it no longer has.
 func TestASoundPlaysInTheCall(t *testing.T) {
 	f := newFixture(t)
+	// The den's clock runs on from the wall's, and skips past the player's
+	// wait rather than sitting through it.
+	var skipped atomic.Int64
+	f.d.SetClock(func() time.Time { return time.Now().Add(time.Duration(skipped.Load())) })
 	f.startCalls(sfu.Config{})
 	aliceToken, _ := f.owner()
 	owner := f.session(aliceToken)
@@ -167,13 +183,15 @@ func TestASoundPlaysInTheCall(t *testing.T) {
 	bob.wait(refused(lounge.ID, denproto.RefusedSound, denproto.RefusedPlaying))
 	bob.wait(sounding(lounge.ID, ""))
 	alice.wait(sounding(lounge.ID, ""))
+	heardTo(bobCaller, 49)
+	heardTo(aliceCaller, 49)
 	time.Sleep(300 * time.Millisecond)
 	heardSound(t, "bob", bobCaller, 0, 49)
 	heardSound(t, "alice", aliceCaller, 0, 49)
 
 	alice.play(horn.ID)
 	alice.wait(refused(lounge.ID, denproto.RefusedSound, denproto.RefusedWait))
-	time.Sleep(1100 * time.Millisecond)
+	skipped.Add(int64(1100 * time.Millisecond))
 	alice.play(horn.ID)
 	alice.wait(sounding(lounge.ID, alice.me))
 	alice.wait(sounding(lounge.ID, ""))
@@ -305,7 +323,8 @@ func TestASoundReachesWhoJoinsPartway(t *testing.T) {
 	again.send(denproto.EventVoiceJoin, denproto.VoiceJoin{ChannelID: lounge.ID, Resume: true, Sealed: true})
 	again.waitEach(expect(resumed()), expect(sounding(lounge.ID, alice.me)))
 
-	time.Sleep(500 * time.Millisecond)
+	// Carol joins once the sound is half a second in.
+	heardTo(bobCaller, 25)
 	carol := f.voiceSocket(carolToken, carolCaller)
 	carol.join(lounge.ID)
 	carol.wait(sounding(lounge.ID, alice.me))
@@ -314,6 +333,8 @@ func TestASoundReachesWhoJoinsPartway(t *testing.T) {
 	}
 	carol.wait(sounding(lounge.ID, ""))
 	again.wait(sounding(lounge.ID, ""))
+	heardTo(carolCaller, 149)
+	heardTo(bobCaller, 149)
 	time.Sleep(300 * time.Millisecond)
 	got := carolCaller.Board()
 	if first := sfutest.PlaceOf(got[0].Payload); first < 25 {

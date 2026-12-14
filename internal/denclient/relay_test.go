@@ -61,6 +61,7 @@ func (b *boxSink) all() []string {
 // den that passes boxes: to every other device, or to one by its key ID;
 // never back to the device that sent them, nor to another member.
 func TestRelayNotesBetweenAMembersDevices(t *testing.T) {
+	parallel(t)
 	desk, laptopSink, carolSink := &boxSink{}, &boxSink{}, &boxSink{}
 	h, owner, member, denID, _ := chatDen(t, func(m *denclient.Manager) { m.Relay = desk })
 	invite, _, err := owner.CreateInvite(context.Background(), denID, denproto.InviteCreateRequest{})

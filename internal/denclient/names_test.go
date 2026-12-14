@@ -35,7 +35,10 @@ func waitDevice(t *testing.T, m *denclient.Manager, denID, what string, match fu
 // renamed, and the den lists it so, to its other devices too, which hear of
 // it; one named before it signs in asks for approval by that name.
 func TestADeviceNamesItself(t *testing.T) {
-	h, _, desk, denID, _ := chatDen(t)
+	parallel(t)
+	// The desk stays away after a restart's close for long enough to be
+	// seen away and renamed.
+	h, _, desk, denID, _ := chatDen(t, func(m *denclient.Manager) { m.RestartMin, m.RestartMax = 500*time.Millisecond, time.Second })
 	ctx := context.Background()
 	if v, err := desk.View(denID); err != nil || !v.DeviceNames || !v.Statuses {
 		t.Fatalf("the den's view doesn't say it keeps device names and statuses: %+v %v", v, err)
@@ -92,10 +95,10 @@ func TestADeviceNamesItself(t *testing.T) {
 
 	// Renamed while the den is away, the desk tells it as it connects
 	// again.
-	tlsConfig, publicAddr, loopbackAddr := h.public.TLS, h.public.Listener.Addr().String(), h.loopback.Listener.Addr().String()
+	tlsConfig := h.public.TLS
 	h.stop()
 	desk.SetLabel("Desk (Linux)")
-	h.open(time.Hour, tlsConfig, publicAddr, loopbackAddr)
+	h.open(time.Hour, tlsConfig)
 	waitFor(t, desk, "the desk connected again", connected)
 	waitDevice(t, laptop, denID, "the desk's label told as it connected", func(d denproto.Device) bool { return !d.Current && d.Label == "Desk (Linux)" })
 	if list, err := desk.Devices(ctx, denID); err != nil || len(list.Devices) != 2 {
@@ -119,6 +122,7 @@ func TestADeviceNamesItself(t *testing.T) {
 // A status reaches every member with its end, which the record carries
 // past it to whoever holds it, and the den leaves out of a snapshot after.
 func TestAStatusReachesMembers(t *testing.T) {
+	// Serial: the members must read the status within its 1.5 seconds, which tests beside it could slow past.
 	h, owner, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	if _, err := owner.SetStatus(ctx, denID, denproto.StatusRequest{Status: string(make([]byte, 2000))}); err == nil {

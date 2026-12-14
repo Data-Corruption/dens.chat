@@ -13,6 +13,7 @@ import (
 // it keeps icons: anything else is no icon, in its snapshot and in its
 // den.updated, and reaches neither a path asked of the den nor the page.
 func TestAnIconsIDIsChecked(t *testing.T) {
+	parallel(t)
 	o := readOlderDen(t)
 	cases := []struct {
 		icons      bool

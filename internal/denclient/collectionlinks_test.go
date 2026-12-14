@@ -31,6 +31,7 @@ func linksOf(v denclient.View, id string) int {
 // lists and comes out, even once its den is one this device isn't in. A den
 // that doesn't say collection_links is never asked.
 func TestCollectionLinksAcrossDens(t *testing.T) {
+	parallel(t)
 	h, _, bob, denID, _ := chatDen(t)
 	_, carol, den2, lobby := secondDen(t, bob)
 	ctx := context.Background()

@@ -183,6 +183,7 @@ func sealCheckAt(t *testing.T, h *denHost, denID, shown string) bool {
 // flagged, across a restart of the install, and once it's back takes a
 // seal of its own on its password, which is the install's from then on.
 func TestStartOverEverywhereWithADenAway(t *testing.T) {
+	parallel(t)
 	l := newTwoDens(t)
 	ctx := context.Background()
 	before, err := l.bob.ShowSeal(l.den1)
@@ -264,6 +265,7 @@ func TestStartOverEverywhereWithADenAway(t *testing.T) {
 // With no den started over, nothing changes: no flag, and the install's
 // seal as it was.
 func TestStartOverEverywhereWithNoneDone(t *testing.T) {
+	parallel(t)
 	l := newTwoDens(t)
 	before := installSealOf(t, l.bobStore)
 	if _, err := l.bob.StartOverEverywhere(context.Background(), map[string]string{l.den1: "wrong horse"}); err == nil {
@@ -282,6 +284,7 @@ func TestStartOverEverywhereWithNoneDone(t *testing.T) {
 // A den's own Start over, at a den Start over everywhere left waiting,
 // finishes it there.
 func TestADensOwnStartOverFinishesAWaitingDen(t *testing.T) {
+	parallel(t)
 	l := newTwoDens(t)
 	ctx := context.Background()
 	if _, err := l.bob.StartOverEverywhere(ctx, map[string]string{l.den1: "correct horse"}); err != nil {
@@ -306,6 +309,7 @@ func TestADensOwnStartOverFinishesAWaitingDen(t *testing.T) {
 // whatever seal that den held before, so a den joined next starts with
 // the seal the member was shown.
 func TestStartOverEverywhereMakesItsSealTheInstalls(t *testing.T) {
+	parallel(t)
 	l := newTwoDens(t)
 	ctx := context.Background()
 	// Each den on a seal of its own, the install's being Second Den's.
@@ -351,6 +355,7 @@ func setDenCheck(t *testing.T, h *denHost, denID, shown string) {
 // waits still: nothing is taken for it unasked, whatever its check is,
 // and the member's Finish gives it a new seal.
 func TestAStartOverTheDenTookAloneWaitsStill(t *testing.T) {
+	// Serial: 200 ms with no seal given proves nothing if tests beside it slow the client.
 	l := newTwoDens(t)
 	ctx := context.Background()
 	before, err := l.bob.ShowSeal(l.den2)
@@ -394,6 +399,7 @@ func TestAStartOverTheDenTookAloneWaitsStill(t *testing.T) {
 // old key typed there, would make the old seal the install's, and the
 // finish would hand the waiting den the seal it has, shutting nobody out.
 func TestAFinishGivesNoSealAnyDenHolds(t *testing.T) {
+	// Serial: 200 ms with the wait kept proves nothing if tests beside it slow the client.
 	l := newTwoDens(t)
 	ctx := context.Background()
 	old, err := l.bob.ShowSeal(l.den1)
@@ -437,6 +443,7 @@ func TestAFinishGivesNoSealAnyDenHolds(t *testing.T) {
 // gone, as a tab closed, the den that takes the seal has it kept here, the
 // rest wait, and a finish goes the same way.
 func TestAStartOverOutlastsThePageThatAskedForIt(t *testing.T) {
+	parallel(t)
 	l := newTwoDens(t)
 	gone, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -469,6 +476,7 @@ func TestAStartOverOutlastsThePageThatAskedForIt(t *testing.T) {
 // Two finishes of one waiting den start it over once: the second waits
 // for the first, finds the den finished, and asks it nothing.
 func TestTwoFinishesStartADenOverOnce(t *testing.T) {
+	// Serial: 300 ms for the second finish to read the den's wait may not be enough with tests beside it.
 	l := newTwoDens(t)
 	ctx := context.Background()
 	if _, err := l.bob.StartOverEverywhere(ctx, map[string]string{l.den1: "correct horse"}); err != nil {
@@ -533,6 +541,7 @@ func TestTwoFinishesStartADenOverOnce(t *testing.T) {
 // in a write of its own, a stop before it would leave the den, started
 // over, saying it waits, and its Finish starting it over once more.
 func TestAStartOverEndsADensWaitWithTheSealItKeeps(t *testing.T) {
+	parallel(t)
 	l := newTwoDens(t)
 	ctx := context.Background()
 	if _, err := l.bob.StartOverEverywhere(ctx, map[string]string{l.den1: "correct horse"}); err != nil {
@@ -634,6 +643,7 @@ func signOutOthers(t *testing.T, m *denclient.Manager, denID string) {
 // another seal, the den having started over from the member's other
 // device, it waits no more.
 func TestAWaitingDenWaitsStillOnceApprovedAgain(t *testing.T) {
+	parallel(t)
 	l := newTwoDens(t)
 	ctx := context.Background()
 	laptop := l.laptop(t)
@@ -679,6 +689,7 @@ func TestAWaitingDenWaitsStillOnceApprovedAgain(t *testing.T) {
 // the member typing its key, until it's finished. A den's word ends no
 // wait.
 func TestAWaitingDenWaitsStillAfterARecoveryCode(t *testing.T) {
+	parallel(t)
 	l := newTwoDens(t)
 	ctx := context.Background()
 	laptop := l.laptop(t)
@@ -770,6 +781,7 @@ func keptWaiting(t *testing.T, s store, denID string) bool {
 // its first den is done. Signed in between, the den would be flagged in
 // the store and not on the page.
 func TestARecoveryCodeSignsInOnceAPressIsDone(t *testing.T) {
+	// Serial: 500 ms for a sign-in that waited for nothing to end may not be enough with tests beside it.
 	l := newTwoDens(t)
 	ctx := context.Background()
 	laptop := l.laptop(t)
@@ -832,6 +844,7 @@ func approveBob(t *testing.T, m, approver *denclient.Manager, denID string) {
 // as its install's, so a den it joins next doesn't start with the seal
 // that was let go, whatever sign-ins failed there first.
 func TestAReapprovedDeviceStartsNewDensWithTheNewSeal(t *testing.T) {
+	parallel(t)
 	l := newTwoDens(t)
 	ctx := context.Background()
 	old, err := l.bob.ShowSeal(l.den1)
@@ -879,6 +892,7 @@ func TestAReapprovedDeviceStartsNewDensWithTheNewSeal(t *testing.T) {
 // install starts new dens with another seal than the one it held at a den
 // keeps its own when that den hands it a new one.
 func TestASealHandedOverLeavesAnotherInstallSealAlone(t *testing.T) {
+	parallel(t)
 	l := newTwoDens(t)
 	ctx := context.Background()
 	laptopStore := newStore(t)
@@ -915,6 +929,7 @@ func TestASealHandedOverLeavesAnotherInstallSealAlone(t *testing.T) {
 // and keeps it on disk. The member's seal typed takes its place, there and
 // as the install's.
 func TestARestoredInstallSetsAsideTheSealTheDenLetGo(t *testing.T) {
+	// Serial: 300 ms with nothing published proves nothing if tests beside it slow the client.
 	l := newTwoDens(t)
 	ctx := context.Background()
 	old, err := l.bob.ShowSeal(l.den1)
@@ -1036,6 +1051,7 @@ func identityOf(t *testing.T, shown, denID string) string {
 // set aside, not lost: once its check is the seal's again, the device uses
 // it again, nothing typed.
 func TestADensLieAboutTheCheckLosesNoSeal(t *testing.T) {
+	parallel(t)
 	l := newTwoDens(t)
 	held, err := l.bob.ShowSeal(l.den1)
 	if err != nil {

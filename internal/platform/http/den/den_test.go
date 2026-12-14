@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -38,12 +39,57 @@ func TestMain(m *testing.M) {
 	if os.Getenv(ffmpeg.TestWorkerEnv) == "1" {
 		os.Exit(ffmpeg.Work(os.Stdin, os.Stdout))
 	}
+	var err error
+	if migrated, err = migrate(); err != nil {
+		fmt.Fprintln(os.Stderr, "migrate the tests' database:", err)
+		os.Exit(1)
+	}
 	os.Exit(m.Run())
+}
+
+// migrated is a database the migrations ran on, once for the package,
+// which each fixture opens a copy of: they take a third of a second
+// under the race detector, and a copy opens in milliseconds.
+var migrated []byte
+
+func migrate() ([]byte, error) {
+	dir, err := os.MkdirTemp("", "den-test-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+	log, err := xlog.New(filepath.Join(dir, "logs"), "error")
+	if err != nil {
+		return nil, err
+	}
+	defer log.Close()
+	db, err := database.New(filepath.Join(dir, "db"), log, build.BuildInfo{DefaultLogLevel: "warn"}, database.ApplyPendingMigrations)
+	if err != nil {
+		return nil, err
+	}
+	// Closing checkpoints the write-ahead log into the file.
+	if err := db.Close(); err != nil {
+		return nil, err
+	}
+	return os.ReadFile(filepath.Join(dir, "db", database.FileName))
+}
+
+// openMigrated opens a copy of the migrated database in dir, as
+// database.New opens an install's.
+func openMigrated(dir string, log *xlog.Logger) (*sql.DB, error) {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(filepath.Join(dir, database.FileName), migrated, 0o600); err != nil {
+		return nil, err
+	}
+	return database.New(dir, log, build.BuildInfo{DefaultLogLevel: "warn"}, database.RequireCurrentSchema)
 }
 
 type fixture struct {
 	t   *testing.T
 	d   *dens.Den
+	h   *handler
 	db  *sql.DB
 	srv *httptest.Server
 	log *xlog.Logger
@@ -56,7 +102,7 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	db, err := database.New(filepath.Join(dir, "db"), log, build.BuildInfo{DefaultLogLevel: "warn"}, database.ApplyPendingMigrations)
+	db, err := openMigrated(filepath.Join(dir, "db"), log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +120,8 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &fixture{t: t, d: d, db: db, srv: httptest.NewServer(New(&app.App{Den: d, Log: log})), log: log}
+	h := newHandler(&app.App{Den: d, Log: log})
+	f := &fixture{t: t, d: d, h: h, db: db, srv: httptest.NewServer(h.router()), log: log}
 	t.Cleanup(func() {
 		f.srv.Listener.Close()
 		d.CloseSockets(time.Second)
@@ -85,6 +132,16 @@ func newFixture(t *testing.T) *fixture {
 		log.Close()
 	})
 	return f
+}
+
+// holdLimits has the den's rate limits refill only as the test steps
+// their clock, which it returns, so no limit's window passes while the
+// machine is busy.
+func (f *fixture) holdLimits() (step func(time.Duration)) {
+	var at atomic.Int64
+	at.Store(time.Now().UnixNano())
+	f.d.SetLimitClock(func() time.Time { return time.Unix(0, at.Load()) })
+	return func(d time.Duration) { at.Add(int64(d)) }
 }
 
 func (f *fixture) post(path string, body any, header http.Header) *http.Response {
@@ -566,7 +623,9 @@ func TestSigningOutClosesThatDevicesSockets(t *testing.T) {
 			desktopToken := signIn(desktopKey)
 			laptopToken := f.approve(desktopToken, "alice", verifier, laptopKey)
 			desktop, _ := f.dial(desktopToken, "")
+			defer desktop.CloseNow()
 			laptop, _ := f.dial(laptopToken, "")
+			defer laptop.CloseNow()
 			s, _ := f.d.Authenticate(ctx, desktopToken)
 			if err := tc.signOut(f.d, s, denproto.ID(laptopKey.Public().(ed25519.PublicKey)), verifier); err != nil {
 				t.Fatal(err)

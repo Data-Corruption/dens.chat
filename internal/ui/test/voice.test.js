@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-    actionFor, answerFor, applyCalls, applySounds, behindBy, bindingTypes, byName, clampVolume, endedText, gateFor, keyLabel, keyMatches, micProblem,
+    actionFor, answerFor, applyCalls, applySounds, behindBy, bindingTypes, byName, clampVolume, contextClock, endedText, gateFor, keyLabel, keyMatches,
+    micProblem,
     playAgain, pressed, readCallVolume, readKeyStatus, readKeys, readSoundLimits, readVoice, readVolumes, released, ringing, rings, rmsDb, rnnoiseChosen,
     sendRate, setVoice, speakingNow, summarize, talking, typesInto, voiceSettings, volumeIn, withVolume,
 } from '../src/voice/voice.js';
@@ -368,6 +369,21 @@ test("a voice processor falls behind by the time its context didn't render", () 
     assert.equal(behindBy(start, { contextTime: 12, performanceTime: 20003 }), 3);
     assert.equal(behindBy(start, { contextTime: 11.5, performanceTime: 20000 }), 500, 'half a second missed');
     assert.equal(behindBy(start, { contextTime: 12.002, performanceTime: 20000 }), 0, 'never ahead');
+});
+
+// Firefox can deadlock in getOutputTimestamp as a call's sound starts, so
+// its clock is read without it.
+test("a context's clock is its output timestamp, and never asked of Firefox", () => {
+    const stamp = { contextTime: 3, performanceTime: 5000 };
+    const ctx = { currentTime: 3.02, getOutputTimestamp: () => stamp };
+    assert.equal(contextClock(ctx, 'chromium', 5100), stamp);
+    assert.equal(contextClock({ currentTime: 0, getOutputTimestamp: () => ({ contextTime: 0, performanceTime: 0 }) }, 'chromium', 5100), null, 'not running yet');
+    assert.equal(contextClock({ currentTime: 1 }, 'chromium', 5100), null, 'a browser without output timestamps');
+    const never = { currentTime: 3.02, getOutputTimestamp: () => assert.fail('asked Firefox for an output timestamp') };
+    assert.deepEqual(contextClock(never, 'firefox', 5100), { contextTime: 3.02, performanceTime: 5100 });
+    assert.equal(contextClock({ ...never, currentTime: 0 }, 'firefox', 5100), null, 'not running yet');
+    // Either way it's a clock behindBy takes.
+    assert.equal(behindBy(contextClock(never, 'firefox', 5100), { contextTime: 13.02, performanceTime: 15107 }), 7);
 });
 
 // Chromium pauses a frozen page's media elements, and the page plays them

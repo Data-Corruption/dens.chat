@@ -24,13 +24,11 @@ import (
 	"time"
 
 	"github.com/Data-Corruption/dens.chat/internal/app"
-	"github.com/Data-Corruption/dens.chat/internal/build"
 	"github.com/Data-Corruption/dens.chat/internal/cache"
 	"github.com/Data-Corruption/dens.chat/internal/den"
 	"github.com/Data-Corruption/dens.chat/internal/denclient"
 	"github.com/Data-Corruption/dens.chat/internal/denproto"
 	"github.com/Data-Corruption/dens.chat/internal/media/ffmpeg"
-	"github.com/Data-Corruption/dens.chat/internal/platform/database"
 	"github.com/Data-Corruption/dens.chat/internal/platform/database/vaultstore"
 	denhttp "github.com/Data-Corruption/dens.chat/internal/platform/http/den"
 	"github.com/Data-Corruption/dens.chat/internal/vault"
@@ -42,7 +40,22 @@ func TestMain(m *testing.M) {
 	if os.Getenv(ffmpeg.TestWorkerEnv) == "1" {
 		os.Exit(ffmpeg.Work(os.Stdin, os.Stdout))
 	}
-	os.Exit(m.Run())
+	code := m.Run()
+	if err := denclient.DropMigrated(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		code = max(code, 1)
+	}
+	os.Exit(code)
+}
+
+// parallel runs a test beside the package's others where the run asks
+// for it, as scripts/test.sh does on a development machine. CI's jobs
+// and -windows don't, and run the package one test at a time.
+func parallel(t *testing.T) {
+	t.Helper()
+	if os.Getenv("DENS_TEST_PARALLEL") != "" {
+		t.Parallel()
+	}
 }
 
 // store is one install's database, vault and log, and its media module,
@@ -65,7 +78,7 @@ func newStore(t *testing.T) store {
 	if err != nil {
 		t.Fatal(err)
 	}
-	db, err := database.New(filepath.Join(dir, "db"), log, build.BuildInfo{DefaultLogLevel: "warn"}, database.ApplyPendingMigrations)
+	db, err := denclient.MigratedDB(filepath.Join(dir, "db"), log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,6 +126,8 @@ type denHost struct {
 	public   *httptest.Server
 	loopback *httptest.Server
 	handler  http.Handler
+	// The ports the servers stand behind, through restarts.
+	publicPort, loopbackPort *port
 	// files counts the requests for files and previews the den answers,
 	// history those for pages of history, changes those for what changed
 	// since a version, and uploads those that upload; requests counts
@@ -176,15 +191,97 @@ func (h *denHost) hold(file string) {
 
 func startDen(t *testing.T, s store, lifetime time.Duration) *denHost {
 	t.Helper()
-	h := &denHost{t: t, s: s}
-	h.open(lifetime, nil, "", "")
+	h := &denHost{t: t, s: s, publicPort: holdPort(t), loopbackPort: holdPort(t)}
+	h.open(lifetime, nil)
 	t.Cleanup(h.stop)
 	return h
 }
 
-// open starts the den's servers, on the given addresses to simulate a
-// restart, or on fresh ones.
-func (h *denHost) open(lifetime time.Duration, tlsConfig *tls.Config, publicAddr, loopbackAddr string) {
+// port is a loopback address a den's servers take turns behind for the
+// whole test, so it isn't let go as the den restarts, when another test's
+// server could take it. While no server stands behind it, it hangs up on
+// what connects, as a stopped den's address refuses it.
+type port struct {
+	ln     net.Listener
+	mu     sync.Mutex
+	behind *portListener
+}
+
+func holdPort(t *testing.T) *port {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	p := &port{ln: ln}
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			p.mu.Lock()
+			l := p.behind
+			p.mu.Unlock()
+			if l == nil || !l.give(c) {
+				c.Close()
+			}
+		}
+	}()
+	return p
+}
+
+// listener stands a server behind the port, until the listener closes.
+func (p *port) listener() net.Listener {
+	l := &portListener{p: p, conns: make(chan net.Conn), done: make(chan struct{})}
+	p.mu.Lock()
+	p.behind = l
+	p.mu.Unlock()
+	return l
+}
+
+type portListener struct {
+	p     *port
+	conns chan net.Conn
+	done  chan struct{}
+	once  sync.Once
+}
+
+func (l *portListener) give(c net.Conn) bool {
+	select {
+	case l.conns <- c:
+		return true
+	case <-l.done:
+		return false
+	}
+}
+
+func (l *portListener) Accept() (net.Conn, error) {
+	select {
+	case c := <-l.conns:
+		return c, nil
+	case <-l.done:
+		return nil, net.ErrClosed
+	}
+}
+
+func (l *portListener) Close() error {
+	l.once.Do(func() {
+		close(l.done)
+		l.p.mu.Lock()
+		if l.p.behind == l {
+			l.p.behind = nil
+		}
+		l.p.mu.Unlock()
+	})
+	return nil
+}
+
+func (l *portListener) Addr() net.Addr { return l.p.ln.Addr() }
+
+// open starts the den and its servers behind its ports.
+func (h *denHost) open(lifetime time.Duration, tlsConfig *tls.Config) {
 	h.t.Helper()
 	d, err := den.Open(context.Background(), h.s.db, h.s.v, h.s.log, h.s.storage)
 	if err != nil {
@@ -251,30 +348,13 @@ func (h *denHost) open(lifetime time.Duration, tlsConfig *tls.Config, publicAddr
 	h.handler = handler
 	h.public = httptest.NewUnstartedServer(handler)
 	h.loopback = httptest.NewUnstartedServer(handler)
-	if publicAddr != "" {
-		h.public.Listener.Close()
-		h.public.Listener = listen(h.t, publicAddr)
-		h.loopback.Listener.Close()
-		h.loopback.Listener = listen(h.t, loopbackAddr)
-		h.public.TLS = tlsConfig
-	}
+	h.public.Listener.Close()
+	h.public.Listener = h.publicPort.listener()
+	h.loopback.Listener.Close()
+	h.loopback.Listener = h.loopbackPort.listener()
+	h.public.TLS = tlsConfig
 	h.public.StartTLS()
 	h.loopback.Start()
-}
-
-func listen(t *testing.T, addr string) net.Listener {
-	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		ln, err := net.Listen("tcp", addr)
-		if err == nil {
-			return ln
-		}
-		if time.Now().After(deadline) {
-			t.Fatal(err)
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
 }
 
 func (h *denHost) stop() {
@@ -296,10 +376,9 @@ func (h *denHost) stop() {
 func (h *denHost) restart() {
 	h.t.Helper()
 	tlsConfig := h.public.TLS
-	publicAddr, loopbackAddr := h.public.Listener.Addr().String(), h.loopback.Listener.Addr().String()
 	lifetime := h.d.TokenLifetime
 	h.stop()
-	h.open(lifetime, tlsConfig, publicAddr, loopbackAddr)
+	h.open(lifetime, tlsConfig)
 }
 
 // elsewhere serves the den at another public address, which it gives, as
@@ -364,6 +443,8 @@ func (h *denHost) clientVia(t *testing.T, s store, own denclient.OwnDen, address
 	m.MinTokenLife = 200 * time.Millisecond
 	m.RenewLead = 600 * time.Millisecond
 	m.RenewRetry = 100 * time.Millisecond
+	m.BackoffMin, m.BackoffMax = 50*time.Millisecond, 500*time.Millisecond
+	m.RestartMin, m.RestartMax = 50*time.Millisecond, 250*time.Millisecond
 	for _, f := range setup {
 		f(m)
 	}
@@ -418,7 +499,43 @@ func join(t *testing.T, m *denclient.Manager, invite, username string) denclient
 	return waitFor(t, m, username+" connected", connected)
 }
 
+// The waits a member's Dens keeps are the protocol's and the design's,
+// whatever the tests shorten them to.
+func TestShippedWaits(t *testing.T) {
+	parallel(t)
+	m := denclient.New(nil, nil, nil, "dens-test", noOwnDen)
+	transport := func(c *http.Client) time.Duration { return c.Transport.(*http.Transport).ResponseHeaderTimeout }
+	for _, w := range []struct {
+		name      string
+		got, want time.Duration
+	}{
+		{"MinTokenLife", m.MinTokenLife, time.Minute},
+		{"RenewLead", m.RenewLead, 10 * time.Minute},
+		{"RenewRetry", m.RenewRetry, 30 * time.Second},
+		{"PingInterval", m.PingInterval, 20 * time.Second},
+		{"PingTimeout", m.PingTimeout, 10 * time.Second},
+		{"BackoffMin", m.BackoffMin, 500 * time.Millisecond},
+		{"BackoffMax", m.BackoffMax, 30 * time.Second},
+		{"RestartMin", m.RestartMin, 500 * time.Millisecond},
+		{"RestartMax", m.RestartMax, 5 * time.Second},
+		{"RecordEvery", m.RecordEvery, time.Hour},
+		{"CarryUnit", m.CarryUnit, time.Second},
+		{"PageOfferWait", m.PageOfferWait, 10 * time.Second},
+		{"PageQuiet", m.PageQuiet, 30 * time.Second},
+		{"IconTimeout", m.IconTimeout, 30 * time.Second},
+		{"HTTP.Timeout", m.HTTP.Timeout, 30 * time.Second},
+		{"HTTP's ResponseHeaderTimeout", transport(m.HTTP), 30 * time.Second},
+		{"Transfer.Timeout", m.Transfer.Timeout, 0},
+		{"Transfer's ResponseHeaderTimeout", transport(m.Transfer), 30 * time.Second},
+	} {
+		if w.got != w.want {
+			t.Errorf("%s is %v, not %v", w.name, w.got, w.want)
+		}
+	}
+}
+
 func TestJoinConnectAndRestart(t *testing.T) {
+	parallel(t)
 	h := startDen(t, newStore(t), time.Hour)
 	code, err := h.d.Create(context.Background(), "Test Den", "https://example.com")
 	if err != nil {
@@ -481,6 +598,7 @@ func TestJoinConnectAndRestart(t *testing.T) {
 }
 
 func TestRenewalKeepsTheSocket(t *testing.T) {
+	// Serial: each renewal must reach the den within its 600 ms lead, which tests beside it could slow past.
 	h := startDen(t, newStore(t), 1500*time.Millisecond)
 	code, err := h.d.Create(context.Background(), "Short Tokens", "https://example.com")
 	if err != nil {
@@ -513,6 +631,7 @@ func TestRenewalKeepsTheSocket(t *testing.T) {
 // ping once the wall clock passes the renewal's time, and not before; and
 // the connection's log says how long it lasted by the wall clock.
 func TestRenewalByTheWallClock(t *testing.T) {
+	// Serial: it gives the renewal 2 seconds, which tests beside it could slow past.
 	h := startDen(t, newStore(t), time.Hour)
 	h.d.PingInterval = 100 * time.Millisecond
 	code, err := h.d.Create(context.Background(), "Asleep", "https://example.com")
@@ -595,6 +714,7 @@ func TestRenewalByTheWallClock(t *testing.T) {
 }
 
 func TestPinnedIdentityMismatch(t *testing.T) {
+	parallel(t)
 	h := startDen(t, newStore(t), time.Hour)
 	if _, err := h.d.Create(context.Background(), "Real Den", "https://example.com"); err != nil {
 		t.Fatal(err)
@@ -610,6 +730,7 @@ func TestPinnedIdentityMismatch(t *testing.T) {
 // can't notice (their own client uses loopback), is explained, caught by
 // the address test, and fixed by changing the address.
 func TestAddressProblems(t *testing.T) {
+	parallel(t)
 	h := startDen(t, newStore(t), time.Hour)
 	wrong := strings.Replace(h.loopback.URL, "http:", "https:", 1)
 	code, err := h.d.Create(context.Background(), "Misaddressed", wrong)
@@ -756,6 +877,7 @@ func collect(t *testing.T, stream <-chan denclient.PageEvent, want int) []string
 // A member whose connection drops catches up on reconnect without gaps or
 // duplicates: the den replays what they missed.
 func TestChatCatchUp(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, channelID := chatDen(t)
 	stream, stop := member.Stream()
 	defer stop()
@@ -790,6 +912,7 @@ func TestChatCatchUp(t *testing.T) {
 }
 
 func TestChatEditsAndMentions(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, channelID := chatDen(t)
 	msg := send(t, member, denID, channelID, "first draft")
 	edited, err := member.Edit(context.Background(), denID, channelID, msg.ID, denclient.PageEdit{EditRequest: denproto.EditRequest{Revision: 1, Text: "second draft"}})
@@ -858,6 +981,7 @@ func TestChatEditsAndMentions(t *testing.T) {
 // waiting in them, and the pages hear as messages and reading move
 // them.
 func TestStatusMarksWhatWaits(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, channelID := chatDen(t)
 	marks := func() (unread, mentions int) {
 		for _, s := range member.Statuses() {
@@ -909,6 +1033,7 @@ func TestStatusMarksWhatWaits(t *testing.T) {
 // of each, and writes no position where they can't see: a staff-only
 // channel, or the owner's DM with carol.
 func TestMarkAllReadThroughTheDen(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, general := chatDen(t)
 	ctx := context.Background()
 	staffOnly, name := true, "staff"
@@ -986,6 +1111,7 @@ func TestMarkAllReadThroughTheDen(t *testing.T) {
 // A den restart resyncs: the page is told to reload, and history still
 // pages from the den.
 func TestChatResetAfterRestart(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, channelID := chatDen(t)
 	send(t, owner, denID, channelID, "before the restart")
 	stream, stop := member.Stream()

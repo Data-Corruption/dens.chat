@@ -55,6 +55,7 @@ func emojiNames(v denclient.View) []string {
 // most 128 pixels on its longer side, its shape kept, never enlarged, and
 // smaller until it's within the 512 KiB the den takes.
 func TestAnimatedEmoji(t *testing.T) {
+	parallel(t)
 	_, owner, _, denID, _ := chatDen(t)
 	ctx := context.Background()
 	send := func(crop image.Rectangle, data []byte) (denclient.Uploaded, error) {
@@ -92,6 +93,7 @@ func TestAnimatedEmoji(t *testing.T) {
 // 512 KiB whatever the owner set, and is square. A phone's video becomes an
 // emoji, and a WebM is refused by its kind.
 func TestAnEmojiIsFittedToItsDen(t *testing.T) {
+	parallel(t)
 	_, owner, _, denID, _ := chatDen(t)
 	ctx := context.Background()
 	limit := func(size int) {
@@ -166,6 +168,7 @@ func TestAnEmojiIsFittedToItsDen(t *testing.T) {
 // emoji's image leaves the cache, while the member is there and while
 // they're away.
 func TestTheDensEmojiComeAheadOfTheirUse(t *testing.T) {
+	parallel(t)
 	h, owner, _, denID, _ := chatDen(t)
 	ctx := context.Background()
 	s := newCachedStore(t)

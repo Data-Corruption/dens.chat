@@ -38,6 +38,7 @@ func deletedOn(t *testing.T, stream <-chan denclient.PageEvent, id string) {
 // passes: from the den, and from the other member's cache, page and
 // notifications, whether their Dens can reach the den or not.
 func TestDisappearingMessages(t *testing.T) {
+	parallel(t)
 	h, owner, _, denID, _ := chatDen(t)
 	h.d.ShortTimes = true // a time of seconds, as a development instance's den takes
 	h.d.StartTimer()

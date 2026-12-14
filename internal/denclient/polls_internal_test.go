@@ -32,6 +32,7 @@ func pollSaid(m denproto.Message) string {
 // which no update changes it; and one that doesn't fit the poll is left
 // for the den's next word.
 func TestApplyingPolls(t *testing.T) {
+	parallel(t)
 	m := denproto.Message{ID: "5", ChannelID: "2", AuthorID: "1", Revision: 1, Text: "Which?",
 		Poll: &denproto.Poll{Choices: []string{"a", "b"}, EndsAt: 100, ShowVoters: denproto.VotersAlways, ShowTotals: denproto.TotalsVoted}}
 	held := m.Poll
@@ -74,6 +75,7 @@ func TestApplyingPolls(t *testing.T) {
 // What the den sends of a poll after a request that was out while its
 // events came takes them again, in order, the newest last.
 func TestReplayingPolls(t *testing.T) {
+	parallel(t)
 	c := &conn{}
 	mark := c.tallies.mark()
 	for _, voted := range []int{1, 2} {

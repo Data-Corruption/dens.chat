@@ -76,6 +76,7 @@ func testManager(t *testing.T) *Manager {
 }
 
 func TestPageSocket(t *testing.T) {
+	// Serial: 50 ms for the first page to follow may not be enough with tests beside it.
 	m := testManager(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

@@ -11,6 +11,7 @@ import (
 
 // A video over a den's limit that can't go says why, in the page's words.
 func TestTooLargeVideo(t *testing.T) {
+	parallel(t)
 	cases := []struct {
 		err  error
 		want string

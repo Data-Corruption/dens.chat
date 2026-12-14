@@ -31,6 +31,7 @@ func codeOf(t *testing.T, m *denclient.Manager, denID, member string) denclient.
 // Dens makes the DM a key as it sends, the den keeps one, and the slower
 // takes it, so both read both.
 func TestDMsOpenAtOnce(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, _ := chatDen(t)
 	dm := openDM(t, owner, member, denID)
 	readyDM(t, owner, member, denID, dm)
@@ -69,6 +70,7 @@ func TestDMsOpenAtOnce(t *testing.T) {
 // the other verified, asking nothing of the den, and reaches the member's
 // other device with the record's next write.
 func TestComparingCodes(t *testing.T) {
+	// Serial: 200 ms with no request proves nothing if tests beside it slow the client.
 	h, owner, member, denID, _ := chatDen(t, shortRecord)
 	ctx := context.Background()
 	dm := openDM(t, owner, member, denID)
@@ -118,6 +120,7 @@ func TestComparingCodes(t *testing.T) {
 // and their mark goes; where the other had verified them, the DM holds
 // until they compare again or send anyway.
 func TestKeysChangedHold(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	dm := openDM(t, owner, member, denID)
@@ -163,6 +166,7 @@ func TestKeysChangedHold(t *testing.T) {
 // nothing goes under it, a message, an edit or a reaction, until the
 // member sends anyway.
 func TestHoldOverTheirKey(t *testing.T) {
+	parallel(t)
 	_, owner, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	dm := openDM(t, owner, member, denID)
@@ -205,9 +209,11 @@ func TestHoldOverTheirKey(t *testing.T) {
 // its own write lifts nothing, whichever device writes first. Send anyway
 // on one lifts it on both.
 func TestHoldOnEveryDevice(t *testing.T) {
+	parallel(t)
 	for _, holderFirst := range []bool{true, false} {
 		name := map[bool]string{true: "the holding device writes first", false: "the new device writes first"}[holderFirst]
 		t.Run(name, func(t *testing.T) {
+			parallel(t)
 			h, desk, member, denID, _ := chatDen(t)
 			ctx := context.Background()
 			dm := openDM(t, desk, member, denID)
@@ -285,6 +291,7 @@ func TestHoldOnEveryDevice(t *testing.T) {
 // to the identity kept for them: a den that swaps in others, naming the
 // same identity, gets no key made, and nothing sent.
 func TestDMKeysForTheIdentityKept(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, _ := chatDen(t)
 	dm := openDM(t, owner, member, denID)
 	readyDM(t, owner, member, denID, dm)
@@ -322,6 +329,7 @@ func swapKeys(t *testing.T, h *denHost, member string) {
 // did: messages go out under that key, sealed with each member's copy
 // under their seal, and no new key is made for it.
 func TestLegacyDMs(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, _ := chatDen(t)
 	dm := openDM(t, owner, member, denID)
 	readyDM(t, owner, member, denID, dm)
@@ -392,6 +400,7 @@ func TestLegacyDMs(t *testing.T) {
 // den could hold, is written over with what this device kept, rather than
 // stopping every write after it.
 func TestRecordThatDoesntOpen(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, _ := chatDen(t, shortRecord)
 	dm := openDM(t, owner, member, denID)
 	readyDM(t, owner, member, denID, dm)

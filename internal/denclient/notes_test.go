@@ -31,6 +31,7 @@ func openNotes(t *testing.T, m *denclient.Manager, denID string) denproto.Channe
 // of them, and nothing in them is unread. Once the member starts over, the
 // notes from before show as lost, for them to delete, and new ones open.
 func TestNotesAcrossDevices(t *testing.T) {
+	parallel(t)
 	h, owner, member, denID, _ := chatDen(t)
 	ctx := context.Background()
 	notes := openNotes(t, member, denID)

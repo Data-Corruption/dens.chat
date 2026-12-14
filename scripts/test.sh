@@ -13,9 +13,9 @@
 #   ./scripts/test.sh -den-e2e [options]           # Linux den E2E: join through Caddy
 #   ./scripts/test.sh -flatpak-e2e                 # the Flatpak's publisher, then the Flatpak, made from this tree, in containers
 #   ./scripts/test.sh -android                     # the Android app built: vetted for Android, its APKs, its host tests
-#   ./scripts/test.sh -android-e2e [--no-build]    # the Android app, made from this tree, in Android's emulator
+#   ./scripts/test.sh -android-e2e [--no-build|--build-only]  # the Android app, made from this tree, in Android's emulator
 #   ./scripts/test.sh -windows                     # Go tests on the Windows host (WSL only)
-#   ./scripts/test.sh -all                         # every available suite
+#   ./scripts/test.sh -all                         # every available suite, the harnesses side by side
 #   ./scripts/test.sh -v [mode] [options]          # a mode's suite with all its output, as it comes
 #
 # Lifecycle options are forwarded to test-lifecycle-e2e.sh, for example:
@@ -50,9 +50,9 @@ EOF
   -den-e2e  Test joining a den through Caddy; remaining arguments go to test-den-e2e.sh
   -flatpak-e2e  Test the Flatpak's publisher, then the Flatpak, made from this tree's binary and published by it, in containers
   -android  Build the Android app: Go vetted for Android, the development APKs, and the host package's tests for the emulator
-  -android-e2e  Test the Android app, made from this tree, in Android's emulator, joining a den in a container; --no-build uses out/'s builds
+  -android-e2e  Test the Android app, made from this tree, in Android's emulator, joining a den in a container; --no-build uses out/'s builds, and --build-only stops once they're made
   -windows  From WSL, run the Go tests natively on the Windows host
-  -all      Run every available suite
+  -all      Run every available suite, the harnesses side by side
 
 A suite prints a line when it passes and what failed when it doesn't, and
 keeps all it printed in out/test-logs/. -v before the mode prints it all as
@@ -71,28 +71,59 @@ require_no_args() {
 }
 
 
+# The packages that run before the rest on a development machine, each
+# alone, and the one of them whose tests run side by side, eight at a time.
+APART='internal/denclient internal/platform/http/den'
+SIDE_BY_SIDE=internal/denclient
+WIDTH=8
+
 run_go_tests() {
   command -v go >/dev/null 2>&1 || {
     printf "error: 'go' is required but not installed or not in \$PATH\n" >&2
     exit 1
   }
   command -v gcc >/dev/null 2>&1 || {
-    printf "error: 'gcc' is required by go test -race\n" >&2
+    printf "error: 'gcc' is required for 'go test -race' but not installed or not in \$PATH\n" >&2
     exit 1
   }
 
-  # The race detector slows the media module's workers fifty times over and
-  # finds nothing in them, so its long cases run without it. The client's
-  # package takes seven minutes under it here and longer on CI's runners,
-  # where it has passed the ten go test gives a package.
-  if [[ $# -eq 0 ]]; then
-    go test -race -timeout 20m ./...
-    go test ./internal/media/...
-    return
+  local -a all=() apart=() rest=() media=()
+  local module pkg status=0
+  module=$(go list -m)
+  mapfile -t all < <(go list "${@:-./...}")
+  [[ ${#all[@]} -gt 0 ]] || {
+    printf "error: no packages to test\n" >&2
+    return 1
+  }
+  for pkg in "${all[@]}"; do
+    if [[ " $APART " == *" ${pkg#"$module"/} "* ]]; then apart+=("$pkg"); else rest+=("$pkg"); fi
+    [[ ! "$pkg" =~ /internal/media(/|$) ]] || media+=("$pkg")
+  done
+
+  # GitHub Actions' job runs every package at once and each one's tests one
+  # at a time, as it always has: its runners are slower, and have passed
+  # the ten minutes go test gives a package, so one gets twenty. Here
+  # APART's packages run first, one after another: their tests' calls bind
+  # sockets by the thousand, as the SFU's and Relay's do, and under WSL's
+  # mirrored networking, which takes a hundred binds a second from the
+  # whole machine, those packages' timed tests fail beside one another.
+  # SIDE_BY_SIDE's tests run side by side (DENS_TEST_PARALLEL, which its
+  # parallel helper reads).
+  if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+    rest=("${all[@]}")
+    apart=()
   fi
-  go test -race -timeout 20m "$@"
-  local media
-  mapfile -t media < <(go list "$@" | grep -E '/internal/media(/|$)' || :)
+  for pkg in "${apart[@]}"; do
+    if [[ "$pkg" == "$module/$SIDE_BY_SIDE" ]]; then
+      DENS_TEST_PARALLEL=1 go test -race -timeout 20m -parallel "$WIDTH" "$pkg" || status=$?
+    else
+      go test -race -timeout 20m "$pkg" || status=$?
+    fi
+  done
+  [[ ${#rest[@]} -eq 0 ]] || go test -race -timeout 20m "${rest[@]}" || status=$?
+  [[ "$status" -eq 0 ]] || return "$status"
+  # The race detector slows the media module's workers fifty times over and
+  # finds nothing in them, so its long cases run again without it.
   [[ ${#media[@]} -eq 0 ]] || go test "${media[@]}"
 }
 
@@ -377,9 +408,9 @@ suite() {
     run_suite "$@"
     return
   fi
-  local name=${1#-} status=0 started=$SECONDS seconds log count held
-  if [[ -z "$name" ]]; then
-    name=go
+  local name=${SUITE_NAME:-${1#-}} status=0 started=$SECONDS seconds log count held
+  if [[ -z "$1" ]]; then
+    [[ -n "$name" ]] || name=go
     shift
   fi
   # Written as the suite runs, so one that's killed leaves what it printed.
@@ -405,6 +436,44 @@ suite() {
   [[ "$name" == release ]] || grep '^🟡' "$log" || :
   count=$(counted "$name" "$log")
   printf '🟢 %s passed (%s%d s)\n' "$name" "${count:+$count, }" "$seconds"
+}
+
+# all_at_once runs every suite, side by side where they share nothing, each
+# to its own log and its own line, and fails once all have ended if any did.
+# First and alone, what the rest stand on: the Android e2e's builds, since
+# ./scripts/build.sh empties out/, the other suites' logs with it, and
+# rewrites the page every fixture embeds; then -android, whose APKs the e2e
+# installs; then the Go suite, whose timed tests want the machine. Then the
+# four harnesses at once, each in containers of its own, and beside them,
+# one after another, the short suites that load every core.
+all_at_once() {
+  local each pid failed=0 started=$SECONDS
+  local -a pids=()
+  SUITE_NAME=builds suite -android-e2e --build-only
+  suite -android
+  suite ""
+  for each in -e2e -den-e2e -flatpak-e2e; do
+    suite "$each" &
+    pids+=($!)
+  done
+  suite -android-e2e --no-build &
+  pids+=($!)
+  (
+    status=0
+    for each in -lint -js -docs -release; do
+      (suite "$each") || status=1
+    done
+    exit "$status"
+  ) &
+  pids+=($!)
+  for pid in "${pids[@]}"; do
+    wait "$pid" || failed=1
+  done
+  if [[ "$failed" -ne 0 ]]; then
+    printf '🔴 -all failed (%d s)\n' "$((SECONDS - started))"
+    exit 1
+  fi
+  printf '🟢 -all passed (%d s)\n' "$((SECONDS - started))"
 }
 
 # GitHub Actions gets -v unasked: a job's log is where its failure is read,
@@ -444,9 +513,13 @@ case "$mode" in
     ;;
   -all)
     require_no_args "-all" "$@"
-    for each in "" -lint -js -docs -release -android -e2e -den-e2e -flatpak-e2e -android-e2e; do
-      suite "$each"
-    done
+    if $verbose; then
+      for each in "" -lint -js -docs -release -android -e2e -den-e2e -flatpak-e2e -android-e2e; do
+        suite "$each"
+      done
+    else
+      all_at_once
+    fi
     ;;
   -h|--help)
     require_no_args "$mode" "$@"

@@ -102,6 +102,7 @@ func asJSON(t *testing.T, v any) any {
 // same token and no word of a reply, as does one that hasn't the den's
 // state yet.
 func TestReadsWhatV1170Sealed(t *testing.T) {
+	parallel(t)
 	fx := readSealedFixture(t)
 	c, locked, starting := sealedConn(t, fx, true), sealedConn(t, fx, false), sealedConn(t, fx, true)
 	starting.den = nil
@@ -158,6 +159,7 @@ func TestReadsWhatV1170Sealed(t *testing.T) {
 // then reads as one an older Dens sent, under whichever message the den
 // names. Until then it shows only under the message its seal names.
 func TestAnOlderDensEditDropsAReplysTarget(t *testing.T) {
+	parallel(t)
 	fx := readSealedFixture(t)
 	c := sealedConn(t, fx, true)
 	ch, _ := denproto.ParseID(fx.DM.Channel.ID)
@@ -231,6 +233,7 @@ func TestAnOlderDensEditDropsAReplysTarget(t *testing.T) {
 // words, shows as no quote, on a reply of an older Dens too, whose seal
 // says nothing of what it answers.
 func TestASealedMessageShowsNoQuoteInTheClear(t *testing.T) {
+	parallel(t)
 	fx := readSealedFixture(t)
 	c := sealedConn(t, fx, true)
 	replies := 0
@@ -255,6 +258,7 @@ func TestASealedMessageShowsNoQuoteInTheClear(t *testing.T) {
 // Nor reactions in the clear, which a cache an older Dens filled may hold
 // on a sealed row: with the den's state, or before it's here.
 func TestASealedMessageShowsNoClearReactions(t *testing.T) {
+	parallel(t)
 	fx := readSealedFixture(t)
 	c, starting := sealedConn(t, fx, true), sealedConn(t, fx, true)
 	starting.den = nil
@@ -280,6 +284,7 @@ func TestASealedMessageShowsNoClearReactions(t *testing.T) {
 // one or a later, never an older nor other bytes at the same, and a reply
 // to the message.
 func TestTheTokenOfASealedRow(t *testing.T) {
+	parallel(t)
 	den := denproto.Random(denproto.IDSize)
 	c := &conn{j: &joined{denID: den}}
 	row := denproto.Message{ID: "9", ChannelID: "5", AuthorID: "2", Revision: 3, Nonce: denproto.Random(denproto.NonceBytes),

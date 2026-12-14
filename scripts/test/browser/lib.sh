@@ -39,12 +39,23 @@ json() { python3 -c "import json, sys; d = json.load(sys.stdin); print($1)"; }
 
 nonce() { python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(16)).decode().rstrip("="))'; }
 
+# alive NAME prints the PID in NAME.pid while that process runs with the
+# name in its command line, NAME a name or a path: a container restarted,
+# or copied as all.sh's lanes are, keeps pid files whose PIDs other
+# processes may hold now.
+alive() {
+    local pid
+    pid=$(cat "$1.pid" 2>/dev/null) && [[ $pid =~ ^[0-9]+$ ]] || return 1
+    [[ $(tr '\0' ' ' 2>/dev/null <"/proc/$pid/cmdline") == *"${1##*/}"* ]] || return 1
+    echo "$pid"
+}
+
 stop() {
     local pid
-    [[ -f $1.pid ]] || return 0
-    pid=$(cat "$1.pid")
-    kill "$pid" 2>/dev/null || true
-    while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
+    if pid=$(alive "$1"); then
+        kill "$pid" 2>/dev/null || true
+        while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
+    fi
     rm -f "$1.pid"
 }
 
@@ -98,6 +109,10 @@ fresh() {
         while sudo -n /usr/sbin/iptables -D INPUT -p udp "$at" 17881 -j DROP 2>/dev/null; do :; done
     done
     for name in m2a m2b m2c m2d m2e m2f; do stop "$name"; done
+    # An instance its pid file lost track of keeps its ports, and answers
+    # there for the one started next.
+    pkill -u "$UID" -f -- ' -i m2[a-f] service run' || :
+    while pgrep -u "$UID" -f -- ' -i m2[a-f] service run' >/dev/null; do sleep 0.2; done
     rm -rf "$HOME/.local/share/dens-dev"/m2? "$HOME"/jar-m2?
     pgrep -u "$(id -u)" -x Xvfb >/dev/null || { nohup Xvfb :99 -screen 0 1600x900x24 >xvfb.log 2>&1 & }
     pulseaudio --check 2>/dev/null || pulseaudio --start --exit-idle-time=-1
@@ -318,9 +333,7 @@ speak() {
     done
     pactl set-default-sink speakers
     pactl set-default-source speech.monitor
-    if [[ -f speech.pid ]] && kill -0 "$(cat speech.pid)" 2>/dev/null; then
-        return 0
-    fi
+    alive speech >/dev/null && return 0
     nohup bash -c 'while :; do paplay -d speech speech.wav; done' >/dev/null 2>&1 &
     echo $! >speech.pid
 }

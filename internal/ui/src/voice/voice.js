@@ -63,7 +63,7 @@
 import { api } from '../core/api.js';
 import { onConnection, onEvent, sendCall } from '../core/events.js';
 import { nav } from '../core/nav.js';
-import { NO_CALLS, NO_SHARING, autoplays, canCall, canSeal, canShare, inApp } from '../core/platform.js';
+import { NO_CALLS, NO_SHARING, autoplays, canCall, canSeal, canShare, here, inApp } from '../core/platform.js';
 import {
     MAX_WATCHING, displayOptions, fitPixels, readShare, readShareLevels, receivingSections, refusalText, screenOwner, shareBlocked, shareLevel,
     shareQuality, slidShare, toggledShare, watchersOf, withShareLevel,
@@ -2002,11 +2002,21 @@ export function sendRate(before, bytes, now) {
 // in a renderer short of CPU, renders less than the time gone by, and what
 // the call sends has gaps.
 function processorBehind() {
-    const ctx = chain?.ctx;
-    const t = ctx?.getOutputTimestamp?.();
-    if (!t?.performanceTime) return null;
+    const t = chain?.ctx && contextClock(chain.ctx, here().browser, performance.now());
+    if (!t) return null;
     chain.clock ??= t;
     return behindBy(chain.clock, t);
+}
+
+// contextClock is an audio context's clock beside the page's, or null
+// until it runs: its output timestamp, and in Firefox its current time at
+// now. For an output timestamp Firefox asks its audio process for the
+// stream's latency while holding its audio graph's lock, which on
+// PulseAudio, as the stream starts, can leave the tab waiting for good.
+export function contextClock(ctx, browser, now) {
+    if (browser === 'firefox') return ctx.currentTime > 0 ? { contextTime: ctx.currentTime, performanceTime: now } : null;
+    const t = ctx.getOutputTimestamp?.();
+    return t?.performanceTime ? t : null;
 }
 
 // behindBy is how far an audio context's clock fell behind the page's

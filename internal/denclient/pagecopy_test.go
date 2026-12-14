@@ -255,6 +255,7 @@ func uploadWithPage(t *testing.T, m *denclient.Manager, denID, channel, name str
 }
 
 func TestVideoCopiedByThePage(t *testing.T) {
+	parallel(t)
 	if raceOn {
 		t.Skip("encoding in the module under the race detector takes minutes")
 	}
@@ -326,6 +327,7 @@ func TestVideoCopiedByThePage(t *testing.T) {
 // A WebM's VP9, which the module doesn't decode, goes as the page's copy,
 // and a copy over the den's limit is offered again, lower.
 func TestPageCopyRules(t *testing.T) {
+	parallel(t)
 	if raceOn {
 		t.Skip("encoding in the module under the race detector takes minutes")
 	}

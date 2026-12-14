@@ -1,0 +1,407 @@
+server: PulseAudio (on PipeWire 1.4.2), default sink main
+### isolate: Game and Music on main, Other on speakers
+sink-input #1465 client #1462 sink #52 s16le 2ch 48000Hz corked=false muted=false vol=[65536 65536] name="Music" media="Music 660Hz track 1"
+  input application.name="Music" media.name="Music 660Hz track 1" node.name="Music" object.serial="1465"
+  client application.name="Music" application.process.binary="pipewire" application.process.id="887" pipewire.sec.pid="887" object.serial="1462"
+sink-input #1466 client #1463 sink #60 s16le 2ch 48000Hz corked=false muted=false vol=[65536 65536] name="Other" media="Other 880Hz track 1"
+  input application.name="Other" media.name="Other 880Hz track 1" node.name="Other" object.serial="1466"
+  client application.name="Other" application.process.binary="pipewire" application.process.id="887" pipewire.sec.pid="887" object.serial="1463"
+sink-input #1467 client #1464 sink #52 s16le 2ch 48000Hz corked=false muted=false vol=[65536 65536] name="Game" media="Game 440Hz track 1"
+  input application.name="Game" media.name="Game 440Hz track 1" node.name="Game" object.serial="1467"
+  client application.name="Game" application.process.binary="pipewire" application.process.id="887" pipewire.sec.pid="887" object.serial="1464"
+-- rec Game, source ""
+  0.015 recording sink-input #1467 "Game 440Hz track 1" (Game) as stream 0, source-output #1482 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  1.016 mix: 440Hz=-20.2 660Hz=-77.2 880Hz=-89.0 rms=-23.1/-23.1 (streams 1)
+  2.016 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  3.016 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  4.016 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  4.016 stream 0 on sink-input #1467 still open: 192000 frames, first after 16ms, short 0, dropped 0
+summary: recorded 192000 frames on open streams (47807/s)
+summary: app="Game" mixed=192240 frames (47867/s) cpu=3.98% of a core, gaps(ms)=[20], killed=[]
+summary: median levels 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0
+-- rec Game, source "sink"
+  0.016 recording sink-input #1467 "Game 440Hz track 1" (Game) as stream 0, source-output #1490 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  1.017 mix: 440Hz=-20.2 660Hz=-75.4 880Hz=-inf rms=-23.1/-23.1 (streams 1)
+  2.017 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  3.017 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  4.017 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  4.017 stream 0 on sink-input #1467 still open: 192000 frames, first after 15ms, short 0, dropped 0
+summary: recorded 192000 frames on open streams (47795/s)
+summary: app="Game" mixed=192240 frames (47855/s) cpu=3.73% of a core, gaps(ms)=[25], killed=[]
+summary: median levels 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0
+-- rec Game, source "default"
+  0.017 recording sink-input #1467 "Game 440Hz track 1" (Game) as stream 0, source-output #1498 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  1.018 mix: 440Hz=-20.2 660Hz=-77.2 880Hz=-93.4 rms=-23.1/-23.1 (streams 1)
+  2.018 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  3.018 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  4.017 stream 0 on sink-input #1467 still open: 192000 frames, first after 14ms, short 0, dropped 0
+summary: recorded 192000 frames on open streams (47796/s)
+summary: app="Game" mixed=192240 frames (47855/s) cpu=3.98% of a core, gaps(ms)=[20], killed=[]
+summary: median levels 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0
+-- Game moved to speakers, not the default
+-- rec Game, source ""
+  0.018 recording sink-input #1467 "Game 440Hz track 1" (Game) as stream 0, source-output #1510 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  1.019 mix: 440Hz=-20.2 660Hz=-77.2 880Hz=-87.5 rms=-23.1/-23.1 (streams 1)
+  2.019 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  3.019 stream 0 on sink-input #1467 still open: 144000 frames, first after 14ms, short 0, dropped 0
+summary: recorded 144000 frames on open streams (47705/s)
+summary: app="Game" mixed=144240 frames (47784/s) cpu=3.98% of a core, gaps(ms)=[20], killed=[]
+summary: median levels 440Hz=-20.0 660Hz=-77.2 880Hz=-87.5 rms=-23.0/-23.0
+-- rec Game, source "default"
+  0.017 recording sink-input #1467 "Game 440Hz track 1" (Game) as stream 0, source-output #1518 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  1.019 mix: 440Hz=-20.2 660Hz=-76.9 880Hz=-inf rms=-23.1/-23.1 (streams 1)
+  2.019 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  3.019 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  3.019 stream 0 on sink-input #1467 still open: 144000 frames, first after 14ms, short 0, dropped 0
+summary: recorded 144000 frames on open streams (47698/s)
+summary: app="Game" mixed=144240 frames (47777/s) cpu=4.31% of a core, gaps(ms)=[25], killed=[]
+summary: median levels 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0
+### tracks: Game plays 4 tracks of 2 s, 300 ms apart, each a new stream; Other on main; nomove=false
+  0.012 new sink-input #1531 "Other 880Hz track 1" of "Other"
+  1.005 new sink-input #1537 "Game 440Hz track 1" of "Game"
+  1.016 recording sink-input #1537 "Game 440Hz track 1" (Game) as stream 0, source-output #1538 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  1.017 mix: 440Hz=-inf 660Hz=-inf 880Hz=-inf rms=-inf/-inf (streams 1)
+  2.012 mix: 440Hz=-20.3 660Hz=-76.8 880Hz=-81.7 rms=-23.2/-23.2 (streams 1)
+  3.012 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  3.027 sink-input #1537 removed
+  3.028 source-output #1538 (ours) changed: now on "mic.monitor"
+  3.029 record stream 0 moved to source 628 "mic.monitor" suspended=false
+  3.032 source-output #1538 (ours) changed: now on "mic.monitor"
+  3.325 new sink-input #1551 "Game 440Hz track 2" of "Game"
+  3.338 recording sink-input #1551 "Game 440Hz track 2" (Game) as stream 1, source-output #1552 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  3.338 after its stream went, stream 0 still records, on "mic.monitor"
+  4.012 mix: 440Hz=-24.1 660Hz=-77.8 880Hz=-78.8 rms=-24.7/-24.7 (streams 2)
+  5.012 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 2)
+  5.347 sink-input #1551 removed
+  5.347 source-output #1552 (ours) changed: now on "mic.monitor"
+  5.350 record stream 1 moved to source 628 "mic.monitor" suspended=false
+  5.351 source-output #1552 (ours) changed: now on "mic.monitor"
+  5.645 new sink-input #1565 "Game 440Hz track 3" of "Game"
+  5.659 recording sink-input #1565 "Game 440Hz track 3" (Game) as stream 2, source-output #1566 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  5.659 after its stream went, stream 1 still records, on "mic.monitor"
+  6.012 mix: 440Hz=-25.3 660Hz=-75.9 880Hz=-92.2 rms=-24.7/-24.7 (streams 3)
+  7.012 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 3)
+  7.667 sink-input #1565 removed
+  7.667 source-output #1566 (ours) changed: now on "mic.monitor"
+  7.670 record stream 2 moved to source 628 "mic.monitor" suspended=false
+  7.672 source-output #1566 (ours) changed: now on "mic.monitor"
+  7.965 new sink-input #1579 "Game 440Hz track 4" of "Game"
+  7.980 recording sink-input #1579 "Game 440Hz track 4" (Game) as stream 3, source-output #1580 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  7.980 after its stream went, stream 2 still records, on "mic.monitor"
+  8.012 mix: 440Hz=-23.5 660Hz=-80.0 880Hz=-89.0 rms=-24.7/-24.7 (streams 4)
+  9.012 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 4)
+  9.987 sink-input #1579 removed
+  9.988 source-output #1580 (ours) changed: now on "mic.monitor"
+  9.991 record stream 3 moved to source 628 "mic.monitor" suspended=false
+  9.993 source-output #1580 (ours) changed: now on "mic.monitor"
+ 10.012 mix: 440Hz=-20.1 660Hz=-81.5 880Hz=-85.9 rms=-23.1/-23.1 (streams 4)
+ 10.288 after its stream went, stream 3 still records, on "mic.monitor"
+ 11.011 stream 0 on sink-input #1537 still open: 479280 frames, first after 16ms, short 0, dropped 0
+ 11.011 stream 1 on sink-input #1551 still open: 367680 frames, first after 18ms, short 1, dropped 0
+ 11.011 stream 2 on sink-input #1565 still open: 254400 frames, first after 19ms, short 297, dropped 62160
+ 11.011 stream 3 on sink-input #1579 still open: 143520 frames, first after 19ms, short 69, dropped 7440
+summary: recorded 1244880 frames on open streams (113053/s)
+summary: app="Game" mixed=528240 frames (47972/s) cpu=4.99% of a core, gaps(ms)=[1030 320 325 325], killed=[]
+summary: median levels 440Hz=-20.1 660Hz=-81.5 880Hz=-92.2 rms=-23.1/-23.1
+### tracks: Game plays 4 tracks of 2 s, 300 ms apart, each a new stream; Other on main; nomove=true
+  0.020 new sink-input #1595 "Other 880Hz track 1" of "Other"
+  1.005 new sink-input #1601 "Game 440Hz track 1" of "Game"
+  1.016 recording sink-input #1601 "Game 440Hz track 1" (Game) as stream 0, source-output #1602 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  1.020 mix: 440Hz=-inf 660Hz=-inf 880Hz=-inf rms=-inf/-inf (streams 1)
+  2.020 mix: 440Hz=-20.2 660Hz=-77.2 880Hz=-90.6 rms=-23.1/-23.1 (streams 1)
+  3.020 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  3.024 sink-input #1601 removed
+  3.025 source-output #1602 (ours) changed: now on "mic.monitor"
+  3.322 new sink-input #1613 "Game 440Hz track 2" of "Game"
+  3.335 recording sink-input #1613 "Game 440Hz track 2" (Game) as stream 1, source-output #1614 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  3.335 after its stream went, stream 0 still records, on "mic.monitor"
+  4.020 mix: 440Hz=-23.6 660Hz=-86.4 880Hz=-86.2 rms=-24.7/-24.7 (streams 2)
+  5.020 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 2)
+  5.344 sink-input #1613 removed
+  5.345 source-output #1614 (ours) changed: now on "mic.monitor"
+  5.642 new sink-input #1625 "Game 440Hz track 3" of "Game"
+  5.655 recording sink-input #1625 "Game 440Hz track 3" (Game) as stream 2, source-output #1626 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  5.655 after its stream went, stream 1 still records, on "mic.monitor"
+  6.020 mix: 440Hz=-25.3 660Hz=-73.7 880Hz=-85.4 rms=-24.7/-24.7 (streams 3)
+  7.020 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 3)
+  7.664 sink-input #1625 removed
+  7.664 source-output #1626 (ours) changed: now on "mic.monitor"
+  7.962 new sink-input #1637 "Game 440Hz track 4" of "Game"
+  7.977 recording sink-input #1637 "Game 440Hz track 4" (Game) as stream 3, source-output #1638 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  7.977 after its stream went, stream 2 still records, on "mic.monitor"
+  8.020 mix: 440Hz=-23.6 660Hz=-77.4 880Hz=-83.4 rms=-24.7/-24.7 (streams 4)
+  9.020 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 4)
+  9.984 sink-input #1637 removed
+  9.985 source-output #1638 (ours) changed: now on "mic.monitor"
+ 10.020 mix: 440Hz=-20.2 660Hz=-77.5 880Hz=-92.2 rms=-23.1/-23.1 (streams 4)
+ 10.285 after its stream went, stream 3 still records, on "mic.monitor"
+ 11.020 stream 2 on sink-input #1625 still open: 96000 frames, first after 19ms, short 669, dropped 0
+ 11.020 stream 3 on sink-input #1637 still open: 96000 frames, first after 19ms, short 205, dropped 0
+ 11.020 stream 0 on sink-input #1601 still open: 96000 frames, first after 15ms, short 1597, dropped 0
+ 11.020 stream 1 on sink-input #1613 still open: 96000 frames, first after 18ms, short 1133, dropped 0
+summary: recorded 384000 frames on open streams (34847/s)
+summary: app="Game" mixed=528240 frames (47936/s) cpu=3.45% of a core, gaps(ms)=[1020 325 325 325], killed=[]
+summary: median levels 440Hz=-20.2 660Hz=-86.4 880Hz=-92.2 rms=-23.1/-23.1
+### idle: Game alone on main, 3 tracks of 2 s 300 ms apart, Relay's monitor read beside
+  0.025 beside: the default output's monitor, 48000Hz
+  1.005 new sink-input #1659 "Game 440Hz track 1" of "Game"
+  1.018 recording sink-input #1659 "Game 440Hz track 1" (Game) as stream 0, source-output #1660 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  1.026 mix: 440Hz=-inf 660Hz=-inf 880Hz=-inf rms=-inf/-inf (streams 1)
+  1.026 beside: 440Hz=-62.0 660Hz=-81.7 880Hz=-86.3 rms=-44.0/-44.0
+  2.026 mix: 440Hz=-20.1 660Hz=-78.5 880Hz=-83.2 rms=-23.1/-23.1 (streams 1)
+  2.026 beside: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0
+  3.026 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  3.027 beside: 440Hz=-20.1 660Hz=-81.7 880Hz=-86.3 rms=-23.0/-23.0
+  3.027 sink-input #1659 removed
+  3.028 source-output #1660 (ours) changed: now on "mic.monitor"
+  3.324 new sink-input #1671 "Game 440Hz track 2" of "Game"
+  3.337 recording sink-input #1671 "Game 440Hz track 2" (Game) as stream 1, source-output #1672 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  3.337 after its stream went, stream 0 still records, on "mic.monitor"
+  4.026 mix: 440Hz=-23.7 660Hz=-75.3 880Hz=-79.6 rms=-24.7/-24.7 (streams 2)
+  4.027 beside: 440Hz=-23.2 660Hz=-95.7 880Hz=-95.9 rms=-24.6/-24.6
+  5.026 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 2)
+  5.027 beside: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0
+  5.344 sink-input #1671 removed
+  5.344 source-output #1672 (ours) changed: now on "mic.monitor"
+  5.642 new sink-input #1683 "Game 440Hz track 3" of "Game"
+  5.655 recording sink-input #1683 "Game 440Hz track 3" (Game) as stream 2, source-output #1684 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  5.655 after its stream went, stream 1 still records, on "mic.monitor"
+  6.026 mix: 440Hz=-25.3 660Hz=-74.4 880Hz=-83.4 rms=-24.7/-24.7 (streams 3)
+  6.026 beside: 440Hz=-25.2 660Hz=-78.5 880Hz=-98.4 rms=-24.7/-24.7
+  7.026 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 3)
+  7.026 beside: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0
+  7.664 sink-input #1683 removed
+  7.665 source-output #1684 (ours) changed: now on "mic.monitor"
+  7.965 after its stream went, stream 2 still records, on "mic.monitor"
+  8.026 mix: 440Hz=-23.7 660Hz=-91.8 880Hz=-92.2 rms=-24.9/-24.9 (streams 3)
+  8.027 beside: 440Hz=-24.0 660Hz=-78.1 880Hz=-99.5 rms=-25.0/-25.0
+  9.026 mix: 440Hz=-inf 660Hz=-inf 880Hz=-inf rms=-inf/-inf (streams 3)
+  9.027 beside: 440Hz=-inf 660Hz=-inf 880Hz=-inf rms=-inf/-inf
+  9.027 stream 0 on sink-input #1659 still open: 96240 frames, first after 14ms, short 1197, dropped 0
+  9.027 stream 1 on sink-input #1671 still open: 96000 frames, first after 15ms, short 734, dropped 0
+  9.027 stream 2 on sink-input #1683 still open: 96000 frames, first after 18ms, short 270, dropped 0
+summary: recorded 288240 frames on open streams (31932/s)
+summary: app="Game" mixed=432240 frames (47884/s) cpu=4.87% of a core, gaps(ms)=[1015 320 325], killed=[]
+summary: median levels 440Hz=-23.7 660Hz=-inf 880Hz=-inf rms=-24.7/-24.7
+summary: beside, the default monitor: 432000 frames (47858/s)
+### streams: Game plays 440 and 550 at once, each 2 tracks of 3 s; Music 660 on main
+  0.014 new sink-input #1697 "Music 660Hz track 1" of "Music"
+  1.006 new sink-input #1703 "Game 550Hz track 1" of "Game"
+  1.023 recording sink-input #1703 "Game 550Hz track 1" (Game) as stream 0, source-output #1705 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  1.024 mix: 440Hz=-inf 550Hz=-inf 660Hz=-inf rms=-inf/-inf (streams 1)
+  1.024 new sink-input #1704 "Game 440Hz track 1" of "Game"
+  1.033 recording sink-input #1704 "Game 440Hz track 1" (Game) as stream 1, source-output #1720 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  2.014 mix: 440Hz=-20.5 550Hz=-20.3 660Hz=-78.9 rms=-20.2/-20.2 (streams 2)
+  3.014 mix: 440Hz=-20.0 550Hz=-20.0 660Hz=-inf rms=-20.0/-20.0 (streams 2)
+  4.014 mix: 440Hz=-20.0 550Hz=-20.0 660Hz=-inf rms=-20.0/-20.0 (streams 2)
+  4.035 sink-input #1704 removed
+  4.035 sink-input #1703 removed
+  4.036 source-output #1705 (ours) changed: now on "mic.monitor"
+  4.036 source-output #1720 (ours) changed: now on "mic.monitor"
+  4.337 after its stream went, stream 1 still records, on "mic.monitor"
+  4.337 after its stream went, stream 0 still records, on "mic.monitor"
+  4.530 new sink-input #1727 "Game 440Hz track 2" of "Game"
+  4.550 recording sink-input #1727 "Game 440Hz track 2" (Game) as stream 2, source-output #1729 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  4.550 new sink-input #1728 "Game 550Hz track 2" of "Game"
+  4.562 recording sink-input #1728 "Game 550Hz track 2" (Game) as stream 3, source-output #1744 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  5.014 mix: 440Hz=-26.7 550Hz=-27.8 660Hz=-69.4 rms=-23.4/-23.4 (streams 4)
+  6.014 mix: 440Hz=-20.0 550Hz=-20.0 660Hz=-inf rms=-20.0/-20.0 (streams 4)
+  7.014 mix: 440Hz=-20.0 550Hz=-20.0 660Hz=-inf rms=-20.0/-20.0 (streams 4)
+  7.560 sink-input #1728 removed
+  7.561 sink-input #1727 removed
+  7.561 source-output #1729 (ours) changed: now on "mic.monitor"
+  7.562 source-output #1744 (ours) changed: now on "mic.monitor"
+  7.861 after its stream went, stream 3 still records, on "mic.monitor"
+  7.862 after its stream went, stream 2 still records, on "mic.monitor"
+  8.015 mix: 440Hz=-25.1 550Hz=-25.1 660Hz=-75.0 rms=-22.5/-22.5 (streams 4)
+  9.013 stream 0 on sink-input #1703 still open: 144240 frames, first after 19ms, short 994, dropped 0
+  9.013 stream 1 on sink-input #1704 still open: 143520 frames, first after 15ms, short 994, dropped 0
+  9.013 stream 2 on sink-input #1727 still open: 144000 frames, first after 23ms, short 289, dropped 0
+  9.013 stream 3 on sink-input #1728 still open: 143520 frames, first after 17ms, short 289, dropped 0
+summary: recorded 575280 frames on open streams (63825/s)
+summary: app="Game" mixed=432240 frames (47955/s) cpu=4.11% of a core, gaps(ms)=[1030 530], killed=[]
+summary: median levels 440Hz=-20.0 550Hz=-20.0 660Hz=-inf rms=-20.0/-20.0
+### cork: Game pauses at 2 s for 1.5 s
+  0.012 recording sink-input #1754 "Game 440Hz track 1" (Game) as stream 0, source-output #1764 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  1.013 mix: 440Hz=-20.2 660Hz=-77.2 880Hz=-85.6 rms=-23.1/-23.1 (streams 1)
+  2.013 mix: 440Hz=-25.5 660Hz=-77.2 880Hz=-85.1 rms=-25.8/-25.8 (streams 1)
+  3.013 mix: 440Hz=-inf 660Hz=-inf 880Hz=-inf rms=-inf/-inf (streams 1)
+  4.013 mix: 440Hz=-20.2 660Hz=-77.2 880Hz=-91.9 rms=-23.1/-23.1 (streams 1)
+  5.013 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  6.013 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  6.013 stream 0 on sink-input #1754 still open: 215760 frames, first after 12ms, short 298, dropped 0
+summary: recorded 215760 frames on open streams (35882/s)
+summary: app="Game" mixed=288240 frames (47936/s) cpu=3.49% of a core, gaps(ms)=[20 1490], killed=[]
+summary: median levels 440Hz=-20.2 660Hz=-77.2 880Hz=-91.9 rms=-23.1/-23.1
+### move: Game's stream moved to speakers 2 s in, and back at 4; nomove=false
+  0.012 recording sink-input #1774 "Game 440Hz track 1" (Game) as stream 0, source-output #1784 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  1.013 mix: 440Hz=-20.2 660Hz=-77.2 880Hz=-89.2 rms=-23.1/-23.1 (streams 1)
+  2.013 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+Game's stream now on sink #60
+  3.013 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  4.013 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+Game's stream now on sink #52
+  5.013 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  6.013 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  6.013 stream 0 on sink-input #1774 still open: 287520 frames, first after 13ms, short 0, dropped 0
+summary: recorded 287520 frames on open streams (47815/s)
+summary: app="Game" mixed=288240 frames (47935/s) cpu=4.16% of a core, gaps(ms)=[20], killed=[]
+summary: median levels 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0
+### move: Game's stream moved to speakers 2 s in, and back at 4; nomove=true
+  0.012 recording sink-input #1804 "Game 440Hz track 1" (Game) as stream 0, source-output #1814 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  1.013 mix: 440Hz=-20.2 660Hz=-77.2 880Hz=-89.2 rms=-23.1/-23.1 (streams 1)
+  2.013 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+Game's stream now on sink #60
+  3.014 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  4.014 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+Game's stream now on sink #52
+  5.013 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  6.013 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  6.013 stream 0 on sink-input #1804 still open: 287520 frames, first after 12ms, short 0, dropped 0
+summary: recorded 287520 frames on open streams (47816/s)
+summary: app="Game" mixed=288240 frames (47936/s) cpu=4.16% of a core, gaps(ms)=[20], killed=[]
+summary: median levels 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0
+### volume: Game's stream to 50% at 1.5 s, muted at 3, unmuted at 4.5; the output to 30% at 6, muted at 7.5, back at 9
+  0.012 recording sink-input #1832 "Game 440Hz track 1" (Game) as stream 0, source-output #1838 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  0.022 beside: the default output's monitor, 48000Hz
+  1.024 mix: 440Hz=-20.1 660Hz=-81.4 880Hz=-84.8 rms=-23.1/-23.1 (streams 1)
+  1.024 beside: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0
+  2.024 mix: 440Hz=-24.9 660Hz=-78.4 880Hz=-84.4 rms=-25.9/-25.9 (streams 1)
+  2.024 beside: 440Hz=-25.2 660Hz=-78.7 880Hz=-86.1 rms=-26.1/-26.1
+  3.024 mix: 440Hz=-38.1 660Hz=-inf 880Hz=-inf rms=-41.1/-41.1 (streams 1)
+  3.024 beside: 440Hz=-38.1 660Hz=-95.4 880Hz=-108.7 rms=-41.1/-41.1
+  4.024 mix: 440Hz=-74.2 660Hz=-94.9 880Hz=-106.7 rms=-59.1/-59.1 (streams 1)
+  4.024 beside: 440Hz=-inf 660Hz=-inf 880Hz=-inf rms=-inf/-inf
+  5.024 mix: 440Hz=-26.6 660Hz=-81.8 880Hz=-83.9 rms=-26.3/-26.3 (streams 1)
+  5.024 beside: 440Hz=-26.3 660Hz=-83.0 880Hz=-85.6 rms=-26.2/-26.2
+  6.024 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  6.024 beside: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0
+  7.024 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  7.024 beside: 440Hz=-46.4 660Hz=-80.7 880Hz=-85.0 rms=-39.5/-39.5
+  8.024 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  8.024 beside: 440Hz=-56.9 660Hz=-113.2 880Hz=-115.4 rms=-57.2/-57.2
+  9.024 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+  9.024 beside: 440Hz=-inf 660Hz=-inf 880Hz=-inf rms=-inf/-inf
+ 10.024 mix: 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0 (streams 1)
+ 10.024 beside: 440Hz=-20.3 660Hz=-81.7 880Hz=-85.6 rms=-23.2/-23.2
+ 10.523 stream 0 on sink-input #1832 still open: 504240 frames, first after 13ms, short 0, dropped 0
+summary: recorded 504240 frames on open streams (47917/s)
+summary: app="Game" mixed=504240 frames (47917/s) cpu=5.42% of a core, gaps(ms)=[1505], killed=[]
+summary: median levels 440Hz=-20.0 660Hz=-inf 880Hz=-inf rms=-23.0/-23.0
+summary: beside, the default monitor: 503760 frames (47871/s)
+### blip: a recording opened on a stream already gone, and on tracks of 50 ms; Music and Other on main
+-- sink-input #1868, gone: 0 left
+  0.012 recording sink-input #1868 "by index" (by index) as stream 0, source-output #1886 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  1.013 mix: 440Hz=-inf 660Hz=-inf 880Hz=-inf rms=-inf/-inf (streams 1)
+  2.013 mix: 440Hz=-inf 660Hz=-inf 880Hz=-inf rms=-inf/-inf (streams 1)
+  3.013 stream 0 on sink-input #1868 still open: 144000 frames, first after 12ms, short 0, dropped 0
+summary: recorded 144000 frames on open streams (47799/s)
+summary: app="nobody" mixed=144240 frames (47878/s) cpu=3.98% of a core, gaps(ms)=[], killed=[]
+summary: median levels 440Hz=-inf 660Hz=-inf 880Hz=-inf rms=-inf/-inf
+-- the same, without NoMove
+  0.016 recording sink-input #1868 "by index" (by index) as stream 0, source-output #1894 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  1.017 mix: 440Hz=-inf 660Hz=-inf 880Hz=-inf rms=-inf/-inf (streams 1)
+  2.017 mix: 440Hz=-inf 660Hz=-inf 880Hz=-inf rms=-inf/-inf (streams 1)
+  3.016 stream 0 on sink-input #1868 still open: 144000 frames, first after 11ms, short 0, dropped 0
+summary: recorded 144000 frames on open streams (47745/s)
+summary: app="nobody" mixed=144240 frames (47824/s) cpu=3.98% of a core, gaps(ms)=[], killed=[]
+summary: median levels 440Hz=-inf 660Hz=-inf 880Hz=-inf rms=-inf/-inf
+-- Game plays 6 tracks of 50 ms, 300 ms apart
+  0.505 new sink-input #1903 "Game 440Hz track 1" of "Game"
+  0.518 recording sink-input #1903 "Game 440Hz track 1" (Game) as stream 0, source-output #1904 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  0.577 sink-input #1903 removed
+  0.578 source-output #1904 (ours) changed: now on "mic.monitor"
+  0.875 new sink-input #1915 "Game 440Hz track 2" of "Game"
+  0.892 recording sink-input #1915 "Game 440Hz track 2" (Game) as stream 1, source-output #1916 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  0.892 after its stream went, stream 0 still records, on "mic.monitor"
+  0.949 sink-input #1915 removed
+  0.950 source-output #1916 (ours) changed: now on "mic.monitor"
+  1.008 mix: 440Hz=-42.1 660Hz=-85.0 880Hz=-81.3 rms=-33.4/-33.4 (streams 2)
+  1.247 new sink-input #1927 "Game 440Hz track 3" of "Game"
+  1.264 recording sink-input #1927 "Game 440Hz track 3" (Game) as stream 2, source-output #1928 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  1.264 after its stream went, stream 1 still records, on "mic.monitor"
+  1.317 sink-input #1927 removed
+  1.318 source-output #1928 (ours) changed: now on "mic.monitor"
+  1.615 new sink-input #1939 "Game 440Hz track 4" of "Game"
+  1.631 recording sink-input #1939 "Game 440Hz track 4" (Game) as stream 3, source-output #1940 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  1.631 after its stream went, stream 2 still records, on "mic.monitor"
+  1.685 sink-input #1939 removed
+  1.686 source-output #1940 (ours) changed: now on "mic.monitor"
+  1.983 new sink-input #1951 "Game 440Hz track 5" of "Game"
+  2.001 recording sink-input #1951 "Game 440Hz track 5" (Game) as stream 4, source-output #1952 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  2.001 after its stream went, stream 3 still records, on "mic.monitor"
+  2.008 mix: 440Hz=-51.7 660Hz=-76.1 880Hz=-82.1 rms=-33.8/-33.8 (streams 5)
+  2.053 sink-input #1951 removed
+  2.054 source-output #1952 (ours) changed: now on "mic.monitor"
+  2.351 new sink-input #1963 "Game 440Hz track 6" of "Game"
+  2.371 recording sink-input #1963 "Game 440Hz track 6" (Game) as stream 5, source-output #1964 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  2.371 after its stream went, stream 4 still records, on "mic.monitor"
+  2.421 sink-input #1963 removed
+  2.422 source-output #1964 (ours) changed: now on "mic.monitor"
+  2.722 after its stream went, stream 5 still records, on "mic.monitor"
+  3.008 mix: 440Hz=-52.3 660Hz=-72.7 880Hz=-80.0 rms=-34.0/-34.0 (streams 6)
+  3.507 stream 5 on sink-input #1963 still open: 2160 frames, first after 24ms, short 215, dropped 0
+  3.507 stream 0 on sink-input #1903 still open: 2640 frames, first after 16ms, short 583, dropped 0
+  3.507 stream 1 on sink-input #1915 still open: 2400 frames, first after 23ms, short 509, dropped 0
+  3.507 stream 2 on sink-input #1927 still open: 2160 frames, first after 21ms, short 436, dropped 0
+  3.507 stream 3 on sink-input #1939 still open: 2160 frames, first after 21ms, short 363, dropped 0
+  3.507 stream 4 on sink-input #1951 still open: 2160 frames, first after 24ms, short 288, dropped 0
+summary: recorded 13680 frames on open streams (3901/s)
+summary: app="Game" mixed=168240 frames (47970/s) cpu=2.00% of a core, gaps(ms)=[535 325 325 320 330 325], killed=[]
+summary: median levels 440Hz=-51.7 660Hz=-76.1 880Hz=-81.3 rms=-33.8/-33.8
+### cpu: 30 s each, reading only, as the shipped capture would: Relay's monitor, one app, both
+summary: recorded 0 frames on open streams (0/s)
+summary: app="nobody" mixed=0 frames (0/s) cpu=1.27% of a core, gaps(ms)=[], killed=[]
+summary: beside, the default monitor: 1440000 frames (47976/s)
+summary: recorded 1439760 frames on open streams (47966/s)
+summary: app="Game" mixed=0 frames (0/s) cpu=1.23% of a core, gaps(ms)=[], killed=[]
+summary: recorded 1440480 frames on open streams (47973/s)
+summary: app="Game" mixed=0 frames (0/s) cpu=2.80% of a core, gaps(ms)=[], killed=[]
+summary: beside, the default monitor: 1440000 frames (47957/s)
+./linux-leg.sh: line 158: returns.: command not found
+-- a recording opened on sink-input #2021, Blip's, ended (0 of Blip's left), nomove=true
+  0.010 recording sink-input #2021 "by index" (by index) as stream 0, source-output #2028 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  1.012 mix: 440Hz=-inf 660Hz=-inf 880Hz=-inf 1000Hz=-inf rms=-inf/-inf (streams 1)
+  2.012 mix: 440Hz=-inf 660Hz=-inf 880Hz=-inf 1000Hz=-inf rms=-inf/-inf (streams 1)
+  3.011 stream 0 on sink-input #2021 still open: 144000 frames, first after 11ms, short 0, dropped 0
+summary: recorded 144000 frames on open streams (47819/s)
+summary: app="nobody" mixed=144240 frames (47898/s) cpu=4.32% of a core, gaps(ms)=[], killed=[]
+summary: median levels 440Hz=-inf 660Hz=-inf 880Hz=-inf 1000Hz=-inf rms=-inf/-inf
+-- a recording opened on sink-input #2021, Blip's, ended (0 of Blip's left), nomove=false
+  0.010 recording sink-input #2021 "by index" (by index) as stream 0, source-output #2037 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  1.012 mix: 440Hz=-inf 660Hz=-inf 880Hz=-inf 1000Hz=-inf rms=-inf/-inf (streams 1)
+  2.011 mix: 440Hz=-inf 660Hz=-inf 880Hz=-inf 1000Hz=-inf rms=-inf/-inf (streams 1)
+  3.011 mix: 440Hz=-inf 660Hz=-inf 880Hz=-inf 1000Hz=-inf rms=-inf/-inf (streams 1)
+  3.011 stream 0 on sink-input #2021 still open: 144000 frames, first after 11ms, short 0, dropped 0
+summary: recorded 144000 frames on open streams (47818/s)
+summary: app="nobody" mixed=144240 frames (47898/s) cpu=3.98% of a core, gaps(ms)=[], killed=[]
+summary: median levels 440Hz=-inf 660Hz=-inf 880Hz=-inf 1000Hz=-inf rms=-inf/-inf
+-- Game's track of 1 s ends, recorded on, nomove=true
+  0.505 new sink-input #2046 "Game 440Hz track 1" of "Game"
+  0.516 recording sink-input #2046 "Game 440Hz track 1" (Game) as stream 0, source-output #2047 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  1.005 mix: 440Hz=-26.7 660Hz=-78.8 880Hz=-83.4 1000Hz=-85.4 rms=-26.3/-26.3 (streams 1)
+  1.523 sink-input #2046 removed
+  1.524 source-output #2047 (ours) changed: now on "mic.monitor"
+  1.825 after its stream went, stream 0 still records, on "mic.monitor"
+  2.006 mix: 440Hz=-25.5 660Hz=-78.4 880Hz=-106.7 1000Hz=-88.4 rms=-25.8/-25.8 (streams 1)
+  3.005 mix: 440Hz=-inf 660Hz=-inf 880Hz=-inf 1000Hz=-inf rms=-inf/-inf (streams 1)
+  4.005 stream 0 on sink-input #2046 still open: 48000 frames, first after 14ms, short 494, dropped 0
+summary: recorded 48000 frames on open streams (11984/s)
+summary: app="Game" mixed=192240 frames (47994/s) cpu=2.50% of a core, gaps(ms)=[535], killed=[]
+summary: median levels 440Hz=-26.7 660Hz=-78.8 880Hz=-106.7 1000Hz=-88.4 rms=-26.3/-26.3
+-- Game's track of 1 s ends, recorded on, nomove=false
+  0.505 new sink-input #2060 "Game 440Hz track 1" of "Game"
+  0.517 recording sink-input #2060 "Game 440Hz track 1" (Game) as stream 0, source-output #2061 on "mic.monitor", s16le 2ch 48000Hz, frag 960
+  1.005 mix: 440Hz=-26.7 660Hz=-78.8 880Hz=-83.4 1000Hz=-85.4 rms=-26.3/-26.3 (streams 1)
+  1.524 sink-input #2060 removed
+  1.525 source-output #2061 (ours) changed: now on "mic.monitor"
+  1.527 record stream 0 moved to source 628 "mic.monitor" suspended=false
+  1.530 source-output #2061 (ours) changed: now on "mic.monitor"
+  1.826 after its stream went, stream 0 still records, on "mic.monitor"
+  2.005 mix: 440Hz=-25.5 660Hz=-78.4 880Hz=-106.7 1000Hz=-88.4 rms=-25.8/-25.8 (streams 1)
+  3.005 mix: 440Hz=-inf 660Hz=-inf 880Hz=-inf 1000Hz=-inf rms=-inf/-inf (streams 1)
+  4.004 stream 0 on sink-input #2060 still open: 167040 frames, first after 15ms, short 0, dropped 0
+summary: recorded 167040 frames on open streams (41718/s)
+summary: app="Game" mixed=192240 frames (48012/s) cpu=4.00% of a core, gaps(ms)=[535], killed=[]
+summary: median levels 440Hz=-26.7 660Hz=-78.8 880Hz=-106.7 1000Hz=-88.4 rms=-26.3/-26.3
+./linux-leg.sh: line 171: was: unbound variable

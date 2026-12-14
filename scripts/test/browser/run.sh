@@ -330,8 +330,7 @@ cd "$(dirname "$0")/../../.."
 CONTAINER=${CONTAINER:-dens-browsers}
 [[ $# -ge 1 ]] || { awk '/^# Usage:/ { on = 1 } on && !/^# / { exit } on' "$0" >&2; exit 2; }
 [[ -f scripts/test/browser/drive-$1.mjs ]] || { echo "no check named $1" >&2; exit 2; }
-for file in scripts/test/browser/*; do
-    incus file push --quiet --uid 1000 --gid 1000 --mode 0755 "$file" "$CONTAINER/home/tester/browser/$(basename "$file")"
-done
+(cd scripts/test/browser && tar -c --mode=0755 -- *) |
+    incus exec "$CONTAINER" --user 1000 --group 1000 -- tar -x -p -C /home/tester/browser
 exec incus exec "$CONTAINER" --user 1000 --group 1000 --cwd /home/tester \
     --env HOME=/home/tester --env XDG_RUNTIME_DIR=/run/user/1000 -- bash browser/check.sh "$@"

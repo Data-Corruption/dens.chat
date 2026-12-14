@@ -16,6 +16,7 @@ import (
 // the start of a call going on, and a den older than v1.13.0 gives none. A
 // ready keeps the starts the state held before it, by the same rule.
 func TestCallStartsOnThisClock(t *testing.T) {
+	parallel(t)
 	s := newState()
 	t0 := int64(1_800_000_000_000)
 	ms := func(v int64) *int64 { return &v }
