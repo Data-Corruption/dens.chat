@@ -273,7 +273,7 @@ subset of it under its own name.
 ## Build and test
 
 ```sh
-./scripts/test.sh              # go test -race ./...: a step's gate. 7 to 8 min, seconds for what's cached
+./scripts/test.sh              # go test -race ./...: a step's gate. 4 to 5 min, seconds for what's cached
 ./scripts/test.sh ./internal/den/...  # the same for the packages named: what a change runs as it's built, and a commit alone
 ./scripts/test.sh -lint        # gofmt, go vet for Linux, Windows and Android, the pinned shellcheck over every tracked script, the PowerShell parsed, and the docs' links; run before committing. 25 s, 3 min the first time
 ./scripts/test.sh -js          # the page's tests on the pinned Node; run after touching the page's scripts. 1 min
@@ -284,14 +284,14 @@ subset of it under its own name.
 ./scripts/test.sh -flatpak-e2e # the Flatpak's publisher, then the Flatpak, made from this tree and published: launched, unlocked, updated and rolled back, in Incus containers. 9 to 15 min
 ./scripts/test.sh -android     # the Android app built, as CI's android-build job: vetted for Android, both APKs, the host tests for the emulator. 30 s with its tools fetched
 ./scripts/test.sh -android-e2e # the Android app, made from this tree, in Android 17's and 12's emulators: paired, joined to a den behind Caddy, chatting, sending and saving a photo, taking shares from other apps, in a call off screen, and updated from fixture releases. 19 min
-./scripts/test.sh -all         # every suite above, one after another. About an hour
+./scripts/test.sh -all         # every suite above, the harnesses side by side. 25 min
 ./scripts/test.sh -v [MODE]    # a suite with all its output, as it comes
 scripts/test/android/phone.sh SERIAL COMMAND  # a phone through the Android container's adb: pair, connect, install, log, pull
 scripts/test/android/bg.sh SERIAL [SECONDS]   # a phone's call with its screen off, ten minutes unless given, watched and summed up
 ./scripts/test.sh -windows     # from WSL: the Go tests, run natively on the Windows host. 5 min
 scripts/test/browser/setup.sh  # the browser checks' Incus container, with this tree's build, v1.17.0's and the site's in it
 scripts/test/browser/run.sh CHECK [ARGS...]  # one check, with the arguments its header lists, mostly browsers. Under a minute for most, 8 for a mode of phone
-scripts/test/browser/all.sh    # every browser check in Chromium and Firefox, one at a time, summed up under out/browser-pass, before a manual test. 1 h 40 to 1 h 50, or 1 h with a second container taking a pass
+scripts/test/browser/all.sh --lanes 10  # every browser check in Chromium and Firefox, in ten containers at once, summed up under out/browser-pass, before a manual test. 14 min, or 1 h 50 one at a time without --lanes
 ./scripts/build.sh             # dev binary: runs a development instance as you, -dev storage, debug logs. 10 s, 2 s again
 ./scripts/build.sh --prod      # production-mode binary for this architecture, after the Go tests. 1 min with them cached
 ./scripts/build.sh --prod-all  # all release binaries, after the Go tests. 80 s with them cached
@@ -307,8 +307,9 @@ go test ./internal/build/winres -args -update  # rewrite cmd's Windows resource 
 A suite of `test.sh`'s that passes prints one line, with what it counted and
 its seconds, and one that fails prints what failed; all it prints goes to
 `out/test-logs/` as it runs, named for the mode. Durations are on 16 cores
-with Go's caches warm, the e2e harnesses' as CI runs them; run one heavy suite
-at a time. The scripts run go.mod's Go through `GOTOOLCHAIN`
+with Go's caches warm, the e2e harnesses' as CI runs them; run nothing heavy
+beside a suite or a browser pass, which `-all` and `--lanes` run side by side
+themselves. The scripts run go.mod's Go through `GOTOOLCHAIN`
 (`scripts/build/go.sh`), whatever Go is on PATH, as CI does; a `go` typed by
 hand runs PATH's.
 

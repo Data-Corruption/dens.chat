@@ -62,6 +62,17 @@ Should the spike's Linux leg not hold, M29 ends with M29.0, the `away` fix goes 
 - *Beside Relay.* The default output and one app read at once, on each system, and what both cost.
 - It holds if one app's sound alone reaches a watcher sealed, from Firefox and from Chromium on Linux, under PulseAudio and PipeWire, a second app playing unheard.
 
+**M29 spike's findings** (2026-12-13; the numbers are in `spikes/m29-app-sound/README.md`). Every leg holds, Windows' and the Flatpak's sandbox among them, so M29.1 builds Linux, the Flatpak and Windows.
+
+- *One stream alone.* A recording on a playback stream, no source named, is that stream alone at 48 kHz on both servers, and an app's several mix in Go. An app is its `application.name` on Linux and its executable on Windows, its streams grouped under it, the list kept by the subscription.
+- *PipeWire hands a recording whose stream is gone to the default source,* a member's microphone, as the stream ends or where it ended before the recording opened. Every recording opens with `NoMove` and the property `node.dont-fallback=true`, asks for its stream once open and is deleted if that's gone, is deleted at its stream's `remove`, and opens again when killed while its stream stays.
+- *Windows' capture goes on in silence after its process ends,* so the helper watches the process to end a pick.
+- *Every capture comes at 48 kHz,* Relay's on Windows too, so the worklet gains no low-pass.
+- *A pick feeds the same track from another socket;* `replaceTrack` swaps only with the browser's own sound, on the sealed sender with no offer. A share that says `sound` as it starts holds: Firefox sends sealed silence until a pick and Chromium nothing.
+- *The worklet's buffer after a pick* stood 25 to 57 ms deep for ten seconds in Firefox under PulseAudio: it starts at its target, or one node lives across picks.
+- *One app costs what Relay's monitor does,* 1.2% of a core, and both 2.5 to 2.9%.
+- *Found beside it:* a Chromium watcher's answer leaves `stereo=1` out of the share's sound section, so by the answer it decodes every share's sound in mono, a tab's too, unmeasured on an unpatched share; and on a null sink PipeWire 1.4.2 took the monitor after the output's volume, where [helper.md](design/helper.md) says before.
+
 **M29 picks: faster tests (M29.0).**
 
 Measured on 2026-12-12 and 13, on the development machine's 16 cores and 30 GB. The full browser pass is 99 entries and 108 minutes of work, run one at a time in each of two containers, 58 minutes by the clock; `phone`'s three entries and `review`'s four are 43 of the 108. No check takes an hour: the longest is `phone`'s 8 minutes, and the hour is 99 of them in a queue. A check averages under one core, by one run of each: `calls` took 107 seconds of CPU over its 141, in 2.1 GiB at most, and `drafts` 14 over 16, in 1 GiB. So the hour is the queue's, not the work's, and the drivers' 343 fixed sleeps are 7 minutes of it if each runs once. The race suite's 7 to 8 minutes are `internal/denclient`'s, 290 tests one after another. `-all` runs ten suites one after another, about an hour, the longest the Android e2e's 19 minutes.
@@ -75,6 +86,15 @@ The floor of a pass is its longest entry or its work over its lanes, whichever i
 - *Firefox's hang as it joins a call comes first*, since every lane meets it: it has shown when something heavy starts beside a Firefox pass, a suite or one `go test -race`. Its cause found, or nothing heavy beside a Firefox lane and an entry that hung run again alone, once, marked so in the summary. *(proposed)*
 - *CI's jobs stay as they are.*
 - *Done when:* the full pass ends within 15 minutes, from 58, three in a row clean at that count of lanes, each check with the OK lines it had in a pass run one at a time on the same tree; the race suite ends within 3 minutes, from 7 to 8, five runs in a row clean, and the client's package once more at `GOMAXPROCS` 2 ([testing.md](testing.md#the-race-suite)); `-all` within 25, from about an hour, twice clean; and the step says what holds each where it stopped. No check is dropped or cut short for a number. *(proposed: the numbers)*
+
+**M29.0 as built.** Where it left its plan, measured on 2026-12-13.
+
+- *The pass runs in 10 lanes, which stay, its timed checks last.* `all.sh --lanes 10` ends the 99 entries in 14 minutes, from 60 one at a time in two containers, with 13 GB in use at most. The checks that judge timing run at the end, three at a time: beside 8 to 14 lanes' load one of them failed in four passes of ten, `relay`'s buffer running dry in three, where alone it passed five of five. Without that order twelve lanes took under 10 minutes and ten took 11. A copy takes 10 seconds but 3.5 GB, so the lanes are kept between passes and made again once `setup.sh` has run.
+- *`phone` and `review` weren't split.* Their 8 and 5 minutes become the floor only past 12 lanes, and timing fails first; their parts lean on each other's state.
+- *Firefox's hang was a deadlock, and the page's to avoid.* On PulseAudio's protocol, PipeWire's too, Firefox ESR 153 deadlocks between its tab's and its audio's processes when a page reads `AudioContext.getOutputTimestamp()` as its output starts, which the page did at each change of a call's connection. In Firefox the page reads `currentTime` instead ([calls.md](design/calls.md#whats-logged)): 0 of 37 joins hung where 10 of 38 had. So no entry runs again alone, and it's a member's fix, with a changelog line.
+- *The race suite ends in 4 minutes 15, from 9, not within 3, and WSL holds it.* Under WSL's mirrored networking the machine binds 100 sockets a second in all, and the suite binds about 15,000 ([testing.md](testing.md#what-every-harness-needs)): a test that times a call fails once other packages' binds queue ahead of its own, with the cores idle. So the client's package runs first, its tests side by side, then the den router's, then the rest at once as they did, and nothing runs beside the suite. Untried: the suite under WSL's NAT networking or on Linux itself, where a bind costs microseconds.
+- *The den's and the den router's tests gained too,* since the suite's time wasn't only the client's: each test's database is a copy of one migrated once, and a test's media worker skips the second the race detector sleeps as it exits. Alone, the client's package takes 85 seconds from 513, the den's 75 from 180 and the den router's 62 from 122, their tests one at a time but the client's.
+- *`-all` runs its builds and the race suite first,* then the four harnesses at once with the short suites beside them: 25 minutes, from about an hour, the Android e2e's 19 its floor. The Android e2e takes the browsers' container's lock.
 
 **M29 picks: an app's sound (M29.1).**
 
