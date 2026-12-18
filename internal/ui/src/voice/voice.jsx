@@ -3,7 +3,8 @@
 // is in each voice channel's call, with who is speaking, who is away, how
 // loud each plays here, and staff's controls, which the call's pane's
 // tiles share. The call's block has a
-// row for sharing the member's screen, and the list marks who shares,
+// row for sharing the member's screen, which picks an app whose sound
+// goes with it where the helper reads one, and the list marks who shares,
 // which a click watches. The phone layout shows the call in a
 // bar across the top of the channel's pane, and a touch screen holds the
 // microphone on the call's button, by the thumb. The block, the bar and
@@ -19,7 +20,7 @@ import { Avatar } from '../ui/avatar.jsx';
 import { CallLock, CallLockDialog, KeysChangedMark, LockKey, keysChanged } from './calllock.jsx';
 import { Button, LongName, Slider, StatusText, Tip } from '../ui/components.jsx';
 import { sendRelayKey } from '../core/events.js';
-import { AwayIcon, CogIcon, ICON, SpeakerIcon, StatusIcon } from '../ui/icons.jsx';
+import { AwayIcon, CogIcon, ICON, MenuIcon, SpeakerIcon, StatusIcon } from '../ui/icons.jsx';
 import { MenuItems, SheetItems, menuKeys, ownsMenu, rightClick, usePlaced } from '../ui/menus.jsx';
 import { nav, useNarrow } from '../core/nav.js';
 import { RoleMark, isStaff, rank } from '../people.jsx';
@@ -27,14 +28,16 @@ import { canShare } from '../core/platform.js';
 import { VerifiedMark } from '../private/private.jsx';
 import { onRelay } from './relay.js';
 import { openSettings } from '../ui/dialogs.js';
-import { shareBlocked, watchersOf } from './share.js';
+import { usePopup } from '../ui/popup.js';
+import { ownBrowser, shareBlocked, watchersOf } from './share.js';
 import { Sheet } from '../ui/sheet.jsx';
 import { SoundboardButton } from './soundboard.jsx';
 import { useStaffMarks } from '../ui/staffmarks.js';
 import { createHold, useCoarse, useHoldsButton } from '../core/touch.js';
 import {
-    LOUDEST, byName, clearNotice, clearShareNotice, deafenedRings, keysElsewhere, leaveCall, onCall, openCall, pressButton, releaseButton,
-    rings, setAway, setDeafened, setMemberMuted, setMuted, setPreview, setVolume, startShare, stopShare, unwatchShare, voiceSettings, volumeIn, watchShare,
+    LOUDEST, byName, clearNotice, clearShareNotice, deafenedRings, keysElsewhere, leaveCall, listAppSounds, onCall, openCall, pickAppSound, pressButton,
+    releaseButton, rings, setAway, setDeafened, setMemberMuted, setMuted, setPreview, setVolume, startShare, stopShare, unwatchShare, voiceSettings, volumeIn,
+    watchShare,
 } from './voice.js';
 
 // useCall is the page's call, why the last one ended, who is speaking in
@@ -227,7 +230,7 @@ export function CallBox() {
     return (
         <div class="flex flex-col gap-2 p-2">
             {lines.length > 0 && <div class="flex flex-col gap-1 px-1.5 text-xs">{lines}</div>}
-            {call && share && <ShareRow call={call} share={share} den={den} />}
+            {call && share && <ShareRow call={call} share={share} den={den} down />}
             {call && <CallControls call={call} share={share} den={den} sounding={sounding} board={board} labeled />}
         </div>
     );
@@ -368,9 +371,10 @@ function HeldButton({ role, muted, talking, bottom, name, onPress, onRelease }) 
 
 // ShareRow is the member's share's row, while they share: while it
 // starts, what it waits for; and while it's live, who watches, whether it
-// has sound, a button that shows their own screen in the player or hides
-// it, and a button to stop.
-function ShareRow({ call, share, den }) {
+// has sound, the app whose sound goes with it where the helper reads one,
+// a button that shows their own screen in the player or hides it, and a
+// button to stop. down opens the app's menu down, from a screen's box.
+export function ShareRow({ call, share, den, down = false }) {
     if (share.status !== 'live') {
         return (
             <div class="flex h-8 items-center gap-2 px-3 text-sm text-base-content/70" role="status">
@@ -403,6 +407,7 @@ function ShareRow({ call, share, den }) {
             </Tip>
             <span class="flex-1"></span>
             {!share.sound && <Tip id="share-sound" label="no sound" trigger={<SoundOffIcon />}>{soundless}</Tip>}
+            {share.app && <AppSound share={share} down={down} />}
             <button type="button" class={`btn btn-ghost btn-xs btn-square shrink-0 ${share.preview ? 'text-success' : ''}`} aria-pressed={share.preview}
                 title={share.preview ? 'Hide your screen from the player' : 'Show your screen in the player'}
                 aria-label={share.preview ? 'Hide your screen from the player' : 'Show your screen in the player'}
@@ -412,6 +417,112 @@ function ShareRow({ call, share, den }) {
             <Button kind="danger" size="xs" class="shrink-0" onClick={stopShare}>Stop</Button>
         </div>
     );
+}
+
+// APP_WIDTH is the app's menu's width, in pixels.
+const APP_WIDTH = 240;
+
+// AppSound picks the app whose sound goes with the member's share: a
+// button with the picked app's name, opening a menu of the apps playing
+// sound, live while it's open, under a first choice of none, which is the
+// browser's own sound where it shares some. It opens up from the block's
+// row, down from a screen's box, and as a sheet on the phone layout. The
+// browser Dens is in plays the call, which its row says. An app's name is
+// another program's word, drawn as text alone.
+function AppSound({ share, down }) {
+    const narrow = useNarrow();
+    const [open, setOpen] = useState(false);
+    const anchor = useRef(null);
+    const opener = useRef(null);
+    const list = useRef(null);
+    const app = share.app;
+    const place = usePopup(open && !narrow, anchor, { down, width: APP_WIDTH, onClose: () => setOpen(false) });
+    useEffect(() => {
+        if (!open) return undefined;
+        listAppSounds(true);
+        return () => listAppSounds(false);
+    }, [open]);
+    const placed = !!place;
+    useEffect(() => {
+        if (!placed || !list.current) return;
+        const items = [...list.current.querySelectorAll('[role="menuitemradio"]')];
+        (items.find((el) => el.getAttribute('aria-checked') === 'true') || items[0])?.focus();
+    }, [placed]);
+    function back() {
+        setOpen(false);
+        opener.current?.focus();
+    }
+    function pick(name) {
+        pickAppSound(name);
+        back();
+    }
+    // The pick stays listed while it plays nothing.
+    const names = app.picked && !app.apps.includes(app.picked) ? [app.picked, ...app.apps] : app.apps;
+    const line = app.problem || (app.listed && !names.length ? 'Nothing is playing sound.' : '');
+    const said = line && (
+        <p role="status" class={`flex items-start gap-1.5 py-1.5 text-xs font-normal text-base-content/80 ${narrow ? '' : 'px-3'}`}
+            data-app-sound-line={app.problem ? 'problem' : 'empty'}>
+            {app.problem && <span class="mt-px shrink-0 text-warning"><StatusIcon kind="warning" size="h-3 w-3" /></span>}
+            <span class="min-w-0 flex-1">{line[0].toUpperCase() + line.slice(1)}</span>
+        </p>
+    );
+    const choices = [
+        <AppChoice key="none" label={share.ownSound ? "Browser's own" : 'None'} checked={!app.picked} sheet={narrow} first onPick={() => pick('')} />,
+        ...names.map((name) => (
+            <AppChoice key={`app:${name}`} label={name} checked={app.picked === name} own={ownBrowser(name, navigator.userAgent)} sheet={narrow}
+                onPick={() => pick(name)} />
+        )),
+    ];
+    return (
+        <span ref={anchor} class="relative flex min-w-0 shrink">
+            <button ref={opener} type="button" class="btn btn-ghost btn-xs min-w-0 shrink flex-nowrap gap-1 px-1 font-normal"
+                aria-haspopup="menu" aria-expanded={open} aria-label={`App sound: ${app.picked || 'none'}`} title="Share an app's sound"
+                data-app-sound-button onClick={() => setOpen(!open)}
+                onKeyDown={(e) => {
+                    if (e.key !== 'ArrowDown' || open) return;
+                    e.preventDefault();
+                    setOpen(true);
+                }}>
+                <span class={`shrink-0 ${app.picked ? 'text-success' : ''}`}><SpeakerIcon size="h-4 w-4" /></span>
+                {app.picked && <span class="max-w-24 truncate"><bdi>{app.picked}</bdi></span>}
+            </button>
+            {place && (
+                <div class="fixed z-40 flex flex-col rounded-box border border-base-content/10 bg-base-200 p-1 shadow-lg" style={{ ...place, width: `${APP_WIDTH}px` }}
+                    data-app-sound-picker>
+                    {said}
+                    <ul ref={list} role="menu" aria-label="App sound" class="menu max-h-72 w-full flex-nowrap overflow-y-auto p-0"
+                        onKeyDown={(e) => menuKeys(e, list.current, back, () => setOpen(false))}>
+                        {choices}
+                    </ul>
+                </div>
+            )}
+            {open && narrow && (
+                <Sheet label="App sound" title={<><span class="font-semibold">App sound</span>{said}</>} onClose={() => setOpen(false)}>
+                    {choices}
+                </Sheet>
+            )}
+        </span>
+    );
+}
+
+// AppChoice is one of the app's menu's choices: an app by its name, or
+// none, the first; own marks the browser Dens is in. sheet makes it a
+// sheet's row.
+function AppChoice({ label, checked, own, first, sheet, onPick }) {
+    const look = sheet
+        ? 'flex min-h-12 w-full shrink-0 items-center gap-3 px-4 py-1 text-left hover:bg-base-200 focus-visible:bg-base-200 focus-visible:outline-none active:bg-base-300'
+        : 'pointer-coarse:min-h-11';
+    const button = (
+        <button type="button" role="menuitemradio" aria-checked={checked} tabIndex={sheet ? undefined : -1} class={look}
+            data-app-sound-choice={first ? 'none' : 'app'} data-own-browser={own ? '' : undefined} onClick={onPick}>
+            <span class="flex min-w-0 flex-1 flex-col text-left">
+                <span class="truncate">{first ? label : <bdi>{label}</bdi>}</span>
+                {own && <span class="text-xs text-base-content/70">Includes this call</span>}
+            </span>
+            <span class={`h-3.5 w-3.5 shrink-0 ${checked ? '' : 'invisible'}`}><MenuIcon name="read" size="h-3.5 w-3.5" /></span>
+        </button>
+    );
+    return sheet ? button : <li role="none">{button}</li>;
 }
 
 // shareWhy says why the member can't start a share now, or '' when they

@@ -2,7 +2,9 @@
 // check them: what the page asks the browser to capture and send, within
 // the den's limits and the member's choices; which sections of the den's
 // offers carry the page's screen and its sound; who shares and watches in
-// a call; and what a refusal says.
+// a call; what a refusal says; which app's sound is the page's own
+// browser's; and a watcher's answer, which asks for a share's sound in
+// stereo.
 
 // A member's choices, which the browser keeps: the share's size, as the
 // height of a 16:9 picture, its frame rate, whether it suits text or
@@ -252,9 +254,110 @@ export function presetOf(limits) {
 
 // shareAudio says what Share audio does in a browser on a system:
 // a Chromium-based browser shares a tab's sound, and on Windows the whole
-// computer's, without the call's voices; Firefox shares none.
-export function shareAudio(browser, system) {
-    if (browser === 'firefox') return { supported: false, text: "Firefox can't share audio." };
-    if (system === 'windows') return { supported: true, text: "A tab's audio, or this computer's without the call." };
-    return { supported: true, text: "A tab's audio." };
+// computer's, without the call's voices; Firefox shares none. Where the
+// shortcut helper reads one app's sound (app), any browser shares that
+// too, picked in the share's row.
+export function shareAudio(browser, system, app = false) {
+    if (browser === 'firefox') {
+        return app ? { supported: true, text: "An app's audio, picked while you share." } : { supported: false, text: "Firefox can't share audio." };
+    }
+    if (system === 'windows') {
+        return {
+            supported: true,
+            text: app ? "A tab's audio, this computer's without the call, or an app's." : "A tab's audio, or this computer's without the call.",
+        };
+    }
+    return { supported: true, text: app ? "A tab's audio, or an app's, picked while you share." : "A tab's audio." };
+}
+
+// Each browser family's names, which an app's whole name must be, in lower
+// case without .exe and its release channel's and package's endings, as
+// "Brave Browser Beta" has two, so a game named with a browser's word
+// stays a game: the browser Dens is in
+// plays the call's voices, so an app of its family sends the call back out
+// to itself. Firefox's forks describe themselves as Firefox.
+const OWN_NAMES = {
+    firefox: ['firefox', 'mozilla firefox', 'librewolf', 'waterfox', 'floorp', 'zen', 'icecat'],
+    chromium: ['chrome', 'google chrome', 'google-chrome', 'chromium', 'msedge', 'microsoft edge', 'microsoft-edge', 'edge', 'brave', 'vivaldi', 'opera', 'thorium', 'arc'],
+};
+const CHANNEL = /( browser|-browser|-bin|-stable| stable|-beta| beta| dev|-dev|-unstable| unstable| nightly|-nightly| canary|-snapshot| snapshot| developer edition|-esr| esr)$/;
+
+/** ownBrowser says whether an app's name is one of the family of the
+    browser whose user agent this is: its own sound, the call's voices
+    among it. */
+export function ownBrowser(name, userAgent) {
+    // A headless Chromium names itself HeadlessChrome.
+    const family = /\bFirefox\//.test(userAgent) ? 'firefox' : /(Chrome|Chromium)\//.test(userAgent) ? 'chromium' : '';
+    if (!family) return false;
+    let bare = String(name).toLowerCase().replace(/\.exe$/, '');
+    for (let was = ''; was !== bare; ) {
+        was = bare;
+        bare = bare.replace(CHANNEL, '');
+    }
+    return OWN_NAMES[family].includes(bare);
+}
+
+// stereoAnswer is an answer to a den's offer that asks for each share's
+// sound in stereo, which Chromium's own leaves out of the section it
+// receives one on, so it decodes it in mono: each Opus payload of an audio
+// section the den sends on, a=sendonly, whose offer names a share's stream
+// gains stereo=1. Every other byte stays, its line ends too, and an answer
+// that asks for it already comes back as it was.
+export function stereoAnswer(answer, offer) {
+    const shares = new Set();
+    for (const lines of sectionsOf(String(offer).split(/\r?\n/))) {
+        const mid = valueOf(lines, 'a=mid:');
+        const stream = valueOf(lines, 'a=msid:').split(' ')[0];
+        if (lines[0].startsWith('m=audio ') && mid && screenOwner(stream) && lines.includes('a=sendonly')) shares.add(mid);
+    }
+    if (!shares.size) return answer;
+    const eol = answer.includes('\r\n') ? '\r\n' : '\n';
+    const out = [];
+    for (const lines of sectionsOf(answer.split(eol))) {
+        if (!lines[0].startsWith('m=audio ') || !shares.has(valueOf(lines, 'a=mid:'))) {
+            out.push(...lines);
+            continue;
+        }
+        // Firefox writes a payload's fmtp before its rtpmap, so the
+        // section's Opus payloads come first.
+        const opus = lines.map((l) => /^a=rtpmap:(\d+) opus\/48000\/2$/i.exec(l)?.[1]).filter(Boolean);
+        const fmtp = (l, pt) => l === `a=fmtp:${pt}` || l.startsWith(`a=fmtp:${pt} `);
+        for (const line of lines) {
+            out.push(opus.some((pt) => fmtp(line, pt)) ? withStereo(line) : line);
+            // A payload with no parameters of its own gains a line for it.
+            const listed = /^a=rtpmap:(\d+) /.exec(line)?.[1];
+            if (opus.includes(listed) && !lines.some((l) => fmtp(l, listed))) out.push(`a=fmtp:${listed} stereo=1`);
+        }
+    }
+    return out.join(eol);
+}
+
+// sectionsOf cuts a description's lines at each m= line, the session's
+// own lines first.
+function sectionsOf(lines) {
+    const out = [[]];
+    for (const line of lines) {
+        if (line.startsWith('m=')) out.push([]);
+        out.at(-1).push(line);
+    }
+    return out.filter((s) => s.length);
+}
+
+// valueOf is what a section's first line that starts with key says, or ''.
+function valueOf(lines, key) {
+    const line = lines.find((l) => l.startsWith(key));
+    return line ? line.slice(key.length).trim() : '';
+}
+
+// withStereo is an fmtp line saying stereo=1, as a parameter of its own,
+// so sprop-stereo, which says what the sender sends, counts for nothing.
+function withStereo(line) {
+    const at = line.indexOf(' ');
+    if (at < 0) return `${line} stereo=1`;
+    const params = line.slice(at + 1).split(';');
+    const i = params.findIndex((p) => p.trim().toLowerCase().startsWith('stereo='));
+    if (i >= 0 && params[i].trim() === 'stereo=1') return line;
+    if (i >= 0) params[i] = 'stereo=1';
+    else params.push('stereo=1');
+    return `${line.slice(0, at + 1)}${params.filter((p) => p.trim() !== '').join(';')}`;
 }

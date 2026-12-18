@@ -15,9 +15,11 @@
 // turned it off, and the gate that sends only what they mean to, by
 // voice activity or while they push to talk.
 //
-// The page shares its member's screen in the call, and plays the
-// shares they watch, which the player shows. It follows what the den says
-// of the call's den, to know its limits and who shares and watches.
+// The page shares its member's screen in the call, with one app's sound
+// the member picks where the helper reads one, and plays the shares they
+// watch, which the player shows, asking for their sound in stereo. It
+// follows what the den says of the call's den, to know its limits and who
+// shares and watches.
 //
 // A member holding push to talk rings for everyone in the call,
 // through the den, and the page notes what its connection does for the
@@ -66,8 +68,9 @@ import { nav } from '../core/nav.js';
 import { NO_CALLS, NO_SHARING, autoplays, canCall, canSeal, canShare, here, inApp } from '../core/platform.js';
 import {
     MAX_WATCHING, displayOptions, fitPixels, readShare, readShareLevels, receivingSections, refusalText, screenOwner, shareBlocked, shareLevel,
-    shareQuality, slidShare, toggledShare, watchersOf, withShareLevel,
+    shareQuality, slidShare, stereoAnswer, toggledShare, watchersOf, withShareLevel,
 } from './share.js';
+import { UNPLAYABLE, appPlayer, closeApp, listApps, pickApp } from './appsound.js';
 import { setCallContext } from './relay.js';
 import { callSounds, playSound, setSoundRoute, warmSounds } from './sounds.js';
 import { soundRefusal } from './soundboard.js';
@@ -199,7 +202,9 @@ let shareLevels = readShareLevels(stored(SHARE_VOLUMES));
 // share is the page's screen share, or null: its status ("picking"
 // while the browser asks, "starting" until the den says it's live, then
 // "live"), its stream, tracks and quality, and the timer that checks its
-// size. shareNotice says why the last share or watch didn't go.
+// size; where an app's sound is on offer, its player (app) and the
+// browser's own sound (own), which audio, the track it sends, is while no
+// app is picked. shareNotice says why the last share or watch didn't go.
 let share = null;
 let shareNotice = null;
 // watched holds the shares the page watches, by member: their label, the
@@ -288,7 +293,7 @@ function snapshot() {
         volumes,
         share: share && {
             status: share.status, sound: !!share.audio, wanted: share.wanted, unsealed: !!share.unsealed, preview: !!share.preview,
-            stream: share.stream || null,
+            stream: share.stream || null, ownSound: !!share.own, app: share.app ? appShown(share.app) : null,
         },
         shareNotice,
         watched: [...watched.values()].map((w) => ({ ...w })),
@@ -897,6 +902,8 @@ export function readKeyStatus(d) {
         desktop: !!d?.desktop,
         // The helper shows notifications as the desktop's own.
         notifies: helper && !!d.notifies,
+        // The helper reads one app's sound, for a share to carry.
+        appSound: helper && d.appSound === true,
     };
 }
 
@@ -1531,7 +1538,17 @@ async function answer(offer) {
             watchSeal(c, own, mine, VOICE_TRACK);
         }
         await attachShare(own);
-        await own.setLocalDescription();
+        // A share's sound plays in stereo only where the answer asks for it,
+        // which Chromium's leaves out; a browser that refuses that takes its
+        // own, and the share's sound plays in mono.
+        const made = await own.createAnswer();
+        const sdp = stereoAnswer(made.sdp, offer.sdp);
+        try {
+            await own.setLocalDescription({ type: 'answer', sdp });
+        } catch (e) {
+            if (sdp === made.sdp) throw e;
+            await own.setLocalDescription(made);
+        }
         if (call !== c || pc !== own) return;
         c.answer = own.localDescription.sdp;
         sendCall('voice.answer', { den: c.den, version: offer.version, sdp: c.answer });
@@ -2310,12 +2327,17 @@ function stopUnsealed(c, sender, e, n) {
 }
 
 // dropShareSound takes the sound off the page's share, which goes on
-// without it, and has the den tell the call it has none.
+// without it, an app's and its picker too, and has the den tell the call
+// it has none.
 function dropShareSound(c, why) {
     const s = share;
     if (!s?.audio) return;
     s.audio.stop();
+    s.own?.stop();
+    closeApp(s.app);
     s.audio = null;
+    s.own = null;
+    s.app = null;
     s.unsealed = true;
     sendCall('voice.share', { den: c.den, on: true, sound: false });
     shareNotice = { text: why };
@@ -2494,10 +2516,14 @@ export async function startShare() {
     const mine = { status: 'picking', quality, wanted: prefs.sound };
     share = mine;
     notify();
+    // An app's sound plays in a context made in the click, before the
+    // browser's picker, so that it may play.
+    const player = appSoundOffered(c, prefs) ? newAppPlayer(mine) : null;
     let stream;
     try {
         stream = await navigator.mediaDevices.getDisplayMedia(displayOptions(quality, prefs.sound));
     } catch (e) {
+        closeApp(player);
         if (share === mine) {
             share = null;
             // Closing the browser's picker is no failure.
@@ -2508,15 +2534,26 @@ export async function startShare() {
     }
     if (call !== c || share !== mine) {
         stream.getTracks().forEach((t) => t.stop());
+        closeApp(player);
         return;
     }
     mine.stream = stream;
     mine.video = stream.getVideoTracks()[0];
     mine.audio = stream.getAudioTracks()[0] || null;
-    if (mine.audio && unsealedOn(c.soundMid)) {
-        mine.audio.stop();
-        mine.audio = null;
-        mine.unsealed = true;
+    if (unsealedOn(c.soundMid)) {
+        closeApp(player);
+        if (mine.audio) {
+            mine.audio.stop();
+            mine.audio = null;
+            mine.unsealed = true;
+        }
+    } else if (player) {
+        // The browser's own sound goes until an app is picked. Where it
+        // shares none, the app's track goes from the start, silent until
+        // then, so the share says it has sound as it starts.
+        mine.app = player;
+        mine.own = mine.audio;
+        mine.audio ||= player.track;
     }
     // The member's own screen shows in the player, from the capture itself,
     // when the player holds nothing else; otherwise when they ask.
@@ -2565,6 +2602,7 @@ function endShare(why) {
         clearInterval(s.timer);
         clearTimeout(s.startBy);
         s.stream?.getTracks().forEach((t) => t.stop());
+        closeApp(s.app);
         for (const mid of [call?.screenMid, call?.soundMid]) {
             const t = mid && pc ? pc.getTransceivers().find((x) => x.mid === mid) : null;
             t?.sender.replaceTrack(null).catch(() => {});
@@ -2587,6 +2625,69 @@ async function attachShare(own) {
         await t.sender.replaceTrack(track);
         watchSeal(c, own, t.sender, kind);
     }
+}
+
+// An app's sound ----------------------------------------------------------
+
+// appSoundOffered says whether a share starting now may carry one app's
+// sound, which the member picks in its row: the helper reads one, the
+// member shares sound, and the share's sound sender isn't one the browser
+// sent around its seal.
+function appSoundOffered(c, prefs) {
+    return keyStatus.appSound && prefs.sound && !unsealedOn(c.soundMid);
+}
+
+// newAppPlayer makes a share's player of an app's sound, or null where the
+// browser can't.
+function newAppPlayer(mine) {
+    try {
+        return appPlayer(document.getElementById('app').dataset, (what) => appChanged(mine, what));
+    } catch {
+        return null;
+    }
+}
+
+// appShown is what the share's row shows of its player: the pick, the
+// apps playing, whether they came, and the one problem that stands.
+function appShown(p) {
+    return { picked: p.picked, apps: p.apps, listed: p.listed, problem: (p.broken && UNPLAYABLE) || p.ended || p.listProblem || p.problem };
+}
+
+// appChanged follows a share's player: what its picker shows, and a pick
+// it dropped, as its socket ended, which it says why, or as it failed.
+function appChanged(s, what) {
+    if (share !== s || !s.app) return;
+    if (what !== 'list') putSound(s);
+    if (what === 'ended') shareNotice = { text: s.app.ended };
+    notify();
+}
+
+// putSound puts the share's sound on its sender as the pick says: the
+// app's track while an app is picked, or where the browser shares none,
+// and otherwise the browser's own. Each waits for the one before, so the
+// sender ends with the last pick's.
+function putSound(s) {
+    const want = s.app.picked || !s.own ? s.app.track : s.own;
+    if (want === s.audio) return;
+    s.audio = want;
+    s.swapping = (s.swapping || Promise.resolve()).then(() => share === s && pc && attachShare(pc)).catch(() => {});
+}
+
+/** pickAppSound picks the app whose sound goes with the page's share, by
+    its name as listed, or '' for none: called from the click that picks.
+    The den hears nothing of it. */
+export function pickAppSound(name) {
+    const s = share;
+    if (!s?.app || typeof name !== 'string') return;
+    pickApp(s.app, name);
+    putSound(s);
+    notify();
+}
+
+/** listAppSounds asks for the apps playing sound while the share's picker
+    is open, and for no more as it closes */
+export function listAppSounds(on) {
+    if (share?.app) listApps(share.app, on);
 }
 
 // sendParams holds the page's share to the den's bitrate and the size and

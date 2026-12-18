@@ -8,7 +8,9 @@ import { test } from 'node:test';
 // what it sends: its microphone goes on sealed, every receiver's frames go
 // through the worker, which opens its member's and passes the soundboard's,
 // and the call's keys reach the worker whole; where the browser can't seal,
-// or the device has no seal, the page says why rather than join.
+// or the device has no seal, the page says why rather than join. Its answer
+// asks for a share's sound in stereo, or goes as the browser made it where
+// the browser refuses that.
 
 const realSetTimeout = setTimeout;
 globalThis.setTimeout = (fn, ms, ...args) => {
@@ -152,6 +154,12 @@ class Transform {
 }
 globalThis.RTCRtpScriptTransform = Transform;
 
+// What the browser answers, and each description the page sets as its
+// own; where a test says, the browser refuses the next one.
+let browserAnswer = 'v=0\r\n';
+let refuseNext = false;
+const locals = [];
+
 // A sender notes whether it was sealed as each track went on it.
 class Sender {
     transform = null;
@@ -178,8 +186,16 @@ globalThis.RTCPeerConnection = class {
         return this.transceivers;
     }
     async setRemoteDescription() {}
-    async setLocalDescription() {
-        this.localDescription = { sdp: 'v=0\r\n' };
+    async createAnswer() {
+        return { type: 'answer', sdp: browserAnswer };
+    }
+    async setLocalDescription(d) {
+        locals.push(d);
+        if (refuseNext) {
+            refuseNext = false;
+            throw new Error('refused');
+        }
+        this.localDescription = { sdp: d.sdp };
     }
     getStats() {
         return Promise.resolve(new Map());
@@ -320,4 +336,51 @@ test("a call in a den that doesn't seal goes in the clear, as it always has", as
     assert.equal(state.call.sealed, true);
     leaveCall();
     den.sealed_calls = true;
+});
+
+// A den's offer with a share's sound, the browser's answer to it, which
+// leaves stereo out, and the answer with stereo on that section's line.
+const FEC = 'minptime=10;useinbandfec=1';
+const described = (sections) => ['v=0', 'o=- 1 2 IN IP4 0.0.0.0', 's=-', 't=0 0', ...sections.flat(), ''].join('\r\n');
+const opus = (mid, fmtp, ...rest) => ['m=audio 9 UDP/TLS/RTP/SAVPF 111', 'c=IN IP4 0.0.0.0', `a=mid:${mid}`, 'a=rtpmap:111 opus/48000/2', `a=fmtp:111 ${fmtp}`, ...rest];
+const shareOffer = described([opus(0, FEC, 'a=recvonly'), opus(5, `${FEC};stereo=1;sprop-stereo=1`, 'a=msid:screen-7 sound', 'a=sendonly')]);
+const madeAnswer = described([opus(0, FEC, 'a=sendonly'), opus(5, FEC, 'a=recvonly')]);
+const stereoAnswer = described([opus(0, FEC, 'a=sendonly'), opus(5, `${FEC};stereo=1`, 'a=recvonly')]);
+
+test("the page's answer asks for a share's sound in stereo, and where the browser refuses that, the call goes on with the browser's own", async () => {
+    const offerAt = (version, sdp) => deliver({ t: 'call', d: { den: 'den1', channel: 'lounge', offer: { version, sdp, udp_port: 1, tcp_port: 2 } } });
+    await joinCall('den1', 'lounge', { den: 'Den', channel: 'Lounge' });
+    try {
+        browserAnswer = madeAnswer;
+        locals.length = 0;
+        offerAt(1, shareOffer);
+        await settle();
+        const pc = peers.at(-1);
+        assert.deepEqual(locals, [{ type: 'answer', sdp: stereoAnswer }], "stereo=1 on the share's sound's line, and nowhere else");
+        assert.equal(pc.localDescription.sdp, stereoAnswer);
+        assert.deepEqual(sent('voice.answer').at(-1).d, { den: 'den1', version: 1, sdp: pc.localDescription.sdp }, 'the den hears what the browser holds');
+
+        const leaves = sent('voice.leave').length;
+        refuseNext = true;
+        offerAt(2, shareOffer);
+        await settle();
+        assert.deepEqual(locals.slice(1), [{ type: 'answer', sdp: stereoAnswer }, { type: 'answer', sdp: madeAnswer }], "the edited answer, then the browser's own");
+        assert.equal(pc.localDescription.sdp, madeAnswer);
+        assert.deepEqual(sent('voice.answer').at(-1).d, { den: 'den1', version: 2, sdp: madeAnswer });
+        assert.ok(state.call, 'the call goes on');
+        assert.equal(sent('voice.leave').length, leaves);
+
+        // An answer the page left as it was, refused, ends the call.
+        browserAnswer = described([opus(0, FEC, 'a=sendonly')]);
+        refuseNext = true;
+        offerAt(3, described([opus(0, FEC, 'a=recvonly')]));
+        await settle();
+        assert.equal(locals.length, 4, 'set once');
+        assert.equal(state.call, null);
+        assert.equal(sent('voice.leave').length, leaves + 1);
+    } finally {
+        browserAnswer = 'v=0\r\n';
+        refuseNext = false;
+        leaveCall();
+    }
 });

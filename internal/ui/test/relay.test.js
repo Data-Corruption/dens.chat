@@ -1,14 +1,15 @@
 // Relay's player, run in Node: the worklet's buffer as plain
 // code, a block at a time as an output asks for them, its target
 // following the output's stride, its steering, a gap the path left faded
-// across, a run dry counted; the worker cutting a message into packets;
-// and the member's buffer, and why a listening ended.
+// across, a run dry counted, and its start at its target; the worker
+// cutting a message into packets, and carrying the page's words and the
+// service's; and the member's buffer, and why a listening ended.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import './worklet-globals.js';
 import { FADE, HEADER, MOST_STEER, Player } from '../assets/js/relay.worklet.js';
-import { split } from '../assets/js/relay.worker.js';
+import { handler, split } from '../assets/js/relay.worker.js';
 import { BUFFER_HIGH, BUFFER_LOW, bufferChoice, endedText, setBufferChoice } from '../src/voice/relay.js';
 
 const RATE = 48000;
@@ -151,6 +152,108 @@ test('a packet older than the last is dropped, and a long gap or jump back start
     p.packet(packet(FRAMES));
     assert.equal(p.counts.stale, 1, 'not taken for packets late');
     assert.equal(p.written - p.read, 2 * FRAMES, 'it starts again from the first');
+});
+
+test('a burst before the start leaves the buffer at its target, not past it, the older frames dropped', () => {
+    const p = new Player({ buffer: 40, rate: RATE });
+    // 100 ms at once, as a socket's first messages can come.
+    for (let i = 0; i < 20; i++) p.packet(packet(i * FRAMES));
+    const l = new Float32Array(128);
+    const r = new Float32Array(128);
+    p.render(l, r, 0);
+    assert.ok(p.playing);
+    assert.equal(p.written - p.read, 40 * 48 - 128, 'it played its first block from 40 ms before the newest');
+    output(p, { ms: 2000, from: 20 * FRAMES });
+    const report = p.report();
+    assert.ok(report.depth < 48, `and stays near it: ${report.depth} ms`);
+    assert.equal(report.skips, 0, 'which is no skip');
+});
+
+test('a buffer that ran dry starts again at its target, whatever came at once', () => {
+    const p = new Player({ buffer: 40, rate: RATE });
+    const first = output(p, { ms: 300 });
+    output(p, { ms: 100, feed: false });
+    assert.ok(!p.playing);
+    for (let i = 0; i < 20; i++) p.packet(packet(first.place + i * FRAMES));
+    const l = new Float32Array(128);
+    p.render(l, new Float32Array(128), 400);
+    assert.ok(p.playing);
+    assert.equal(p.written - p.read, 40 * 48 - 128);
+    assert.ok(l[0] > 0 && l[0] < 0.1, 'fading in');
+});
+
+test("a port after the worklet's first carries a stream of its own: what's buffered of the last goes", () => {
+    globalThis.sampleRate = RATE;
+    globalThis.currentTime = 0;
+    const Processor = globalThis.registered.relay;
+    const proc = new Processor({ processorOptions: { buffer: 40 } });
+    const a = {};
+    proc.port.onmessage({ data: { port: a } });
+    for (let i = 0; i < 12; i++) a.onmessage({ data: packet(i * FRAMES) });
+    assert.equal(proc.player.written - proc.player.read, 12 * FRAMES);
+    const b = {};
+    proc.port.onmessage({ data: { port: b } });
+    assert.equal(a.onmessage, null, 'the last port is let go');
+    assert.equal(proc.player.written - proc.player.read, 0);
+    assert.ok(!proc.player.playing);
+    // Its places start over, which the last stream's would take for late.
+    b.onmessage({ data: packet(0) });
+    assert.equal(proc.player.written - proc.player.read, FRAMES);
+    assert.equal(proc.player.counts.stale, 0);
+});
+
+// socketFake is a socket for the worker's handler, which a test opens,
+// closes and has the service speak on.
+function socketFake() {
+    const made = [];
+    const open = (url) => {
+        const s = { url, readyState: 0, sent: [], closed: false, send: (t) => s.sent.push(t), close: () => (s.closed = true) };
+        made.push(s);
+        return s;
+    };
+    return { made, open };
+}
+
+test("the worker sends the page's words once its socket opens, in order, and passes on the service's", () => {
+    const { made, open } = socketFake();
+    const posted = [];
+    const handle = handler(open, (m) => posted.push(m));
+    const port = { got: [], postMessage: (pkt) => port.got.push(pkt) };
+    handle({ send: 'first' });
+    handle({ port });
+    handle({ url: 'ws://localhost:8484/api/share/sound' });
+    handle({ send: 'second' });
+    const s = made[0];
+    assert.equal(s.url, 'ws://localhost:8484/api/share/sound');
+    assert.deepEqual(s.sent, [], 'nothing goes before the socket opens');
+    s.readyState = 1;
+    s.onopen();
+    assert.deepEqual(s.sent, ['first', 'second']);
+    handle({ send: 'third' });
+    assert.deepEqual(s.sent, ['first', 'second', 'third']);
+    // The service's words, but for its end, reach the page as they came;
+    // what isn't JSON doesn't.
+    s.onmessage({ data: '{"t":"apps","apps":["Game"]}' });
+    s.onmessage({ data: 'nonsense' });
+    s.onmessage({ data: '{"t":"ended","why":"page"}' });
+    assert.deepEqual(posted, [{ t: 'text', text: '{"t":"apps","apps":["Game"]}' }, { t: 'ended', why: 'page' }]);
+    // Its sound goes to the player, a packet at a time.
+    const msg = new Uint8Array([2, 0, 0, 0, 9, 8]);
+    s.onmessage({ data: msg.buffer });
+    assert.deepEqual(port.got.map((p) => [...new Uint8Array(p)]), [[9, 8]]);
+    s.onclose();
+    assert.deepEqual(posted.at(-1), { t: 'closed' });
+});
+
+test("the page's stop closes the worker's socket, which then says nothing", () => {
+    const { made, open } = socketFake();
+    const posted = [];
+    const handle = handler(open, (m) => posted.push(m));
+    handle({ url: 'ws://localhost:8484/api/relay/listen?device=1&batch=4' });
+    handle({ stop: true });
+    assert.ok(made[0].closed);
+    assert.equal(made[0].onclose, null);
+    assert.deepEqual(posted, []);
 });
 
 test('the worker cuts a message into its packets, each under its length', () => {

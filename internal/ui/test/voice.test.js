@@ -171,7 +171,7 @@ test('the keys and the helper come from the service, kept to what they can be', 
     assert.deepEqual(readKeys(undefined), {});
     const none = {
         keys: {}, helper: false, covers: [], note: '', problem: '', confirms: false, bindable: false, binding: false, names: {}, configurable: false, desktop: false,
-        notifies: false,
+        notifies: false, appSound: false,
     };
     assert.deepEqual(readKeyStatus(null), none);
     // Without a helper, nothing is covered, whatever came.
@@ -191,6 +191,10 @@ test('the keys and the helper come from the service, kept to what they can be', 
     assert.deepEqual(readKeyStatus({ helper: false, confirms: true, names: { ptt: 'F8' }, desktop: true, notifies: true }), { ...none, desktop: true });
     // A helper says whether it shows notifications.
     assert.equal(readKeyStatus({ helper: true, notifies: true }).notifies, true);
+    // And whether it reads one app's sound, which only a helper's word says.
+    assert.equal(readKeyStatus({ helper: true, appSound: true }).appSound, true);
+    assert.equal(readKeyStatus({ helper: true, appSound: 'yes' }).appSound, false);
+    assert.equal(readKeyStatus({ helper: false, appSound: true }).appSound, false);
 });
 
 test('a key fires its binding with at least its modifiers, and not while it types into a field', () => {
