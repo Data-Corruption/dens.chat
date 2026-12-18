@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"maps"
+	"net"
 	"slices"
 	"sync"
 	"time"
@@ -19,8 +20,9 @@ import (
 // their clients, and reads an app's sound on a recording of each of its
 // streams made directly on the stream (DirectOnInputIndex), naming no
 // source: PulseAudio refuses the default monitor for a stream on another
-// output. Each speaks on a connection of its own, kept current by the
-// server's events for playback streams.
+// output. The list and the capture each speak on a connection of their
+// own, kept current by the server's events for playback streams, and each
+// of the capture's recordings on another.
 const (
 	// appWait is how long the mix waits on a stream that has gone quiet
 	// before it hands on the others' sound without it: a paused stream
@@ -42,6 +44,11 @@ const (
 var (
 	// appOpenSpan is a variable for the tests, which shorten it.
 	appOpenSpan = 5 * time.Second
+	// appMostRecs is how many of an app's streams are recorded at once,
+	// each a connection of the server's, which PulseAudio and pipewire-pulse
+	// hold to 64 for every program together; a stream past it is asked for
+	// again at a ping. A variable for the tests.
+	appMostRecs = 16
 	// appKept, where a test sets it, hears how much an app's capture keeps
 	// of its streams and recordings, each appFlush.
 	appKept func(n int)
@@ -199,17 +206,22 @@ func refused(err error) bool {
 // a recording of its own, mixed as their pieces come. Where no server
 // answers it says so and tries again each second.
 //
+// Each recording is on a connection of its own: pipewire-pulse serves a
+// connection's third recording, and those after it, late, in lumps the mix
+// drops. So whatever a recording's connection is told of a recording is
+// told of that one, and the connection hears the streams' events too, in
+// order with the recording's sound.
+//
 // PipeWire hands a recording whose stream is gone to the default source,
 // a member's microphone: as the stream ends, and when it ended before the
 // recording opened. So each recording is opened corked, NoMove and with
-// node.dont-fallback; its stream is asked for once it's open, and it is
-// taken from only if that is still the stream it was, playing under the
-// name; and none of its sound is taken once the server says its stream
-// went, or the recording was killed or moved, from the next piece on the
-// wire. A recording whose index the server gives another is read no more,
-// nor is the other, since a notice at it could be either's. A stream is
-// asked for again at each change event, which a change of its name comes
-// with.
+// node.dont-fallback; its connection hears the streams' events before it
+// asks after the stream, and once the recording is open asks again, and it
+// is taken from only if that is still the stream it was, playing under the
+// name; and none of its sound is taken once its connection hears that its
+// stream went, or that it was killed or moved, from the next piece on the
+// wire. A stream is asked for again at each change event, which a change
+// of its name comes with.
 func CaptureApp(ctx context.Context, name string, take func(pcm []int16, rate int), problem func(why string)) error {
 	for ctx.Err() == nil {
 		err := captureApp(ctx, name, take, problem)
@@ -224,26 +236,24 @@ func CaptureApp(ctx context.Context, name string, take func(pcm []int16, rate in
 	return nil
 }
 
-// appCapture is one connection's capture of an app. Its reader marks
-// what the server says at once, under mu, ordered with the pieces around
-// it on the wire, and leaves what needs a request to the worker, through
-// jobs: a request from the reader would wait on itself.
+// appCapture is the capture of an app: a connection that lists the
+// playback streams and hears their events, and the recordings, each on a
+// connection of its own. The readers mark what the server says at once,
+// under mu, ordered with the pieces around it on the wire, and leave what
+// needs a request to the worker, through jobs: a request from a reader
+// would wait on itself.
 type appCapture struct {
 	c    *proto.Client
+	conn net.Conn
 	name string
 	take func([]int16, int)
 
 	mu sync.Mutex
-	// closed is the capture ended: nothing more reaches take.
+	// closed is the capture ended: nothing more reaches take, and a
+	// recording's connection made since is closed at once.
 	closed bool
-	// recs are the recordings the server holds for the capture, by index.
-	recs map[uint32]*appRec
-	// early is what the server said of a recording whose create's reply
-	// the worker hadn't yet read, by its index: killed (true) or moved.
-	early map[uint32]bool
-	// opening is the recording being opened, from before its stream is
-	// first asked for, so a remove event for it ends the attempt.
-	opening *appRec
+	// recs are the recordings whose connections are open.
+	recs []*appRec
 	// mixing are the recordings whose sound is taken, and those ended
 	// with sound still held.
 	mixing []*appRec
@@ -257,26 +267,24 @@ type appCapture struct {
 	opens map[uint32]appBudget
 }
 
-// appRec is a recording of one playback stream.
+// appRec is a recording of one playback stream, the one recording its
+// connection holds.
 type appRec struct {
-	input, index uint32
+	input uint32
+	conn  net.Conn
 	// live is its stream checked: its sound is taken, from the uncork that
 	// follows on.
 	live bool
-	// dead is its stream gone, or the recording killed or moved: none of
-	// its sound is taken from then on.
-	dead bool
-	// killed is the recording ended by the server: there's nothing to
-	// delete.
-	killed bool
-	queue  []int16
-	part   []byte
-	last   time.Time
+	// dead is its stream gone, the recording killed or moved, or its
+	// connection closed: none of its sound is taken from then on.
+	dead  bool
+	queue []int16
+	part  []byte
+	last  time.Time
 }
 
-// appJob is what the worker does next: an event for a playback stream, or
-// a stream to ask after again as one, a recording that ended, or the
-// connection closed.
+// appJob is what the worker does next: an event for a playback stream, a
+// recording that ended, or the listing connection closed.
 type appJob struct {
 	event  proto.SubscriptionEventType
 	input  uint32
@@ -287,8 +295,8 @@ type appJob struct {
 type appBudget struct {
 	since time.Time
 	n     int
-	// refused is a recording of the stream refused in the span, asked for
-	// again once it lapses.
+	// refused is a recording of the stream refused, asked for again at a
+	// ping once the span lapses.
 	refused bool
 }
 
@@ -312,25 +320,21 @@ func (a *appStream) same(b *appStream) bool {
 	return serial != "" || maps.EqualFunc(a.props, b.props, func(x, y proto.PropListEntry) bool { return bytes.Equal(x, y) })
 }
 
-// captureApp captures the app on one connection, until ctx ends or the
-// server stops answering.
+// captureApp captures the app until ctx ends or the server stops
+// answering.
 func captureApp(ctx context.Context, name string, take func([]int16, int), problem func(string)) error {
-	s := &appCapture{
-		name: name, take: take, wake: make(chan struct{}, 1),
-		recs: map[uint32]*appRec{}, early: map[uint32]bool{}, opens: map[uint32]appBudget{},
-	}
+	s := &appCapture{name: name, take: take, wake: make(chan struct{}, 1), opens: map[uint32]appBudget{}}
 	c, conn, err := pulseConnect(s.heard)
 	if err != nil {
 		return errNoServer
 	}
-	s.c = c
-	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	s.c, s.conn = c, conn
+	// Every connection closes as ctx ends, a recording's being opened too,
+	// so no request waits out its time.
+	stop := context.AfterFunc(ctx, s.shut)
 	defer func() {
 		stop()
-		s.mu.Lock()
-		s.closed = true
-		s.mu.Unlock()
-		_ = conn.Close()
+		s.shut()
 	}()
 	// Subscribed before the first list, no stream is missed between them.
 	if c.Request(&proto.Subscribe{Mask: proto.SubscriptionMaskSinkInput}, nil) != nil {
@@ -357,7 +361,22 @@ func captureApp(ctx context.Context, name string, take func([]int16, int), probl
 	return s.work(ctx)
 }
 
-// heard is the connection's reader handing on what the server sent.
+// shut ends the capture: nothing more reaches take, and every connection
+// closes.
+func (s *appCapture) shut() {
+	s.mu.Lock()
+	s.closed = true
+	recs := s.recs
+	s.recs = nil
+	s.mu.Unlock()
+	for _, r := range recs {
+		_ = r.conn.Close()
+	}
+	_ = s.conn.Close()
+}
+
+// heard is the listing connection's reader handing on the server's
+// events.
 func (s *appCapture) heard(msg any) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -365,9 +384,26 @@ func (s *appCapture) heard(msg any) {
 		return
 	}
 	switch m := msg.(type) {
+	case *proto.SubscribeEvent:
+		if m.Event.GetFacility() == proto.EventSinkSinkInput {
+			s.queue(appJob{event: m.Event.GetType(), input: m.Index})
+		}
+	case *proto.ConnectionClosed:
+		s.queue(appJob{closed: true})
+	}
+}
+
+// heardOn is a recording's connection's reader handing on what the server
+// sent: what it says of a recording is of r, whatever index it names.
+func (s *appCapture) heardOn(r *appRec, msg any) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return
+	}
+	switch m := msg.(type) {
 	case *proto.DataPacket:
-		r := s.recs[m.StreamIndex]
-		if r == nil || !r.live || r.dead {
+		if !r.live || r.dead {
 			return
 		}
 		now := time.Now()
@@ -375,48 +411,20 @@ func (s *appCapture) heard(msg any) {
 		r.last = now
 		s.emit(now)
 	case *proto.SubscribeEvent:
-		if m.Event.GetFacility() != proto.EventSinkSinkInput {
-			return
-		}
 		// A recording whose stream went may be the default source's from
-		// the next piece on: it's marked here, before that piece is read,
-		// not when the worker comes to it.
-		if m.Event.GetType() == proto.EventRemove {
-			for _, r := range s.recs {
-				if r.input == m.Index {
-					r.dead = true
-				}
-			}
-			if s.opening != nil && s.opening.input == m.Index {
-				s.opening.dead = true
-			}
+		// the next piece on: it's marked here, before that piece is read.
+		// The listing connection's event ends it.
+		if m.Event.GetFacility() == proto.EventSinkSinkInput && m.Event.GetType() == proto.EventRemove && m.Index == r.input {
+			r.dead = true
 		}
-		s.queue(appJob{event: m.Event.GetType(), input: m.Index})
-	case *proto.RecordStreamKilled:
-		s.ended(m.StreamIndex, true)
-	case *proto.RecordStreamMoved:
-		// A recording on a stream is moved only off it, as PipeWire moves
-		// one whose stream went to the default source.
-		s.ended(m.StreamIndex, false)
-	case *proto.ConnectionClosed:
-		s.queue(appJob{closed: true})
+	case *proto.RecordStreamKilled, *proto.RecordStreamMoved, *proto.ConnectionClosed:
+		// Killed, as PulseAudio's is as its stream moves to another output,
+		// the stream staying; moved, which a recording on a stream is only
+		// off it, as PipeWire's is to the default source as its stream
+		// goes; or its connection gone.
+		r.dead = true
+		s.queue(appJob{rec: r})
 	}
-}
-
-// ended marks a recording the server killed or moved, under mu.
-func (s *appCapture) ended(index uint32, killed bool) {
-	r := s.recs[index]
-	if r == nil {
-		// The worker has yet to read its create's reply, which came first.
-		s.early[index] = s.early[index] || killed
-		return
-	}
-	r.dead = true
-	if killed {
-		r.killed = true
-		delete(s.recs, index)
-	}
-	s.queue(appJob{rec: r})
 }
 
 // queue hands the worker a job, under mu.
@@ -428,7 +436,7 @@ func (s *appCapture) queue(j appJob) {
 	}
 }
 
-// work does the reader's jobs until ctx ends or the server stops
+// work does the readers' jobs until ctx ends or the server stops
 // answering.
 func (s *appCapture) work(ctx context.Context) error {
 	ping := time.NewTicker(time.Second)
@@ -445,7 +453,7 @@ func (s *appCapture) work(ctx context.Context) error {
 				s.emit(time.Now())
 			}
 			if appKept != nil {
-				appKept(len(s.recs) + len(s.early) + len(s.mixing) + len(s.opens))
+				appKept(len(s.recs) + len(s.mixing) + len(s.opens))
 			}
 			s.mu.Unlock()
 			continue
@@ -483,29 +491,28 @@ func (s *appCapture) do(j appJob) error {
 	case j.closed:
 		return errServerLost
 	case j.rec != nil:
-		// Killed or moved: PulseAudio kills a recording as its stream moves
-		// to another output, and the stream stays.
-		if err := s.release(j.rec); err != nil {
-			return err
-		}
+		// PulseAudio kills a recording as its stream moves to another
+		// output, and the stream stays.
+		s.release(j.rec)
 		if s.recording(j.rec.input) != nil {
 			return nil
 		}
 		return s.open(j.rec.input)
 	case j.event == proto.EventRemove:
+		// Every recording at the index goes, its stream's sound already
+		// cut off as its own connection heard it: one of a stream given
+		// the index since is opened again at that one's new event.
 		delete(s.opens, j.input)
 		s.mu.Lock()
 		var gone []*appRec
 		for _, r := range s.recs {
-			if r.input == j.input && r.dead {
+			if r.input == j.input {
 				gone = append(gone, r)
 			}
 		}
 		s.mu.Unlock()
 		for _, r := range gone {
-			if err := s.release(r); err != nil {
-				return err
-			}
+			s.release(r)
 		}
 		return nil
 	default:
@@ -543,6 +550,14 @@ func (s *appCapture) spend(input uint32) bool {
 	return true
 }
 
+// later has a stream the capture has no room for asked for again at a
+// ping, once its span lapses.
+func (s *appCapture) later(input uint32) {
+	b := s.opens[input]
+	b.refused = true
+	s.opens[input] = b
+}
+
 // retry asks again after each stream the cap refused once its span has
 // lapsed: the events that asked came within it, and none may come again.
 func (s *appCapture) retry() error {
@@ -563,25 +578,9 @@ func (s *appCapture) retry() error {
 }
 
 // open records a playback stream if it plays under the app's name, and
-// releases a recording of it that no longer does. A new recording opens
-// corked and is taken from only once its stream, asked for again, is
-// still the one it was and plays under the name: PipeWire opens a
-// recording on a stream already gone on the default source, where it
-// ignores the property, and an index may name another stream by then, the
-// app's own next track among them.
+// releases a recording of it that no longer does.
 func (s *appCapture) open(input uint32) error {
-	r := &appRec{input: input}
-	s.mu.Lock()
-	s.opening = r
-	s.mu.Unlock()
-	defer func() {
-		s.mu.Lock()
-		if s.opening == r {
-			s.opening = nil
-		}
-		s.mu.Unlock()
-	}()
-	first, err := s.check(input)
+	first, err := s.check(s.c, input)
 	if err != nil {
 		return err
 	}
@@ -591,17 +590,66 @@ func (s *appCapture) open(input uint32) error {
 		if first != nil {
 			return nil
 		}
-		if err := s.release(old); err != nil {
-			return err
-		}
+		s.release(old)
+	}
+	if first == nil {
+		return nil
+	}
+	s.mu.Lock()
+	held := len(s.recs)
+	s.mu.Unlock()
+	if held >= appMostRecs {
+		s.later(input)
+		return nil
 	}
 	// Counted only for a stream found playing under the name, so one gone
 	// keeps no count its remove event has already cleared.
-	if first == nil || !s.spend(input) {
+	if !s.spend(input) {
 		return nil
 	}
+	return s.record(input)
+}
+
+// record makes a recording of a playback stream on a connection of its
+// own. It opens corked and is taken from only once its stream, asked for
+// again, is still the one it was and plays under the name: PipeWire opens a
+// recording on a stream already gone on the default source, where it
+// ignores the property, and an index may name another stream by then, the
+// app's own next track among them. The connection hears the streams' events
+// before it first asks, so a stream gone since is either found gone or
+// heard of before the second answer.
+func (s *appCapture) record(input uint32) error {
+	r := &appRec{input: input}
+	c, conn, err := pulseConnect(func(msg any) { s.heardOn(r, msg) })
+	if err != nil {
+		// A server that takes no more connections.
+		s.later(input)
+		return nil
+	}
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		_ = conn.Close()
+		return nil
+	}
+	r.conn = conn
+	s.recs = append(s.recs, r)
+	s.mu.Unlock()
+	done := false
+	defer func() {
+		if !done {
+			s.release(r)
+		}
+	}()
+	if c.Request(&proto.Subscribe{Mask: proto.SubscriptionMaskSinkInput}, nil) != nil {
+		return errServerLost
+	}
+	first, err := s.check(c, input)
+	if err != nil || first == nil {
+		return err
+	}
 	var reply proto.CreateRecordStreamReply
-	if err := s.c.Request(&proto.CreateRecordStream{
+	if err := c.Request(&proto.CreateRecordStream{
 		SampleSpec:         proto.SampleSpec{Format: proto.FormatInt16LE, Channels: 2, Rate: soundRate},
 		ChannelMap:         proto.ChannelMap{proto.ChannelLeft, proto.ChannelRight},
 		ChannelVolumes:     proto.ChannelVolumes{0x100, 0x100},
@@ -622,41 +670,10 @@ func (s *appCapture) open(input uint32) error {
 		}
 		return errServerLost
 	}
-	s.mu.Lock()
-	r.index = reply.StreamIndex
-	// A server that gives an index again while the capture holds a
-	// recording at it leaves no telling which of the two a notice at it is
-	// for, one read before this reply among them: neither is read, the new
-	// one holds the index until its one delete, so a late notice lands on
-	// it, and both streams are asked for again.
-	if old := s.recs[r.index]; old != nil {
-		old.dead, r.dead = true, true
-		s.recs[r.index] = r
-		s.mixing = slices.DeleteFunc(s.mixing, func(m *appRec) bool { return m == old })
-		s.queue(appJob{event: proto.EventChange, input: r.input})
-		if old.input != r.input {
-			s.queue(appJob{event: proto.EventChange, input: old.input})
-		}
-		s.mu.Unlock()
-		return s.release(r)
-	}
-	killed, early := s.early[r.index]
-	delete(s.early, r.index)
-	if early {
-		r.dead, r.killed = true, killed
-		s.queue(appJob{rec: r})
-	}
-	if !r.killed {
-		s.recs[r.index] = r
-	}
-	s.mu.Unlock()
-	if early {
+	if reply.Rate != soundRate || reply.Channels != 2 || reply.Format != proto.FormatInt16LE {
 		return nil
 	}
-	if reply.Rate != soundRate || reply.Channels != 2 || reply.Format != proto.FormatInt16LE {
-		return s.release(r)
-	}
-	again, err := s.check(input)
+	again, err := s.check(c, input)
 	if err != nil {
 		return err
 	}
@@ -668,33 +685,34 @@ func (s *appCapture) open(input uint32) error {
 	}
 	s.mu.Unlock()
 	if !live {
-		return s.release(r)
+		return nil
 	}
 	for _, req := range []proto.RequestArgs{
-		&proto.FlushRecordStream{StreamIndex: r.index},
-		&proto.CorkRecordStream{StreamIndex: r.index, Corked: false},
+		&proto.FlushRecordStream{StreamIndex: reply.StreamIndex},
+		&proto.CorkRecordStream{StreamIndex: reply.StreamIndex, Corked: false},
 	} {
-		if err := s.c.Request(req, nil); err != nil {
+		if err := c.Request(req, nil); err != nil {
 			if !refused(err) {
 				return errServerLost
 			}
-			return s.release(r)
+			return nil
 		}
 	}
+	done = true
 	return nil
 }
 
-// check asks after a playback stream: as it is now, or nil where it's
-// gone or doesn't play under the app's name.
-func (s *appCapture) check(input uint32) (*appStream, error) {
+// check asks after a playback stream on a connection: as it is now, or nil
+// where it's gone or doesn't play under the app's name.
+func (s *appCapture) check(c *proto.Client, input uint32) (*appStream, error) {
 	var in proto.GetSinkInputInfoReply
-	if err := s.c.Request(&proto.GetSinkInputInfo{SinkInputIndex: input}, &in); err != nil {
+	if err := c.Request(&proto.GetSinkInputInfo{SinkInputIndex: input}, &in); err != nil {
 		if refused(err) {
 			return nil, nil
 		}
 		return nil, errServerLost
 	}
-	app, err := soundAppOf(s.c, &in, nil)
+	app, err := soundAppOf(c, &in, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -705,27 +723,16 @@ func (s *appCapture) check(input uint32) (*appStream, error) {
 	return &appStream{client: in.ClientIndex, props: in.Properties}, nil
 }
 
-// release deletes a recording the server still holds for the capture.
-// One it killed, or one already deleted, is left alone: PipeWire gives a
-// freed index to the next recording, which a late delete would end.
-func (s *appCapture) release(r *appRec) error {
+// release ends a recording by closing its connection, which frees it.
+func (s *appCapture) release(r *appRec) {
 	s.mu.Lock()
 	r.dead = true
-	held := s.recs[r.index] == r
+	held := slices.Contains(s.recs, r)
+	s.recs = slices.DeleteFunc(s.recs, func(o *appRec) bool { return o == r })
 	s.mu.Unlock()
-	if !held {
-		return nil
+	if held {
+		_ = r.conn.Close()
 	}
-	err := s.c.Request(&proto.DeleteRecordStream{StreamIndex: r.index}, nil)
-	s.mu.Lock()
-	if s.recs[r.index] == r {
-		delete(s.recs, r.index)
-	}
-	s.mu.Unlock()
-	if err != nil && !refused(err) {
-		return errServerLost
-	}
-	return nil
 }
 
 // add queues a piece of a recording's sound, under mu.

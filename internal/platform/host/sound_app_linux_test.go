@@ -69,14 +69,18 @@ type standInMode struct {
 	// the recordings made next, the notice in the same write as the
 	// create's reply.
 	killMade, moveMade int
-	// oneIndex gives every recording index 0, the one there forgotten
-	// without a notice.
-	oneIndex bool
+	// lumps serves a connection's third recording, and those after it,
+	// late, standInLump at a time, as pipewire-pulse 1.4.2 does.
+	lumps bool
 }
+
+// standInLump is how much of a recording's sound the lumps mode holds
+// before it sends it.
+const standInLump = 300 * time.Millisecond
 
 var (
 	standInPulseAudio = standInMode{killOnEnd: true, killOnMove: true, refuseGone: true}
-	standInPipeWire   = standInMode{noMove: true, noFallback: true, lag: 50 * time.Millisecond, reuse: true, serials: true}
+	standInPipeWire   = standInMode{noMove: true, noFallback: true, lag: 50 * time.Millisecond, reuse: true, serials: true, lumps: true}
 	// A PipeWire that ignores the property, its events lagging or not;
 	// NoMove; or tells of the move before the microphone's sound comes.
 	standInPipeWireNoProperty       = standInMode{noMove: true, lag: 50 * time.Millisecond, reuse: true, serials: true}
@@ -112,7 +116,8 @@ type standInApps struct {
 type standInFacts struct {
 	// creates are the recordings on streams asked for, as asked.
 	creates []standInRec
-	// The recordings refused, deleted by their client, and killed.
+	// The recordings refused; deleted by their client, or with its
+	// connection as it closed; and killed.
 	refused, deleted, killed int
 	// lists and infos count the lists of streams asked for, and the
 	// streams asked after one by one.
@@ -125,8 +130,6 @@ type standInFacts struct {
 	// the stand-in's events told of; newAt when each stream's coming was.
 	told  map[uint32]bool
 	newAt map[uint32]time.Time
-	// closed counts the connections closed.
-	closed int
 }
 
 type standInInput struct {
@@ -149,6 +152,11 @@ type standInRec struct {
 	from           int
 	corked, noMove bool
 	props          proto.PropList
+	// nth is how many recordings its connection held as it was made; held
+	// is what the lumps mode holds of its sound, since the first of it.
+	nth       int
+	held      [][]byte
+	heldSince time.Time
 }
 
 // standInConn is a connection to the stand-in: its writes, each one
@@ -199,7 +207,7 @@ func (s *pulseStandIn) joined(c net.Conn) *standInConn {
 func (s *pulseStandIn) left(sc *standInConn) {
 	s.mu.Lock()
 	s.all = slices.DeleteFunc(s.all, func(o *standInConn) bool { return o == sc })
-	s.facts.closed++
+	s.facts.deleted += len(sc.recs)
 	s.mu.Unlock()
 }
 
@@ -254,6 +262,7 @@ func (s *pulseStandIn) inputInfo(in *standInInput) *proto.GetSinkInputInfoReply 
 func (s *pulseStandIn) serveApp(sc *standInConn, op, tag uint32, args []any) bool {
 	switch op {
 	case proto.OpSubscribe:
+		s.at("subscribe", proto.Undefined)
 		s.mu.Lock()
 		sc.subscribed = true
 		_ = sc.write(command(proto.OpReply, tag))
@@ -336,7 +345,7 @@ func (s *pulseStandIn) createOn(sc *standInConn, tag uint32, args []any) {
 	x, _ := args[17].(uint32)
 	s.at("create", x)
 	s.mu.Lock()
-	r := &standInRec{conn: sc, input: x}
+	r := &standInRec{conn: sc, input: x, nth: len(sc.recs)}
 	r.corked, _ = args[5].(bool)
 	r.noMove, _ = args[12].(bool)
 	r.props, _ = args[16].(proto.PropList)
@@ -356,7 +365,6 @@ func (s *pulseStandIn) createOn(sc *standInConn, tag uint32, args []any) {
 		s.facts.micLinked++
 	}
 	switch {
-	case s.mode.oneIndex:
 	case s.mode.reuse:
 		for sc.recs[r.index] != nil {
 			r.index++
@@ -448,9 +456,22 @@ func (s *pulseStandIn) tick(period time.Duration) {
 		for _, sc := range s.all {
 			var msgs [][]byte
 			for _, r := range sc.recs {
-				if in := s.source(r); in != nil {
+				in := s.source(r)
+				if in == nil {
+					continue
+				}
+				s.facts.sent[in.band] += standInPiece
+				if !s.mode.lumps || r.nth < 2 {
 					msgs = append(msgs, frame(r.index, piece(in)))
-					s.facts.sent[in.band] += standInPiece
+					continue
+				}
+				if len(r.held) == 0 {
+					r.heldSince = time.Now()
+				}
+				r.held = append(r.held, frame(r.index, piece(in)))
+				if time.Since(r.heldSince) >= standInLump {
+					msgs = append(msgs, r.held...)
+					r.held = nil
 				}
 			}
 			if len(msgs) > 0 {
@@ -512,7 +533,8 @@ func (s *pulseStandIn) setPeriod(d time.Duration) {
 
 // setHook has f called as a capture's recording on a stream reaches a
 // point: its create asked for, and answered; its check answered; it
-// uncorked.
+// uncorked; and as any connection asks to hear the server's events,
+// before it does, with no stream.
 func (s *pulseStandIn) setHook(f func(at string, input uint32)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -760,6 +782,13 @@ func (s *pulseStandIn) recordingsOn(x uint32) (n, mic int) {
 		}
 	}
 	return n, mic
+}
+
+// connected counts the connections open to the stand-in.
+func (s *pulseStandIn) connected() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.all)
 }
 
 func str(s string) proto.PropListEntry { return proto.PropListString(s) }
@@ -1044,6 +1073,42 @@ func TestCaptureAppMixesAnAppsStreams(t *testing.T) {
 	}
 }
 
+// An app playing three streams at once is heard whole, every frame with
+// all three in it, from a server that serves a connection's third
+// recording late, in lumps, as pipewire-pulse 1.4.2 does.
+func TestCaptureAppReadsThreeStreamsWhole(t *testing.T) {
+	// Each band is more than twice the most a stream's place adds to it,
+	// so a frame of all three is told from a frame of two.
+	bands := []int{3000, 4000, 5000}
+	all := 0
+	for _, b := range bands {
+		all += b
+	}
+	whole := func(v int16) bool { return int(v) >= all && int(v) <= all+len(bands)*999 }
+	s := newPulseStandIn(t)
+	s.setMode(standInPipeWire)
+	game := s.client(proto.PropList{"application.name": str("Game")})
+	for _, b := range bands {
+		s.add(game, b, nil)
+	}
+	h, stop := startCapture(t, "Game")
+	waitUntil(t, "the three streams mixed", func() bool {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		return len(h.frames) > 0 && whole(h.frames[len(h.frames)-1])
+	})
+	from := h.count()
+	waitUntil(t, "half a second more", func() bool { return h.count() >= from+soundRate/2 })
+	stop()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for i, v := range h.frames[2*from : 2*(from+soundRate/2)] {
+		if !whole(v) {
+			t.Fatalf("sample %d of the half second after the three were first mixed is %d, not all three", i, v)
+		}
+	}
+}
+
 // A lone stream's sound is handed on as it comes, every frame once and
 // in order, whether the server's clock runs fast or slow against the
 // helper's.
@@ -1242,6 +1307,56 @@ func TestCaptureAppAsAnIndexComesBack(t *testing.T) {
 	}
 }
 
+// A stream that ends before its recording's connection hears the
+// streams' events, the app's next track taking its index as the recording
+// is made, isn't taken for the one that ended: the connection asks after
+// the stream once it hears them, and finds it gone. Asked before that, or
+// on the listing connection's word, the stream would pass the check after
+// the create, with the property ignored and no serial to tell the tracks
+// apart, and the recording made on its index is the microphone's.
+func TestCaptureAppHearsTheStreamsBeforeItAsks(t *testing.T) {
+	s := newPulseStandIn(t)
+	s.setMode(noSerials(standInPipeWireNoPropertyAtOnce))
+	game := s.client(proto.PropList{"application.name": str("Game")})
+	x := s.add(game, bandGame, nil)
+	var ended, added atomic.Bool
+	next := func() {
+		if added.CompareAndSwap(false, true) {
+			s.addAt(x, game, bandGame2, nil)
+		}
+	}
+	s.setHook(func(point string, input uint32) {
+		var listed bool
+		s.fact(func(f *standInFacts) { listed = f.lists > 0 })
+		switch {
+		// The listing connection subscribes before it lists, a recording's
+		// after.
+		case point == "subscribe" && listed && ended.CompareAndSwap(false, true):
+			s.end(x)
+		case point == "created" && input == x:
+			next()
+		}
+	})
+	h, stop := startCapture(t, "Game")
+	waitUntil(t, "the stream's end told, and the recording's connection gone", func() bool {
+		if n, _ := strays(h); n > 0 {
+			return true
+		}
+		var told bool
+		s.fact(func(f *standInFacts) { told = f.told[x] })
+		return told && s.connected() == 1
+	})
+	next()
+	waitUntil(t, "the next track's sound", func() bool {
+		n, _ := strays(h)
+		return n > 0 || inBand(h, bandGame2) >= 2*standInPiece
+	})
+	stop()
+	if n, some := strays(h); n > 0 {
+		t.Errorf("%d samples not the app's reached the capture: %v", n, some)
+	}
+}
+
 // PulseAudio kills a recording as its stream moves to another output,
 // and the stream plays on: the capture records it again.
 func TestCaptureAppRecordsAMovedStreamAgain(t *testing.T) {
@@ -1310,11 +1425,7 @@ func TestCaptureAppWithNoServer(t *testing.T) {
 	if d := time.Since(start); d > time.Second {
 		t.Errorf("the capture took %s to end", d)
 	}
-	waitUntil(t, "the capture's connection closed", func() bool {
-		var closed int
-		s.fact(func(f *standInFacts) { closed = f.closed })
-		return closed == 2
-	})
+	waitUntil(t, "the capture's connections closed", func() bool { return s.connected() == 0 })
 	if n, some := strays(h); n > 0 {
 		t.Errorf("%d samples not the app's: %v", n, some)
 	}
@@ -1486,57 +1597,6 @@ func TestCaptureAppRecordingEndedAsItOpens(t *testing.T) {
 	}
 }
 
-// A recording killed while another is being opened, the index it freed
-// given to that one, is never deleted late, which would end the newer:
-// that stays, and its stream's sound comes on.
-func TestCaptureAppLeavesTheRecordingAnIndexGoesTo(t *testing.T) {
-	s := newPulseStandIn(t)
-	s.setMode(standInMode{killOnEnd: true, killOnMove: true, refuseGone: true, reuse: true})
-	game := s.client(proto.PropList{"application.name": str("Game")})
-	x := s.add(game, bandGame, nil)
-	h, stop := startCapture(t, "Game")
-	waitUntil(t, "the app's sound", func() bool { return h.count() >= 2*standInPiece })
-	s.setHook(func(point string, input uint32) {
-		if point == "create" && input != x {
-			s.setHook(nil)
-			s.move(x)
-		}
-	})
-	y := s.add(game, bandGame2, nil)
-	waitUntil(t, "the moved stream recorded again", func() bool {
-		var creates int
-		s.fact(func(f *standInFacts) { creates = len(f.creates) })
-		n, _ := s.recordingsOn(x)
-		return creates >= 3 && n == 1
-	})
-	if n, _ := s.recordingsOn(y); n != 1 {
-		t.Errorf("the stand-in holds %d recordings of the newer stream, not 1", n)
-	}
-	s.fact(func(f *standInFacts) {
-		if f.deleted != 0 {
-			t.Errorf("the capture deleted %d recordings", f.deleted)
-		}
-	})
-	// The newer stream's sound is its own, or mixed with the moved one's.
-	newer := func() int {
-		h.mu.Lock()
-		defer h.mu.Unlock()
-		n := 0
-		for _, v := range h.frames {
-			if v >= bandGame2 {
-				n++
-			}
-		}
-		return n
-	}
-	before := newer()
-	waitUntil(t, "the newer stream's sound", func() bool { return newer() >= before+soundRate/10 })
-	stop()
-	if n, some := strays(h); n > 0 {
-		t.Errorf("%d samples not the app's: %v", n, some)
-	}
-}
-
 // A server that kills every recording as it makes it is asked for a
 // stream's at most appOpens times in appOpenSpan, whatever events come for
 // the stream meanwhile, as a volume fading sends; each of those costs one
@@ -1575,8 +1635,8 @@ func TestCaptureAppStopsOpeningAgain(t *testing.T) {
 				t.Errorf("%d changes cost %d checks", changes, infos-from)
 			}
 			s.fact(func(f *standInFacts) {
-				if f.closed != 0 {
-					t.Errorf("the capture closed %d connections", f.closed)
+				if f.lists != 1 {
+					t.Errorf("the capture listed the streams %d times, starting over", f.lists)
 				}
 			})
 			h.mu.Lock()
@@ -1651,12 +1711,12 @@ func TestCaptureAppFollowsAStreamsName(t *testing.T) {
 		})
 		before := h.count()
 		waitUntil(t, "the app's sound going on", func() bool { return h.count() >= before+soundRate/10 })
-		stop()
 		s.fact(func(f *standInFacts) {
 			if len(f.creates) != 1 || f.deleted != 0 || f.infos-from != changes {
 				t.Errorf("%d changes had %d recordings asked for, %d deleted, %d checks", changes, len(f.creates), f.deleted, f.infos-from)
 			}
 		})
+		stop()
 	})
 }
 
@@ -1706,91 +1766,6 @@ func TestCaptureAppKeepsNothingOfGoneStreams(t *testing.T) {
 	stop()
 	if n, some := strays(h); n > 0 {
 		t.Errorf("%d samples not the app's: %v", n, some)
-	}
-}
-
-// A server that gives a new recording the index of one the capture holds,
-// saying nothing of the old one, leaves no telling which recording a
-// notice at that index is for: one moving the new one to the microphone
-// in the same write as its create's reply may come before the capture
-// reads the reply. So neither is read on, the index is deleted once, and
-// both streams are recorded again, here each on an index of its own as
-// the server then gives them. Nothing is kept of either once their
-// streams go.
-func TestCaptureAppDropsARecordingWhoseIndexIsGivenAgain(t *testing.T) {
-	for _, c := range []struct {
-		name string
-		// moved has the new recording moved to the microphone as it's made;
-		// whether the reader comes to the notice before the worker reads the
-		// reply is the scheduler's, so it runs several turns.
-		moved bool
-		turns int
-	}{{"told nothing", false, 1}, {"the new one moved", true, 5}} {
-		t.Run(c.name, func(t *testing.T) {
-			waitNone := keptBy(t)
-			for turn := range c.turns {
-				s := newPulseStandIn(t)
-				mode := standInMode{noMove: true, noFallback: true, serials: true, oneIndex: true}
-				s.setMode(mode)
-				game := s.client(proto.PropList{"application.name": str("Game")})
-				x := s.add(game, bandGame, nil)
-				h, stop := startCapture(t, "Game")
-				waitUntil(t, "the app's sound", func() bool { return h.count() >= 2*standInPiece })
-				s.setHook(func(point string, input uint32) {
-					if point == "created" && input != x {
-						s.setHook(nil)
-						s.setMode(standInMode{noMove: true, noFallback: true, serials: true, reuse: true})
-					}
-				})
-				if c.moved {
-					mode.moveMade = 1
-					s.setMode(mode)
-				}
-				y := s.add(game, bandGame2, nil)
-				mixed := func() int {
-					h.mu.Lock()
-					defer h.mu.Unlock()
-					n := 0
-					for _, v := range h.frames {
-						if v >= bandGame+bandGame2 {
-							n++
-						}
-					}
-					return n
-				}
-				waitUntil(t, "both streams recorded again, and mixed", func() bool {
-					if n, _ := strays(h); n > 0 {
-						return true
-					}
-					a, _ := s.recordingsOn(x)
-					b, mic := s.recordingsOn(y)
-					return a == 1 && b == 1 && mic == 0 && mixed() >= soundRate/10
-				})
-				if n, some := strays(h); n > 0 {
-					t.Fatalf("turn %d: %d samples not the app's reached the capture: %v", turn, n, some)
-				}
-				s.fact(func(f *standInFacts) {
-					if len(f.creates) != 4 || f.deleted != 1 {
-						t.Errorf("turn %d: %d recordings asked for and %d deleted, want 4 and 1", turn, len(f.creates), f.deleted)
-					}
-					if c.moved && f.micLinked != 1 {
-						t.Errorf("turn %d: the stand-in moved %d recordings to the microphone, not 1", turn, f.micLinked)
-					}
-				})
-				s.end(x)
-				s.end(y)
-				waitUntil(t, "the streams' recordings gone", func() bool {
-					a, _ := s.recordingsOn(x)
-					b, _ := s.recordingsOn(y)
-					return a+b == 0
-				})
-				waitNone()
-				stop()
-				if n, some := strays(h); n > 0 {
-					t.Errorf("turn %d: %d samples not the app's: %v", turn, n, some)
-				}
-			}
-		})
 	}
 }
 
@@ -1894,4 +1869,39 @@ func TestCaptureAppOpensAgainAsItsSpanLapses(t *testing.T) {
 			t.Errorf("the recordings asked for, span by span, are %v, not %d in each of two", spans, appOpens)
 		}
 	})
+}
+
+// An app's streams are recorded so many at once, each a connection of the
+// server's; one past them is recorded at a ping once another ends.
+func TestCaptureAppRecordsSoManyAtOnce(t *testing.T) {
+	was := appMostRecs
+	appMostRecs = 2
+	t.Cleanup(func() { appMostRecs = was })
+	s := newPulseStandIn(t)
+	s.setMode(standInPulseAudio)
+	game := s.client(proto.PropList{"application.name": str("Game")})
+	streams := []uint32{s.add(game, bandGame, nil), s.add(game, bandGame2, nil), s.add(game, bandGame, nil)}
+	held := func() (n int) {
+		for _, x := range streams {
+			k, _ := s.recordingsOn(x)
+			n += k
+		}
+		return n
+	}
+	h, stop := startCapture(t, "Game")
+	waitUntil(t, "two streams recorded", func() bool { return held() == 2 })
+	// What doesn't come has nothing to wait on but time.
+	time.Sleep(300 * time.Millisecond)
+	if n, _ := s.recordingsOn(streams[2]); n != 0 || held() != 2 {
+		t.Fatalf("%d recordings held, %d of them the third stream's", held(), n)
+	}
+	s.end(streams[0])
+	waitUntil(t, "the third stream recorded once the first ended", func() bool {
+		n, _ := s.recordingsOn(streams[2])
+		return n == 1 && held() == 2
+	})
+	stop()
+	if n, some := strays(h); n > 0 {
+		t.Errorf("%d samples not the app's: %v", n, some)
+	}
 }
