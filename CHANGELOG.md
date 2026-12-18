@@ -1,5 +1,11 @@
 # Changelog
 
+## [v1.22.1] - 2026-12-17
+
+### Fixed
+
+- On Linux, an app's sound in a screen share came through choppy when the app played several sounds at once, as a browser with a few tabs playing does. Since v1.22.0.
+
 ## [v1.22.0] - 2026-12-17
 
 The Duct Tape Update
