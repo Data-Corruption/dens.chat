@@ -323,6 +323,14 @@
 #                               focus back, and a late join; a channel's day of links added; next, and
 #                               an end emptying the queue; the call's window waiting for Watch; and
 #                               Staff only leaving a member watching, their pause their own
+#   appsound BROWSER            an app's sound in BROWSER's share, picked in the share's row among the
+#                               apps playing, each a tone under a name of its own: one app alone at a
+#                               Chromium and a Firefox watcher, sealed, on its two sides, the others
+#                               and the microphone unheard; another picked with no word to the den;
+#                               an app's tracks, each a new stream; none again; nothing read before a
+#                               pick, after the share or outside a call, and no name in a log.
+#                               Firefox shares a screen with no sound of its own, while the member's
+#                               laptop listens over Relay; Chromium's own sound gives way and comes back
 # BROWSER is chromium or firefox.
 
 set -euo pipefail

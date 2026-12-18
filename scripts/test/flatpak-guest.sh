@@ -258,9 +258,11 @@ permissions)
     ;;
 sound)
     # Dens's capture, as a test probe run inside the Flatpak's sandbox with
-    # the app's permissions alone, reads a tone through PulseAudio's socket,
-    # from the member's own server, its default output a null sink the tone
-    # plays into.
+    # the app's permissions alone, reads through PulseAudio's socket, from
+    # the member's own server, its default output a null sink two apps play
+    # into, each a tone under a name of its own: the computer's sound, both
+    # of them, as Relay shares it, then one app's alone, as a screen share
+    # does, the other's tone unheard.
     as_alice pulseaudio --start --exit-idle-time=-1 >/dev/null 2>&1 || :
     for _ in $(seq 1 50); do
         [ -S "/run/user/$(uid)/pulse/native" ] && break
@@ -269,18 +271,24 @@ sound)
     as_alice pactl list short sinks | cut -f2 | grep -qx tone ||
         as_alice pactl load-module module-null-sink sink_name=tone >/dev/null
     as_alice pactl set-default-sink tone
-    as_alice sh -c "python3 -c '
+    # tone NAME HERTZ SCALE plays a sine under NAME, at SCALE of 32768.
+    tone() {
+        as_alice sh -c "python3 -c '
 import math, struct, sys
-period = [int(16384 * math.sin(2 * math.pi * 440 * i / 48000)) for i in range(1200)]
+period = [int($3 * math.sin(2 * math.pi * $2 * i / 48000)) for i in range(2400)]
 block = b\"\".join(struct.pack(\"<hh\", v, v) for v in period)
 while True:
     sys.stdout.buffer.write(block)
-' | pacat -d tone --latency-msec=20 --format=s16le --rate=48000 --channels=2" >/dev/null 2>&1 &
+' | pacat --client-name=$1 -d tone --latency-msec=20 --format=s16le --rate=48000 --channels=2" >/dev/null 2>&1 &
+    }
+    tone Game 440 16384
+    tone Music 660 8192
     probe="/home/alice/.var/app/$APP/capture-probe"
     install -o alice -g alice -m 0755 /root/capture-probe "$probe"
     out=$(as_alice flatpak run --env=DENS_CAPTURE_PROBE=1 --command="$probe" "$APP" -test.run '^TestCaptureProbe$' -test.v 2>&1) || :
+    app=$(as_alice flatpak run --env=DENS_CAPTURE_APP_PROBE=Game,440,660 --command="$probe" "$APP" -test.run '^TestCaptureAppProbe$' -test.v 2>&1) || :
     rm -f "$probe"
-    printf '%s\n' "$out" | grep -q '^--- PASS: TestCaptureProbe' || {
+    if ! printf '%s\n' "$out" | grep -q '^--- PASS: TestCaptureProbe' || ! printf '%s\n' "$app" | grep -q '^--- PASS: TestCaptureAppProbe'; then
         # What the member's server holds, for whoever reads the failure.
         as_alice pactl info >&2 || :
         as_alice pactl list short sinks >&2 || :
@@ -288,11 +296,13 @@ while True:
         as_alice pactl list short source-outputs >&2 || :
         as_alice journalctl --user -u pulseaudio.service -u pulseaudio.socket --no-pager -n 30 >&2 || :
         pkill -u alice -x pacat || :
-        fail "the capture in the sandbox: $out"
-    }
-    # The tone's player, which outlives the shell that started it.
+        fail "the capture in the sandbox: $out
+one app's: $app"
+    fi
+    # The tones' players, which outlive the shell that started them.
     pkill -u alice -x pacat || :
     printf '%s\n' "$out" | grep 'read the first sound' || :
+    printf '%s\n' "$app" | grep 'listed after' || :
     ;;
 wait-connected)
     for _ in $(seq 1 120); do

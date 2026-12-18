@@ -124,6 +124,7 @@ link          one
 drafts        one
 window        one
 watch         two
+appsound      one
 '
 
 # About how long the longer entries take, in seconds, by ID, by name in
@@ -141,6 +142,7 @@ codes                  90
 link                   90
 soundboard             85
 relay                  85
+appsound               76
 watch                  72
 fixes                  67
 callaudio              64
@@ -163,9 +165,10 @@ LANE_ONE='youtube watch steam'
 
 # The checks that judge timing, which the other lanes' load fails: a
 # buffer that never runs dry, a prompt within its wait, a sound's packets
-# as a member joins partway. Their entries run last, once fewer than
-# QUIET_LANES entries are running, and that many at a time.
-QUIET='relay callaudio watch soundboard desktop'
+# as a member joins partway, a tone's level second by second. Their
+# entries run last, once fewer than QUIET_LANES entries are running, and
+# that many at a time.
+QUIET='relay callaudio watch soundboard desktop appsound'
 QUIET_LANES=3
 
 # COMMAND holds each entry's check and arguments by its ID, ENTRIES the

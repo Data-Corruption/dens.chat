@@ -228,7 +228,7 @@ run() {
   echo ">> Two launches at once open the page, from one service"
   flatpak launch-twice
 
-  echo ">> The Flatpak has PulseAudio's socket, and Dens's capture in its sandbox reads the computer's sound"
+  echo ">> The Flatpak has PulseAudio's socket, and Dens's capture in its sandbox reads the computer's sound, and one app's alone"
   flatpak permissions
   flatpak sound
   flatpak pair "$(flatpak link)"
