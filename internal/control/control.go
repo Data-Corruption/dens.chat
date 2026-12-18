@@ -68,6 +68,10 @@ const (
 	// the desktop user's shortcut helper to the service, in frames, while
 	// Relay shares it.
 	OpSound = "sound"
+	// OpAppSound opens the stream that carries one app's sound from the
+	// helper to the service, in frames as OpSound's, while a screen share
+	// sends it: a request of its own, so Relay goes on beside it.
+	OpAppSound = "app-sound"
 	// OpTakeOver is a service that has started saying it waits for the
 	// one that holds its instance. The Flatpak's service stops for the
 	// build a restart started only once that build says so: a sandbox
@@ -97,6 +101,9 @@ type Request struct {
 	URL  string `json:"url,omitempty"`
 	// Level is the log level OpLogs sets.
 	Level string `json:"level,omitempty"`
+	// Pick is the pick an OpAppSound stream carries the sound of, as the
+	// service's state numbered it.
+	Pick uint32 `json:"pick,omitempty"`
 }
 
 // Response is the service's reply line.

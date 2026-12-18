@@ -12,7 +12,9 @@
 // helper's, keeping each hold by who holds it; a page holding no call
 // hands Relay its call's button's presses the same way. While Relay shares
 // this computer's sound, the helper reads it, cuts it into pieces with
-// silence filled, and sends it on a request of its own (sound.go).
+// silence filled, and sends it on a request of its own (sound.go); and
+// while a page shares its screen, it lists the apps playing sound and
+// reads the one the page picks, on another (appsound.go).
 package shortcuts
 
 import (
@@ -22,11 +24,15 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/Data-Corruption/dens.chat/internal/control"
 	"github.com/Data-Corruption/dens.chat/internal/layout"
 	"github.com/Data-Corruption/dens.chat/internal/notify"
+	"github.com/Data-Corruption/dens.chat/internal/platform/host"
 	"github.com/Data-Corruption/dens.chat/internal/types"
 	"github.com/Data-Corruption/dens.chat/pkg/xlog"
 )
@@ -48,7 +54,10 @@ const AppID = layout.DesktopID
 // notifications, after each state and whenever that changes, press for
 // each press and release of a bound key, bound once the desktop took
 // the keys the member asked it to, and sound, what keeps it
-// from reading the computer's sound while the state asks it to.
+// from reading the computer's sound while the state asks it to. For a
+// share's sound it sends apps, the apps playing sound, while the state
+// asks for them, and appsound, what keeps it from reading the one the
+// state names, for the pick that named it.
 const (
 	msgHello    = "hello"
 	msgState    = "state"
@@ -60,6 +69,8 @@ const (
 	msgPress    = "press"
 	msgBound    = "bound"
 	msgSound    = "sound"
+	msgApps     = "apps"
+	msgAppSound = "appsound"
 )
 
 // What the member asks of a desktop that owns the keys: to bind the
@@ -92,18 +103,63 @@ type unnotify struct {
 // instance holds a call or Relay takes them for another of the member's
 // devices', and whether the member uses the desktop's keys, which
 // the helper then binds as it starts, without a dialog where the desktop
-// remembers them; and whether it reads the computer's sound.
+// remembers them; and whether it reads the computer's sound. For a
+// share's sound, Apps asks it to list the apps playing sound, while the
+// share's picker is open, and App names the one it reads, as
+// host.SoundAppName writes it, "" for none. Pick numbers the pick that
+// named App, which the helper's request for its sound and its appsound
+// lines carry, so the hub tells one pick's from the next's even of one
+// app. A page of the instance's holds a call while either is set.
 type state struct {
 	Keys    map[string]types.VoiceKey `json:"keys"`
 	Call    bool                      `json:"call"`
 	Desktop bool                      `json:"desktop"`
 	Sound   bool                      `json:"sound,omitempty"`
+	Apps    bool                      `json:"apps,omitempty"`
+	App     string                    `json:"app,omitempty"`
+	Pick    uint32                    `json:"pick,omitempty"`
 }
 
-// soundNote is a sound line's data: why the helper reads no sound, or ""
-// once it does.
+// appsNote is an apps line's data: the apps playing sound, by name, as
+// host.SoundAppNames lists them, or why the helper can't list them.
+type appsNote struct {
+	Apps    []string `json:"apps"`
+	Problem string   `json:"problem,omitempty"`
+}
+
+// soundNote is a sound or appsound line's data: why the helper reads no
+// sound, or "" once it does. An appsound line's Pick is the pick it
+// speaks of, as the state numbered it; a sound line's is 0.
 type soundNote struct {
 	Problem string `json:"problem"`
+	Pick    uint32 `json:"pick,omitempty"`
+}
+
+// mostProblem is how many characters a problem the helper says keeps: a
+// host's error can run past a line, which would end the helper's stream,
+// and its keys with it.
+const mostProblem = 256
+
+// problemText is a problem as the helper says it and the hub passes it
+// on: valid UTF-8, each control character a space, cut to mostProblem
+// characters.
+func problemText(why string) string {
+	var b strings.Builder
+	n := 0
+	for _, r := range why {
+		if n == mostProblem {
+			break
+		}
+		switch {
+		case r == utf8.RuneError:
+			continue
+		case unicode.IsControl(r):
+			r = ' '
+		}
+		b.WriteRune(r)
+		n++
+	}
+	return b.String()
 }
 
 // Source is what the helper can do, which pages learn: the actions it
@@ -112,7 +168,8 @@ type soundNote struct {
 // the keys, and whether it can show its settings for them. Note says what
 // the system keeps from the helper or where the keys change, for the
 // settings to show, and Problem why it can't watch any. Notifies is
-// whether it shows notifications as the desktop's own.
+// whether it shows notifications as the desktop's own, and AppSound
+// whether it reads one app's sound for a screen share.
 type Source struct {
 	Covers       []string          `json:"covers"`
 	Confirms     bool              `json:"confirms,omitempty"`
@@ -123,6 +180,7 @@ type Source struct {
 	Note         string            `json:"note,omitempty"`
 	Problem      string            `json:"problem,omitempty"`
 	Notifies     bool              `json:"notifies,omitempty"`
+	AppSound     bool              `json:"appSound,omitempty"`
 }
 
 // actionNames are what the actions do, for the desktop's dialog and
@@ -190,6 +248,15 @@ type Hub struct {
 	soundProblem func(string)
 	soundSaid    string
 	soundStream  *control.Stream
+	// share is the page's session for its share's sound, nil while none
+	// is open (appsound.go); picks numbers the sessions' picks, never 0,
+	// which names no pick; appSaid is what the helper last said of
+	// reading its app, and appStream the request that carries the app's
+	// sound.
+	share     *AppSound
+	picks     uint32
+	appSaid   string
+	appStream *control.Stream
 }
 
 // link is a connected helper; wake tells its writer the state changed.
@@ -304,11 +371,15 @@ func (h *Hub) SetKeys(keys map[string]types.VoiceKey) {
 
 // SetCall says whether the install holds a call: the helper watches keys
 // only while it does, or while Relay takes them. What the helper held ends
-// with a call; what another device holds reaches the pages as one starts.
+// with a call, as does a share's sound; what another device holds reaches
+// the pages as one starts.
 func (h *Hub) SetCall(active bool) {
 	h.mu.Lock()
 	if h.call != active {
 		h.call = active
+		if !active {
+			h.endShareLocked(AppSoundCall)
+		}
 		for _, action := range holdActions {
 			delete(h.holds[action], "")
 			if active && len(h.holds[action]) > 0 {
@@ -440,8 +511,9 @@ func (h *Hub) Serve(ctx context.Context, s *control.Stream) error {
 	l := &link{stream: s, wake: make(chan struct{}, 1)}
 	h.mu.Lock()
 	old := h.helper
-	h.helper, h.source, h.soundSaid = l, Source{}, ""
+	h.helper, h.source, h.soundSaid, h.appSaid = l, Source{}, "", ""
 	h.broadcastLocked(Event{Status: h.statusLocked()})
+	h.tellProblemLocked()
 	tell := h.soundReportLocked()
 	h.mu.Unlock()
 	tell()
@@ -490,6 +562,7 @@ func (h *Hub) Serve(ctx context.Context, s *control.Stream) error {
 			if json.Unmarshal(msg.D, &n) != nil {
 				continue
 			}
+			n.Problem = problemText(n.Problem)
 			h.mu.Lock()
 			tell := func() {}
 			if h.helper == l && n.Problem != h.soundSaid {
@@ -501,6 +574,25 @@ func (h *Hub) Serve(ctx context.Context, s *control.Stream) error {
 			}
 			h.mu.Unlock()
 			tell()
+		case msgApps:
+			var n appsNote
+			if json.Unmarshal(msg.D, &n) != nil {
+				continue
+			}
+			// Cut outside the lock, which presses and pages wait on.
+			n.Apps, n.Problem = host.SoundAppNames(n.Apps), problemText(n.Problem)
+			h.mu.Lock()
+			h.helperAppsLocked(l, n)
+			h.mu.Unlock()
+		case msgAppSound:
+			var n soundNote
+			if json.Unmarshal(msg.D, &n) != nil {
+				continue
+			}
+			n.Problem = problemText(n.Problem)
+			h.mu.Lock()
+			h.helperAppSoundLocked(l, n)
+			h.mu.Unlock()
 		}
 	}
 }
@@ -510,6 +602,12 @@ func (h *Hub) sendState(ctx context.Context, l *link) {
 	for {
 		h.mu.Lock()
 		st := state{Keys: maps.Clone(h.keys), Call: h.call || h.relay != nil, Desktop: h.desktop, Sound: h.sound != nil}
+		if s := h.share; s != nil && h.call {
+			st.Apps, st.App = s.list, s.app
+			if s.app != "" {
+				st.Pick = s.pick
+			}
+		}
 		h.mu.Unlock()
 		if st.Keys == nil {
 			st.Keys = map[string]types.VoiceKey{}
@@ -588,6 +686,7 @@ func (h *Hub) drop(l *link) {
 			h.broadcastLocked(Event{Press: &Press{Action: action, Down: true, Relayed: true}})
 		}
 	}
+	h.helperGoneLocked()
 	tell := h.soundReportLocked()
 	h.mu.Unlock()
 	tell()

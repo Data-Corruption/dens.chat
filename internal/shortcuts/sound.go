@@ -142,20 +142,43 @@ func (c *soundCut) cut() {
 // to Relay while it shares the sound. One stream at a time: a newer one
 // replaces the last.
 func (h *Hub) ServeSound(ctx context.Context, s *control.Stream) error {
+	return h.servePieces(ctx, s, &h.soundStream, nil, func(piece []byte) {
+		h.mu.Lock()
+		take := h.sound
+		h.mu.Unlock()
+		if take != nil {
+			take(piece)
+		}
+	})
+}
+
+// servePieces reads a sound request's pieces until it fails, handing take
+// each well-formed one. slot, guarded by mu, holds the newest request of
+// its kind, which replaces and closes the last, leaving the other kind's
+// alone. admit, if set, says under mu why the request isn't taken, nil if
+// it is: under the lock that takes it, so nothing that changes its answer
+// comes between.
+func (h *Hub) servePieces(ctx context.Context, s *control.Stream, slot **control.Stream, admit func() error, take func(piece []byte)) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	context.AfterFunc(ctx, func() { _ = s.Close() })
 	h.mu.Lock()
-	old := h.soundStream
-	h.soundStream = s
+	if admit != nil {
+		if err := admit(); err != nil {
+			h.mu.Unlock()
+			return err
+		}
+	}
+	old := *slot
+	*slot = s
 	h.mu.Unlock()
 	if old != nil {
 		_ = old.Close()
 	}
 	defer func() {
 		h.mu.Lock()
-		if h.soundStream == s {
-			h.soundStream = nil
+		if *slot == s {
+			*slot = nil
 		}
 		h.mu.Unlock()
 	}()
@@ -164,16 +187,21 @@ func (h *Hub) ServeSound(ctx context.Context, s *control.Stream) error {
 		if err != nil {
 			return err
 		}
-		if PieceRate(piece) == 0 {
-			continue
-		}
-		h.mu.Lock()
-		take := h.sound
-		h.mu.Unlock()
-		if take != nil {
+		if PieceRate(piece) != 0 {
 			take(piece)
 		}
 	}
+}
+
+// soundSource is a sound the helper reads for an instance, the computer's
+// for Relay or one app's for a share: open opens the request it goes on,
+// capture reads it, line is the line that says what keeps it from
+// reading, and pick the pick that line speaks of, 0 for Relay's.
+type soundSource struct {
+	open    func() (*control.Stream, error)
+	capture func(ctx context.Context, take func(pcm []int16, rate int), problem func(why string)) error
+	line    string
+	pick    uint32
 }
 
 // soundFor starts reading the computer's sound for an instance as its
@@ -185,20 +213,25 @@ func (h *Helper) soundFor(ctx context.Context, r *remote, want bool) {
 	case want && r.sound == nil && h.OpenSound != nil && h.Capture != nil:
 		sctx, cancel := context.WithCancel(ctx)
 		r.sound = cancel
-		go h.readSound(sctx, r)
+		go h.readSound(sctx, r, soundSource{
+			open:    func() (*control.Stream, error) { return h.OpenSound(r.name) },
+			capture: h.Capture,
+			line:    msgSound,
+		})
 	case !want && r.sound != nil:
 		r.sound()
 		r.sound = nil
 	}
 }
 
-// readSound reads the computer's sound for an instance until ctx ends,
-// sending it on the sound request, which it opens again as it fails, and
-// tells the instance what keeps it from reading.
-func (h *Helper) readSound(ctx context.Context, r *remote) {
+// readSound reads a sound for an instance until ctx ends, sending it on
+// its request, which it opens again as it fails, and tells the instance
+// what keeps it from reading. It returns once its capture has.
+func (h *Helper) readSound(ctx context.Context, r *remote, src soundSource) {
 	var mu sync.Mutex
 	latest, said, since := "", "", time.Now()
 	problem := func(why string) {
+		why = problemText(why)
 		mu.Lock()
 		if why != latest {
 			latest, since = why, time.Now()
@@ -214,18 +247,18 @@ func (h *Helper) readSound(ctx context.Context, r *remote) {
 			said = why
 		}
 		mu.Unlock()
-		if ok && r.stream.Send(msgSound, soundNote{Problem: why}) != nil {
+		if ok && r.stream.Send(src.line, soundNote{Problem: why, Pick: src.pick}) != nil {
 			_ = r.stream.Close()
 		}
 	}
 	start := time.Now()
 	for ctx.Err() == nil {
-		s, err := h.OpenSound(r.name)
+		s, err := src.open()
 		if err != nil {
 			problem("the service didn't take the sound")
 			tell()
 		} else {
-			h.sendSound(ctx, s, start, problem, tell)
+			h.sendSound(ctx, s, start, src.capture, problem, tell)
 			_ = s.Close()
 		}
 		select {
@@ -235,10 +268,17 @@ func (h *Helper) readSound(ctx context.Context, r *remote) {
 	}
 }
 
-// sendSound reads the sound and sends it on s until ctx ends or s fails.
-func (h *Helper) sendSound(ctx context.Context, s *control.Stream, start time.Time, problem func(string), tell func()) {
+// sendSound reads the sound with capture and sends it on s until ctx ends
+// or s fails, and returns once the capture has, so a capture that follows
+// never reads beside it.
+func (h *Helper) sendSound(ctx context.Context, s *control.Stream, start time.Time,
+	capture func(context.Context, func([]int16, int), func(string)) error, problem func(string), tell func()) {
 	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
+	captured := make(chan struct{})
+	defer func() {
+		cancel()
+		<-captured
+	}()
 	pieces := make(chan []byte, soundQueue)
 	cut := &soundCut{now: func() time.Duration { return time.Since(start) }, out: func(p []byte) {
 		select {
@@ -247,7 +287,8 @@ func (h *Helper) sendSound(ctx context.Context, s *control.Stream, start time.Ti
 		}
 	}}
 	go func() {
-		if err := h.Capture(ctx, cut.data, problem); err != nil && ctx.Err() == nil {
+		defer close(captured)
+		if err := capture(ctx, cut.data, problem); err != nil && ctx.Err() == nil {
 			problem(err.Error())
 		}
 	}()

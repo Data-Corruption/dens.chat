@@ -33,6 +33,12 @@ func testLog(t *testing.T) *xlog.Logger {
 // returns a client for it.
 func serve(t *testing.T, hub *Hub, allowed host.Identity) control.Client {
 	t.Helper()
+	return serveLogged(t, hub, allowed, testLog(t))
+}
+
+// serveLogged is serve, the endpoint logging to log.
+func serveLogged(t *testing.T, hub *Hub, allowed host.Identity, log *xlog.Logger) control.Client {
+	t.Helper()
 	me, err := host.CurrentUser()
 	if err != nil {
 		t.Fatal(err)
@@ -46,12 +52,17 @@ func serve(t *testing.T, hub *Hub, allowed host.Identity) control.Client {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	server := &control.Server{Allowed: allowed, Log: testLog(t), Handlers: map[string]control.Handler{
+	server := &control.Server{Allowed: allowed, Log: log, Handlers: map[string]control.Handler{
 		control.OpShortcuts: func(context.Context, control.Request) (control.Reply, error) {
 			return control.Reply{Stream: hub.Serve}, nil
 		},
 		control.OpSound: func(context.Context, control.Request) (control.Reply, error) {
 			return control.Reply{Stream: hub.ServeSound}, nil
+		},
+		control.OpAppSound: func(_ context.Context, req control.Request) (control.Reply, error) {
+			return control.Reply{Stream: func(ctx context.Context, s *control.Stream) error {
+				return hub.ServeAppSound(ctx, s, req.Pick)
+			}}, nil
 		},
 	}}
 	done := make(chan error, 1)
