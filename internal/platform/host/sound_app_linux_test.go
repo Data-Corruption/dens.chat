@@ -1121,7 +1121,9 @@ func TestCaptureAppHandsOnEveryFrameOnce(t *testing.T) {
 			x := s.add(s.client(proto.PropList{"application.name": str("Game")}), bandGame, nil)
 			h, stop := startCapture(t, "Game")
 			waitUntil(t, "3 s of sound", func() bool { return h.count() >= 3*soundRate })
-			s.end(x)
+			// Paused, not ended, to count what was sent: a stream's end can
+			// cut its last moment, which helper.md states.
+			s.cork(x, true)
 			var sent int
 			s.fact(func(f *standInFacts) { sent = f.sent[bandGame] })
 			waitUntil(t, "every frame sent", func() bool { return h.count() >= sent })

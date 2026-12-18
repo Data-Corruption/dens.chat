@@ -499,9 +499,10 @@ func (s *appCapture) do(j appJob) error {
 		}
 		return s.open(j.rec.input)
 	case j.event == proto.EventRemove:
-		// Every recording at the index goes, its stream's sound already
-		// cut off as its own connection heard it: one of a stream given
-		// the index since is opened again at that one's new event.
+		// Every recording at the index goes at once, with whatever of its
+		// stream's last moment its own connection hasn't read yet: one of
+		// a stream given the index since is opened again at that one's new
+		// event.
 		delete(s.opens, j.input)
 		s.mu.Lock()
 		var gone []*appRec

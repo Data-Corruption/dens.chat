@@ -597,6 +597,39 @@ func TestJoinConnectAndRestart(t *testing.T) {
 	waitFor(t, member, "events after the restart", func(s denclient.Status) bool { return s.Name == name })
 }
 
+// A client stopped as it starts stops cleanly, though the stop cuts its
+// start's reads and writes short.
+func TestStoppedAsItStarts(t *testing.T) {
+	parallel(t)
+	s := newStore(t)
+	ctx := context.Background()
+	// Another writer holds the database, so the start waits inside its
+	// transaction until the stop.
+	conn, err := s.db.Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, `BEGIN IMMEDIATE`); err != nil {
+		t.Fatal(err)
+	}
+	defer conn.ExecContext(ctx, `ROLLBACK`) //nolint:errcheck // the test's own hold
+	m := denclient.New(s.db, s.v, s.log, "dens-test", noOwnDen)
+	run, stop := context.WithCancel(ctx)
+	done := make(chan error, 1)
+	go func() { done <- m.Run(run) }()
+	time.Sleep(100 * time.Millisecond)
+	stop()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("a client stopped as it started: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("a client stopped as it started went on")
+	}
+}
+
 func TestRenewalKeepsTheSocket(t *testing.T) {
 	// Serial: each renewal must reach the den within its 600 ms lead, which tests beside it could slow past.
 	h := startDen(t, newStore(t), 1500*time.Millisecond)

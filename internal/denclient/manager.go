@@ -377,10 +377,19 @@ func cut(s string, n int) string {
 // Run connects every joined den and keeps them connected until ctx ends.
 func (m *Manager) Run(ctx context.Context) error {
 	joined, err := loadJoined(ctx, m.db, m.v)
-	if err != nil {
-		return err
+	if err == nil {
+		if err = m.dropStrandedLinks(ctx); err != nil {
+			for _, j := range joined {
+				j.close()
+			}
+		}
 	}
-	if err := m.dropStrandedLinks(ctx); err != nil {
+	if err != nil {
+		// A stop cuts the start's reads and writes short, and is no
+		// failure.
+		if ctx.Err() != nil {
+			return nil
+		}
 		return err
 	}
 	m.mu.Lock()
