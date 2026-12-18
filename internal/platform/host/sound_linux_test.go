@@ -16,6 +16,7 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -28,16 +29,20 @@ import (
 // version 13: two outputs, each with its monitor, the default between
 // them, and a recording that stays on the monitor it opened on, as
 // PulseAudio's own does as the default changes. A recording, once it
-// runs, gets a ramp of 16-bit stereo in 5 ms pieces.
+// runs, gets a ramp of 16-bit stereo in 5 ms pieces. Its playback streams,
+// and recordings made on them, are in sound_app_linux_test.go.
 type pulseStandIn struct {
-	t  *testing.T
-	ln net.Listener
+	t    *testing.T
+	path string
+	ln   net.Listener
+	done chan struct{}
 
 	mu      sync.Mutex
 	def     string
 	streams []standInStream
 	conns   []net.Conn
 	frames  int
+	standInApps
 }
 
 // standInStream is a recording: the monitor it's on and its properties.
@@ -51,28 +56,40 @@ var standInSinks = map[string]uint32{"speakers": 10, "headphones": 11}
 
 func newPulseStandIn(t *testing.T) *pulseStandIn {
 	path := filepath.Join(t.TempDir(), "native")
-	ln, err := net.Listen("unix", path)
-	if err != nil {
-		t.Fatal(err)
-	}
 	t.Setenv("PULSE_SERVER", "unix:"+path)
 	t.Setenv("PULSE_COOKIE", filepath.Join(t.TempDir(), "none"))
-	s := &pulseStandIn{t: t, ln: ln, def: "speakers"}
-	go s.accept()
+	s := &pulseStandIn{t: t, path: path, def: "speakers", done: make(chan struct{}), standInApps: newStandInApps()}
+	s.listen()
+	go s.runLater()
 	t.Cleanup(func() {
-		_ = ln.Close()
+		close(s.done)
 		s.mu.Lock()
+		ln := s.ln
 		for _, c := range s.conns {
 			_ = c.Close()
 		}
 		s.mu.Unlock()
+		_ = ln.Close()
 	})
 	return s
 }
 
-func (s *pulseStandIn) accept() {
+// listen takes connections at the stand-in's socket, as a server that
+// starts.
+func (s *pulseStandIn) listen() {
+	ln, err := net.Listen("unix", s.path)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	s.mu.Lock()
+	s.ln = ln
+	s.mu.Unlock()
+	go s.accept(ln)
+}
+
+func (s *pulseStandIn) accept(ln net.Listener) {
 	for {
-		c, err := s.ln.Accept()
+		c, err := ln.Accept()
 		if err != nil {
 			return
 		}
@@ -106,26 +123,11 @@ func (s *pulseStandIn) recordings() []standInStream {
 }
 
 func (s *pulseStandIn) serve(c net.Conn) {
+	sc := s.joined(c)
+	defer s.left(sc)
 	r := bufio.NewReader(c)
-	var wmu sync.Mutex
-	send := func(channel uint32, payload []byte) error {
-		head := make([]byte, 20)
-		binary.BigEndian.PutUint32(head, uint32(len(payload)))
-		binary.BigEndian.PutUint32(head[4:], channel)
-		wmu.Lock()
-		defer wmu.Unlock()
-		_, err := c.Write(append(head, payload...))
-		return err
-	}
-	reply := func(tag uint32, fields ...any) {
-		var b bytes.Buffer
-		tagged(&b, uint32(proto.OpReply))
-		tagged(&b, tag)
-		for _, f := range fields {
-			encodeValue(&b, f)
-		}
-		_ = send(0xFFFFFFFF, b.Bytes())
-	}
+	send := func(channel uint32, payload []byte) error { return sc.write(frame(channel, payload)) }
+	reply := func(tag uint32, fields ...any) { _ = sc.write(command(proto.OpReply, tag, fields...)) }
 	stream := -1
 	for {
 		head := make([]byte, 20)
@@ -143,6 +145,9 @@ func (s *pulseStandIn) serve(c net.Conn) {
 		}
 		op, tag := vals[0].(uint32), vals[1].(uint32)
 		args := vals[2:]
+		if s.serveApp(sc, op, tag, args) {
+			continue
+		}
 		s.mu.Lock()
 		def := s.def
 		s.mu.Unlock()
@@ -231,6 +236,27 @@ func tagged(b *bytes.Buffer, v uint32) {
 	_ = binary.Write(b, binary.BigEndian, v)
 }
 
+// frame is a packet on a channel: a recording's, or 0xFFFFFFFF, the
+// commands'.
+func frame(channel uint32, payload []byte) []byte {
+	b := make([]byte, 20+len(payload))
+	binary.BigEndian.PutUint32(b, uint32(len(payload)))
+	binary.BigEndian.PutUint32(b[4:], channel)
+	copy(b[20:], payload)
+	return b
+}
+
+// command is a command's packet: a reply, an event, a recording killed.
+func command(op, tag uint32, fields ...any) []byte {
+	var b bytes.Buffer
+	tagged(&b, op)
+	tagged(&b, tag)
+	for _, f := range fields {
+		encodeValue(&b, f)
+	}
+	return frame(0xFFFFFFFF, b.Bytes())
+}
+
 // encodeValue writes a reply's fields as PulseAudio's tagstruct does, as
 // the protocol's own writer would at version 13.
 func encodeValue(b *bytes.Buffer, v any) {
@@ -254,6 +280,8 @@ func encodeValue(b *bytes.Buffer, v any) {
 		case uint32:
 			tagged(b, f)
 		case proto.Version:
+			tagged(b, uint32(f))
+		case proto.SubscriptionEventType:
 			tagged(b, uint32(f))
 		case bool:
 			if f {
@@ -534,5 +562,164 @@ func TestCaptureProbe(t *testing.T) {
 		len(frames)/2, h.rates, level, h.problems)
 	if len(frames)/2 < 2*48000*9/10 || level < -20 {
 		t.Fatalf("no tone came: %d frames at %.1f dB", len(frames)/2, level)
+	}
+}
+
+// toneLevel is the loudest a tone is in interleaved 16-bit stereo at
+// 48 kHz, in either channel, in dBFS, a full-scale sine reading 0: by
+// Goertzel's filter over each 100 ms Hann window in turn, which is
+// normalised by the window's sum, not its length.
+func toneLevel(pcm []int16, hz float64) float64 {
+	const n = soundRate / 10
+	w := make([]float64, n)
+	var sum float64
+	for i := range w {
+		w[i] = 0.5 - 0.5*math.Cos(2*math.Pi*float64(i)/n)
+		sum += w[i]
+	}
+	k := 2 * math.Cos(2*math.Pi*hz/soundRate)
+	best := math.Inf(-1)
+	for at := 0; at+2*n <= len(pcm); at += 2 * n {
+		for ch := range 2 {
+			var s1, s2 float64
+			for i, wi := range w {
+				s1, s2 = wi*float64(pcm[at+2*i+ch])+k*s1-s2, s1
+			}
+			amp := 2 * math.Sqrt(max(0, s1*s1+s2*s2-k*s1*s2)) / sum
+			best = max(best, 20*math.Log10(amp/32768))
+		}
+	}
+	return best
+}
+
+// sine is seconds of a tone at a level in dBFS, in the left channel and,
+// if both, the right.
+func sine(hz, level, seconds float64, both bool) []int16 {
+	amp := 32768 * math.Pow(10, level/20)
+	out := make([]int16, 2*int(seconds*soundRate))
+	for i := range len(out) / 2 {
+		v := int16(math.Max(-32768, math.Min(32767, math.Round(amp*math.Sin(2*math.Pi*hz*float64(i)/soundRate)))))
+		out[2*i] = v
+		if both {
+			out[2*i+1] = v
+		}
+	}
+	return out
+}
+
+// The probe's measure reads a full-scale sine at 0 dBFS, a quieter one at
+// its level, in either channel, and nothing of it at another tone's
+// frequency.
+func TestToneLevel(t *testing.T) {
+	cases := []struct {
+		hz, level float64
+		both      bool
+	}{{440, 0, true}, {440, -20, true}, {660, -20, false}, {1000, -40, true}}
+	for _, c := range cases {
+		pcm := sine(c.hz, c.level, 0.5, c.both)
+		if got := toneLevel(pcm, c.hz); math.Abs(got-c.level) > 0.1 {
+			t.Errorf("%g Hz at %g dBFS reads %.2f", c.hz, c.level, got)
+		}
+		for _, other := range []float64{440, 660, 1000} {
+			if other != c.hz {
+				if got := toneLevel(pcm, other); got > c.level-60 {
+					t.Errorf("%g Hz at %g dBFS reads %.1f at %g Hz", c.hz, c.level, got, other)
+				}
+			}
+		}
+	}
+	if got := toneLevel(nil, 440); !math.IsInf(got, -1) {
+		t.Errorf("no sound reads %.1f", got)
+	}
+}
+
+// TestCaptureAppProbe reads one app's sound on this computer where
+// DENS_CAPTURE_APP_PROBE is set, NAME,HZ,OTHERHZ[,SECONDS[,gaps]], as the
+// Flatpak e2e runs it in the Flatpak's sandbox: it waits up to 10 s for
+// the app to be listed, then reads it from its first sound for SECONDS,
+// 2 unless given, and fails unless HZ came at -26 dBFS or more in some
+// 100 ms, OTHERHZ never above -60, and, unless gaps, nearly every frame.
+func TestCaptureAppProbe(t *testing.T) {
+	spec := os.Getenv("DENS_CAPTURE_APP_PROBE")
+	if spec == "" {
+		t.Skip("set DENS_CAPTURE_APP_PROBE to NAME,HZ,OTHERHZ[,SECONDS[,gaps]] to read an app's sound on this computer")
+	}
+	f := strings.Split(spec, ",")
+	if len(f) < 3 || len(f) > 5 || (len(f) == 5 && f[4] != "gaps") {
+		t.Fatalf("DENS_CAPTURE_APP_PROBE is %q, not NAME,HZ,OTHERHZ[,SECONDS[,gaps]]", spec)
+	}
+	name, seconds, gaps := f[0], 2.0, len(f) == 5
+	hz, err1 := strconv.ParseFloat(f[1], 64)
+	other, err2 := strconv.ParseFloat(f[2], 64)
+	var err3 error
+	if len(f) > 3 {
+		seconds, err3 = strconv.ParseFloat(f[3], 64)
+	}
+	if err := errors.Join(err1, err2, err3); err != nil || seconds <= 0 {
+		t.Fatalf("DENS_CAPTURE_APP_PROBE is %q: %v", spec, err)
+	}
+
+	lists := make(chan []string, 1024)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- WatchSoundApps(ctx, func(names []string) {
+			select {
+			case lists <- names:
+			default:
+			}
+		})
+	}()
+	start := time.Now()
+	var counts []int
+	for listed := false; !listed; {
+		select {
+		case names := <-lists:
+			counts = append(counts, len(names))
+			listed = slices.Contains(names, name)
+		case <-time.After(10*time.Second - time.Since(start)):
+			cancel()
+			<-done
+			t.Fatalf("%q wasn't listed in 10 s: %d lists came, of %v apps", name, len(counts), counts)
+		}
+	}
+	listedAfter := time.Since(start)
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+
+	h := &heard{}
+	ctx, cancel = context.WithCancel(context.Background())
+	defer cancel()
+	start = time.Now()
+	go func() { done <- CaptureApp(ctx, name, h.take, h.problem) }()
+	for h.count() == 0 {
+		if time.Since(start) > 10*time.Second {
+			cancel()
+			<-done
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			t.Fatalf("no sound came in 10 s, the capture's problems %q", h.problems)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	first := time.Since(start)
+	h.mu.Lock()
+	from := len(h.frames)
+	h.mu.Unlock()
+	time.Sleep(time.Duration(seconds * float64(time.Second)))
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	frames := h.frames[from:]
+	level, otherLevel := toneLevel(frames, hz), toneLevel(frames, other)
+	t.Logf("listed after %s; the first sound %s after opening, then %d frames in %g s at %v; %g Hz at %.1f dBFS, %g Hz at %.1f; problems %q",
+		listedAfter.Round(time.Millisecond), first.Round(time.Millisecond), len(frames)/2, seconds, h.rates, hz, level, other, otherLevel, h.problems)
+	if level < -26 || otherLevel > -60 || (!gaps && float64(len(frames)/2) < 0.9*seconds*soundRate) {
+		t.Fatalf("%d frames, %g Hz at %.1f dBFS and %g Hz at %.1f", len(frames)/2, hz, level, other, otherLevel)
 	}
 }

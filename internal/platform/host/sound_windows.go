@@ -13,10 +13,11 @@ import (
 
 // Windows reads its default output's loopback through WASAPI, in shared
 // mode, from the desktop session the helper runs in. Windows converts it
-// to 16-bit stereo at the output's own rate, mixing more channels down as
-// it would for a stereo output, and the capture asks for what it holds
-// every few milliseconds. Each second it asks which output is the
-// default, and opens the new one as that changes, or as its device goes.
+// to 16-bit stereo at 48 kHz, from whatever rate the output runs at,
+// mixing more channels down as it would for a stereo output, and the
+// capture asks for what it holds every few milliseconds. Each second it
+// asks which output is the default, and opens the new one as that
+// changes, or as its device goes.
 
 var (
 	clsidDeviceEnumerator = windows.GUID{Data1: 0xBCDE0395, Data2: 0xE52F, Data3: 0x467C, Data4: [8]byte{0x8E, 0x3D, 0xC4, 0x57, 0x92, 0x91, 0x69, 0x2E}}
@@ -32,7 +33,6 @@ const (
 	activate                = 3 // IMMDevice
 	getID                   = 5
 	initialize              = 3 // IAudioClient
-	getMixFormat            = 8
 	startClient             = 10
 	stopClient              = 11
 	getService              = 14
@@ -47,7 +47,7 @@ const (
 	eRender  = 0
 	eConsole = 0
 	// The stream reads the output's loopback, which Windows converts to
-	// the format asked for, without changing its rate.
+	// the format asked for, its rate too.
 	streamLoopback       = 0x00020000
 	streamAutoConvertPCM = 0x80000000
 	streamSRCDefault     = 0x08000000
@@ -57,6 +57,7 @@ const (
 	// What the capture's device going, and no output at all, answer.
 	deviceInvalidated hresult = 0x88890004
 	notFound          hresult = 0x80070490
+	noSoundOutput             = "this computer has no sound output"
 	// readEvery is how often the capture asks for what WASAPI holds,
 	// which hands over 10 ms at a time.
 	readEvery = 5 * time.Millisecond
@@ -71,6 +72,11 @@ type waveFormat struct {
 	BlockAlign     uint16
 	BitsPerSample  uint16
 	Size           uint16
+}
+
+// soundFormat is what every loopback asks for: 16-bit stereo at soundRate.
+func soundFormat() waveFormat {
+	return waveFormat{FormatTag: 1, Channels: 2, SamplesPerSec: soundRate, AvgBytesPerSec: soundRate * 4, BlockAlign: 4, BitsPerSample: 16}
 }
 
 // CaptureSound reads the default output's loopback until ctx ends, on a
@@ -102,7 +108,7 @@ func CaptureSound(ctx context.Context, take func(pcm []int16, rate int), problem
 			// another default a moment later.
 			soundPause(ctx, 200*time.Millisecond)
 		case errors.As(err, &hr) && hr == notFound:
-			problem("this computer has no sound output")
+			problem(noSoundOutput)
 			soundPause(ctx, 500*time.Millisecond)
 		default:
 			problem(err.Error())
@@ -140,13 +146,8 @@ func captureLoopback(ctx context.Context, devices *comObject, take func([]int16,
 		return fmt.Errorf("the output's audio client: %w", err)
 	}
 	defer client.release()
-	var mix *waveFormat
-	if err := client.call(getMixFormat, uintptr(unsafe.Pointer(&mix))); err != nil {
-		return fmt.Errorf("the output's format: %w", err)
-	}
-	rate := int(mix.SamplesPerSec)
-	windows.CoTaskMemFree(unsafe.Pointer(mix))
-	want := waveFormat{FormatTag: 1, Channels: 2, SamplesPerSec: uint32(rate), AvgBytesPerSec: uint32(rate) * 4, BlockAlign: 4, BitsPerSample: 16}
+	const rate = soundRate
+	want := soundFormat()
 	if err := client.call(initialize, 0, streamLoopback|streamAutoConvertPCM|streamSRCDefault, captureBuffer, 0,
 		uintptr(unsafe.Pointer(&want)), 0); err != nil {
 		return fmt.Errorf("the output's loopback: %w", err)
