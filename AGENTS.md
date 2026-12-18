@@ -42,7 +42,7 @@ holds.
 | `internal/relay` | Relay: links between the member's own installs on one network, which carry voice keys and a computer's sound |
 | `internal/sfu` | The den's calls: Pion peer connections on the media ports, forwarding voice, shares and each call's soundboard track; `sfutest`, Pion in a browser's place, for tests and the den e2e |
 | `internal/cache` | The client's cache of other dens, under `data/cache` and out of backups |
-| `internal/shortcuts` | Voice keys in other programs: the shortcut helper (`dens shortcuts`) and the service's side of its stream, which also carries notifications and Relay's sound |
+| `internal/shortcuts` | Voice keys in other programs: the shortcut helper (`dens shortcuts`) and the service's side of its stream, which also carries notifications, Relay's sound and one app's for a screen share |
 | `internal/notify` | What notifies the member, where it shows, and the sound it makes |
 | `internal/whatsnew` | What's new: the changelog's strict parser, which reads a release's heading as the release script does, and the releases the client router gives the page, each with its banner's address |
 | `internal/youtube`, `internal/steam` | The covers of YouTube's players and Steam's cards, fetched for the page from fixed addresses, checked, and held in memory |
@@ -133,9 +133,10 @@ text. Keep the CSP strict with no inline scripts. The only frame it allows is
 YouTube's player from `youtube-nocookie.com`, sandboxed. The page listens to
 the room's player alone, and reads from its messages only the few numbers
 and flags `voice/roomplayer.jsx`'s header names, within bounds; it listens
-to no other frame. The client listener checks `Host` exactly, and
-`Origin` on every write and WebSocket upgrade. The page lives at `localhost`,
-not `127.0.0.1`: YouTube's player refuses a page at an IP address.
+to no other frame. The client listener checks `Host` exactly, `Origin` on
+every write, and on a WebSocket upgrade wherever one is sent, which every
+browser does. The page lives at `localhost`, not `127.0.0.1`: YouTube's
+player refuses a page at an IP address.
 
 **Client and den stay apart.** Client routes and den routes live on separate
 routers behind separate listeners. Never mount a client or admin route on the
