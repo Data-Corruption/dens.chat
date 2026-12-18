@@ -63,6 +63,11 @@ type hresult uint32
 
 func (h hresult) Error() string { return fmt.Sprintf("HRESULT 0x%08X", uint32(h)) }
 
+// call calls a method of o's table. The variables its arguments point to
+// are kept on the heap through the call: one on the stack moves as the
+// stack grows inside it, and Windows would write where it was.
+//
+//go:uintptrescapes
 func (o *comObject) call(method int, args ...uintptr) error {
 	r, _, _ := syscall.SyscallN(o.vtbl[method], append([]uintptr{uintptr(unsafe.Pointer(o))}, args...)...)
 	if int32(r) < 0 {
