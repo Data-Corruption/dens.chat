@@ -14,7 +14,7 @@ Before the first release an audit checked every item here against the code (2026
 - [x] Messages rendered by an escaping markdown subset; names and channel descriptions treated as untrusted text.
 - [x] Filenames treated as untrusted text, and files shown inline only as the image type the local service found them to be, sandboxed and never cached by the browser.
 - [x] Exact `Host` check (`127.0.0.1:<port>`, `[::1]:<port>` or `localhost:<port>`) against DNS rebinding.
-- [x] `Origin` check on every write and on the WebSocket upgrade.
+- [x] `Origin` check on every write, and on a WebSocket upgrade wherever one is sent, as every browser sends it: a client that sends none isn't a browser, and could write the header itself.
 - [x] Session cookie `HttpOnly`, `SameSite=Strict`; pairing tokens single use and short-lived.
 - [x] Listener bound on both `127.0.0.1` and `::1`.
 - [x] Everything from a den is hostile input: the client service checks every den response against the protocol's types and limits before storing or forwarding it.
@@ -436,3 +436,12 @@ Before the first release an audit checked every item here against the code (2026
 - [x] A computer's sound goes only while its member shares it, to the one device of theirs that asked, over the link's SRTP, and the helper reads it only while one listens.
 - [x] Listening starts only at a click on the page that listens, and ends with it; the sound's socket checks the page's `Origin`, as the event stream's does, and nothing of it reaches the den.
 - [x] The Android app links only once Android lets it reach its network, which the member allows; the call's button's presses go only to the device holding the member's call, as a helper's do.
+
+### An app's sound
+
+- [x] The helper lists the apps playing sound only while a share's picker is open, and reads one app's sound only while it's picked, each only while a page of the install holds a call, the hub's own and not Relay's keys for another device's; both end as the page's socket closes, the call ends, or another page's socket takes its place. Each pick has a number, and the hub takes the sound and the problems of the pick that stands alone; a `state` the helper can't read stops both.
+- [x] The share's sound socket is the client router's alone (`/api/share/sound`), with a session, unlocked, behind the `Host` and `Origin` checks, as Relay's listening is; it takes 10 text frames a second of at most 1,024 bytes, reads through and passes over anything else, and nothing of it reaches a den.
+- [x] An app's name is another program's word: without control characters, at most 64 characters, 32 to a list, drawn by the page as text, sent in frames alone, never in an address, kept by neither the service nor the browser, and in no log, problem or error, the helper's among them.
+- [x] No sound but the picked app's is read. On Linux a recording opens corked on its stream alone, unable to move and asking PipeWire for no fallback, is uncorked only once the same stream, by its client and its serial, still stands under the picked name, and is dead from the moment its stream's end is read: without those PipeWire hands it the default source, the member's microphone. On Windows a process is held open, and named through that handle, before its loopback is read, the loopback is of the process that renders, not one above it, and a process is dropped while a program it started plays too, within a second.
+- [x] Relay's sound and an app's go on requests of their own, and neither's pieces reach the other's taker.
+- [x] A pick tells the den nothing: the app's sound goes on the share's sound section, sealed as the share's own would be, with no frame to the den and no offer.

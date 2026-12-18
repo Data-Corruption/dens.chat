@@ -28,6 +28,7 @@ protect you from.
 | Your IP address | Each den you're connected to, while you're connected. Other members never see it, even in calls |
 | When you were last seen | The den, and its moderators and owner by the day: the last day any of your devices used it. Members see only who's online now |
 | What staff do: removals and bans, roles, channels, someone's message deleted, the den's settings | Moderators, the owner and the den, for 90 days, in the den's audit log. Never what a message said, and nothing of DMs |
+| An app's sound, picked while you share your screen | Everyone watching your share, end-to-end encrypted like the rest of the call, so the den can't hear it. Dens looks at which apps are playing sound only while the list is open, and reads the one you pick only while it's picked; their names stay on your computer |
 | What your devices relay to each other: your voice keys and your computer's sound | Only your own devices. The den passes the notes that introduce them, which only they can open, and learns that two of your devices spoke, and when; the keys and the sound go straight between them on your network, encrypted ([Relay](../relay/)) |
 | Your profile | Members of that den. You have a separate one in each den, and no den can link it to your others |
 | Which accounts you link as one person | Only the device you link them on. No den learns of it, nor do they, and your other devices don't have it. Anyone in two of your dens can do the same with yours ([Usage](../usage/#linking-accounts)) |

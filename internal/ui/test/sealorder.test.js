@@ -261,8 +261,11 @@ globalThis.RTCPeerConnection = class {
         }
         setImmediate(() => made.forEach((s) => (s.open = false)));
     }
-    async setLocalDescription() {
-        this.localDescription = { sdp: 'v=0\r\n' };
+    async createAnswer() {
+        return { type: 'answer', sdp: 'v=0\r\n' };
+    }
+    async setLocalDescription(d) {
+        this.localDescription = { sdp: d.sdp };
     }
     getStats() {
         return Promise.resolve(new Map());

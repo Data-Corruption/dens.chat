@@ -1,0 +1,277 @@
+{
+  "page": [
+    {
+      "name": "the picker opens",
+      "text": "{\"t\":\"list\",\"on\":true}",
+      "want": {
+        "t": "list",
+        "on": true,
+        "app": ""
+      },
+      "built": true
+    },
+    {
+      "name": "the picker closes",
+      "text": "{\"t\":\"list\",\"on\":false}",
+      "want": {
+        "t": "list",
+        "on": false,
+        "app": ""
+      },
+      "built": true
+    },
+    {
+      "name": "a list with no word is off",
+      "text": "{\"t\":\"list\"}",
+      "want": {
+        "t": "list",
+        "on": false,
+        "app": ""
+      }
+    },
+    {
+      "name": "an app picked",
+      "text": "{\"t\":\"pick\",\"app\":\"Half-Life 2\"}",
+      "want": {
+        "t": "pick",
+        "on": false,
+        "app": "Half-Life 2"
+      },
+      "built": true
+    },
+    {
+      "name": "none picked",
+      "text": "{\"t\":\"pick\",\"app\":\"\"}",
+      "want": {
+        "t": "pick",
+        "on": false,
+        "app": ""
+      },
+      "built": true
+    },
+    {
+      "name": "a pick with no app is none",
+      "text": "{\"t\":\"pick\"}",
+      "want": {
+        "t": "pick",
+        "on": false,
+        "app": ""
+      }
+    },
+    {
+      "name": "a name that reads as markup is a name",
+      "text": "{\"t\": \"pick\", \"app\": \"<img src=x onerror=alert(1)>\"}",
+      "want": {
+        "t": "pick",
+        "on": false,
+        "app": "<img src=x onerror=alert(1)>"
+      },
+      "built": true
+    },
+    {
+      "name": "a name of 64 characters",
+      "text": "{\"t\": \"pick\", \"app\": \"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\"}",
+      "want": {
+        "t": "pick",
+        "on": false,
+        "app": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+      },
+      "built": true
+    },
+    {
+      "name": "a name of 65 characters is none the service lists",
+      "text": "{\"t\": \"pick\", \"app\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+      "want": null
+    },
+    {
+      "name": "a name with a control character",
+      "text": "{\"t\":\"pick\",\"app\":\"a\\u0000b\"}",
+      "want": null
+    },
+    {
+      "name": "a name with a run of spaces",
+      "text": "{\"t\":\"pick\",\"app\":\"a  b\"}",
+      "want": null
+    },
+    {
+      "name": "a name that ends in a space",
+      "text": "{\"t\":\"pick\",\"app\":\"a \"}",
+      "want": null
+    },
+    {
+      "name": "a name that isn't text",
+      "text": "{\"t\":\"pick\",\"app\":5}",
+      "want": null
+    },
+    {
+      "name": "a word that isn't yes or no",
+      "text": "{\"t\":\"list\",\"on\":\"yes\"}",
+      "want": null
+    },
+    {
+      "name": "a frame the service sends",
+      "text": "{\"t\":\"apps\",\"apps\":[\"Game\"]}",
+      "want": null
+    },
+    {
+      "name": "a frame of no kind",
+      "text": "{\"on\":true}",
+      "want": null
+    },
+    {
+      "name": "fields it doesn't know are passed over",
+      "text": "{\"t\":\"list\",\"on\":true,\"device\":\"x\"}",
+      "want": {
+        "t": "list",
+        "on": true,
+        "app": ""
+      }
+    },
+    {
+      "name": "not JSON",
+      "text": "list",
+      "want": null
+    },
+    {
+      "name": "not an object",
+      "text": "[]",
+      "want": null
+    },
+    {
+      "name": "nothing",
+      "text": "null",
+      "want": null
+    }
+  ],
+  "service": [
+    {
+      "name": "the apps playing",
+      "text": "{\"t\":\"apps\",\"apps\":[\"Game\",\"Music\"]}",
+      "want": {
+        "t": "apps",
+        "apps": [
+          "Game",
+          "Music"
+        ],
+        "problem": ""
+      },
+      "built": true
+    },
+    {
+      "name": "no app plays",
+      "text": "{\"t\":\"apps\",\"apps\":[]}",
+      "want": {
+        "t": "apps",
+        "apps": [],
+        "problem": ""
+      },
+      "built": true
+    },
+    {
+      "name": "why there's no list",
+      "text": "{\"t\":\"apps\",\"apps\":[],\"problem\":\"no PulseAudio or PipeWire server answers\"}",
+      "want": {
+        "t": "apps",
+        "apps": [],
+        "problem": "no PulseAudio or PipeWire server answers"
+      },
+      "built": true
+    },
+    {
+      "name": "what isn't a name is left out",
+      "text": "{\"t\": \"apps\", \"apps\": [\"Game\", 5, \"\", null, \"a\\u0000b\", \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", [\"x\"], \"Music\"]}",
+      "want": {
+        "t": "apps",
+        "apps": [
+          "Game",
+          "Music"
+        ],
+        "problem": ""
+      }
+    },
+    {
+      "name": "a name twice is listed once",
+      "text": "{\"t\":\"apps\",\"apps\":[\"Game\",\"Game\"]}",
+      "want": {
+        "t": "apps",
+        "apps": [
+          "Game"
+        ],
+        "problem": ""
+      }
+    },
+    {
+      "name": "apps that aren't a list",
+      "text": "{\"t\":\"apps\",\"apps\":\"Game\",\"problem\":7}",
+      "want": {
+        "t": "apps",
+        "apps": [],
+        "problem": ""
+      }
+    },
+    {
+      "name": "what keeps an app's sound from being read",
+      "text": "{\"t\":\"problem\",\"why\":\"the shortcut helper isn't running\"}",
+      "want": {
+        "t": "problem",
+        "why": "the shortcut helper isn't running"
+      },
+      "built": true
+    },
+    {
+      "name": "the app's sound is read",
+      "text": "{\"t\":\"problem\",\"why\":\"\"}",
+      "want": {
+        "t": "problem",
+        "why": ""
+      },
+      "built": true
+    },
+    {
+      "name": "it ended with the call",
+      "text": "{\"t\":\"ended\",\"why\":\"call\"}",
+      "want": {
+        "t": "ended",
+        "why": "call"
+      },
+      "built": true
+    },
+    {
+      "name": "another page took it",
+      "text": "{\"t\":\"ended\",\"why\":\"page\"}",
+      "want": {
+        "t": "ended",
+        "why": "page"
+      },
+      "built": true
+    },
+    {
+      "name": "an end with no reason",
+      "text": "{\"t\":\"ended\"}",
+      "want": {
+        "t": "ended",
+        "why": ""
+      }
+    },
+    {
+      "name": "a frame the page sends",
+      "text": "{\"t\":\"pick\",\"app\":\"Game\"}",
+      "want": null
+    },
+    {
+      "name": "another socket's frame",
+      "text": "{\"t\":\"keys\",\"d\":{}}",
+      "want": null
+    },
+    {
+      "name": "not JSON",
+      "text": "ended",
+      "want": null
+    },
+    {
+      "name": "not an object",
+      "text": "\"apps\"",
+      "want": null
+    }
+  ]
+}

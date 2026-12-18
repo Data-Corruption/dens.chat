@@ -303,6 +303,23 @@ soundboard work as you'd expect. What's different:
   push to talk's **Release delay**, a **Toggle deafen** shortcut, and **Show
   who's talking while deafened**, off until you turn it on. **Settings** →
   **Screen share** sets a share's resolution, frame rate and sound.
+- **An app's sound in your screen share**: Firefox shares no sound with a
+  screen, and Chromium-based browsers on Linux share only a tab's. Where Dens
+  is installed on Linux or Windows, or runs as the Flatpak, the speaker button
+  beside **Stop** lists the apps playing sound on your computer while you
+  share. Pick one and everyone watching hears it with your share; pick another
+  and the sound follows. **None** stops it, or **Browser's own** where your
+  browser shares sound itself, which an app's takes the place of. One app
+  plays at a time, and your next share starts without one. The browser Dens is
+  in is in the list too, marked **Includes this call**: pick it and everyone
+  hears themselves back. An app that plays several sounds at once, as a
+  browser with a few tabs playing, can come through choppy on Linux. On
+  Windows, if the app you picked opens another program that plays sound,
+  people watching can hear up to a second of it; Dens then stops the app's
+  sound until that program is quiet, and the list says why. The button shows
+  only with **Share audio** on, under **Settings** → **Screen share**, and
+  with Dens's helper running, which starts when you sign in to your computer.
+  It isn't in a call's own window, and the Android app has none.
 - **Watch together**: each voice channel has a room, the first tile in its
   call, where everyone in the call queues YouTube videos and watches them in
   step. Open it from the tile, which asks to turn YouTube's previews on if

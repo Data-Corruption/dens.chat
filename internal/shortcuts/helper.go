@@ -105,6 +105,15 @@ type Helper struct {
 	// Without either the helper reads none.
 	OpenSound func(instance string) (*control.Stream, error)
 	Capture   func(ctx context.Context, take func(pcm []int16, rate int), problem func(why string)) error
+	// OpenAppSound opens an instance's request for one app's sound, for
+	// the pick its state numbered, as OpenSound does the computer's;
+	// WatchApps lists the apps playing sound, and CaptureApp reads one by
+	// its name: host.WatchSoundApps and host.CaptureApp, or a test's.
+	// Without all three the helper tells instances it reads no app's
+	// sound, and reads none.
+	OpenAppSound func(instance string, pick uint32) (*control.Stream, error)
+	WatchApps    func(ctx context.Context, apps func(names []string)) error
+	CaptureApp   func(ctx context.Context, name string, take func(pcm []int16, rate int), problem func(why string)) error
 
 	// sourceMu keeps what the helper tells instances it covers in turn:
 	// each word is taken and sent before the next is taken, so the last an
@@ -174,16 +183,25 @@ func (h *Helper) UseSystem(sandboxed bool) (close func()) {
 
 // remote is one instance's stream and what it asks the helper to watch,
 // with its page's origin, and what stops its sound while the helper reads
-// it.
+// it. For its share, apps stops the list of apps while the helper keeps
+// it, and appsAgain has it sent again; app is the app it reads, appPick
+// the pick that named it, appStop what stops it, and appDone closed once
+// the last app's reader has stopped.
 type remote struct {
-	name   string
-	page   string
-	stream *control.Stream
-	keys   map[string]types.VoiceKey
-	call   bool
-	bound  map[string]bound
-	held   map[string]bool
-	sound  context.CancelFunc
+	name      string
+	page      string
+	stream    *control.Stream
+	keys      map[string]types.VoiceKey
+	call      bool
+	bound     map[string]bound
+	held      map[string]bool
+	sound     context.CancelFunc
+	apps      context.CancelFunc
+	appsAgain chan struct{}
+	app       string
+	appPick   uint32
+	appStop   context.CancelFunc
+	appDone   <-chan struct{}
 }
 
 // note is a notification showing: its instance's, what it shows, and the
@@ -355,6 +373,9 @@ func (h *Helper) serve(ctx context.Context, cancel context.CancelCauseFunc, name
 		case msgState:
 			var st state
 			if json.Unmarshal(msg.D, &st) != nil {
+				// The app read until now may be one the service has let go.
+				h.appsFor(ctx, r, false)
+				h.appFor(ctx, r, "", 0)
 				continue
 			}
 			if err := h.sendState(r, st); err != nil {
@@ -364,6 +385,8 @@ func (h *Helper) serve(ctx context.Context, cancel context.CancelCauseFunc, name
 				go h.bindDesktop(st.Keys, false)
 			}
 			h.soundFor(ctx, r, st.Sound)
+			h.appsFor(ctx, r, st.Apps)
+			h.appFor(ctx, r, st.App, st.Pick)
 		case msgDesktop:
 			var req desktopRequest
 			if json.Unmarshal(msg.D, &req) != nil {
@@ -551,6 +574,7 @@ func (h *Helper) sourceLocked(r *remote) Source {
 			Configurable: h.desk.CanConfigure(),
 			Note:         h.desk.Note(),
 			Notifies:     h.notifier != nil,
+			AppSound:     h.readsApps(),
 		}
 		if h.deskNames != nil {
 			src.Names = map[string]string{}
@@ -563,7 +587,7 @@ func (h *Helper) sourceLocked(r *remote) Source {
 		}
 		return src
 	}
-	src := Source{Covers: []string{}, Problem: h.Problem, Note: h.Note, Notifies: h.notifier != nil}
+	src := Source{Covers: []string{}, Problem: h.Problem, Note: h.Note, Notifies: h.notifier != nil, AppSound: h.readsApps()}
 	for _, action := range types.VoiceActions {
 		if _, ok := r.bound[action]; ok {
 			src.Covers = append(src.Covers, action)

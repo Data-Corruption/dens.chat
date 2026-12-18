@@ -194,7 +194,8 @@ func (f *flatpak) showConnected(ctx context.Context) {
 // sandboxed app by its Flatpak ID in every session, or X11's. It shows the
 // member's notifications through the desktop's Notification portal,
 // and a click opens the page paired, through the OpenURI portal;
-// and it reads the computer's sound while Relay shares it.
+// and it reads the computer's sound while Relay shares it, and the app
+// a share picks.
 func (f *flatpak) runHelper(ctx context.Context) {
 	a := f.a
 	h := &shortcuts.Helper{
@@ -214,6 +215,14 @@ func (f *flatpak) runHelper(ctx context.Context) {
 			return control.NewStream(mine), nil
 		},
 		Capture: host.CaptureSound,
+		// One app's sound, for a share, over the same socket.
+		OpenAppSound: func(_ string, pick uint32) (*control.Stream, error) {
+			mine, hubs := net.Pipe()
+			go func() { _ = a.Shortcuts.ServeAppSound(ctx, control.NewStream(hubs), pick) }()
+			return control.NewStream(mine), nil
+		},
+		WatchApps:  host.WatchSoundApps,
+		CaptureApp: host.CaptureApp,
 		OpenPage: func(_ string, n notify.Notification) error {
 			token, err := a.Pairing.Issue()
 			if err != nil {

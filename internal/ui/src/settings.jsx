@@ -699,14 +699,21 @@ function Meter({ report, threshold }) {
 // ShareSettings, the Screen share section, chooses how the member shares
 // their screen: its resolution and frame rate, whether it keeps detail or
 // motion, and whether it takes its audio along, which only some browsers
-// can. A den's lower limits show while a call in that den holds them to
-// them.
+// can, but any where the helper reads an app's sound. A den's lower
+// limits show while a call in that den holds them to them.
 function ShareSettings() {
     const [s, setS] = useState(shareSettings);
     const [limits, setLimits] = useState(callLimits);
+    const [elsewhere, setElsewhere] = useState(keysElsewhere);
     useEffect(() => onCall(() => setLimits(callLimits())), []);
+    // Where the helper reads one app's sound, every browser shares it.
+    useEffect(() => {
+        const update = () => setElsewhere(keysElsewhere());
+        update();
+        return onKeys(update);
+    }, []);
     const { browser, system } = here();
-    const audio = shareAudio(browser, system);
+    const audio = shareAudio(browser, system, elsewhere.appSound);
     function change(changes) {
         setShareSettings(changes);
         setS(shareSettings());

@@ -20,8 +20,8 @@ import (
 
 // shortcutsCommand is the shortcut helper: it runs as the desktop user
 // in their session, for every instance that answers them, and carries the
-// voice keys to the page's call from other programs, and the
-// computer's sound to Relay while it shares it.
+// voice keys to the page's call from other programs, the computer's
+// sound to Relay while it shares it, and an app's to a screen share.
 func shortcutsCommand(bi build.BuildInfo) *cli.Command {
 	return &cli.Command{
 		Name:   shortcuts.Command,
@@ -47,7 +47,17 @@ func shortcutsCommand(bi build.BuildInfo) *cli.Command {
 					return client.Open(control.Request{Op: control.OpSound})
 				},
 				Capture: host.CaptureSound,
-				Logf:    func(format string, args ...any) { fmt.Fprintf(os.Stderr, format+"\n", args...) },
+				// One app's sound, for a share.
+				OpenAppSound: func(name string, pick uint32) (*control.Stream, error) {
+					client, _, err := controlClient(bi, name)
+					if err != nil {
+						return nil, err
+					}
+					return client.Open(control.Request{Op: control.OpAppSound, Pick: pick})
+				},
+				WatchApps:  host.WatchSoundApps,
+				CaptureApp: host.CaptureApp,
+				Logf:       func(format string, args ...any) { fmt.Fprintf(os.Stderr, format+"\n", args...) },
 			}
 			// Under Wayland the desktop owns the keys, through its portal;
 			// elsewhere the helper reads them itself.

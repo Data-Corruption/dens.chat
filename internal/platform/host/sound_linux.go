@@ -22,7 +22,6 @@ import (
 // the server's socket in the session's runtime directory, or where
 // PULSE_SERVER says, as the Flatpak's sandbox sets it.
 const (
-	soundRate = 48000
 	// defaultMonitor names the default output's monitor to the server.
 	defaultMonitor = "@DEFAULT_MONITOR@"
 	// soundPiece is how much the server hands over at a time, which it
@@ -33,9 +32,14 @@ const (
 	streamKey = "dens.capture"
 )
 
-// errNoServer is no PulseAudio or PipeWire server answering, as where
-// neither runs, or the Flatpak lacks the socket's permission.
-var errNoServer = errors.New("no PulseAudio or PipeWire server answers")
+var (
+	// errNoServer is no PulseAudio or PipeWire server answering, as where
+	// neither runs, or the Flatpak lacks the socket's permission.
+	errNoServer = errors.New("no PulseAudio or PipeWire server answers")
+	// errServerLost is a server that stopped answering on a connection
+	// that worked.
+	errServerLost = errors.New("the server stopped answering")
+)
 
 // CaptureSound reads the default output's monitor until ctx ends.
 func CaptureSound(ctx context.Context, take func(pcm []int16, rate int), problem func(why string)) error {
@@ -59,10 +63,14 @@ func CaptureSound(ctx context.Context, take func(pcm []int16, rate int), problem
 // changes and PipeWire doesn't: then it returns nil, to open again.
 func captureMonitor(ctx context.Context, take func([]int16, int), problem func(string)) error {
 	var pcm []int16
-	c, conn, err := pulseConnect(func(data []byte) {
+	c, conn, err := pulseConnect(func(msg any) {
+		p, ok := msg.(*proto.DataPacket)
+		if !ok {
+			return
+		}
 		pcm = pcm[:0]
-		for i := 0; i+2 <= len(data); i += 2 {
-			pcm = append(pcm, int16(binary.LittleEndian.Uint16(data[i:])))
+		for i := 0; i+2 <= len(p.Data); i += 2 {
+			pcm = append(pcm, int16(binary.LittleEndian.Uint16(p.Data[i:])))
 		}
 		take(pcm, soundRate)
 	})
@@ -97,7 +105,7 @@ func captureMonitor(ctx context.Context, take func([]int16, int), problem func(s
 	}
 	if c.Request(&proto.FlushRecordStream{StreamIndex: stream.StreamIndex}, nil) != nil ||
 		c.Request(&proto.CorkRecordStream{StreamIndex: stream.StreamIndex, Corked: false}, nil) != nil {
-		return errors.New("the server stopped answering")
+		return errServerLost
 	}
 	problem("")
 
@@ -113,7 +121,7 @@ func captureMonitor(ctx context.Context, take func([]int16, int), problem func(s
 		on, def, err := monitors(c, key)
 		switch {
 		case err != nil:
-			return errors.New("the server stopped answering")
+			return errServerLost
 		case on == "" || on == def:
 			astray = 0
 		default:
@@ -124,16 +132,18 @@ func captureMonitor(ctx context.Context, take func([]int16, int), problem func(s
 	}
 }
 
-// pulseConnect connects to the server and signs in, handing data each
-// piece a recording gets. It speaks the protocol on a connection of its
-// own making, since the server knows a client by its socket's
-// credentials, and takes the cookie in the member's configuration only
-// from one that sends none. The Flatpak's sandbox can't read the cookie,
-// and the kernel adds the credentials by itself only to what's sent
-// before the server takes the connection: the socket is told to send
-// them always, without which a sandboxed capture is refused as often as
-// not.
-func pulseConnect(data func([]byte)) (*proto.Client, net.Conn, error) {
+// pulseConnect connects to the server and signs in, handing heard
+// everything the server sends but replies, a recording's pieces and the
+// server's events, on the connection's one reader: heard must not make a
+// request, whose reply that reader would wait behind it for. It speaks the
+// protocol on a connection of its own making, since the server knows a
+// client by its socket's credentials, and takes the cookie in the
+// member's configuration only from one that sends none. The Flatpak's
+// sandbox can't read the cookie, and the kernel adds the credentials by
+// itself only to what's sent before the server takes the connection: the
+// socket is told to send them always, without which a sandboxed capture
+// is refused as often as not.
+func pulseConnect(heard func(msg any)) (*proto.Client, net.Conn, error) {
 	var last error = errNoServer
 	for _, at := range pulseServers() {
 		conn, err := net.DialTimeout(at[0], at[1], pulseTimeout)
@@ -146,11 +156,7 @@ func pulseConnect(data func([]byte)) (*proto.Client, net.Conn, error) {
 				_ = raw.Control(func(fd uintptr) { _ = unix.SetsockoptInt(int(fd), unix.SOL_SOCKET, unix.SO_PASSCRED, 1) })
 			}
 		}
-		c := &proto.Client{Callback: func(msg any) {
-			if p, ok := msg.(*proto.DataPacket); ok {
-				data(p.Data)
-			}
-		}}
+		c := &proto.Client{Callback: heard}
 		c.SetTimeout(pulseTimeout)
 		c.Open(conn)
 		// A server that knows the socket's credentials takes any cookie.

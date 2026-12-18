@@ -110,3 +110,41 @@ func TestToastShowsAndGoes(t *testing.T) {
 		t.Fatalf("after taking it back, the Action Center holds %d, %v", count, err)
 	}
 }
+
+// Windows writes a COM call's out-parameter through the address the call
+// was given, and a goroutine's stack moves as it grows: each depth here
+// leaves the stack another length, so at some the stack grows inside the
+// call, and an out-parameter kept on it would be written where it was.
+func TestComCallOutParametersOutliveAGrowingStack(t *testing.T) {
+	a, err := newActivation(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.release()
+	obj := (*comObject)(unsafe.Pointer(a))
+	const depths = 4000
+	// A goroutine of its own starts on the smallest stack.
+	lost := make(chan int)
+	go func() { lost <- queryDown(obj, depths) }()
+	if n := <-lost; n > 0 {
+		t.Errorf("%d of %d calls left their out-parameter unwritten", n, depths)
+	}
+}
+
+// queryDown asks obj for IUnknown at each of n depths of the stack, and
+// counts the calls whose out-parameter the answer didn't reach.
+//
+//go:noinline
+func queryDown(obj *comObject, n int) int {
+	var out uintptr
+	lost := 0
+	if err := obj.call(0, uintptr(unsafe.Pointer(&iidUnknown)), uintptr(unsafe.Pointer(&out))); err != nil || out == 0 {
+		lost++
+	} else {
+		obj.call(2)
+	}
+	if n > 0 {
+		lost += queryDown(obj, n-1)
+	}
+	return lost
+}

@@ -8,14 +8,16 @@
 // lately waited between calls and 10 ms more where that's more, as a
 // phone's output asks in long strides. It plays up to 0.5% fast or slow
 // to stay there, since the source's clock and the output's drift apart,
-// and skips ahead past a pile, as after a stall. Where the path lost a
-// packet it fades out before the gap and in after it; where its buffer
+// and skips ahead past a pile, as after a stall. It starts playing at its
+// buffer, from that much before the newest it holds. Where the path lost
+// a packet it fades out before the gap and in after it; where its buffer
 // runs dry it fades out what's left, and in again once the buffer is
 // back. Every two seconds it posts what it counted.
 //
 // processorOptions.buffer is the member's choice, in milliseconds. The
 // page posts {port}, the worker's end of a channel, which then carries
-// the packets.
+// the packets; a port after the first carries a stream of its own, as a
+// share's sound's socket opened again does.
 
 // HEADER is a packet's place and rate.
 export const HEADER = 8;
@@ -152,8 +154,14 @@ export class Player {
         this.least = Math.min(this.least, depth);
         this.depths += depth;
         this.blocks++;
+        // Playing starts at the target, the older frames of a burst
+        // dropped, since steering 0.5% takes seconds to work one off.
         if (!this.playing && depth >= target) {
             this.playing = true;
+            if (depth > target) {
+                this.read = this.written - target;
+                depth = target;
+            }
             this.smooth = depth;
             this.rise = 0;
         }
@@ -236,7 +244,12 @@ class RelayProcessor extends AudioWorkletProcessor {
         this.since = currentTime;
         this.port.onmessage = (e) => {
             if (!e.data?.port) return;
-            e.data.port.onmessage = (m) => this.player.packet(m.data);
+            if (this.source) {
+                this.source.onmessage = null;
+                this.player.restart(this.player.rate);
+            }
+            this.source = e.data.port;
+            this.source.onmessage = (m) => this.player.packet(m.data);
         };
     }
 

@@ -1,5 +1,32 @@
 # Changelog
 
+## [v1.22.0] - 2026-12-17
+
+The Duct Tape Update
+
+- Share an app's sound with your screen: a game, a player, your music.
+- Screen shares from Firefox have sound for the first time.
+- A share's sound plays in stereo.
+
+### Added
+
+- **An app's sound in your screen share**: while you share your screen, the speaker button beside **Stop** lists the apps playing sound on your computer. Pick one and everyone watching hears it with your share. Pick another and the sound follows, without restarting the share, and **None** stops it. Firefox couldn't share sound before, and Chromium-based browsers on Linux shared only a tab's. It works where Dens is installed on Linux or Windows, and in the Flatpak.
+- The browser Dens is in is in that list too, marked **Includes this call**: pick it and everyone hears themselves back.
+- An app that plays several sounds at once, as a browser with a few tabs playing, can come through choppy on Linux. One or two sounds at a time are heard as they are.
+- On Windows, if the app you picked opens another program that plays sound, people watching can hear up to a second of it. Dens then stops the app's sound until that program is quiet, and the list says why.
+
+### Changed
+
+- A screen share's sound plays in stereo for people watching in Chromium-based browsers. It always did in Firefox.
+- On Windows, Relay sends your computer's sound at 48 kHz whatever rate its output is set to.
+
+### Fixed
+
+- **Away** went missing from a call's controls when any of the den's settings changed while you were in the call, until you reloaded the page or Dens connected to the den again. Since v1.15.0.
+- In Firefox on Linux, joining a call could freeze Dens's tab, and only closing it helped. Since v1.5.0.
+- On Windows, Dens's helper could, rarely, crash. Until you next signed in to Windows, your voice keys didn't work in other programs, notifications showed only in a Dens tab, and Relay had no sound from that computer. Since v1.5.0.
+- Relay's sound on another device could start up to a twentieth of a second late and stay late for about ten seconds. It starts on time now.
+
 ## [v1.21.0] - 2026-12-12
 
 The Watch Party Update

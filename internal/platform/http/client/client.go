@@ -118,6 +118,7 @@ func (rt *router) routes(r chi.Router) {
 			r.Get("/api/logs", rt.handleLogs)
 			r.Post("/api/shortcuts/desktop", rt.handleShortcutsDesktop)
 			rt.mountRelay(r)
+			r.Get(shareSoundPath, rt.handleShareSound)
 			rt.mountBackups(r)
 			rt.mountFlatpak(r)
 			rt.mountDens(r)

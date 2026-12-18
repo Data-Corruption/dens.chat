@@ -50,6 +50,14 @@ func controlHandlers(a *app.App, quit func(why string)) map[string]control.Handl
 			}
 			return control.Reply{Stream: a.Shortcuts.ServeSound}, nil
 		},
+		control.OpAppSound: func(_ context.Context, req control.Request) (control.Reply, error) {
+			if a.Locked() {
+				return control.Reply{}, control.Errorf("Dens is locked")
+			}
+			return control.Reply{Stream: func(ctx context.Context, s *control.Stream) error {
+				return a.Shortcuts.ServeAppSound(ctx, s, req.Pick)
+			}}, nil
+		},
 		control.OpOwnerInvite: func(ctx context.Context, req control.Request) (control.Reply, error) {
 			return ownerInviteReply(ctx, a, req.Password)
 		},

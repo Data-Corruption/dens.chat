@@ -3,7 +3,6 @@ package client
 import (
 	"context"
 	"encoding/binary"
-	"encoding/json"
 	"net/http"
 	"strconv"
 	"time"
@@ -84,35 +83,63 @@ func streamSound(ctx context.Context, c *websocket.Conn, batch int, packets <-ch
 			}
 		}
 	}()
+	writeSound(ctx, c, soundFeed{batch: batch, packets: packets, done: done, why: why})
+}
+
+// soundFeed is what a page's sound socket carries: the packets, batch to
+// a message, until done, when it says why; and, as told says there are
+// some, the text frames texts returns. A feed with no text leaves told
+// nil.
+type soundFeed struct {
+	batch   int
+	packets <-chan []byte
+	done    <-chan struct{}
+	why     func() string
+	told    <-chan struct{}
+	texts   func() [][]byte
+}
+
+// writeSound writes a feed to the page's socket until it's done, when it
+// says why and closes the socket, until a write fails, or until ctx ends.
+func writeSound(ctx context.Context, c *websocket.Conn, f soundFeed) {
 	var msg []byte
 	n := 0
 	wait := time.NewTimer(time.Hour)
 	wait.Stop()
 	defer wait.Stop()
-	send := func() bool {
+	write := func(kind websocket.MessageType, b []byte) bool {
 		wctx, wcancel := context.WithTimeout(ctx, soundWrite)
 		defer wcancel()
-		err := c.Write(wctx, websocket.MessageBinary, msg)
+		return c.Write(wctx, kind, b) == nil
+	}
+	send := func() bool {
+		ok := write(websocket.MessageBinary, msg)
 		msg, n = msg[:0], 0
-		return err == nil
+		return ok
 	}
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-done:
+		case <-f.done:
 			if n > 0 && !send() {
 				return
 			}
-			soundEnded(ctx, c, why())
+			soundEnded(ctx, c, f.why())
 			return
-		case pkt := <-packets:
+		case <-f.told:
+			for _, text := range f.texts() {
+				if !write(websocket.MessageText, text) {
+					return
+				}
+			}
+		case pkt := <-f.packets:
 			msg = binary.LittleEndian.AppendUint32(msg, uint32(len(pkt)))
 			msg = append(msg, pkt...)
 			if n++; n == 1 {
-				wait.Reset(time.Duration(batch+1) * packetTime)
+				wait.Reset(time.Duration(f.batch+1) * packetTime)
 			}
-			if n >= batch {
+			if n >= f.batch {
 				wait.Stop()
 				if !send() {
 					return
@@ -126,13 +153,11 @@ func streamSound(ctx context.Context, c *websocket.Conn, batch int, packets <-ch
 	}
 }
 
-// soundEnded tells the page why its listening ended, and closes the
-// socket.
+// soundEnded tells the page why its sound ended, and closes the socket.
 func soundEnded(ctx context.Context, c *websocket.Conn, why string) {
-	b, _ := json.Marshal(map[string]string{"t": "ended", "why": why})
 	wctx, cancel := context.WithTimeout(ctx, soundWrite)
 	defer cancel()
-	if c.Write(wctx, websocket.MessageText, b) == nil {
+	if c.Write(wctx, websocket.MessageText, soundEndedFrame(why)) == nil {
 		_ = c.Close(websocket.StatusNormalClosure, "")
 	}
 }
