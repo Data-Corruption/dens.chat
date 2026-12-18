@@ -228,6 +228,7 @@ test("the switcher lists a person once, naming each of their dens with its host,
     type(box.find((n) => n.localName === 'input'), 'gabe');
     await until(() => placeRows()[0] === 'other:dm:30', 'the match');
     click(box.find(has('data-switch', 'other:dm:30')));
-    assert.equal(browser.path(), `/den/${OTHER}/30`);
+    // The switcher's own entry goes first, a task later.
+    await until(() => browser.path() === `/den/${OTHER}/30`, 'the thread opened');
     mount(null, box);
 });

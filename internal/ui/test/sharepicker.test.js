@@ -48,7 +48,11 @@ after(() => {
     mount(null, box);
     dens().stop();
 });
-afterEach(() => {
+afterEach(async () => {
+    // A pick opens its place by a move that lands a task later: the next
+    // test starts once it has, at the address it left.
+    await until(() => browser.resting(), 'the history at rest');
+    await settle();
     mount(null, box);
     forgetAll();
     clicks = 0;
@@ -165,7 +169,7 @@ test("text alone goes in the place's draft after what's there, and the place ope
     click(row('a:text:10'));
     await until(() => closed, 'the picker closed');
     assert.equal(draftOf('a', '10').text, 'mine\nlook at this');
-    assert.equal(browser.path(), '/den/a/10');
+    await until(() => browser.path() === '/den/a/10', 'the place opened');
     assert.equal(clicks, 0);
 });
 
@@ -182,7 +186,7 @@ test("files come through the picker's own input, clicked in the pick's handler, 
     const d = draftOf('b', '11');
     assert.deepEqual([d.text, d.files.map((f) => f.name)], ['two', ['one.txt', 'two.txt']]);
     assert.deepEqual(xhrs.map((x) => x.url.split('?')[0]), ['/api/dens/b/uploads', '/api/dens/b/uploads'], "uploading to the place's den");
-    assert.equal(browser.path(), '/den/b/11');
+    await until(() => browser.path() === '/den/b/11', 'the place opened');
 });
 
 test('a draft that holds a poll, or would hold too many files, takes none: the picker says why, stays open and asks for nothing', async () => {
@@ -270,7 +274,7 @@ test('the notes are made as they are picked, and take the share', async () => {
         await until(() => closed, 'the picker closed');
         assert.ok(asked.includes('POST /api/dens/a/notes'), 'made');
         assert.equal(draftOf('a', '95').text, 'note to self');
-        assert.equal(browser.path(), '/den/a/95');
+        await until(() => browser.path() === '/den/a/95', 'the notes opened');
     } finally {
         answers['GET /api/dens'] = { ...list(1, ...densList), people: [BO] };
     }

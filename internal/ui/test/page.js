@@ -33,10 +33,14 @@ globalThis.localStorage = {
 // layout.wide says whether the window is wider than the phone layout.
 export const layout = { wide: true };
 // The window's history holds entries and moves through them a task later,
-// as a browser's does, telling the page with popstate.
+// as a browser's does, telling the page with popstate. SLOW_HISTORY, in
+// milliseconds, makes each move that much later, which finds a test that
+// reads the address before a move has landed.
 const heard = {};
 const entries = [{ state: null, path: '/' }];
 let entry = 0;
+// How many moves have yet to land.
+let moving = 0;
 function show(i) {
     entry = i;
     globalThis.window.location.pathname = entries[i].path;
@@ -59,6 +63,9 @@ export const browser = {
     paths: () => entries.map((e) => e.path),
     at: () => entry,
     path: () => entries[entry].path,
+    // resting says no move is on its way: an address read before then is
+    // the one before the move.
+    resting: () => moving === 0,
 };
 // capturing says whether a listener asked to hear an event on its way down.
 const capturing = (how) => how === true || !!how?.capture;
@@ -92,12 +99,14 @@ globalThis.window = {
             show(entry);
         },
         go(delta) {
+            moving++;
             setTimeout(() => {
+                moving--;
                 const to = entry + delta;
                 if (to < 0 || to >= entries.length) return;
                 show(to);
                 [...(heard.popstate || [])].forEach((l) => l.fn({ state: entries[to].state }));
-            }, 0);
+            }, Number(process.env.SLOW_HISTORY || 0));
         },
     },
     requestAnimationFrame: globalThis.requestAnimationFrame,
