@@ -38,5 +38,113 @@ Each milestone ends usable on its own and is tested on Linux and Windows, in Chr
 | M27 | v1.20.0 | The Kitchen Sink Update, what members asked for: Direct messages reopening the conversation last open; a draft for each channel and DM; emoji fitted to the den's limit, with a size limit its owner sets; a clip editor for the soundboard; one video at a time, and rings while deafened, as switches; a reaction's card; Screen share as a settings section of its own; Dens in Android's share sheet; and What's new after each update | A member writing in one channel copies a line from another and comes back to their text and files as they left them; staff add a GIF that was refused before, and cut a two-minute recording to its three seconds on its waveform; a member long presses a reaction and reads everyone who reacted, under the emoji drawn large; a photo shared from a phone's gallery lands in the message box of the DM its member picks; and a member who updates reads what the update brought, under its name and banner, and finds every earlier release's notes in the settings |
 | M28 | v1.21.0 | Watch together and the call's window: a call's whole pane in a window of its own, in place of a share's; the members' row under a stage hidden from the pane's header; and for each voice channel a room where the members of its call queue YouTube videos and watch them in step, the den keeping the queue and where the video stands, YouTube's own controls moving it as a member uses them, with a bar and a queue panel of Dens's beside the player | A member moves their call to a window on a second monitor, with its shares, its tiles and its buttons, and writes in a text channel beside it; two members of a call watch a queued video within a few seconds of each other, a pause or a seek in one's YouTube player reaching the other, and a third who joins late starts where they are; a member adds the week's YouTube links from a text channel in one step; with Staff only on, a member who isn't staff watches and changes nothing; and the queue is there the next day, paused where its last viewer left it |
 | M29 | v1.22.0 | An app's sound in a share, and faster tests: a member sharing their screen picks one app whose sound goes with it, read by the shortcut helper on Linux, in the Flatpak and on Windows, in the browser's own sound's place or where it shares none; a share's sound in stereo for every watcher; and the checks run side by side on the development machine, the full browser pass in ten lanes | A member in Firefox on Linux shares a game's window and picks the game under the share's controls, and watchers in Chromium, Firefox and the Android app hear the game and not the call, in stereo, the den getting only sealed frames, while the member's phone goes on playing the computer's sound over Relay; they pick another app and the sound follows, the picture unbroken; and the full browser pass ends within a quarter of an hour, each check printing every OK line it printed run one at a time |
+| M30 | v1.23.0 | The page's feel: what a review of the page found on the paths used most, in the message list, its box, the dialogs and a call; what a call remembers, a share's mute and a room's fullscreen through its queue among it; sizes with stops between today's, and a Steam card's layout a choice of its own; a den tile's call mark as a switch; and the DMs slot's look | A member's own message takes its place with no twitch of the list, against a den a tenth of a second away; a letter typed after an edit lands in the message box; a channel with unread messages opens with a bar that leads to where they stopped; Escape closes every dialog, one a press; a share muted is still muted when its sharer starts it again; a member picks a YouTube player's size between two of today's, and a Steam card's layout apart from its size; a chat opened in the Android app shows its messages with no keyboard over them; and a room's video in fullscreen stays there as the next in its queue starts |
 
-M30 gets its plan as it begins.
+**M30, the page's feel.** What a review of the page found, against a rubric of what makes one feel right in daily use, with what members asked for beside it, in one release, v1.23.0. It's the page's alone: nothing changes at a den, on the wire or in a database, and the browser keeps a few new keys. Nothing crosses devices or dens, so [workflow.md](workflow.md#state-machine-gate)'s gate doesn't apply to M30.0. M30.1 leaves the room's den and wire as they are and changes how the page drives YouTube's frame: a frame that outlives its video can report the last one's end against the next one's counter, so its step walks [the room](design/calls.md#the-room)'s rules for an echo and an end again with the spike's findings, and is reviewed before it merges.
+
+A pick marked *proposed* is the planning session's, taken as a set on 2026-12-19. The rest were decided on 2026-12-18 and 19.
+
+**M30 steps.** Each is a wave ([workflow.md](workflow.md#a-wave)). M30.1 starts once M30.0 has merged and the spike has answered.
+
+| Step | Branch | Merge | Scope |
+| --- | --- | --- | --- |
+| M30.0 Small frictions | `m30-small-frictions` | The session, once CI is reported green | This plan; the list, its box, the dialogs and the focus; what a call remembers; Appearance's sizes, Steam's layout, a tile's call mark and the DMs slot; fullscreen's spike; a new check, `feel` |
+| M30.1 Fullscreen through the queue | `m30-room-fullscreen` | By hand: v1.23.0, after its review | A room's player kept in fullscreen from one video to the next, as the spike says. The release's last step: its review, the manual test and `Release v1.23.0` |
+
+Should the spike find that neither way holds, M30.1 is the release alone, and the idea goes to [loose-ideas.md](loose-ideas.md) with what was found.
+
+**M30 measured.** By the review, on 2026-12-18 at `541dbf1`, in headless Chromium at 1280 by 800 against a den on the same machine: each figure is that window's and that browser's, and Firefox, Edge and a phone weren't run.
+
+- *Already right*, and what `feel` holds: the row being read moved 0 pixels while five messages came, while a reaction and an edit above it grew the list, and while 90 older messages loaded; a channel's switch took 14 to 51 ms; nothing animates on a desktop's frequent path.
+- *The send.* With 25 ms added each way to the den, a message that continues the member's run showed first as a row 60 pixels tall, then as its 24-pixel line. With none added it lasted under a frame.
+- *The focus* was the page's body after an edit saved or cancelled, after the viewer's Escape and after a click on a message. Escape left Add a den and the call's lock open, and 40 presses of Tab with Settings open never entered it.
+- *Unread.* With 30 unread lines a channel opened at its newest, the New line 69 pixels above the view.
+- *A call.* A member's volume came back as kept after they left and rejoined, at 40% and at 150%; a share's came back at 40%, and its mute didn't.
+- *Contrast.* A time's 12-pixel words at `base-content/50` read 3.40:1 on Light, and 4.66 at `/60`; a link read about 1.4:1 on Cupcake, Pastel and Wireframe.
+
+**M30 spike** (`spikes/m30-room-fullscreen`), a worker's in a worktree of its own, beside M30.0's work, in Chromium, Firefox and the Android app. It goes as M30.1 lands.
+
+- *One frame.* Whether `loadVideoById`, sent to the room's frame, keeps YouTube's fullscreen, and reports the new video's ID, length, live flag and errors as a fresh frame does; its reports are recorded beside M28's (`internal/ui/test/testdata/player`), for the page's tests to replay.
+- *A late report.* What the frame still says of the last video after the load, an end among it, and how the page tells it from the next one's, the same video queued twice being the case no ID settles.
+- *The stage.* Whether a new frame loads and plays inside a stage in fullscreen; whether `fs=0` takes away YouTube's own button, its double click and its `f`; and what holds the focus after a click on the video there, so the page still tells a member's act from the player's own.
+- *The volume.* Whether YouTube's player keeps its volume and mute from one queued video to the next, in a new frame as today, and in one frame.
+- It holds if a video in fullscreen is still in fullscreen as the next starts, in all three, the room in step, and no report of one video ends or moves the next.
+
+**M30 picks: the message list and its box (M30.0).** In both panes, a channel's (`chat/channelpane.jsx`) and a conversation's (`chat/conversationpane.jsx`).
+
+- *A pending row has its message's shape*: a line where it continues the member's run, dimmed, so nothing moves as the den answers.
+- *Unread above the view gets a bar* at the list's top, as "30 new since 6:40 PM", whose click goes to the New line. A channel still opens at its newest and counts as read there. Options: opening at New, which changes when a channel counts as read.
+- *Coming back, a channel opens where the member left it*, with Jump to present, for as long as the page lives, as a draft is kept; one left at its newest opens at its newest. Where a channel opens is one rule, which both panes share. *(proposed)*
+- *A quote's jump offers the way back*, Back to where you were, beside Jump to present. *(proposed)*
+- *The message box passes PageUp and PageDown to the list*, and End in an empty box goes to the newest, as Escape does. *(proposed)*
+- *A short conversation sits at the pane's foot*, by the box. *(proposed)*
+- *The spinner waits 300 ms*, so a channel that answers at once shows none. *(proposed)*
+- *Times read on Light*: words at `base-content/50` go to `/60`, icons staying. *(proposed)*
+- *A link is underlined where its theme's primary reads under 3:1 on the page*, by the ratio the theme editor works out; elsewhere under a pointer or the focus, as now. Options: its colour pulled toward the text's, which changes a theme's look.
+- *A photo's or a video's chip carries two steady lines* where the den takes its full size: Send full size, or Send smaller once full is what goes, and Compare, dimmed until there's a copy to compare. The first asks for the full size while a copy is made and switches the version once it is, so a copy made in a moment no longer takes the offer away with it.
+- *No wheel handling.* Scrolling stays the browser's own, and far travel is by jumps.
+
+**M30 picks: dialogs and the focus (M30.0).** One place decides where typing goes, so the voice keys, a dialog and the room's stage each keep their turn.
+
+- *Every dialog closes on Escape, the topmost alone.* `Dialog` hears it, and a dialog that heard it by itself gives its listener up, so a press closes one layer.
+- *A dialog takes the focus as it opens*, the page behind it inert, and gives it back to what opened it, as a sheet and the switcher do.
+- *A key that types goes to the message box* where nothing is open and nothing that takes keys holds the focus; a voice key hears it first, and the room's stage keeps what it holds. An edit's end and the viewer's close hand the focus back, where there's no on-screen keyboard for it to raise.
+- *On a touch screen a conversation opens with its box unfocused*, so no keyboard rises over the messages until the member taps the box; a reply still gives it the focus. Options: as now, the box focused as every conversation opens, which in the Android app raises the keyboard each time.
+
+**M30 picks: calls (M30.0).**
+
+- *Show members moves to the foot's left edge*, labelled Members, and the browser keeps the choice. Options: among the centred buttons, which would then shift under the pointer as a stage comes and goes.
+- *A share's mute is kept*, by den and sharer as its level is, so a share watched again starts muted where it was. A mute the member set on another member, kept by the code's reading, is run across that member's rejoin in `feel`. Volumes stay by den.
+- *A share that starts again is watched again*, where its sharer starts one within five minutes of a share this page was watching as it ended, in the same call. It counts against the share's viewers as any watch does, and a den's refusal stands; any other watch stays a click. The page's own call coming back watches again what it watched, by the same bound. *(proposed: the five minutes, and the page's own rejoin)*
+- *A member muted for the member here shows it*: a struck speaker on their tile and row at 0, and nothing at any other volume. Options: none, as now, which reads as their microphone broken once the call it was set in is forgotten. *(proposed)*
+- *Who is talking shows outside the call's den*: the call's block in the DMs place and in another den, and the phone's call bar, name who speaks while someone does.
+- *Leave stands apart* in the list's block, the lock between it and Deafen. *(proposed)*
+- *The call's window opens where it was*, at the size it had, which the browser keeps; a browser may still hold it to the page's screen. *(proposed)*
+- *The phone's panes don't slide where the system asks for less motion.* *(proposed)*
+
+**M30 picks: Appearance (M30.0).**
+
+- *Sizes have nine stops*: 320, 400, 480, 560, 640, 800, 960, 1,120 and 1,280 pixels, on the sliders they have, each showing its width, today's four keeping their names. A size past the pane's width still shows as the pane's. Options: a slider of any width, whose preview is too small to tell 520 from 560 by. *(proposed: the stops)*
+- *A Steam card's layout is a choice of its own*, its picture above its facts or beside them, apart from its size. Beside holds from the width at which the facts still fit, which the build finds; a narrower card stacks. *(proposed: that width)*
+- *Calls on a den's tile* is a switch, on as now. Off, the tile's tip still names who is in a call, and a touch screen, which has no tip, reads it in the den's list.
+- *The DMs slot's look*: its colours the theme's, as now, Dens's own, or two of the member's, and its sign the mark's D or a message's icon; kept on the device, outside a theme's code. Should the wider icon not sit well in the rail, the colours go alone. *(proposed)*
+
+**M30 picks: fullscreen through the queue (M30.1).**
+
+- *One frame, if the spike holds it.* The next video loads into the room's frame by the page's command, so YouTube's own fullscreen carries, and a frame the page turned to the room's next video isn't made again. Options: fullscreen on the stage, from a button on Dens's bar, with YouTube's own taken away (`fs=0`), which is the fallback; nothing, where neither holds.
+- *The room's volume stays YouTube's*, unless the spike shows one frame keeps it. Dens reading and setting it would widen what the page reads from the frame. *(proposed)*
+
+**M30 left out.** A jump to a date, which search brings; scroll acceleration and a scroll speed, each of which takes the wheel from the browser; volume sliders by loudness, one sound for a burst of messages, and mute's red, each a question for members first; and a volume for a person across their dens.
+
+**M30 workers.** The session coordinates, and owns what's named for it and every file two workers touch. The files are by reading; the coordinator may move one.
+
+| Step | Worker | Files |
+| --- | --- | --- |
+| M30.0 | `list` | `chat/{messagerow,channelpane,conversationpane,pane,msglinks}.jsx`, `chat/messagelist.js`, `chat/markdown.jsx`'s links, their tests |
+| M30.0 | `box` | `chat/{composer.jsx,drafts.js}`, `private/compare.jsx`, `core/keys.js`, `manage.jsx`'s `Dialog` and the dialogs that hear Escape, `ui/{sheet,switcher}.jsx`, their tests |
+| M30.0 | `calls` | `voice/{callpane,voice,player}.jsx`, `voice/{pane,voice,share,popout}.js`, their tests |
+| M30.0 | `look` | `appearance/{sizes.js,appearance.jsx}`, `rail.jsx`, `frame.jsx`, `chat/{steam,youtube}.jsx`'s sizes, their tests |
+| M30.0 | `spike` | `spikes/m30-room-fullscreen`, in a worktree of its own |
+| M30.0 | the session | This plan; the markup the checks look for, written before a worker starts; `css/input.css` and `chat/files.jsx`, which the link's rule, the spinner's wait, the sizes and the viewer's close all touch; `scripts/test/browser/`, with `feel`; the docs |
+| M30.1 | `room` | `voice/{room.js,roomplayer.jsx,roomview.jsx}`, `chat/youtube.jsx`'s frame, the player's reports, their tests |
+| M30.1 | the session | The `watch` check; the docs, the wrap-up and the release |
+
+**M30 testing.** Browser checks run in Chromium and Firefox.
+
+| Step | Checks |
+| --- | --- |
+| M30.0 | `./scripts/test.sh ./internal/ui/...`, `-js` and `-lint`, the step being the page's alone; `feel`, new: the list still while others write and older pages load, a send against a den delayed 25 ms each way by a proxy on that den's connection alone, the focus after an edit, the viewer and a click, Escape on each dialog, PageUp from the box, the bar over unread, and a share's mute and a member's kept across a rejoin; and the checks whose screens change: `messages`, `history`, `drafts`, `photos`, `videos`, `files`, `fixes`, `settings`, `steam`, `youtube`, `calls`, `share`, `two-shares`, `window`, `watch`, `switcher`, `keys`, `phone` and `review`; and `-android-e2e`, whose walk types into a box that no longer has the focus as its chat opens |
+| M30.1 | `-js`, the spike's reports replayed; `watch`, `youtube`, `window` and `phone`; then `-all` and the full browser pass, once, before the manual test |
+
+The manual test takes what needs hands: a room's fullscreen through its queue in Chromium, in Firefox and in the Android app on a phone; a send against a den over the internet; the phone's keyboard, foot and pane slide; and members' answers on what only they can judge, the slide, the sounds and a volume slider's low end among it.
+
+**M30 released formats.** Nothing on the wire or in a database, and a theme's code is unchanged. The browser gains keys, each read as nothing but what it holds and anything else as its default, with a test: a share's mute, by den and sharer; the members' row; the call's window's size and place; each size as a width in a key of its own, the name v1.22 kept read where there's none; a Steam card's layout, where a kept Medium with no layout reads as beside, so no card changes at the update; a tile's calls; and the DMs slot's look.
+
+**M30 design lines.** What each step makes untrue, fixed in the same change.
+
+| Step | Lines |
+| --- | --- |
+| M30.0 | [calls.md](design/calls.md#voice-controls)'s dialogs, which close on Escape as it says, its list's block and who is talking; [the call's pane](design/calls.md#the-calls-pane)'s "which stays a click" and its header's arrow; [page.md](design/page.md#the-frame)'s DMs slot and a tile's marks, and [One conversation](design/page.md#one-conversation)'s where a channel opens; [embeds.md](design/embeds.md#youtube-players)'s sizes, and [Steam's cards](design/embeds.md#steams-cards)' with their layout; [files.md](design/files.md#previews)'s sizes; [media.md](design/media.md#smaller-videos)'s chip; [phone.md](design/phone.md)'s slide and its box's focus, with [android.md](android.md)'s account of the e2e's walk where its taps change; `scripts/test/browser/run.sh`'s header, which has Steam's cards beside at three sizes where the page has one; [testing.md](testing.md#the-browser-checks)'s count of the pass's entries, and `all.sh`'s table of times, which gain `feel`; the guide's lines wait for the release |
+| M30.1 | [The room](design/calls.md#the-room)'s frame made again for each video, and what stays in fullscreen; [security.md](design/security.md#watch-together)'s lines on the frame; `voice/roomplayer.jsx`'s header, and AGENTS.md's line on what the page reads from the frame, should that widen |
+
+M31 gets its plan as it begins.
