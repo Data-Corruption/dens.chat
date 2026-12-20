@@ -102,7 +102,7 @@ function Chip({ chip, label, who, canReact, onToggle, card, children }) {
     useEffect(() => {
         if (!open) return undefined;
         const escape = (e) => {
-            if (e.key !== 'Escape') return;
+            if (e.key !== 'Escape' || e.defaultPrevented) return;
             if (kept) e.preventDefault();
             close();
         };
@@ -275,7 +275,7 @@ export function ReactionPicker({ anchor, sheet, onPick, onClose }) {
             if (!e.target.closest?.('[data-emoji-picker]') && !anchor?.contains(e.target)) onClose();
         };
         const escape = (e) => {
-            if (e.key !== 'Escape') return;
+            if (e.key !== 'Escape' || e.defaultPrevented) return;
             e.preventDefault();
             onClose();
             if (anchor?.isConnected) anchor.focus();

@@ -607,7 +607,7 @@ function SavedMessage({ denID, item, col, view, members, channelsById, canRemove
                         <button type="button" class="font-semibold hover:underline" onClick={(e) => author && onProfile(author, e.currentTarget)}>
                             <Name member={author} />
                         </button>
-                        <span class="text-xs text-base-content/50">{dayTime(m.created_at)}</span>
+                        <span class="text-xs text-base-content/60">{dayTime(m.created_at)}</span>
                         {src && (
                             <span class="inline-flex items-center gap-1 rounded bg-base-200 px-1.5 py-0.5 text-xs text-base-content/70" data-item-source>
                                 {src.kind === 'text' ? <HashIcon size="h-3 w-3" /> : <LockIcon size="h-3 w-3" />}
@@ -628,7 +628,7 @@ function SavedMessage({ denID, item, col, view, members, channelsById, canRemove
                             {m.text?.trim() && (
                                 <div class="mt-1 wrap-break-word">
                                     <Markdown text={m.text} me={view.me} everyone={m.everyone} />
-                                    {m.edited_at ? <span class="text-xs text-base-content/50"> (edited)</span> : null}
+                                    {m.edited_at ? <span class="text-xs text-base-content/60"> (edited)</span> : null}
                                 </div>
                             )}
                             {m.attachments?.length > 0 && (
@@ -818,7 +818,7 @@ export function SavePicker({ denID, channelID, messageChannelID = '', messageID,
             if (!e.target.closest?.('[data-save-picker]') && !anchor?.contains(e.target)) onClose();
         };
         const escape = (e) => {
-            if (e.key !== 'Escape') return;
+            if (e.key !== 'Escape' || e.defaultPrevented) return;
             e.preventDefault();
             onClose();
             if (anchor?.isConnected) anchor.focus();
@@ -926,19 +926,19 @@ export function SavePicker({ denID, channelID, messageChannelID = '', messageID,
                     <>
                         {shared.length > 0 && (
                             <div class="flex flex-col gap-0.5">
-                                <div class="px-2 text-xs font-semibold uppercase text-base-content/50">This channel</div>
+                                <div class="px-2 text-xs font-semibold uppercase text-base-content/60">This channel</div>
                                 {shared.map((c) => (
                                     <button key={c.id} type="button" role="menuitemcheckbox" aria-checked={!!checked?.has(c.id)}
                                         class={rowClass} disabled={!!busy} data-save-option={c.id} onClick={() => toggle(c)}>
                                         <input type="checkbox" class="checkbox checkbox-xs pointer-events-none" checked={!!checked?.has(c.id)} tabIndex={-1} readOnly />
                                         <span class="min-w-0 flex-1 truncate">{c.name}</span>
-                                        <span class="text-xs tabular-nums text-base-content/50">{savedCount(c)}</span>
+                                        <span class="text-xs tabular-nums text-base-content/60">{savedCount(c)}</span>
                                     </button>
                                 ))}
                             </div>
                         )}
                         <div class="flex flex-col gap-0.5">
-                            <div class="px-2 text-xs font-semibold uppercase text-base-content/50">Personal</div>
+                            <div class="px-2 text-xs font-semibold uppercase text-base-content/60">Personal</div>
                             {lazySaved && (
                                 <button type="button" role="menuitemcheckbox" aria-checked="false"
                                     class={rowClass} disabled={!!busy} data-lazy-saved onClick={() => createAndAdd('Saved', 'lazy')}>
@@ -951,7 +951,7 @@ export function SavePicker({ denID, channelID, messageChannelID = '', messageID,
                                     class={rowClass} disabled={!!busy} data-save-option={c.id} onClick={() => toggle(c)}>
                                     <input type="checkbox" class="checkbox checkbox-xs pointer-events-none" checked={!!checked?.has(c.id)} tabIndex={-1} readOnly />
                                     <span class="min-w-0 flex-1 truncate">{c.name}</span>
-                                    <span class="text-xs tabular-nums text-base-content/50">{savedCount(c)}</span>
+                                    <span class="text-xs tabular-nums text-base-content/60">{savedCount(c)}</span>
                                 </button>
                             ))}
                             {!lazySaved && personal.length === 0 && !createName && (
@@ -966,7 +966,7 @@ export function SavePicker({ denID, channelID, messageChannelID = '', messageID,
                         )}
                         {others.map((g) => (
                             <div key={g.den.den_id} class="flex min-w-0 flex-col gap-0.5" data-save-den-group={g.den.den_id}>
-                                <div class="truncate px-2 text-xs font-semibold text-base-content/50" data-save-den-name>{g.den.name}</div>
+                                <div class="truncate px-2 text-xs font-semibold text-base-content/60" data-save-den-name>{g.den.name}</div>
                                 {g.cols.map((c) => {
                                     const on = linkedOn.has(`${g.den.den_id}:${c.id}`);
                                     return (
@@ -975,7 +975,7 @@ export function SavePicker({ denID, channelID, messageChannelID = '', messageID,
                                             onClick={() => toggleLink(g.den.den_id, c)}>
                                             <input type="checkbox" class="checkbox checkbox-xs pointer-events-none" checked={on} tabIndex={-1} readOnly />
                                             <span class="min-w-0 flex-1 truncate">{c.name}</span>
-                                            <span class="text-xs tabular-nums text-base-content/50">{savedCount(c)}</span>
+                                            <span class="text-xs tabular-nums text-base-content/60">{savedCount(c)}</span>
                                         </button>
                                     );
                                 })}

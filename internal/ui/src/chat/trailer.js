@@ -30,13 +30,14 @@ export function preferredEncodings(isSupported = defaultSupported) {
     return ['h264', 'av1'];
 }
 
-/** pickVideoTrack selects the best supported video rendition for size:
-    closest <= 480p on Small (and phone), closest <= 720p on Medium+, or
-    the smallest supported rendition if all exceed the cap. */
+/** pickVideoTrack selects the best supported video rendition for size,
+    a card's width: closest <= 480p up to Small's 400 (and phone), closest
+    <= 720p on a wider one, or the smallest supported rendition if all
+    exceed the cap. */
 export function pickVideoTrack(tracks, size, isSupported = defaultSupported) {
     const supported = (tracks || []).filter((t) => t && t.id && t.mime && t.codecs && isSupported(trackMime(t)));
     if (!supported.length) return null;
-    const cap = size === 'small' ? 480 : 720;
+    const cap = size <= 400 ? 480 : 720;
     const sorted = [...supported].sort((a, b) => (a.height || 0) - (b.height || 0));
     let best = null;
     for (const t of sorted) {

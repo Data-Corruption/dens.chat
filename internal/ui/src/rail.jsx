@@ -6,9 +6,11 @@
 // of nothing: its label, its tip and its menu's head give the den's name
 // and its address's host, as text, the host apart from the name wherever
 // it's drawn. Tab stops at each of its stops, and the arrow keys move
-// along them too.
+// along them too. Appearance chooses the slot's colours and its sign, and
+// whether a tile shows its den's calls.
 
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { SIGN_D, SIGN_MESSAGE, slotPaint, useSlot, useTileCalls } from './appearance/rail.js';
 import { api } from './core/api.js';
 import { GONE, REOPENS, conversationOf, forgetConversation, keptConversation, reopening } from './core/lastplace.js';
 import { nav, pathOf } from './core/nav.js';
@@ -37,6 +39,10 @@ const THERE = 'group-hover:ring-2 group-hover:ring-base-content/30';
 const SLOT_OFF = 'focus-visible:outline-offset-2';
 const SLOT_HERE = 'ring-2 ring-inset ring-primary';
 const SLOT_THERE = 'group-hover:ring-2 group-hover:ring-inset group-hover:ring-base-content/30';
+// On colours, Dens's or the member's, the ring of the place shown stands
+// on a ring of the rail's ground, twice as wide and under it, so it shows
+// whatever the colours are.
+const SLOT_HERE_PAINTED = 'inset-ring-2 inset-ring-primary ring-4 ring-inset ring-base-200';
 // A count on a stop's corner. A stop's marks reach past its sides, and
 // never past its top or its bottom: the stop above or under it has marks
 // of its own, eight pixels away.
@@ -63,10 +69,11 @@ export function DenGlyph() {
 // or the icon doesn't load, in a box that clips; over the box's corners,
 // its channels' mentions or a dot for unread ones at the top right, how
 // many are in its calls at the bottom left, where no count of the tile
-// under it reaches, and at the bottom right a dot for its state while it
-// isn't connected, its face dimmed. stop holds what makes it one of the rail's stops, and tip the
+// under it reaches, while calls says the member has that on, and at the
+// bottom right a dot for its state while it isn't connected, its face
+// dimmed. stop holds what makes it one of the rail's stops, and tip the
 // ID of its tip while that shows.
-function Tile({ den, here, stop, tip, onOver, onFocused }) {
+function Tile({ den, here, calls, stop, tip, onOver, onFocused }) {
     const [failed, setFailed] = useState('');
     const id = den.den_id;
     const address = tileIcon(den);
@@ -94,7 +101,7 @@ function Tile({ den, here, stop, tip, onOver, onFocused }) {
             </span>
             {marks.mentions > 0 ? <span class={COUNT} data-rail-mentions>{shownCount(marks.mentions)}</span>
                 : marks.unread && <span class="pointer-events-none absolute right-0 top-0 h-2.5 w-2.5 rounded-full bg-base-content ring-2 ring-base-200" data-rail-unread></span>}
-            {marks.calls > 0 && (
+            {calls && marks.calls > 0 && (
                 <span class="pointer-events-none absolute -left-1 bottom-0 flex h-4 items-center gap-0.5 rounded-full bg-success px-1 text-[10px] font-semibold leading-none text-success-content ring-2 ring-base-200"
                     data-rail-call>
                     <SpeakerIcon size="h-2.5 w-2.5" />{shownCount(marks.calls)}
@@ -142,6 +149,25 @@ function TileTip({ den, anchor, error }) {
     );
 }
 
+// slotSign is the sign the slot shows: the mark's D where that's chosen
+// and the shell carries it, else a message's icon.
+const slotSign = (look) => (look.sign === SIGN_D && markD() ? SIGN_D : SIGN_MESSAGE);
+
+/** SlotFace is the DMs slot's face, as the rail and Appearance draw it,
+    for a look that readSlot gave: its sign on a tile's ground in the
+    text's colour, or on the colours chosen in one that reads on them,
+    ringed while here says the DMs place shows. The icon is filled and as
+    wide as the D, so it weighs what the D does. */
+export function SlotFace({ look, here = false }) {
+    const paint = slotPaint(look);
+    const ring = !here ? SLOT_THERE : paint ? SLOT_HERE_PAINTED : SLOT_HERE;
+    return (
+        <span class={`${FACE} rounded-full ${ring}`} style={paint ? { backgroundImage: paint.ground, color: paint.ink } : undefined}>
+            {slotSign(look) === SIGN_D ? <MarkGlyph d={markD()} /> : <MenuIcon name="message" size="h-6 w-6 fill-current" />}
+        </span>
+    );
+}
+
 // openDMs goes to the DMs place: on a wide window straight to the
 // conversation last open there, so Back from it shows the DMs list and
 // no redirect, once its den's state says it's still there; else, and
@@ -165,9 +191,12 @@ function openDMs(dens) {
 
 // Rail takes the dens list's dens, shown, the ID of the den whose place
 // shows, or '', and dms, whether the DMs place does. The DMs slot stands
-// above the list of dens and outside it, the page's mark in a round, with
-// the count of messages waiting in DMs across dens, which no tile counts.
+// above the list of dens and outside it, the page's mark in a round, in
+// the look the member chose, with the count of messages waiting in DMs
+// across dens, which no tile counts.
 export function Rail({ dens, shown, dms }) {
+    const look = useSlot();
+    const calls = useTileCalls();
     // A tile's menu opens on a right click, and on a touch screen a long
     // press; menu.key is its den's ID.
     const { menu, setMenu, presses } = useRowMenu();
@@ -218,10 +247,9 @@ export function Rail({ dens, shown, dms }) {
             <div class="rail-head flex w-full shrink-0 items-center justify-center border-b border-base-300" data-rail-head>
                 <button type="button" ref={dmsStop.at} class={`${STOP} ${SLOT_OFF} rounded-full`} title="Direct messages"
                     aria-label={waiting > 0 ? `Direct messages, ${waiting} unread` : 'Direct messages'} aria-current={dms ? 'page' : undefined} data-rail-dms
+                    data-slot-colors={look.colors} data-slot-sign={slotSign(look)}
                     onClick={() => openDMs(dens)} onKeyDown={dmsStop.onKeyDown}>
-                    <span class={`${FACE} rounded-full ${dms ? SLOT_HERE : SLOT_THERE}`}>
-                        {markD() ? <MarkGlyph d={markD()} /> : <MenuIcon name="message" size="h-5 w-5" />}
-                    </span>
+                    <SlotFace look={look} here={dms} />
                     {waiting > 0 && <span class={COUNT} data-rail-count>{shownCount(waiting)}</span>}
                 </button>
             </div>
@@ -237,7 +265,7 @@ export function Rail({ dens, shown, dms }) {
                     };
                     return (
                         <li key={id} class="flex w-full shrink-0 justify-center" {...presses(id)}>
-                            <Tile den={d} here={shown === id} stop={stop(stopOf(id))} tip={tipID === id ? `rail-tip-${id}` : ''}
+                            <Tile den={d} here={shown === id} calls={calls} stop={stop(stopOf(id))} tip={tipID === id ? `rail-tip-${id}` : ''}
                                 onOver={turn(setOver)} onFocused={turn(setFocused)} />
                         </li>
                     );

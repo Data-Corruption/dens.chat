@@ -340,16 +340,59 @@ function start(den, channel, key, first = false) {
     const f = fileOf(den, channel, key);
     const attempt = {};
     const mine = () => fileOf(den, channel, key)?.attempt === attempt;
+    const followed = (following) => {
+        if (!mine()) return;
+        changeFile(den, channel, key, { following });
+        askFull(den, channel, key);
+    };
     const up = inTurn(den, () => previewed(den, upload(den, channel, f.file, f.name, (progress) => mine() && changeFile(den, channel, key, { progress }), '', f.send,
-        f.progressKey, (following) => mine() && changeFile(den, channel, key, { following }))), first);
+        f.progressKey, followed)), first);
     changeFile(den, channel, key, { attempt, abort: up.abort });
     up.done.then(
         ({ result, at }) => {
-            if (mine()) changeFile(den, channel, key, { result, progress: 1, uploadedAt: at });
-            else freeUpload(den, result.id);
+            if (!mine()) return freeUpload(den, result.id);
+            // Full size asked for on its way up, and up as its copy all
+            // the same: asked too early or too late for the service to
+            // stop the copy. Its version is switched, as once it's up.
+            const full = !!fileOf(den, channel, key).wantsFull && result.versions?.sent === 'smaller' && result.versions.full.fits;
+            changeFile(den, channel, key, { result, progress: 1, uploadedAt: at, wantsFull: false, askedFull: false });
+            if (full) switchVersions([fileOf(den, channel, key)], 'full');
+            return undefined;
         },
         (e) => mine() && changeFile(den, channel, key, { error: e.message }),
     );
+}
+
+// askFull asks the local service to stop making a file's copy and send
+// it full size, once, where the member asked for that and the copy is
+// being made: the upload then answers with the full size alone. A refusal
+// leaves the wish for the upload's answer, which switches the file's
+// version or says why it can't go full size.
+function askFull(den, channel, key) {
+    const f = fileOf(den, channel, key);
+    if (!f?.wantsFull || f.askedFull || f.result || f.following?.stage !== 'copying') return;
+    changeFile(den, channel, key, { askedFull: true });
+    api.post(`/api/dens/${den}/progress/${f.progressKey}/full`, {}).catch(() => {});
+}
+
+/** sendAs has a draft's photo or video go as the version to, "full" or
+    "smaller", wherever its upload is. Up, its version is switched, as the
+    comparison's switch does. On its way up, the full size is asked of the
+    local service while it makes the copy, and is otherwise kept as a wish
+    until it does or the file is up; smaller takes a wish back, while the
+    service wasn't asked. */
+export function sendAs(den, channel, key, to) {
+    const f = fileOf(den, channel, key);
+    if (!f || f.error) return;
+    if (f.result) {
+        const versions = f.result.versions;
+        if (versions && versions.sent !== to && !f.switching && (to !== 'full' || versions.full.fits)) switchVersions([f], to);
+    } else if (to === 'full') {
+        changeFile(den, channel, key, { wantsFull: true });
+        askFull(den, channel, key);
+    } else if (!f.askedFull) {
+        changeFile(den, channel, key, { wantsFull: false });
+    }
 }
 
 /** freeUpload frees what an upload waiting to be sent took at its den, at
@@ -387,21 +430,22 @@ export function removeFile(den, channel, key) {
 
 /** switchVersions sends photos on a draft as the other version, to, which
     the local service uploads, dropping the one waiting. The message waits
-    for it, as for an upload. A photo taken off or sent again meanwhile
-    drops what it switched to. */
+    for it, as for an upload, and the file says which version it's on its
+    way to (switchTo). A photo taken off or sent again meanwhile drops
+    what it switched to. */
 export function switchVersions(entries, to) {
     for (const f of entries) {
         const from = f.result;
         const stop = new AbortController();
         const turn = inTurn(f.den, () => ({ done: api.post(`/api/dens/${f.den}/uploads/${from.id}/switch`, { to }, stop.signal), abort: () => stop.abort() }));
-        changeFile(f.den, f.channel, f.key, { switching: true, switchError: '', stopSwitch: turn.abort });
+        changeFile(f.den, f.channel, f.key, { switching: true, switchTo: to, switchError: '', stopSwitch: turn.abort });
         turn.done.then(
             (result) => {
                 if (fileOf(f.den, f.channel, f.key)?.result?.id !== from.id) return freeUpload(f.den, result.id);
-                changeFile(f.den, f.channel, f.key, { result, switching: false, stopSwitch: null, uploadedAt: Date.now() });
+                changeFile(f.den, f.channel, f.key, { result, switching: false, switchTo: '', stopSwitch: null, uploadedAt: Date.now() });
                 return undefined;
             },
-            (e) => changeFile(f.den, f.channel, f.key, { switching: false, stopSwitch: null, switchError: e.message }),
+            (e) => changeFile(f.den, f.channel, f.key, { switching: false, switchTo: '', stopSwitch: null, switchError: e.message }),
         );
     }
 }
@@ -419,6 +463,7 @@ export function refreshDraft(den, channel, first = false) {
     for (const f of old) {
         changeFile(den, channel, f.key, {
             result: null, progress: 0, uploadedAt: 0, following: null, switchError: '', send: f.result.versions?.sent || f.send, progressKey: progressKey(),
+            wantsFull: false, askedFull: false,
         });
         freeUpload(den, f.result.id);
         start(den, channel, f.key, first);

@@ -68,18 +68,6 @@ export function Members({ denID, view, role, onChanged }) {
             setSeen(Object.fromEntries(list.map((s) => [s.member_id, s.day])));
         });
     }, [denID, view.members_seen]);
-    // Escape closes the removal alone: heard first, it never reaches
-    // Manage's own, wherever the focus is.
-    useEffect(() => {
-        if (!removing) return undefined;
-        const escape = (e) => {
-            if (e.key !== 'Escape') return;
-            e.stopPropagation();
-            setRemoving(null);
-        };
-        document.addEventListener('keydown', escape, true);
-        return () => document.removeEventListener('keydown', escape, true);
-    }, [removing]);
     const online = new Set(view.online);
     const rows = view.members.filter((m) => !m.left_at && matchMember(m, query))
         .map((m) => ({ m, seen: online.has(m.id) ? Infinity : seen[m.id] || 0 }));
@@ -180,7 +168,7 @@ export function Members({ denID, view, role, onChanged }) {
                 setRemoving(null);
                 onChanged();
             }} />}
-            {editingRoles && <MemberRolesDialog denID={denID} member={editingRoles} roles={view.roles || []} stopEscape onClose={(saved) => {
+            {editingRoles && <MemberRolesDialog denID={denID} member={editingRoles} roles={view.roles || []} onClose={(saved) => {
                 setEditingRoles(null);
                 if (saved) onChanged();
             }} />}

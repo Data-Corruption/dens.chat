@@ -12,8 +12,10 @@ import { Handle, useDragDown } from './ui/sheet.jsx';
 // keeps every class.
 const WIDTHS = { false: 'md:max-w-md', true: 'md:max-w-3xl' };
 
-// Dialog frames a dialog over the page, which Back closes, as do its ✕ and
-// a click outside it. On the phone layout it's a sheet from the
+// Dialog frames a dialog over the page, which Back closes, as do Escape
+// while it's the one on top, its ✕ and a click outside it. It takes the
+// focus as it opens, the page behind it inert, and gives it back to what
+// opened it. On the phone layout it's a sheet from the
 // screen's foot, as tall as it needs up to the screen's, its title and ✕
 // staying at its top as the rest scrolls, and a swipe down from there
 // closes it too. A bare one, a profile card, shows no
@@ -26,13 +28,13 @@ const WIDTHS = { false: 'md:max-w-md', true: 'md:max-w-3xl' };
 // props, as data attributes for the checks, go on the dialog itself, under
 // its own, which none of them replaces.
 export function Dialog({ title, onClose, bare = false, wide = false, foot, children, ...rest }) {
-    useLayer(onClose);
+    const layer = useLayer(onClose);
     const backdrop = useBackdrop(onClose);
     const narrow = useNarrow();
     const drag = useDragDown(onClose, (e) => narrow && !!e.target.closest('[data-sheet-top]') && !e.target.closest('button'));
     return (
         <InSheet.Provider value={narrow}>
-            <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center md:p-4" {...backdrop}>
+            <div ref={layer} class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center md:p-4" {...backdrop}>
                 <div {...rest} ref={drag.ref} role="dialog" aria-modal="true" aria-label={title} style={drag.style} {...drag.handlers}
                     class={`card max-h-[calc(100%-1.5rem)] w-full overscroll-contain bg-base-100 shadow-xl max-md:rounded-b-none md:max-h-full ${WIDTHS[wide] ?? WIDTHS.true} ${foot ? 'flex flex-col overflow-hidden' : 'overflow-y-auto max-md:pb-[env(safe-area-inset-bottom)]'}`}>
                     {bare ? (

@@ -295,9 +295,11 @@
 
 /* A link is set apart by its color, and underlined only under a pointer
    that hovers, or with the keyboard's focus; a touch screen's tap
-   leaves no underline behind, as with DaisyUI's link-hover. In the
-   utilities' own layer, it outranks DaisyUI's link, nested within it, for
-   every link the page draws. */
+   leaves no underline behind, as with DaisyUI's link-hover. On a theme
+   whose primary barely differs from its background, which the root says
+   (theme.js), every link is underlined, since its color doesn't set it
+   apart there. In the utilities' own layer, it outranks DaisyUI's link,
+   nested within it, for every link the page draws. */
 @layer utilities {
     .link {
         text-decoration-line: none;
@@ -309,6 +311,32 @@
                 text-decoration-line: underline;
             }
         }
+        [data-links-underlined] & {
+            text-decoration-line: underline;
+        }
+    }
+}
+
+/* What shows only if a wait runs long, as a channel's spinner: nothing for
+   300 ms, so a channel that answers at once shows none, then all at once.
+   The wrapper waits, so what's in it keeps any animation of its own. */
+@utility appear-late {
+    animation: appear-late 0s linear 300ms both;
+}
+@keyframes appear-late {
+    from {
+        visibility: hidden;
+    }
+    to {
+        visibility: visible;
+    }
+}
+
+/* A dialog given the focus as it opens shows no ring of its own: the
+   ring is for the control the keyboard goes to next. */
+@layer utilities {
+    [role="dialog"]:focus {
+        outline: none;
     }
 }
 

@@ -15,7 +15,8 @@
 // collections, sits above the root with no den's list between, so Back
 // from one shows the DMs list.
 
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { modal } from './focus.js';
 
 // A screen is one of { k: 'home' }, { k: 'list', den }, { k: 'chan', den,
 // ch }, { k: 'side', den, ch }, { k: 'layer', id }, or { k: 'raw', path },
@@ -196,6 +197,13 @@ export function createNav(win) {
     // The layers open, each with what closes it when the history drops it.
     const layers = new Map();
     let layerIDs = 0;
+    // asked are the layers the member asked to close, by Escape or by
+    // Back, which only they press. A layer's closing reads it (closeLayer),
+    // so the focus's owner knows who closed it, where a den, another member
+    // or a timer might have. A move drops a layer's entry too, but may land
+    // long after the press that began it, as once a den answers: the focus's
+    // owner goes by what the member last did in the layer.
+    const asked = new Set();
     // went is the trail the member's last move showed, a click's, a link's
     // or Back's, and null until they make one: the page's own moves, as a
     // correction, leave it, so what follows the member reads it.
@@ -207,16 +215,28 @@ export function createNav(win) {
         h[push ? 'pushState' : 'replaceState']({ trail }, '', pathOf(trail));
     }
 
-    // show has the page show cur, closing the layers it no longer holds. A
-    // layer that won't close, as Manage with changes unsaved, goes back on.
-    function show() {
+    // ask has a layer close for the member, by its back, and says whether
+    // it does: one that answers false stays, and wasn't closed by them.
+    function ask(id, back) {
+        asked.add(id);
+        if (back() !== false) return true;
+        asked.delete(id);
+        return false;
+    }
+
+    // show has the page show cur, closing the layers it no longer holds,
+    // for the member where Back dropped them. A layer that won't close, as
+    // Manage with changes unsaved, goes back on.
+    function show(backed = false) {
         const before = shown;
         shown = cur;
         for (const s of before) {
             if (s.k !== 'layer' || cur.some((t) => same(t, s))) continue;
+            // One the page closed itself is gone already.
             const back = layers.get(s.id);
+            if (!back) continue;
             layers.delete(s.id);
-            if (back?.() === false) {
+            if ((backed ? ask(s.id, back) : back() !== false) === false) {
                 layers.set(s.id, back);
                 move((c) => [...c, s]);
             }
@@ -317,7 +337,7 @@ export function createNav(win) {
         // an entry it corrects, as a den's Direct messages tab, shows on
         // the way there.
         went = rooted(cur);
-        show();
+        show(true);
         move(stale);
         move(unrooted);
     });
@@ -386,13 +406,23 @@ export function createNav(win) {
         },
         // closeLayer takes back the entry of a dialog the page closed,
         // leaving a dialog over it open, as a sign-in's request opening
-        // as Add device closes for it.
+        // as Add device closes for it. It says, once, whether the member
+        // asked the dialog to close, by Escape or Back.
         closeLayer(id) {
             layers.delete(id);
             move((c) => {
                 const at = c.findIndex((s) => s.k === 'layer' && s.id === id);
                 return at < 0 ? null : [...c.slice(0, at), ...c.slice(at + 1)];
             });
+            return asked.delete(id);
+        },
+        // escape has the layer on top close as its ✕ does, and says whether
+        // one was open: it may stay, as Back leaves it.
+        escape() {
+            const top = Math.max(0, ...layers.keys());
+            if (!top) return false;
+            ask(top, layers.get(top));
+            return true;
         },
     };
 }
@@ -419,15 +449,32 @@ export function useTrail() {
 }
 
 // useLayer gives a dialog an entry in the history while it's open, so
-// Back closes it with onBack, and its closing by the page takes the entry
-// back. onBack returns false to stay open.
+// Back closes it with onBack, as does Escape while it's the one on top
+// (focus.js), and its closing by the page takes the entry back. onBack
+// returns false to stay open. It returns a ref: the layer whose outermost
+// element takes it has the focus while it's open, the page behind it
+// inert, and gives the focus back to what had it as the member closes it
+// (focus.js's modal), which is told where Escape or Back did.
 export function useLayer(onBack) {
     const back = useRef(onBack);
     back.current = onBack;
-    useEffect(() => {
+    const el = useRef(null);
+    // What had the focus is read as the layer is first drawn: an effect of
+    // what it holds may move the focus before its own runs.
+    const opener = useRef(undefined);
+    if (opener.current === undefined) opener.current = globalThis.document?.activeElement ?? null;
+    // In the draw that shows it, and out in the one that takes it away: a
+    // layer entered after the paint would leave a press of Escape meanwhile
+    // to whatever was on top before.
+    useLayoutEffect(() => {
         const id = nav().openLayer(() => back.current());
-        return () => nav().closeLayer(id);
+        const close = el.current ? modal(el.current, opener.current) : null;
+        return () => {
+            const asked = nav().closeLayer(id);
+            close?.(asked);
+        };
     }, []);
+    return el;
 }
 
 // The layout holds while something of the page's plays full screen, from

@@ -19,7 +19,8 @@
 // the member picks where the helper reads one, and plays the shares they
 // watch, which the player shows, asking for their sound in stereo. It
 // follows what the den says of the call's den, to know its limits and who
-// shares and watches.
+// shares and watches, and watches again a share whose sharer starts
+// another soon after one the page was watching ended.
 //
 // A member holding push to talk rings for everyone in the call,
 // through the den, and the page notes what its connection does for the
@@ -67,8 +68,8 @@ import { onConnection, onEvent, sendCall } from '../core/events.js';
 import { nav } from '../core/nav.js';
 import { NO_CALLS, NO_SHARING, autoplays, canCall, canSeal, canShare, here, inApp } from '../core/platform.js';
 import {
-    MAX_WATCHING, displayOptions, fitPixels, readShare, readShareLevels, receivingSections, refusalText, screenOwner, shareBlocked, shareLevel,
-    shareQuality, slidShare, stereoAnswer, toggledShare, watchersOf, withShareLevel,
+    MAX_WATCHING, displayOptions, fitPixels, readShare, readShareLevels, readShareMutes, receivingSections, refusalText, screenOwner, shareBlocked,
+    shareLevel, shareMuted, shareQuality, sharersIn, slidShare, startedAgain, stereoAnswer, toggledShare, watchersOf, withShareLevel, withShareMute,
 } from './share.js';
 import { UNPLAYABLE, appPlayer, closeApp, listApps, pickApp } from './appsound.js';
 import { setCallContext } from './relay.js';
@@ -83,6 +84,7 @@ const RNNOISE = 'DENS_RNNOISE';
 const VOLUMES = 'DENS_VOLUMES';
 const UNMUTED = 'DENS_UNMUTED_VOLUMES';
 const SHARE_VOLUMES = 'DENS_SHARE_VOLUMES';
+const SHARE_MUTES = 'DENS_SHARE_MUTES';
 // LOUDEST is the loudest a member plays, twice what they send. It stands
 // above the read of the kept volumes, which runs as the module loads.
 export const LOUDEST = 2;
@@ -199,6 +201,8 @@ let wholeVolume = readCallVolume(stored(CALL_VOLUME));
 // shareLevels is how loud each sharer's share plays here, by den and
 // sharer.
 let shareLevels = readShareLevels(stored(SHARE_VOLUMES));
+// shareMutes is whose share the member muted here, by den and sharer.
+let shareMutes = readShareMutes(stored(SHARE_MUTES));
 // share is the page's screen share, or null: its status ("picking"
 // while the browser asks, "starting" until the den says it's live, then
 // "live"), its stream, tracks and quality, and the timer that checks its
@@ -208,7 +212,9 @@ let shareLevels = readShareLevels(stored(SHARE_VOLUMES));
 let share = null;
 let shareNotice = null;
 // watched holds the shares the page watches, by member: their label, the
-// stream once it comes, and how loud its sound plays.
+// stream once it comes, and how loud its sound plays; again marks one the
+// page watched by itself, until its stream comes. The call keeps those
+// that ended while watched (its again), for their sharers' next.
 const watched = new Map();
 // denView is what the page knows of the call's den: this member's ID, the
 // den's limits, its calls the member can see, and members' names; and
@@ -362,6 +368,11 @@ export async function joinCall(den, channel, label, carried) {
     if (call && call.den === den && call.channel === channel && call.status !== 'reconnecting') return;
     const away = !!carried?.away && !!call?.away;
     if (!away) dropAway(call);
+    // The same call joined again, as by a click while it reconnects, is the
+    // call coming back, which watches again what it watched.
+    const back = !!call && call.den === den && call.channel === channel;
+    if (back) for (const member of watched.keys()) remember(call, member);
+    const again = back ? call.again : new Map();
     clearTimeout(rejoinTimer);
     rejoinTimer = null;
     if (call) clearTimers(call);
@@ -374,7 +385,7 @@ export async function joinCall(den, channel, label, carried) {
     frames?.postMessage({ t: 'end' });
     call = {
         den, channel, label, status: 'joining', muted: stored(MUTED) === '1', deafened: stored(DEAFENED) === '1', away, attempts: 0,
-        connected: false, since: Date.now(),
+        connected: false, since: Date.now(), again,
     };
     const c = call;
     audible = new Set();
@@ -1578,6 +1589,7 @@ function play(e) {
         const w = watched.get(sharer);
         if (w && w.stream !== stream) {
             w.stream = stream;
+            w.again = false;
             notify();
         }
         return;
@@ -1823,6 +1835,10 @@ function resumed() {
     sendMarks(c);
     c.talkSent = false;
     tellTalking();
+    // Nothing could be asked of the den while the call was held: a share
+    // it said had started again meanwhile is watched now.
+    const { found } = myCall();
+    if (found) watchAgain(found);
     notify();
 }
 
@@ -2432,7 +2448,8 @@ function myCall() {
 
 // followDen keeps the page's share and watching in step with the den: a
 // share the den took goes live, one it ended stops, a share nobody watches
-// pauses, and a share that ended leaves the player.
+// pauses, a share that ended leaves the player, and one that started again
+// comes back to it.
 function followDen() {
     const { found, me } = myCall();
     if (share && found) {
@@ -2449,11 +2466,37 @@ function followDen() {
     }
     if (found) {
         for (const member of [...watched.keys()]) {
-            if (!found.members.some((m) => m.id === member && m.sharing)) watched.delete(member);
+            if (found.members.some((m) => m.id === member && m.sharing)) continue;
+            remember(call, member);
+            watched.delete(member);
         }
+        watchAgain(found);
     }
     sound();
     notify();
+}
+
+// remember keeps a share the page watched as it ended, for its sharer's
+// next (see WATCH_AGAIN): never one the page watched by itself whose
+// stream hadn't come, so a watch of its own that the den refused isn't
+// made again.
+function remember(c, member) {
+    const w = watched.get(member);
+    if (c && w && !w.again) c.again.set(member, { label: w.label, at: performance.now() });
+}
+
+// watchAgain watches the shares whose sharers started again in time, with
+// the frame a click sends: once the page has sent its join, which the
+// watch then follows to the den, and never while the den is away.
+function watchAgain(found) {
+    const c = call;
+    if (!c?.again.size || !pc || c.held) return;
+    for (const { member, label } of startedAgain(c.again, sharersIn(found), performance.now())) {
+        if (watched.has(member)) continue;
+        watchShare(member, label);
+        const w = watched.get(member);
+        if (w) w.again = true;
+    }
 }
 
 // Sounds ------------------------------------------------------------
@@ -2715,12 +2758,15 @@ async function sendParams() {
 }
 
 // watchShare watches a member's share in the page's call, which plays in
-// the player once it comes. label names the member for the player.
+// the player once it comes, at the level the browser kept for its sharer,
+// or muted where the member muted it. label names the member for the
+// player.
 export function watchShare(member, label) {
     const c = call;
     if (!c || watched.has(member) || watched.size >= MAX_WATCHING) return;
     const level = shareLevel(shareLevels, c.den, member);
-    watched.set(member, { member, label, stream: null, volume: level, level });
+    watched.set(member, { member, label, stream: null, volume: shareMuted(shareMutes, c.den, member) ? 0 : level, level });
+    c.again.delete(member);
     shareNotice = null;
     sendCall('voice.watch', { den: c.den, member_id: member, on: true });
     notify();
@@ -2737,10 +2783,13 @@ export function unwatchAll() {
     for (const member of [...watched.keys()]) unwatchShare(member);
 }
 
-// closePlayer stops watching every share and hides the member's own.
+// closePlayer stops watching every share and hides the member's own. The
+// call forgets the shares it kept to watch again, those that ended while
+// watched: the member stopped watching them too.
 export function closePlayer() {
     if (share) share.preview = false;
     unwatchAll();
+    call?.again.clear();
     notify();
 }
 
@@ -2765,16 +2814,26 @@ export function setShareVolume(member, volume) {
         shareLevels = withShareLevel(shareLevels, call.den, member, level);
         store(SHARE_VOLUMES, Object.keys(shareLevels).length ? JSON.stringify(shareLevels) : '');
     }
+    keepShareMute(call.den, member, v === 0);
     notify();
 }
 
 // toggleShareMute mutes a watched share, or plays it at its volume from
-// before.
+// before, and keeps which for the sharer.
 export function toggleShareMute(member) {
     const w = watched.get(member);
-    if (!w) return;
+    if (!w || !call) return;
     w.volume = toggledShare(w);
+    keepShareMute(call.den, member, w.volume === 0);
     notify();
+}
+
+// keepShareMute keeps whether a den's sharer's share is muted here: one
+// at 0, by its button or its slider, so a slide past 0 unmutes it.
+function keepShareMute(den, member, on) {
+    if (shareMuted(shareMutes, den, member) === on) return;
+    shareMutes = withShareMute(shareMutes, den, member, on);
+    store(SHARE_MUTES, Object.keys(shareMutes).length ? JSON.stringify(shareMutes) : '');
 }
 
 // speakerID is the speaker the member chose, which shares play on too.
@@ -2797,6 +2856,9 @@ function refused(r) {
         endShare(refusalText('share', r.reason, limits));
         return;
     }
+    // A share that ended under a watch is one the page was watching as it
+    // ended; any other refusal stands, and nothing asks again.
+    if (r.reason === 'not_sharing') remember(call, r.member_id);
     watched.delete(r.member_id);
     shareNotice = { text: refusalText('watch', r.reason, limits) };
     notify();

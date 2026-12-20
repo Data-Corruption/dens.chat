@@ -3,13 +3,14 @@
 // connected, its lock and its length; each member is a tile that rings as
 // they talk, with their marks and their menu; a share is a tile marked
 // LIVE until the member watches it, which puts it on the stage, the
-// members' tiles in a row under it, which the header hides and shows; and
-// the call's controls stand along its foot, labeled. Where the den keeps
-// rooms, the room to watch YouTube together is a tile too while it's
-// closed, and open, its player takes the stage beside the shares, its
-// queue's panel on the right, or a sheet on the phone layout. The
-// pane can move to a window of its own, which leaves to the main page the
-// menus, dialogs and profiles, share and the notices, while the main
+// members' tiles in a row under it, which Members, at the foot's left
+// edge, hides and shows; and the call's controls stand along its foot,
+// labeled, in a row of their own, centred with Members there or not.
+// Where the den keeps rooms, the room to watch YouTube together is a tile
+// too while it's closed, and open, its player takes the stage beside the
+// shares, its queue's panel on the right, or a sheet on the phone layout.
+// The pane can move to a window of its own, which leaves to the main page
+// the menus, dialogs and profiles, share and the notices, while the main
 // pane's place says where it went.
 
 import { render } from 'preact';
@@ -36,7 +37,9 @@ import { createPress, useCoarse, useHoldsButton } from '../core/touch.js';
 import {
     HeadphonesIcon, LeaveIcon, MemberMarks, MicIcon, ScreenIcon, notices, setFoot, shareWhy, useCall, useMemberMenu,
 } from './voice.jsx';
-import { byName, deafenedRings, leaveCall, rings, setAway, setDeafened, setMuted, setPreview, startShare, stopShare, watchShare } from './voice.js';
+import {
+    byName, deafenedRings, leaveCall, rings, setAway, setDeafened, setMuted, setPreview, startShare, stopShare, volumeIn, watchShare,
+} from './voice.js';
 
 // WORDS says how a call stands while it isn't connected, in the header.
 const WORDS = { joining: 'Joining…', connecting: 'Connecting…', reconnecting: 'Reconnecting…' };
@@ -155,6 +158,23 @@ export function Pane({ denID, view, members, channel, staffMuted, lead, onProfil
         const t = setTimeout(() => setBlocked(false), 6000);
         return () => clearTimeout(t);
     }, [blocked]);
+    // spare is how far from the foot's left edge the last line of the
+    // row's buttons starts, which is what Members, standing there, has to
+    // itself, in rem, as the classes both stand by are. It's read at each
+    // draw, since a button's label changes its width.
+    const row = useRef(null);
+    const [spare, setSpare] = useState(0);
+    useLayoutEffect(() => {
+        const keys = [...(row.current?.childNodes || [])].filter((k) => k.nodeType === 1).map((k) => k.getBoundingClientRect());
+        const last = keys[keys.length - 1];
+        if (!last) return;
+        // Where the row wraps, its last line is what stands level with its
+        // last button; a pane that isn't shown has no boxes, and no room.
+        const first = keys.find((k) => k.bottom > last.top) || last;
+        const doc = foot.current.ownerDocument;
+        const rem = parseFloat(doc.defaultView.getComputedStyle?.(doc.documentElement).fontSize) || 16;
+        setSpare(Math.floor(first.left - foot.current.getBoundingClientRect().left) / rem);
+    });
     const mine = (view.calls || []).find((c) => c.channel_id === channel.id);
     const inIt = byName(mine?.members || [], members);
     // The stage holds the shares watched, and the member's own while they
@@ -213,7 +233,7 @@ export function Pane({ denID, view, members, channel, staffMuted, lead, onProfil
             {inIt.map((m) => (
                 <MemberTile key={m.id} m={m} member={members.get(m.id)} me={me} box={box} big={layout.tiles.h >= 132} watching={!!room?.viewers?.includes(m.id)}
                     talking={rings(m, me.id, speaking, sounding, !!call.deafened, ringsDeafened)} identities={view.keeps_identities ? view.identities : null}
-                    since={call.since} menu={win ? null : menu} onProfile={win ? null : onProfile} />
+                    mutedHere={volumeIn(volumes || {}, denID, m.id) === 0} since={call.since} menu={win ? null : menu} onProfile={win ? null : onProfile} />
             ))}
             {shares.map((m) => <ShareTile key={`share-${m.id}`} m={m} name={members.get(m.id)?.display_name || 'Someone'} mine={m.id === me.id} box={box} />)}
         </>
@@ -232,13 +252,6 @@ export function Pane({ denID, view, members, channel, staffMuted, lead, onProfil
                 {win ? <LockMark call={call} /> : <CallLock call={call} den={den} />}
                 <span class="flex-1"></span>
                 <span class="relative shrink-0"><CallLength call={mine} where="pane-" /></span>
-                {layout.stage && hides && (
-                    <button type="button" class="btn btn-ghost btn-xs btn-square shrink-0 touch-room" data-call-members aria-pressed={membersShown}
-                        aria-label="Members" title={membersShown ? 'Hide members' : 'Show members'}
-                        onClick={() => showMembers(!membersShown)}>
-                        <ChevronIcon down={membersShown} size="h-4 w-4" />
-                    </button>
-                )}
                 {!win && canPopOut() && (
                     <button type="button" class="btn btn-ghost btn-xs btn-square relative shrink-0 touch-room" data-call-window
                         aria-label="Open the call in a window of its own" title="Open in a window of its own" onClick={openWindow}>
@@ -278,9 +291,13 @@ export function Pane({ denID, view, members, channel, staffMuted, lead, onProfil
             {menuOf && menu.render(menuOf)}
             {sheet && queuePanel && <RoomSheet onClose={() => showPanel(false)}>{queuePanel}</RoomSheet>}
             {!win && menu.error && <StatusText kind="error" role="alert" class="px-4">{menu.error}</StatusText>}
-            <div ref={foot} class="shrink-0 border-t border-base-300 bg-bar">
+            {/* The controls' row ends the foot, which ends the pane, and
+                Members is no part of its layout, so the row stands where it
+                did as a stage comes and goes, at any width. */}
+            <div ref={foot} class="relative shrink-0 border-t border-base-300 bg-bar">
                 {lines.length > 0 && <div class="flex flex-col gap-1 px-4 pt-2 text-xs">{lines}</div>}
-                <Foot call={call} share={share} den={den} board={board} sounding={sounding} win={win} />
+                {layout.stage && hides && <Members spare={spare} shown={membersShown} />}
+                <Foot row={row} call={call} share={share} den={den} board={board} sounding={sounding} win={win} />
             </div>
         </section>
     );
@@ -306,7 +323,7 @@ function LockMark({ call }) {
 // for their menu, which a right click opens at the pointer, and a long
 // press on a touch screen; the pane draws the menu. In the call's window
 // there's no menu, and their name opens no profile.
-function MemberTile({ m, member, me, box, big, talking, watching, identities, since, menu, onProfile }) {
+function MemberTile({ m, member, me, box, big, talking, watching, mutedHere, identities, since, menu, onProfile }) {
     const touch = useCoarse();
     const marks = useStaffMarks();
     const press = useRef(null);
@@ -365,7 +382,7 @@ function MemberTile({ m, member, me, box, big, talking, watching, identities, si
             )}
             {talking && <span class="sr-only">speaking</span>}
             <span class="flex min-h-4 items-center gap-1 text-base-content/70">
-                <MemberMarks m={m} name={name} other={other} identities={identities} since={since} where="tile-" />
+                <MemberMarks m={m} name={name} other={other} identities={identities} since={since} where="tile-" mutedHere={mutedHere} />
                 {watching && (
                     <span role="img" class="flex" aria-label="watching together" title="Watching together" data-watching>
                         <PlayIcon size="h-3.5 w-3.5" />
@@ -396,16 +413,43 @@ function ShareTile({ m, name, mine, box }) {
     );
 }
 
+// MEMBERS_WORD and MEMBERS_ICON are how much Members takes from the
+// foot's left edge, in rem, by its classes: left-2, its button, which
+// with its word is as wide as min-w-16 or its label within px-2 makes it,
+// 5 at most, and without it w-12, and a gap-1 before the row.
+const MEMBERS_WORD = 0.5 + 5 + 0.25;
+const MEMBERS_ICON = 0.5 + 3 + 0.25;
+
+// Members hides and shows the members' row under a stage. It stands
+// against the foot's left edge, level with the last line of the row's
+// buttons and out of the row's layout, in what that line leaves it,
+// spare: with its word, or with less its icon alone; and with less than
+// that on a line of its own over the row, in front of nothing.
+function Members({ spare, shown }) {
+    const act = { title: shown ? 'Hide members' : 'Show members', 'aria-pressed': shown, 'data-call-members': true, onClick: () => showMembers(!shown) };
+    if (spare < MEMBERS_ICON) {
+        return (
+            <div class="flex px-2 pt-2">
+                <button type="button" class="btn btn-ghost btn-xs gap-1 font-normal" aria-label="Members" {...act}>
+                    <ChevronIcon down={shown} size="h-3.5 w-3.5" />
+                    <span aria-hidden="true">Members</span>
+                </button>
+            </div>
+        );
+    }
+    return <FootButton label="Members" wordless={spare < MEMBERS_WORD} class="absolute bottom-2 left-2" {...act}><ChevronIcon down={shown} /></FootButton>;
+}
+
 // Foot holds the call's controls, labeled: share, where the browser can,
 // mute, deafen, Away, where the den keeps it, the soundboard, where the
 // den has one, the voice settings and leave. The call's window, win,
 // leaves share to the main page, with the soundboard and the voice
 // settings: asked from the window, the browser's picker offers the main
-// page's tab, every den in it.
-function Foot({ call, share, den, board, sounding, win }) {
+// page's tab, every den in it. row takes the row's element.
+function Foot({ row, call, share, den, board, sounding, win }) {
     const shareWait = call.status === 'joining' ? 'Joining the call' : shareWhy(call, den);
     return (
-        <div class="flex flex-wrap items-center justify-center gap-1 px-2 py-2" role="group" aria-label="The call's controls" data-call-foot>
+        <div ref={row} class="flex flex-wrap items-center justify-center gap-1 px-2 py-2" role="group" aria-label="The call's controls" data-call-foot>
             {!win && canShare() && (share ? (
                 <FootButton label="Stop sharing" aria-label="Stop sharing your screen" pressed onClick={stopShare}><ScreenIcon on /></FootButton>
             ) : (
@@ -434,15 +478,16 @@ function Foot({ call, share, den, board, sounding, win }) {
 }
 
 // FootButton is one of the foot's buttons: its icon over its label, and
-// named as the block's button that does the same.
-export function FootButton({ label, title, pressed, danger, disabled, onClick, children, ...rest }) {
+// named as the block's button that does the same; wordless, its icon
+// alone, named and titled the same. class places it.
+export function FootButton({ label, title, pressed, danger, disabled, wordless, onClick, children, class: place = '', ...rest }) {
     const color = danger ? 'text-error' : pressed ? 'text-success' : '';
     const name = rest['aria-label'] || label;
     return (
-        <button type="button" class={`btn btn-ghost h-auto min-h-12 min-w-16 flex-col gap-0.5 px-2 py-1 text-xs font-normal ${color}`}
+        <button type="button" class={`btn btn-ghost h-auto min-h-12 ${wordless ? 'w-12' : 'min-w-16'} flex-col gap-0.5 px-2 py-1 text-xs font-normal ${color} ${place}`}
             aria-pressed={pressed === undefined ? undefined : !!pressed} title={title || name} disabled={disabled} onClick={onClick} {...rest} aria-label={name}>
             {children}
-            <span aria-hidden="true">{label}</span>
+            {!wordless && <span aria-hidden="true">{label}</span>}
         </button>
     );
 }

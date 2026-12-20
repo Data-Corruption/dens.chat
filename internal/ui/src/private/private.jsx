@@ -920,16 +920,6 @@ function StartOverDialog({ dens, onClose, onDone }) {
     const [passwords, setPasswords] = useState({});
     const [same, setSame] = useState(false);
     const act = useAction();
-    // Escape closes this dialog alone, before the settings under it hear it.
-    useEffect(() => {
-        const escape = (e) => {
-            if (e.key !== 'Escape') return;
-            e.preventDefault();
-            onClose();
-        };
-        window.addEventListener('keydown', escape, true);
-        return () => window.removeEventListener('keydown', escape, true);
-    }, []);
     const first = connected[0]?.den_id;
 
     function submit(e) {

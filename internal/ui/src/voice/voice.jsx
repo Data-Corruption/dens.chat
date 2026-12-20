@@ -1,8 +1,10 @@
 // A call's controls, which follow the call from den to den: in a block at
 // the foot of a den's channel list, and boxed on the other pages; and who
 // is in each voice channel's call, with who is speaking, who is away, how
-// loud each plays here, and staff's controls, which the call's pane's
-// tiles share. The call's block has a
+// loud each plays here, whom the member here muted for themselves, and
+// staff's controls, which the call's pane's tiles share. Where the call's
+// rows are out of sight, in another den, the DMs place or on the phone
+// layout, the call's line names who is talking. The call's block has a
 // row for sharing the member's screen, which picks an app whose sound
 // goes with it where the helper reads one, and the list marks who shares,
 // which a click watches. The phone layout shows the call in a
@@ -180,7 +182,7 @@ export function notices(call, notice, denID, staffMuted, shareNotice, holds) {
 // row. On the phone layout it keeps clear of the call's button in the
 // screen's corner, as roomy says.
 export function CallBlock({ denID, roomy }) {
-    const { call, notice, share, shareNotice, den, sounding, board } = useCall();
+    const { call, notice, share, shareNotice, den, sounding, board, speaking } = useCall();
     const holds = useHoldsButton();
     // A staff mute is the call's den's to say, which the block does
     // wherever it shows: under another den's list or the DMs list, the
@@ -191,7 +193,7 @@ export function CallBlock({ denID, roomy }) {
     return (
         <div class={`flex flex-col gap-1 border-t border-base-300 bg-bar py-1.5 pl-2 ${roomy && call ? 'pr-10' : 'pr-2'}`}>
             {lines.length > 0 && <div class="flex flex-col gap-1 px-1.5 py-0.5 text-xs">{lines}</div>}
-            {call && <StatusLine denID={denID} call={call} />}
+            {call && <StatusLine denID={denID} call={call} den={den} speaking={speaking} />}
             {call && share && <ShareRow call={call} share={share} den={den} />}
             {call && <CallControls denID={denID} call={call} share={share} den={den} sounding={sounding} board={board} />}
         </div>
@@ -200,8 +202,9 @@ export function CallBlock({ denID, roomy }) {
 
 // StatusLine says how the call stands, in the list's block, only while it
 // isn't connected, or while it's in another den, which it names, a tap on
-// it going there; the channel's row shows the rest.
-function StatusLine({ denID, call }) {
+// it going there; the channel's row shows the rest. In another den, where
+// the call's rows aren't, it names who is talking while someone is.
+export function StatusLine({ denID, call, den, speaking }) {
     const elsewhere = call.den !== denID;
     if (call.status === 'connected' && !elsewhere) return null;
     const said = STATUS[call.status](elsewhere ? `${call.label.channel} in ${call.label.den}` : call.label.channel);
@@ -210,12 +213,42 @@ function StatusLine({ denID, call }) {
     if (!elsewhere) {
         return <p role="status" class={`${line} ${color}`} data-call-status><SpeakerIcon size="h-4 w-4" /><span class="truncate text-base-content/80">{said}</span></p>;
     }
+    const names = talkersIn(call, den, speaking);
     return (
         <button type="button" class={`${line} min-w-0 rounded hover:bg-base-300/60 ${color}`} data-call-status onClick={() => nav().call(call.den, call.channel)}>
             <SpeakerIcon size="h-4 w-4" />
-            <span role="status" class="truncate text-base-content/80">{said}</span>
+            {names.length > 0 && <Talking names={names} look="truncate text-base-content/80" />}
+            <span role="status" class={names.length ? 'sr-only' : 'truncate text-base-content/80'}>{said}</span>
             <span class="sr-only">Show the call</span>
         </button>
+    );
+}
+
+// talkersIn names who talks in the page's call, by the rings' own rules,
+// in the list's order: never this member, who knows, nor a sound's player,
+// who isn't talking.
+export function talkersIn(call, den, speaking) {
+    const mine = call.status === 'connected' && den?.calls.find((c) => c.channel_id === call.channel);
+    if (!mine) return [];
+    const named = new Map(mine.members.map((m) => [m.id, { display_name: den.names.get(m.id) }]));
+    return byName(mine.members, named)
+        .filter((m) => m.id !== den.me && rings(m, den.me, speaking, '', !!call.deafened, deafenedRings()))
+        .map((m) => den.names.get(m.id) || 'Someone');
+}
+
+// Talking says who talks, in a line's own room: one by name, two by both,
+// and more by the first and how many others. The status stays beside it
+// for a screen reader, unchanged, so it isn't read out at every word. A
+// name is its member's, drawn as text and kept from turning the words
+// around it.
+function Talking({ names, look }) {
+    return (
+        <span class={look} data-call-speaking>
+            <bdi>{names[0]}</bdi>
+            {names.length === 2 && <> and <bdi>{names[1]}</bdi></>}
+            {names.length > 2 && ` and ${names.length - 1} others`}
+            {' talking'}
+        </span>
     );
 }
 
@@ -254,10 +287,16 @@ export function CallNotice({ denID }) {
 // wider window shows its block beside the channel: where it is and how it
 // stands, the soundboard, mute, since a narrow window with a mouse has no
 // call's button, deafen and leave. A tap on the rest opens the call's
-// pane, where its members and its other controls are.
+// pane, where its members and its other controls are. The list's rows are
+// off screen there, so it names who is talking while someone is.
 export function CallBar({ denID }) {
-    const { call, den, sounding, board } = useCall();
+    return <CallBarOf denID={denID} {...useCall()} />;
+}
+
+// CallBarOf is CallBar, for the call's snapshot.
+export function CallBarOf({ denID, call, den, sounding, board, speaking }) {
     if (!call) return null;
+    const names = talkersIn(call, den, speaking);
     const where = call.den === denID ? call.label.channel : `${call.label.channel} in ${call.label.den}`;
     const said = STATUS[call.status](where);
     const color = call.status === 'connected' ? 'text-success' : 'text-warning';
@@ -265,7 +304,8 @@ export function CallBar({ denID }) {
         <div class="flex h-10 shrink-0 items-center gap-1 border-b border-base-300 bg-bar pr-2" data-call-bar>
             <button type="button" class="flex h-full min-w-0 flex-1 items-center gap-2 pl-4 pr-1 text-left" onClick={() => nav().call(call.den, call.channel)}>
                 <span class={`shrink-0 ${color}`}><SpeakerIcon /></span>
-                <span role="status" class="truncate text-sm">{said}</span>
+                {names.length > 0 && <Talking names={names} look="truncate text-sm" />}
+                <span role="status" class={names.length ? 'sr-only' : 'truncate text-sm'}>{said}</span>
                 <span class="sr-only">Show the call</span>
             </button>
             <CallLock call={call} den={den} />
@@ -556,23 +596,23 @@ function ShareButton({ call, share, den }) {
 }
 
 // CallControls are the call, in this den or another, in a row, spread
-// evenly: the lock, the soundboard, where the den has one, Away, where it
-// keeps it, and the buttons to share, mute, deafen and leave, with how the
+// evenly: the soundboard, where the den has one, Away, where it keeps it,
+// the buttons to share, mute and deafen, the lock, and leave, with how the
 // call stands for a screen reader, which the block's line and the
-// channel's row show; the voice settings open from the call's pane.
-// labeled spells out where and how it stands, before the buttons, for
-// pages with room for it, a screen's box, which holds the voice settings
-// in the row too. They show only what the browser can do: a share where
-// it can share.
+// channel's row show; the voice settings open from the call's pane. Leave
+// acts at once, so the lock, which only opens a dialog, stands between it
+// and deafen, where a slip lands.
+// labeled spells out where and how it stands, with the lock, before the
+// buttons, for pages with room for it, a screen's box, which holds the
+// voice settings in the row too, between deafen and leave. They show only
+// what the browser can do: a share where it can share.
 export function CallControls({ denID, call, share, den, sounding, board, labeled }) {
     const where = call.den === denID ? call.label.channel : `${call.label.channel} in ${call.label.den}`;
     const said = STATUS[call.status](where);
     const color = call.status === 'connected' ? 'text-success' : 'text-warning';
     const sharing = canShare() && <ShareButton call={call} share={share} den={den} />;
-    const buttons = (
+    const hearing = (
         <>
-            {labeled && sharing}
-            {labeled && <SoundboardButton call={call} den={den} board={board} sounding={sounding} where="box" />}
             <IconButton label={call.muted ? 'Unmute' : 'Mute'} pressed={call.muted} danger={call.muted} onClick={() => setMuted(!call.muted)}>
                 <MicIcon off={call.muted} size="h-[18px] w-[18px]" />
             </IconButton>
@@ -580,15 +620,12 @@ export function CallControls({ denID, call, share, den, sounding, board, labeled
                 onClick={() => setDeafened(!call.deafened)}>
                 <HeadphonesIcon off={call.deafened} size="h-[18px] w-[18px]" />
             </IconButton>
-            {labeled && (
-                <IconButton label="Voice settings" onClick={() => openSettings('voice')}>
-                    <CogIcon />
-                </IconButton>
-            )}
-            <IconButton label="Leave the call" danger onClick={leaveCall}>
-                <LeaveIcon />
-            </IconButton>
         </>
+    );
+    const leave = (
+        <IconButton label="Leave the call" danger onClick={leaveCall}>
+            <LeaveIcon />
+        </IconButton>
     );
     if (labeled) {
         return (
@@ -598,25 +635,38 @@ export function CallControls({ denID, call, share, den, sounding, board, labeled
                     <span role="status" class="truncate text-sm text-base-content">{said}</span>
                     <CallLock call={call} den={den} />
                 </span>
-                <span class="flex shrink-0 items-center gap-1">{buttons}</span>
+                <span class="flex shrink-0 items-center gap-1">
+                    {sharing}
+                    <SoundboardButton call={call} den={den} board={board} sounding={sounding} where="box" />
+                    {hearing}
+                    <IconButton label="Voice settings" onClick={() => openSettings('voice')}>
+                        <CogIcon />
+                    </IconButton>
+                    {leave}
+                </span>
             </div>
         );
     }
     return (
         <div class="flex items-center justify-between">
             <span role="status" class="sr-only">{said}</span>
-            <RowLock call={call} den={den} />
             <SoundboardButton call={call} den={den} board={board} sounding={sounding} where="block" />
             {den?.away && <AwayKey call={call} />}
             {sharing}
-            {buttons}
+            {hearing}
+            <RowLock call={call} den={den} />
+            {leave}
         </div>
     );
 }
 
-// RowLock is the call's lock as one of the row's buttons.
+// RowLock is the call's lock as one of the row's buttons. Until the page
+// knows whether the den seals its calls there's no lock to show, and its
+// room stands empty, so Leave is apart from Deafen from the start and
+// nothing moves as the lock comes.
 function RowLock({ call, den }) {
     const [open, setOpen] = useState(false);
+    if (call.sealed === undefined) return <span class="btn btn-ghost btn-sm btn-square invisible" aria-hidden="true"></span>;
     return (
         <>
             <LockKey call={call} many onClick={() => setOpen(true)} />
@@ -784,9 +834,11 @@ export function LeaveIcon() {
 // MemberMarks are the marks of a member of a call, each with a tip
 // saying what it means: verified, and keys changed since, for anyone but
 // the member here; muted, deafened, which mutes too, so it shows both;
-// muted by staff; and away. where tells the tips of the list's rows from
-// the pane's tiles'.
-export function MemberMarks({ m, name, other, identities, since, where = '' }) {
+// muted by staff; away; and, mutedHere, muted for the member here alone,
+// a struck speaker where their own mute is a struck microphone: a mute
+// that outlasts its call with nothing to show reads as their microphone
+// broken. where tells the tips of the list's rows from the pane's tiles'.
+export function MemberMarks({ m, name, other, identities, since, where = '', mutedHere = false }) {
     return (
         <>
             {other && identities?.[m.id]?.verified && <VerifiedMark id={`${where}call-verified-${m.id}`} name={name} />}
@@ -811,7 +863,23 @@ export function MemberMarks({ m, name, other, identities, since, where = '' }) {
             {m.away && (
                 <Tip id={`${where}away-${m.id}`} label="away" trigger={<span data-away><AwayIcon size="h-3.5 w-3.5" /></span>}>Away</Tip>
             )}
+            {other && mutedHere && (
+                <Tip id={`${where}muted-here-${m.id}`} label="muted for you" trigger={<span data-muted-here><MutedHereIcon /></span>}>
+                    Muted for you alone
+                </Tip>
+            )}
         </>
+    );
+}
+
+// MutedHereIcon is a speaker struck through.
+function MutedHereIcon() {
+    return (
+        <svg class="h-3.5 w-3.5 shrink-0" {...ICON}>
+            <path d="M2.5 6v4h2.5l3.5 3V3L5 6z" />
+            <path d="M11 5.75a3.25 3.25 0 0 1 0 4.5" />
+            <path d="M2 2l12 12" />
+        </svg>
     );
 }
 
@@ -829,8 +897,12 @@ export function useMemberMenu({ denID, members, me, volumes, moving }) {
         const away = (e) => {
             if (!e.target.closest?.('[data-call-menu]')) setMenu(null);
         };
+        // The press is the menu's alone, so what's open under it stays,
+        // unless a voice key took it.
         const escape = (e) => {
-            if (e.key === 'Escape') setMenu(null);
+            if (e.key !== 'Escape' || e.defaultPrevented) return;
+            e.preventDefault();
+            setMenu(null);
         };
         document.addEventListener('pointerdown', away);
         document.addEventListener('keydown', escape);
@@ -918,7 +990,8 @@ export function useMemberMenu({ denID, members, me, volumes, moving }) {
 // me; and whoever's sound plays, sounding. A member's name opens
 // their profile through onProfile. Everyone else's row has a menu that sets
 // how loud they play here, from volumes, up to twice as loud as they send,
-// and gives staff a way to mute or disconnect those they rank above. A
+// with a mark on the row of one who plays at 0, and gives staff a way to
+// mute or disconnect those they rank above. A
 // member who shares their screen has a LIVE mark, which watches or
 // stops watching in the page's own call, inCall, and elsewhere joins the
 // call as label names it and watches; watched holds the members whose
@@ -978,7 +1051,8 @@ export function CallMembers({ denID, call, members, me, speaking, sounding, deaf
                                 {marks && <RoleMark role={member?.role} />}
                             </button>
                             {talking && <span class="sr-only">speaking</span>}
-                            <MemberMarks m={m} name={name} other={other} identities={identities} since={inCall ? since : Infinity} />
+                            <MemberMarks m={m} name={name} other={other} identities={identities} since={inCall ? since : Infinity}
+                                mutedHere={volumeIn(volumes || {}, denID, m.id) === 0} />
                             {m.sharing && (
                                 <LiveMark denID={denID} call={call} member={m} name={name} mine={m.id === me?.id} inCall={inCall} label={label}
                                     watching={!!watched?.has(m.id)} members={members} previewing={previewing} />

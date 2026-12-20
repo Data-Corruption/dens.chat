@@ -17,7 +17,7 @@ import { api } from '../core/api.js';
 import { onYouTubePlayers, youTubePlayers } from './links.js';
 import { videosIn } from './markdown.jsx';
 import { claimPlay, isPlaying, onPlayChange, releasePlay } from './playback.js';
-import { PLAYERS, playerClass, useShownSize } from '../appearance/sizes.js';
+import { PLAYERS, playerBox, useShownWidth } from '../appearance/sizes.js';
 
 export const SANDBOX = 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox';
 export const ALLOW = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
@@ -70,8 +70,8 @@ export function watchURL({ id, start, short }) {
 
 // pictureURL is where a cover's picture comes from: the local service,
 // which fetched it from YouTube, a larger one for a player past Small.
-export function pictureURL({ id, short }, size = 'small') {
-    return `/api/youtube/${id}/${short ? 'portrait' : size === 'small' ? 'thumb' : 'large'}`;
+export function pictureURL({ id, short }, size = 400) {
+    return `/api/youtube/${id}/${short ? 'portrait' : size <= 400 ? 'thumb' : 'large'}`;
 }
 
 // Videos shows the covers of a message's YouTube links, after its files,
@@ -93,7 +93,8 @@ export function Videos({ text }) {
 // list never moves. The cover asks about its video once it comes on screen,
 // since YouTube hears of each video asked about.
 function Player({ video }) {
-    const size = useShownSize(PLAYERS);
+    const size = useShownWidth(PLAYERS);
+    const sized = playerBox(size, video.short);
     const self = useRef(null);
     if (!self.current) self.current = {};
     const box = useRef(null);
@@ -154,7 +155,7 @@ function Player({ video }) {
         inside = <Cover video={video} about={about} size={size} onPlay={() => claimPlay(self.current)} />;
     }
     return (
-        <div ref={box} data-video={video.id} class={`relative ${playerClass(size, video.short)} max-w-full overflow-hidden rounded bg-black`}>
+        <div ref={box} data-video={video.id} style={{ width: `${sized.width}px` }} class={`relative ${sized.ratio} max-w-full overflow-hidden rounded bg-black`}>
             {inside}
         </div>
     );

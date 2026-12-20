@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DRAWER, GAP, ROW, ROW_ROOM, paneLayout, shownCall } from '../src/voice/pane.js';
+import { DRAWER, GAP, ROW, ROW_ROOM, paneLayout, readMembersShown, shownCall } from '../src/voice/pane.js';
 
 // fits says a layout's tiles fit width by height without scrolling.
 function fits({ tiles }, count, width, height) {
@@ -90,4 +90,10 @@ test("the call's window draws the den and channel it last had while the store ha
     assert.equal(shownCall(first, null, { den: 'd2', channel: '5' }), null, "another den's call the store doesn't have draws nothing of this one's");
     assert.equal(shownCall(null, view, { den: 'd1', channel: '4' }), null, "a text channel is no call's");
     assert.equal(shownCall(first, view, null), null, 'no call, which closes the window');
+});
+
+test("the members' row shows until the member hides it, which alone is kept", () => {
+    assert.equal(readMembersShown(null), true);
+    assert.equal(readMembersShown('0'), false);
+    for (const other of ['', '1', 'false', 'off', 'null', ' 0']) assert.equal(readMembersShown(other), true, JSON.stringify(other));
 });

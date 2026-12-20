@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { h, render as mount } from 'preact';
 import { HoverRow } from '../src/appearance/animations.js';
-import { LongName, Tip, clipOf, nameScroll, useBackdrop } from '../src/ui/components.jsx';
+import { LongName, Steps, Tip, clipOf, nameScroll, useBackdrop } from '../src/ui/components.jsx';
 
 function Backdrop({ onClose }) {
     return h('div', { ...useBackdrop(onClose), id: 'backdrop' }, h('div', { role: 'dialog' }, 'text'));
@@ -113,9 +113,14 @@ test("a pinned tip closes on Escape and on a press away, in the document it's in
                 assert.equal(open(), true, 'a tap pins it');
             };
             const where = doc === document ? "the page's tip" : "another document's tip";
-            for (const [on, e] of [[doc, ['keydown', { key: 'Escape' }]], [doc, ['pointerdown', { target: away }]], [document, ['keydown', { key: 'Escape' }]]]) {
+            // Escape is the tip's, so a dialog it's in stays open.
+            let taken = 0;
+            const escape = { key: 'Escape', preventDefault: () => taken++ };
+            for (const [on, e] of [[doc, ['keydown', escape]], [doc, ['pointerdown', { target: away }]], [document, ['keydown', escape]]]) {
                 await pin();
+                taken = 0;
                 fire(on, ...e);
+                assert.equal(taken, e[1] === escape ? 1 : 0);
                 await wait();
                 assert.equal(open(), false, `${where}, at ${on === document ? "the page's" : 'its own'} ${e[0]}`);
             }
@@ -150,4 +155,31 @@ test("a tip's bounds are those of the window it's in, as the call's window, not 
     list.parentElement = { style: { overflowX: 'visible', overflowY: 'visible' }, parentElement: null };
     assert.deepEqual(clipOf({ ownerDocument: doc, parentElement: list }), { left: 0, top: 100, right: 1600, bottom: 700 });
     assert.deepEqual(clipOf({ ownerDocument: doc, parentElement: null }), { left: 0, top: 0, right: 1600, bottom: 900 });
+});
+
+test("a slider of steps has a stop for each choice, says the one chosen beside its label and to a screen reader, and picks a choice's value", () => {
+    const choices = [[320, '320 px'], [400, 'Small, 400 px'], [480, '480 px'], [560, '560 px'], [640, 'Medium, 640 px']];
+    const root = document.createElement('div');
+    const picked = [];
+    const draw = (choice) => mount(h(Steps, { label: 'Photos and videos', data: 'data-media-size', choice, choices, onPick: (v) => picked.push(v) }), root);
+    const slider = () => root.find((n) => n.localName === 'input');
+    const said = () => root.find((n) => 'data-step' in n.attributes).textContent;
+    const read = () => ['type', 'min', 'max', 'step', 'value', 'data-media-size', 'aria-label', 'aria-valuetext'].map((a) => String(slider()[a] ?? slider().attributes[a]));
+    try {
+        draw(640);
+        assert.deepEqual(read(), ['range', '0', '4', '1', '4', '640', 'Photos and videos', 'Medium, 640 px'], "a stop a choice, the attribute the choice's value");
+        assert.equal(said(), 'Medium, 640 px');
+        assert.equal(root.textContent, 'Photos and videosMedium, 640 px', 'the label, and the one chosen');
+        assert.ok(root.find((n) => 'data-step' in n.attributes).attributes.class.split(' ').includes('tabular-nums'), "figures of one width, so the words don't shift");
+        // A drag leaves the slider at a stop, whose value is the choice.
+        slider().value = '2';
+        slider().dispatch('input');
+        assert.deepEqual(picked, [480]);
+        draw(480);
+        assert.deepEqual([read()[4], read()[5], read()[7], said()], ['2', '480', '480 px', '480 px'], 'a stop with no name says its width alone');
+        draw(999);
+        assert.deepEqual([read()[4], said()], ['0', '320 px'], "a choice that isn't one shows as the first");
+    } finally {
+        mount(null, root);
+    }
 });

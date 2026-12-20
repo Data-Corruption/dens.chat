@@ -1,7 +1,7 @@
 // Sheets: the phone layout's menus, which open from the screen's
 // foot over the page, dimmed, with rows a finger fits. A tap above one
-// closes it, as do a swipe down, Back, Escape and a row's action. Wider
-// windows keep their menus, touch or not.
+// closes it, as do a swipe down, Back, Escape while it's the layer on top,
+// Tab and a row's action. Wider windows keep their menus, touch or not.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useBackdrop } from './components.jsx';
@@ -64,7 +64,7 @@ export function useDragDown(onClose, grab) {
 // else as tall. The focus starts on its first row, and goes back to where
 // it was once the sheet closes.
 export function Sheet({ label, title, onClose, children }) {
-    useLayer(onClose);
+    const layer = useLayer(onClose);
     const backdrop = useBackdrop(onClose);
     // A sheet taller than the room scrolls, and then only its top drags.
     const [scrolls, setScrolls] = useState(false);
@@ -75,20 +75,18 @@ export function Sheet({ label, title, onClose, children }) {
         setScrolls(el.scrollHeight > el.clientHeight + 1);
     });
     useEffect(() => {
-        const opener = document.activeElement;
         panel.current?.querySelector('[role^="menuitem"]:not(:disabled)')?.focus({ preventScroll: true });
-        return () => {
-            if (opener?.isConnected) opener.focus({ preventScroll: true });
-        };
     }, []);
     function keys(e) {
+        // A press a voice key took is that key's alone.
+        if (e.defaultPrevented) return;
         const items = [...panel.current.querySelectorAll('[role^="menuitem"]:not(:disabled)')];
         const at = items.indexOf(document.activeElement);
         const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 }[e.key];
         if (to !== undefined && items.length) {
             e.preventDefault();
             items[(to + items.length) % items.length].focus();
-        } else if (e.key === 'Escape' || e.key === 'Tab') {
+        } else if (e.key === 'Tab') {
             e.preventDefault();
             e.stopPropagation();
             onClose();
@@ -97,7 +95,7 @@ export function Sheet({ label, title, onClose, children }) {
     // Presses inside go no further than the sheet, so the message or list
     // it opened from doesn't take them for its own.
     return (
-        <div class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40" {...backdrop}
+        <div ref={layer} class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40" {...backdrop}
             onPointerDown={(e) => {
                 backdrop.onPointerDown(e);
                 e.stopPropagation();

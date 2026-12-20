@@ -167,30 +167,41 @@ export function DateField({ value, onChange, min = '', max = '', disabled = fals
         setFocus(within(to, min, max));
     }
     function keys(e) {
+        // A press a voice key took is that key's alone.
+        if (e.defaultPrevented) return;
         const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
         if (step) move(addDays(focus, step));
         else if (e.key === 'PageUp') move(addMonths(focus, -1));
         else if (e.key === 'PageDown') move(addMonths(focus, 1));
         else if (e.key === 'Home') move(addDays(focus, -((weekday(focus) - first + 7) % 7)));
         else if (e.key === 'End') move(addDays(focus, 6 - ((weekday(focus) - first + 7) % 7)));
-        else if (e.key === 'Escape') {
-            setOpen(false);
-            field.current?.focus();
-        } else return;
+        else return;
         e.preventDefault();
         e.stopPropagation();
+    }
+    // Escape puts the month away, from its field and from anything in it,
+    // its days and the two buttons that turn it, and the press is the
+    // month's alone, so the dialog it's in stays. A press a voice key took
+    // is that key's.
+    function away(e) {
+        if (!open || e.key !== 'Escape' || e.defaultPrevented) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+        field.current?.focus();
     }
     const title = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(p.y, p.m - 1, 1)));
     const shown = shownDay(value);
     return (
         <>
             <button ref={field} type="button" class={`input cursor-pointer justify-between gap-2 text-left ${extra}`} disabled={disabled}
-                aria-label={`${label}: ${shown || 'none'}`} aria-expanded={open} onClick={toggle} {...rest}>
+                aria-label={`${label}: ${shown || 'none'}`} aria-expanded={open} onClick={toggle} onKeyDown={away} {...rest}>
                 <span class="truncate">{shown}</span>
                 <span class="text-base-content/60"><CalendarIcon size="h-4 w-4" /></span>
             </button>
             {open && (
-                <div class="order-last basis-full rounded-box border border-base-300 p-2" role="group" aria-label={`${label}: ${title}`} data-calendar>
+                <div class="order-last basis-full rounded-box border border-base-300 p-2" role="group" aria-label={`${label}: ${title}`} data-calendar
+                    onKeyDown={away}>
                     <div class="flex items-center gap-1">
                         <Button kind="quiet" class="btn-square" aria-label="The month before" disabled={!!min && dayString(p.y, p.m, 0) < min}
                             onClick={() => setFocus(within(addMonths(focus, -1), min, max))}>‹</Button>

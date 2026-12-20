@@ -1,7 +1,8 @@
-// The call's row in the list's foot: the lock, the soundboard where the
-// den has one and Away where it keeps it, beside the buttons every call
-// has, and where a popup stands by its button: up from the row's, and down
-// from a screen's box, which is at the top of its column.
+// The call's row in the list's foot: the soundboard where the den has one
+// and Away where it keeps it, beside the buttons every call has, the lock
+// between Deafen and Leave, and where a popup stands by its button: up
+// from the row's, and down from a screen's box, which is at the top of
+// its column.
 
 import './dom.js';
 import assert from 'node:assert/strict';
@@ -57,12 +58,12 @@ test("the row holds the lock, and the soundboard where the den has one, with no 
         assert.equal(root.find(marked('data-call-more-button')), null, 'no arrow');
 
         show(during, quiet);
-        assert.deepEqual(labels(root), ['The call is end-to-end encrypted: compare codes', 'Mute', 'Deafen', 'Leave the call']);
+        assert.deepEqual(labels(root), ['Mute', 'Deafen', 'The call is end-to-end encrypted: compare codes', 'Leave the call']);
         assert.equal(root.find(marked('data-call-lock')).attributes['data-call-lock'], 'sealed');
         assert.equal(root.find(marked('data-soundboard-button')), null, 'no soundboard in a den without one');
 
         show(during, loud);
-        assert.deepEqual(labels(root), ['The call is end-to-end encrypted: compare codes', 'Soundboard', 'Mute', 'Deafen', 'Leave the call']);
+        assert.deepEqual(labels(root), ['Soundboard', 'Mute', 'Deafen', 'The call is end-to-end encrypted: compare codes', 'Leave the call']);
         const key = root.find(marked('data-soundboard-button'));
         assert.equal(key.attributes['data-soundboard-button'], 'block');
         assert.equal(!!root.find(marked('data-soundboard')), false, 'closed until pressed');
@@ -71,7 +72,7 @@ test("the row holds the lock, and the soundboard where the den has one, with no 
         await wait();
         const popup = root.find(marked('data-soundboard'));
         assert.deepEqual({ ...popup.style }, { left: '12px', bottom: '108px', width: '288px' }, 'up from its button');
-        heard.keydown({ key: 'Escape' });
+        heard.keydown({ key: 'Escape', preventDefault() {} });
         await wait();
         assert.equal(!!root.find(marked('data-soundboard')), false, 'Escape closes it');
 
@@ -80,6 +81,40 @@ test("the row holds the lock, and the soundboard where the den has one, with no 
     } finally {
         mount(null, root);
         delete window.matchMedia;
+    }
+});
+
+// Leave acts at once, and the lock only opens a dialog: a slip from Deafen
+// lands on the lock.
+test("Leave stands apart from Deafen in the list's row: the lock between them, or its room until the den says whether it seals", () => {
+    const root = document.createElement('div');
+    const show = (c, den) => mount(h(CallControls, { denID: 'd1', call: c, share: null, den, board, sounding: null }), root);
+    // What stands in the row, in order: each button by its label, the
+    // soundboard's inside its anchor, and what only holds room as a gap.
+    const row = () => root.childNodes[0].childNodes.filter((n) => !/\bsr-only\b/.test(n.attributes.class || ''))
+        .map((n) => (/\binvisible\b/.test(n.attributes.class || '') ? 'gap' : buttons(n)[0]?.attributes['aria-label']));
+    try {
+        for (const [sealed, lock] of [[true, 'The call is end-to-end encrypted: compare codes'], [false, "The call isn't end-to-end encrypted: this den runs an older Dens"],
+            [undefined, 'gap']]) {
+            for (const [den, first] of [[quiet, []], [{ ...loud, away: true }, ['Soundboard', 'Away']]]) {
+                show({ ...during, sealed }, den);
+                assert.deepEqual(row(), [...first, 'Mute', 'Deafen', lock, 'Leave the call'], `sealed ${sealed}, ${first.length ? 'a den with more' : 'a quiet den'}`);
+            }
+        }
+        // Deafened, the row is as it was: Undeafen, then the lock.
+        show({ ...during, deafened: true, muted: true }, quiet);
+        assert.deepEqual(row().slice(-3), ['Undeafen', 'The call is end-to-end encrypted: compare codes', 'Leave the call']);
+        // The gap takes no press and says nothing.
+        show({ ...during, sealed: undefined }, quiet);
+        const gap = root.childNodes[0].childNodes.find((n) => /\binvisible\b/.test(n.attributes.class || ''));
+        assert.equal(gap.localName, 'span');
+        assert.equal(gap.attributes['aria-hidden'], 'true');
+        // A screen's box keeps its lock by how the call stands, and the
+        // voice settings between Deafen and Leave.
+        mount(h(CallControls, { call: during, share: null, den: quiet, board, sounding: null, labeled: true }), root);
+        assert.deepEqual(labels(root), ['The call is end-to-end encrypted: compare codes', 'Mute', 'Deafen', 'Voice settings', 'Leave the call']);
+    } finally {
+        mount(null, root);
     }
 });
 

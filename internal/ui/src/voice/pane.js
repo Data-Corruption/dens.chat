@@ -54,14 +54,37 @@ export function paneLayout(count, staged, width, height, drawer = false, row = t
 }
 
 // The members' row under a stage, which the member hides or shows from the
-// pane's header, in the page or the call's window, for as long as the page
-// is open.
-let membersShown = true;
+// pane's foot, in the page or the call's window. The browser keeps the
+// choice: hidden as "0", and shown as nothing kept.
+const MEMBERS = 'DENS_CALL_MEMBERS';
+
+/** readMembersShown reads the choice the browser kept: hidden only where
+    it holds that */
+export function readMembersShown(text) {
+    return text !== '0';
+}
+
+function keptMembers() {
+    try {
+        return localStorage.getItem(MEMBERS);
+    } catch {
+        // Storage can be unavailable (private windows).
+        return null;
+    }
+}
+
+let membersShown = readMembersShown(keptMembers());
 const membersListeners = new Set();
 
 export function showMembers(on) {
     if (membersShown === on) return;
     membersShown = on;
+    try {
+        if (on) localStorage.removeItem(MEMBERS);
+        else localStorage.setItem(MEMBERS, '0');
+    } catch {
+        // As above: the choice lasts until the page reloads.
+    }
     membersListeners.forEach((fn) => fn(on));
 }
 

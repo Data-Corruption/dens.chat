@@ -17,6 +17,7 @@ import { onConnection, onStatus, onUnpaired } from './core/events.js';
 import { Card, DocsTip, ErrorText, Field, Lead, Notice, PasswordFields, SubmitButton, TextInput, Waiting, checkPasswords, useAction } from './ui/components.jsx';
 import { onOpenAddDen, onOpenAddDevice, onOpenLinkPicker, onOpenManage, onOpenShortcuts, onOpenSwitcher, onOpenWhatsNew, onShowNewKey } from './ui/dialogs.js';
 import { listenForPageKeys, onPageKey } from './core/keys.js';
+import { listenForFocus } from './core/focus.js';
 import { ShortcutsDialog } from './ui/shortcuts.jsx';
 import { Switcher } from './ui/switcher.jsx';
 import { AddDen, AddDevice, HostDen, NoDens } from './addden.jsx';
@@ -390,6 +391,9 @@ export function App({ instance, version, pair, pairLink }) {
     // start of it, locked as the Flatpak's is: the page shows what it says
     // of itself at once.
     useEffect(() => (open ? onStatus((status) => setState({ phase: 'ready', status })) : undefined), [open]);
+    // Escape closes the layer on top, and a key that types goes to the
+    // message box (focus.js), on every screen.
+    useEffect(() => listenForFocus(window, () => nav().escape()), []);
     // Ctrl+K and Ctrl+/ open the switcher and the list of keys, unless
     // something else is open, and close them again.
     useEffect(() => {

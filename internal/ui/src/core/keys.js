@@ -2,12 +2,14 @@
 // and Alt+↓ go to the channel or DM before and after in the list, Ctrl+/
 // opens the list of keys, and Esc, with nothing open to close and the
 // message box empty, marks the channel read and goes to its newest
-// message. One listener on the window hears them, and what shows sets
-// what each does: the app the switcher's and the list's, a den's panes
-// the rest. A voice key bound over one takes the press: the voice keys'
-// listener hears it first, capturing, and takes its default.
+// message, as End does from an empty message box. One listener on the
+// window hears them, and what shows sets what each does: the app the
+// switcher's and the list's, a den's panes the rest. A voice key bound
+// over one takes the press: the voice keys' listener hears it first,
+// capturing, and takes its default.
 
 import { keyMatches } from '../voice/voice.js';
+import { layerOpen } from './focus.js';
 
 // PAGE_KEYS are the keys, by name, as the list of keys shows them, each
 // with a press that stands for it.
@@ -53,16 +55,17 @@ export function onPageKey(name, fn) {
     return () => actions.get(name) === fn && actions.delete(name);
 }
 
-// LAYERS are what shows over the page that Esc closes: dialogs, a
-// profile card and the emoji picker among them, menus, a sheet and a
-// completion's list.
-const LAYERS = '[role="dialog"], [role="menu"], [role="listbox"], [data-sheet]';
-
-// layerOpen says whether a layer shows, of those the page keeps: one
-// hidden has no box.
-export function layerOpen(doc) {
-    return [...doc.querySelectorAll(LAYERS)].some((el) => el.getClientRects().length > 0);
+// runPageKey does what a page key does for another press that stands for
+// it, as End in an empty message box stands for Esc, and says whether
+// anything was set for it.
+export function runPageKey(name) {
+    const fn = actions.get(name);
+    if (!fn) return false;
+    fn({ layer: false });
+    return true;
 }
+
+export { layerOpen };
 
 // UNTYPED are the inputs Esc does nothing in.
 const UNTYPED = ['checkbox', 'radio', 'range', 'button', 'submit', 'reset', 'color', 'file', 'image'];
@@ -92,7 +95,9 @@ export function listenForPageKeys(win) {
         const name = pageKey(e);
         const fn = name && actions.get(name);
         if (!fn || e.defaultPrevented) return;
-        if (name === 'escape' && (layer || busy)) return;
+        // An Escape held is the press that closed what was open, repeating:
+        // it reads nothing.
+        if (name === 'escape' && (layer || busy || e.repeat)) return;
         if ((name === 'previous' || name === 'next') && layer) return;
         e.preventDefault();
         fn({ layer });

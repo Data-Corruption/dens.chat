@@ -55,7 +55,7 @@ function EntryIcon({ e }) {
     if (e.kind === 'dm') return <MenuIcon name="profile" />;
     if (e.kind === 'notes') return <MenuIcon name="notes" />;
     if (e.kind === 'collection' || e.kind === 'channel_collection') return <BookmarkIcon />;
-    return <span class="flex h-4 w-4 items-center justify-center rounded bg-base-300 text-[10px] font-semibold uppercase">{[...e.name][0] || '?'}</span>;
+    return <span class="flex h-4 w-4 items-center justify-center rounded bg-base-300 text-[10px] font-semibold uppercase text-base-content/60">{[...e.name][0] || '?'}</span>;
 }
 
 export function Switcher({ onClose }) {
@@ -75,7 +75,7 @@ export function Switcher({ onClose }) {
 // tells a copied name from the den it copies.
 function DenName({ den }) {
     return (
-        <span class="flex min-w-0 flex-col text-xs leading-tight text-base-content/50">
+        <span class="flex min-w-0 flex-col text-xs leading-tight text-base-content/60">
             <span class="max-w-32 truncate" data-switch-den={den.id}>{den.name}</span>
             <span class="break-all text-[10px]" data-switch-host={den.id}>{den.host}</span>
         </span>
@@ -89,7 +89,7 @@ function DenName({ den }) {
 // failed. data names the dialog for the checks, and children shows above
 // the box.
 export function PlacePicker({ label, placeholder, list: listed, empty, onPick, onClose, data, busy = '', error = '', children }) {
-    useLayer(onClose);
+    const layer = useLayer(onClose);
     const backdrop = useBackdrop(onClose);
     const narrow = useNarrow();
     const drag = useDragDown(onClose, (e) => narrow && !!e.target.closest('[data-sheet-top]'));
@@ -110,7 +110,6 @@ export function PlacePicker({ label, placeholder, list: listed, empty, onPick, o
     // a den whose connection flaps has the page ask no faster than the
     // service answers.
     useEffect(() => {
-        const opener = document.activeElement;
         box.current?.focus();
         let live = true;
         let held = null;
@@ -149,7 +148,6 @@ export function PlacePicker({ label, placeholder, list: listed, empty, onPick, o
         return () => {
             live = false;
             stop();
-            if (opener?.isConnected) opener.focus({ preventScroll: true });
         };
     }, []);
     // Something may yet come: the list unread, a den's state unread, or a
@@ -184,14 +182,10 @@ export function PlacePicker({ label, placeholder, list: listed, empty, onPick, o
         } else if (e.key === 'Enter' && !e.isComposing) {
             e.preventDefault();
             if (entries[at]) open(entries[at]);
-        } else if (e.key === 'Escape') {
-            e.preventDefault();
-            e.stopPropagation();
-            onClose();
         }
     }
     return (
-        <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-start md:p-4 md:pt-[12vh]" {...backdrop}>
+        <div ref={layer} class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-start md:p-4 md:pt-[12vh]" {...backdrop}>
             <div ref={drag.ref} role="dialog" aria-modal="true" aria-label={label} {...{ [`data-${data}`]: '' }} style={drag.style} {...drag.handlers}
                 class="card flex max-h-[calc(100%-1.5rem)] w-full flex-col overflow-hidden bg-base-100 shadow-xl max-md:rounded-b-none md:max-h-[70vh] md:max-w-lg">
                 {narrow && <div data-sheet-top class="touch-none"><Handle /></div>}
@@ -218,8 +212,8 @@ export function PlacePicker({ label, placeholder, list: listed, empty, onPick, o
                             onClick={() => open(e)}>
                             <span class="text-base-content/50"><EntryIcon e={e} /></span>
                             <span class={`truncate ${e.unread ? 'font-semibold' : ''}`} data-switch-den={e.kind === 'den' ? e.den : undefined}>{e.name}</span>
-                            {e.host && <span class="break-all text-xs text-base-content/50" data-switch-host={e.den}>{e.host}</span>}
-                            {e.detail && <span class="truncate text-sm text-base-content/50">{e.detail}</span>}
+                            {e.host && <span class="break-all text-xs text-base-content/60" data-switch-host={e.den}>{e.host}</span>}
+                            {e.detail && <span class="truncate text-sm text-base-content/60">{e.detail}</span>}
                             {e.dens?.length > 0 && (
                                 <span class="ml-auto flex min-w-0 shrink items-center gap-2">
                                     {e.dens.map((d) => <DenName key={d.id} den={d} />)}

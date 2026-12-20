@@ -150,7 +150,12 @@ export function useTip(side) {
     useEffect(() => {
         if (!pinned) return undefined;
         const away = (e) => !wrap.current?.contains(e.target) && setPinned(false);
-        const escape = (e) => e.key === 'Escape' && setPinned(false);
+        // The press is the tip's: a dialog it's in stays open.
+        const escape = (e) => {
+            if (e.key !== 'Escape' || e.defaultPrevented) return;
+            e.preventDefault();
+            setPinned(false);
+        };
         // A tip may be in another window of the page's, as the call's: the
         // document it's in hears what closes it, and the page's too.
         const docs = new Set([document, wrap.current?.ownerDocument || document]);
@@ -300,15 +305,16 @@ export function Ticks({ count }) {
 }
 
 /** Steps is a choice of a few in an order, as sizes are, on a slider with
-    a stop for each: its label, the one chosen named at its right. */
+    a stop for each: its label, the one chosen said at its right, in
+    figures of one width, so a size's doesn't shift as the slider moves. */
 export function Steps({ label, data, choice, choices, onPick }) {
     const at = Math.max(0, choices.findIndex(([value]) => value === choice));
     const said = choices[at][1];
     return (
         <div class="flex flex-col gap-1">
-            <span class="flex items-center justify-between text-sm">
+            <span class="flex items-center justify-between gap-3 text-sm">
                 <span>{label}</span>
-                <span class="text-base-content/70">{said}</span>
+                <span class="whitespace-nowrap tabular-nums text-base-content/70" data-step>{said}</span>
             </span>
             <Slider class="w-full" min={0} max={choices.length - 1} step={1} value={at} aria-label={label} aria-valuetext={said} {...{ [data]: choices[at][0] }}
                 onInput={(e) => onPick(choices[Number(e.currentTarget.value)][0])} />

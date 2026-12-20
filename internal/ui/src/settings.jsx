@@ -100,27 +100,17 @@ export function SettingsDialog({ section, denID, onSection, onClose, instance, v
     const asked = (action) => guard.current?.(action) || false;
     const close = () => !asked(onClose) && onClose();
     const back = () => onSection(full && !narrow ? before.current : '');
-    useLayer(() => {
+    const layer = useLayer(() => {
         if (!asked(onClose)) return onClose();
         return false;
     });
+    // Escape and Back go from a section's page to the list, or from
+    // Appearance to the section before, by the page's own entry, which is
+    // on top while it shows; with none, they close the settings.
     useSectionPage(narrow ? !!section : full, () => {
         if (!asked(back)) return back();
         return false;
     });
-    // One listener reads what Escape does now, so a second press as the
-    // page leaves Appearance isn't taken by the first's. A dialog open over
-    // a section takes the press first, and the settings stay.
-    const escape = useRef(null);
-    escape.current = () => {
-        if (full || (narrow && section)) !asked(back) && back();
-        else close();
-    };
-    useEffect(() => {
-        const listen = (e) => e.key === 'Escape' && !e.defaultPrevented && escape.current();
-        document.addEventListener('keydown', listen);
-        return () => document.removeEventListener('keydown', listen);
-    }, []);
     function pick(id) {
         if (id === 'appearance' && at !== 'appearance') before.current = at;
         onSection(id);
@@ -141,7 +131,7 @@ export function SettingsDialog({ section, denID, onSection, onClose, instance, v
         ? [[den.name, yours.filter(([, , danger]) => !danger), hostOf(den.url)], ['App', listed], ['', yours.filter(([, , danger]) => danger)]]
         : [['', listed]];
     return (
-        <SectionsFrame label="Settings" title="Settings" groups={groups} at={at} narrow={narrow} full={full} onPick={pick}
+        <SectionsFrame label="Settings" title="Settings" groups={groups} at={at} narrow={narrow} full={full} layer={layer} onPick={pick}
             onList={() => !asked(back) && back()} onClose={close}>
             {panel}
         </SectionsFrame>

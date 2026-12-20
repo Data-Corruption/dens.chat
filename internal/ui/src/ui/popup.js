@@ -35,7 +35,12 @@ export function usePopup(open, anchor, { down = false, width, onClose }) {
         const away = (e) => {
             if (!anchor.current?.contains(e.target)) close.current();
         };
-        const escape = (e) => e.key === 'Escape' && close.current();
+        // The press is the popup's: what it's open over stays.
+        const escape = (e) => {
+            if (e.key !== 'Escape' || e.defaultPrevented) return;
+            e.preventDefault();
+            close.current();
+        };
         document.addEventListener('pointerdown', away);
         document.addEventListener('keydown', escape);
         return () => {

@@ -9,7 +9,7 @@
 // window, in the floating player and in the docked one, and on the phone
 // layout.
 
-import { answers, asked, findAll, has, kept, layout, settle, submit, type, until } from './page.js';
+import { answers, asked, findAll, has, kept, layout, press, settle, submit, type, until } from './page.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { h, render as mount } from 'preact';
@@ -41,6 +41,10 @@ const {
 const { showMembers } = await import('../src/voice/pane.js');
 const { Pane } = await import('../src/voice/callpane.jsx');
 const { DockedPlayerOf, FloatingPlayer } = await import('../src/voice/player.jsx');
+const { listenForFocus } = await import('../src/core/focus.js');
+const { nav } = await import('../src/core/nav.js');
+// Escape closes the layer on top, as the app has the window hear it.
+listenForFocus(window, () => nav().escape());
 
 const ID = 'dQw4w9WgXcQ';
 const OTHER = 'aaaaaaaaaaa';
@@ -616,7 +620,7 @@ test("on the phone layout the queue's panel is a sheet, which the bar's Queue op
         await wait();
         const again = one(root, 'data-room-sheet');
         assert.equal(String(again.attributes.tabIndex ?? again.tabIndex), '-1');
-        again.dispatch('keydown', { key: 'Escape', target: again, preventDefault() {}, stopPropagation() {} });
+        assert.equal(press('Escape'), true, 'the sheet, the layer on top, takes the press');
         await wait();
         assert.equal(one(root, 'data-room-sheet'), null);
         assert.deepEqual(w.sent, [], 'the sheet opened and closed alone');

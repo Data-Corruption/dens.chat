@@ -524,7 +524,7 @@ function FileRow({ denID, f, view, confirming, busy, progress, onOpen, onSwap, o
                 <span class="block truncate text-xs text-base-content/60">
                     {formatSize(f.size)} · {fileWhere(f, view)} · {day(f.created_at)}
                 </span>
-                {f.excerpt && <span class="block truncate text-xs text-base-content/50">{f.excerpt}</span>}
+                {f.excerpt && <span class="block truncate text-xs text-base-content/60">{f.excerpt}</span>}
             </span>
             {progress !== undefined ? (
                 <span class="flex flex-col items-end gap-0.5">

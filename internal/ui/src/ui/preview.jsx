@@ -3,8 +3,8 @@
 // so the page keeps its own until the member uses it. It shows every other
 // Appearance setting as it's chosen: the chat's background, Density,
 // styled names, staff's marks, the verified mark, the call timer, the
-// sizes of photos and players, at a sixth of theirs, and file names on
-// hover.
+// sizes of photos, players and Steam cards, at a sixth of theirs, a card
+// in the form its size and layout give it, and file names on hover.
 
 import { useMemo, useState } from 'preact/hooks';
 import { HoverRow } from '../appearance/animations.js';
@@ -21,7 +21,7 @@ import { ShownColors } from '../appearance/names.jsx';
 import { useNarrow } from '../core/nav.js';
 import { RoleMark } from '../people.jsx';
 import { VerifiedMark } from '../private/private.jsx';
-import { MEDIA, PLAYERS, STEAM, mediaBox, useShownSize } from '../appearance/sizes.js';
+import { BESIDE, MEDIA, PLAYERS, STEAM, WIDE, mediaBox, steamForm, useShownWidth, useSteamLayout } from '../appearance/sizes.js';
 import { useStaffMarks } from './staffmarks.js';
 import { hexOf, variables } from '../appearance/themes.js';
 import { CallControls } from '../voice/voice.jsx';
@@ -62,9 +62,12 @@ const none = () => {};
 // sampleCall is the preview's call, on its Lounge, a while before at.
 const sampleCall = (at) => ({ channel_id: 'preview-lounge', started_at: at - 12 * MINUTE - 34 * 1000, record_ms: 3 * 60 * MINUTE });
 
-// SCALE is how much smaller than a message's the preview draws its photo
-// and its player.
+// SCALE is how much smaller than a message's the preview draws its photo,
+// its player and its Steam card.
 const SCALE = 6;
+// A Steam card's facts stand this high in rows, and this high in the bar
+// a wide card has, by their rows' classes in chat/steam.jsx.
+const FACTS = { rows: 202, bar: 96 };
 
 // ChatSample is the preview's messages, on the member's chat background.
 // They take no pointer, so nothing in them acts.
@@ -74,13 +77,10 @@ function ChatSample({ at }) {
     const marks = useStaffMarks();
     const background = useBackground();
     const named = useFileNames();
-    const photo = mediaBox(useShownSize(MEDIA));
-    const player = mediaBox(useShownSize(PLAYERS));
-    const steamSize = useShownSize(STEAM);
-    const steamW = mediaBox(steamSize).w;
-    const steamShare = { small: 1, medium: 0.5625, large: 0.625, largest: 0.6875 }[steamSize] || 1;
-    const steamMediaW = steamW * steamShare;
-    const steamMediaH = (steamMediaW * 9) / 16;
+    const photo = mediaBox(useShownWidth(MEDIA));
+    const player = useShownWidth(PLAYERS);
+    const steam = useShownWidth(STEAM);
+    const form = steamForm(steam, useSteamLayout());
     const messages = sampleMessages(at);
     return (
         <div class="pointer-events-none select-none px-2 pb-2 pt-1" style={backgroundStyle(background)} inert>
@@ -97,20 +97,28 @@ function ChatSample({ at }) {
                                 title={named ? 'lake.jpg' : undefined} data-preview-photo>
                                 <img src={PHOTO} alt="" class="size-full object-cover" />
                             </div>
-                            <div class="relative overflow-hidden rounded bg-black" style={{ width: `${player.w / SCALE}px`, height: `${(player.w * 9) / 16 / SCALE}px` }}
+                            <div class="relative overflow-hidden rounded bg-black" style={{ width: `${player / SCALE}px`, height: `${(player * 9) / 16 / SCALE}px` }}
                                 data-preview-player>
                                 <span class="absolute left-1/2 top-1/2 flex h-2/5 w-1/3 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-md bg-[#f00]">
                                     <svg viewBox="0 0 24 24" class="size-2/3 fill-white" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
                                 </span>
                             </div>
-                            <div class={`flex overflow-hidden rounded border border-base-300 bg-base-200 ${steamSize === 'small' ? 'flex-col' : 'flex-row'}`}
-                                style={{ width: `${steamW / SCALE}px` }} data-preview-steam>
-                                <span class="shrink-0 bg-base-300" style={{ width: `${steamMediaW / SCALE}px`, height: `${steamMediaH / SCALE}px` }}></span>
-                                <span class="flex min-w-0 flex-1 flex-col gap-1 p-1.5" style={{ minHeight: `${202 / SCALE}px` }}>
-                                    <span class="h-1.5 w-3/4 rounded bg-base-content/35"></span>
-                                    <span class="h-1 w-1/2 rounded bg-base-content/20"></span>
-                                    <span class="mt-auto h-1.5 w-1/3 rounded bg-success/70"></span>
-                                </span>
+                            <div class={`flex overflow-hidden rounded border border-base-300 bg-base-200 ${form === BESIDE ? 'flex-row' : 'flex-col'}`}
+                                style={{ width: `${steam / SCALE}px` }} data-preview-steam={form}>
+                                <span class={`aspect-video shrink-0 bg-base-300 ${form === BESIDE ? 'w-[56.25%]' : 'w-full'}`}></span>
+                                {form === WIDE ? (
+                                    <span class="flex items-center gap-1 px-1.5" style={{ height: `${FACTS.bar / SCALE}px` }}>
+                                        <span class="h-1.5 w-1/4 rounded bg-base-content/35"></span>
+                                        <span class="h-1 w-1/3 rounded bg-base-content/20"></span>
+                                        <span class="ml-auto h-1.5 w-1/6 rounded bg-success/70"></span>
+                                    </span>
+                                ) : (
+                                    <span class="flex min-w-0 flex-1 flex-col gap-1 p-1.5" style={{ minHeight: `${FACTS.rows / SCALE}px` }}>
+                                        <span class="h-1.5 w-3/4 rounded bg-base-content/35"></span>
+                                        <span class="h-1 w-1/2 rounded bg-base-content/20"></span>
+                                        <span class="mt-auto h-1.5 w-1/3 rounded bg-success/70"></span>
+                                    </span>
+                                )}
                             </div>
                         </div>
                     )}

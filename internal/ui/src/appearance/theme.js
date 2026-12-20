@@ -8,7 +8,7 @@
 // app's bars.
 
 import { setBars } from '../core/events.js';
-import { COLORS, DAISY, FIELDS, MOST_THEMES, SHOWN, VARIABLES, cleanTheme, newID, readThemes, readValue, variables } from './themes.js';
+import { COLORS, DAISY, FIELDS, MOST_THEMES, SHOWN, VARIABLES, cleanTheme, contrast, newID, readThemes, readValue, variables } from './themes.js';
 
 const LIGHT_THEME = 'light';
 const DARK_THEME = 'dark';
@@ -85,6 +85,31 @@ function show(root, name, own) {
     }
 }
 
+// A link is the theme's primary on the page, which on some themes barely
+// differs from the text around it: where it reads under LINK_READS to 1 on
+// the theme's background, the root says so, and the stylesheet underlines
+// every link (input.css). The ratio is the one the theme editor warns by.
+const LINK_READS = 3;
+const UNDERLINED = 'data-links-underlined';
+
+/** underlinesLinks says whether links are underlined on a theme, by its
+    primary and its background as #rrggbb: where one doesn't read, as
+    before the stylesheet is in, they aren't */
+export function underlinesLinks(primary, base) {
+    return !!primary && !!base && contrast(primary, base) < LINK_READS;
+}
+
+// markLinks reads the theme the root wears, and marks it.
+function markLinks(root) {
+    try {
+        const style = getComputedStyle(root);
+        if (underlinesLinks(hex(style.getPropertyValue('--color-primary')), hex(style.getPropertyValue('--color-base-100')))) root.setAttribute(UNDERLINED, '');
+        else root.removeAttribute(UNDERLINED);
+    } catch {
+        // No page to read them from.
+    }
+}
+
 // watchers hear of each change of the theme, and colors are the ones the
 // page read from it since the last, undefined until it reads them.
 const watchers = new Set();
@@ -100,6 +125,7 @@ function apply() {
     const choice = themeChoice();
     const own = (choice.startsWith(OWN) && ownThemes().find((t) => ownChoice(t.id) === choice)) || null;
     show(document.documentElement, choice === 'system' ? systemTheme() : choice, own);
+    markLinks(document.documentElement);
     colors = undefined;
     watchers.forEach((fn) => fn());
     tellBars();
@@ -134,6 +160,8 @@ export function dressTheme(doc) {
     const root = document.documentElement;
     const theme = root.getAttribute('data-theme');
     if (theme) doc.documentElement.setAttribute('data-theme', theme);
+    if (root.hasAttribute?.(UNDERLINED)) doc.documentElement.setAttribute(UNDERLINED, '');
+    else doc.documentElement.removeAttribute?.(UNDERLINED);
     for (const v of VARIABLES) {
         const value = root.style.getPropertyValue(v);
         if (value) doc.documentElement.style.setProperty(v, value);
@@ -221,6 +249,8 @@ function hex(color) {
     it from */
 export function tellBars() {
     if (!document.body) return;
+    // The stylesheet is in by now, where the theme was first shown before.
+    markLinks(document.documentElement);
     const color = hex(getComputedStyle(document.body).backgroundColor);
     if (color) setBars(color);
 }

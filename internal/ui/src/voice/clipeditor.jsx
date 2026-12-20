@@ -452,19 +452,6 @@ export function ClipEditor({ file, longest, onAdd, onClose }) {
         stopPlaying();
         onClose();
     }
-    // Escape closes the editor alone: heard first, it never reaches
-    // Manage's own.
-    const closing = useRef(close);
-    closing.current = close;
-    useEffect(() => {
-        const escape = (e) => {
-            if (e.key !== 'Escape') return;
-            e.stopPropagation();
-            closing.current();
-        };
-        document.addEventListener('keydown', escape, true);
-        return () => document.removeEventListener('keydown', escape, true);
-    }, []);
 
     const gain = ranged(sel) ? (sourceAt(state.spans, sel.start)?.gain ?? 1) : 1;
     const volume = Math.round(gain * 100);

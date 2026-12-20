@@ -10,7 +10,7 @@
 // each say so. Manage's card keeps the picker alone, and the editor sends
 // what's left from there.
 
-import { answers, asked, findAll, has, sent, settle, submit, type, until } from './page.js';
+import { answers, asked, findAll, has, press as key, sent, settle, submit, type, until } from './page.js';
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { h, render as mount } from 'preact';
@@ -18,6 +18,10 @@ import { h, render as mount } from 'preact';
 const { ClipEditor } = await import('../src/voice/clipeditor.jsx');
 const { ManageSoundboard } = await import('../src/voice/soundboard.jsx');
 const { CANT_PLAY, NO_ENCODER, OUT_OF_MEMORY, SILENT, fileTooLong } = await import('../src/voice/soundboard.js');
+const { listenForFocus } = await import('../src/core/focus.js');
+const { nav } = await import('../src/core/nav.js');
+// Escape closes the layer on top, as the app has the window hear it.
+listenForFocus(window, () => nav().escape());
 
 const RATE = 48000;
 // tone is the fake decoder's sample i of channel c.
@@ -151,13 +155,6 @@ globalThis.XMLHttpRequest = class {
 };
 // An upload finishes at once, or waits in held for its test to finish it.
 const uploads = { held: null };
-// The document's key listeners, with whether each hears a key first.
-const keys = [];
-document.addEventListener = (type, fn, first) => type === 'keydown' && keys.push({ fn, first: first === true });
-document.removeEventListener = (type, fn) => {
-    const i = keys.findIndex((k) => k.fn === fn);
-    if (i >= 0) keys.splice(i, 1);
-};
 
 const root = document.createElement('div');
 after(() => mount(null, root));
@@ -632,20 +629,15 @@ test('a sound whose editor closed while it was prepared or went up is not added,
     }
 });
 
-test('Escape closes the editor alone, heard before the page hears it', async () => {
+test('Escape closes the editor, the layer on top, and takes the press', async () => {
     let closed = 0;
     await open({ seconds: 1 }, { onClose: () => closed++ });
-    const first = keys.filter((k) => k.first);
-    assert.equal(first.length, 1, 'one listener that hears a key first');
-    const key = (name) => {
-        const e = { key: name, stopped: false, stopPropagation() { this.stopped = true; } };
-        first[0].fn(e);
-        return e.stopped;
-    };
+    // It's a layer once it has drawn.
+    await settle(20);
     assert.deepEqual([key('a'), closed], [false, 0], 'another key is left alone');
     assert.deepEqual([key('Escape'), closed], [true, 1]);
     mount(null, root);
     await settle(20);
-    assert.equal(keys.filter((k) => k.first).length, 0, 'and it stops listening as it closes');
+    assert.deepEqual([key('Escape'), closed], [false, 1], 'and closed, it hears no more');
 });
 

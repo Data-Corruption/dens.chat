@@ -14,6 +14,7 @@ import { EmojiContext } from './denemoji.jsx';
 import { DENSITY_COMPACT, useDensity } from '../appearance/density.js';
 import { useStaffMarks } from '../ui/staffmarks.js';
 import { Viewer } from './files.jsx';
+import { focusBox } from '../core/focus.js';
 import { compareIds } from '../core/ids.js';
 import { channelLinkTo, linkTo } from './links.js';
 import { OFFLINE_NOTE } from '../core/offline.js';
@@ -37,15 +38,16 @@ import { ChevronIcon, MenuIcon, TimerIcon } from '../ui/icons.jsx';
 import { Forward } from './forward.jsx';
 import { LinkContext } from './msglinks.jsx';
 import { SavePicker } from './collections.jsx';
-import { NOT_SHOWN, NOT_THERE, READ_EVERY, continues, dividerAt, editable, jumpers, rowsIn, takeJump, viewed } from './messagelist.js';
+import { NEW_ROOM, NOT_SHOWN, NOT_THERE, READ_EVERY, asSent, continues, dividerAt, editable, jumpers, opensAt, rowsIn, viewed } from './messagelist.js';
 import { name } from './messageparts.jsx';
-import { DayDivider, DeleteDialog, EditorsDialog, MessageRow, PendingRow, ReactingPicker } from './messagerow.jsx';
+import { DayDivider, DeleteDialog, EditorsDialog, MessageRow, NewDivider, PendingRow, ReactingPicker } from './messagerow.jsx';
 import { DraftComposer } from './composer.jsx';
 import {
     addDraftFiles, changeDraft, changeFile, draftOf, hasDraft, moveDraft, refreshDraft, removeFile, switchVersions, takeDraft, useDraft, useDraftMarks,
 } from './drafts.js';
 import {
-    NO_ROOM, discard, edges, noteReaction, outgoing, postMessage, roomFor, useAnchor, useDrop, useDue, useEndPinned, useFoot, useOverlays, useScroll,
+    NO_ROOM, NewBar, PresentBar, discard, edges, noteReaction, outgoing, postMessage, roomFor, useAnchor, useDrop, useDue, useEndPinned, useFoot, useOverlays,
+    useScroll, useWhere,
 } from './pane.jsx';
 
 const EMPTY_VIEW = {
@@ -70,6 +72,28 @@ function useHeld(initial) {
         setValue(ref.current);
     };
     return [value, set, ref];
+}
+
+// newIn is what a conversation's bar over unread goes by, as unreadOf is a
+// channel's: of the view v, the run it's of, each den's read position as
+// the pane opened, dividers, and the member's ID in each den, mine. line
+// is the row the New line is drawn over. That's the line's own place,
+// 'drawn', only where its den's row before it, shown or held hidden, is
+// read, or its den has none before; otherwise the first unread lies
+// 'above' what's loaded, in den.
+function newIn(v, run, dividers, mine) {
+    const none = { lies: '', uid: '', line: '', den: '', count: 0, more: false, since: 0 };
+    const past = (m) => !!dividers[m.den] && compareIds(m.id, dividers[m.den]) > 0;
+    const line = newLine(v.messages, dividers, mine).uid;
+    if (!line) return { ...none, lies: v.hasNewer && Object.values(dividers).some(Boolean) && !v.messages.some(past) ? 'below' : '' };
+    const at = v.messages.findIndex((m) => m.uid === line);
+    const row = v.messages[at];
+    const count = v.messages.slice(at).filter((m) => past(m) && m.author_id !== mine[m.den]).length;
+    const part = run.parts.find((p) => p.den === row.den);
+    const i = part ? part.messages.findIndex((m) => m.id === row.id) : -1;
+    const known = i > 0 ? compareIds(part.messages[i - 1].id, dividers[row.den]) <= 0 : !part?.hasOlder;
+    if (!known) return { ...none, lies: 'above', line, den: row.den, count, more: true };
+    return { lies: 'drawn', uid: line, line, den: row.den, count, more: v.hasNewer, since: row.created_at };
 }
 
 // boxParts is what of the box's draft the pane draws: whether it holds text,
@@ -169,6 +193,11 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
         if (compareIds(t.readPosition, readOf(t)) > 0) readUpTo.current[threadKey(t.den, t.channel.id)] = t.readPosition;
     }
 
+    // Where the view stands, and the place it's left at, kept where it's
+    // one thread as it's left (see opensAt).
+    const where = useWhere(scroll, listRef, () => threadsRef.current.map((t) => threadKey(t.den, t.channel.id)));
+    const unreadRef = useRef({ lies: '' });
+
     const conv = useRef(null);
     const late = useRef(null);
     if (!conv.current) {
@@ -226,6 +255,7 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
         newer: loadNewer,
         end: () => {
             setNewCount(0);
+            where.arrived();
             markRead();
         },
     });
@@ -235,6 +265,7 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
         else leavePin();
         // A list too short to scroll gets no scroll events.
         checkEdges();
+        where.note(unreadRef.current);
     });
 
     // failedAlone is why a conversation of one thread shows nothing, as a
@@ -349,7 +380,11 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
     // under the ID before the run moves: where it lists another, or none,
     // the list stays where it is, rather than show another as the quoted.
     // A jump to a message the pane knows came, known, that still doesn't
-    // show it says so, so a message never vanishes without a word.
+    // show it says so, so a message never vanishes without a word. A
+    // quote's jump comes with from, where the view was, which the bar then
+    // offers the way back to. With offset the jump puts a place back, its
+    // row where it sat, unmarked: its den's page must hold the row before
+    // the run moves, and one that doesn't, or doesn't come, says nothing.
     // It resolves 'shown' with the row drawn, 'missed' where it couldn't
     // show it, or null where its den left or a later load replaced it.
     async function jumpTo(den, id, opts) {
@@ -358,24 +393,26 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
         settleOwed();
         return came;
     }
-    async function jumpOnce(den, id, { opening = false, ref, known = false } = {}) {
+    async function jumpOnce(den, id, { opening = false, ref, known = false, from = null, offset } = {}) {
         if (!threadOf(den)) return null;
         const uid = uidOf(den, id);
+        const placing = offset !== undefined;
         let moved = false;
         if (!conv.current.view().messages.some((m) => m.uid === uid)) {
             busy.current++;
             try {
-                const accept = ref ? (page) => page.messages.find((m) => m.id === id)?.ref === ref : undefined;
+                const accept = ref ? (page) => page.messages.find((m) => m.id === id)?.ref === ref
+                    : placing ? (page) => page.messages.some((m) => m.id === id) : undefined;
                 const made = await conv.current.jumpTo(den, id, accept);
                 if (made === false) {
-                    setError(NOT_THERE, den);
+                    if (!placing) setError(NOT_THERE, den);
                     return 'missed';
                 }
                 if (!made) return null;
                 moved = true;
             } catch (e) {
                 if (opening) await loadNewest();
-                setError(e.message, den);
+                if (!placing) setError(e.message, den);
                 return 'missed';
             } finally {
                 busy.current--;
@@ -385,24 +422,94 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
         const missed = !!ref && (!row || row.ref !== ref);
         if (missed) setError(NOT_THERE, den);
         else if (known && !row) setError(NOT_SHOWN, den);
+        const lands = !missed && !!row;
+        const to = placing ? { uid, offset } : { jump: uid };
         if (moved) {
             dropHeld();
             drawn.current = null;
-            draw(missed || !row ? staying() : { jump: uid });
+            where.went(lands ? from : null);
+            draw(lands ? to : staying());
         } else if (!missed) {
+            if (row) where.went(from);
             // A jump to a row already drawn pins it too, in an earlier
             // pin's place, so no den's later answer hides it.
             if (row && conv.current.pin(den, id)) {
                 drawn.current = null;
-                draw({ jump: uid });
+                draw(to);
             } else {
-                anchor.current = { jump: uid };
+                anchor.current = to;
                 setList((l) => ({ ...l }));
             }
         }
-        if (missed || !row) return 'missed';
-        mark(uid, row.ref);
+        if (!lands) return 'missed';
+        if (!placing) mark(uid, row.ref);
         return 'shown';
+    }
+
+    // toPlace puts the list back at a place, its row where it sat, and
+    // says false where it couldn't: its den is no thread here, its row is
+    // gone, or its page didn't come.
+    async function toPlace(place) {
+        const den = denOfUid(place.uid);
+        if (!threadOf(den)) return false;
+        return (await jumpTo(den, idOfUid(place.uid), { offset: place.offset })) !== 'missed';
+    }
+
+    // toNew is the click of the bar over unread: to the New line, in the
+    // run where it's there, and otherwise in its den's page around that
+    // den's read position, whose own row may be gone. Nothing is told
+    // read by it: a read goes out as the newest end shows.
+    async function toNew() {
+        focusBox();
+        // The bar goes in the draw that places the line, so the line's
+        // room is under the list's top as it then is.
+        const f = unreadRef.current;
+        if (f.lies === 'drawn') {
+            where.went();
+            where.read();
+            anchor.current = { uid: f.uid, offset: NEW_ROOM };
+            setList((l) => ({ ...l }));
+            return;
+        }
+        const read = dividers.current[f.den];
+        if (!read || !threadOf(f.den)) return;
+        let made = null;
+        busy.current++;
+        try {
+            made = await conv.current.jumpTo(f.den, read);
+        } catch (e) {
+            setError(e.message, f.den);
+        } finally {
+            busy.current--;
+        }
+        if (made && mounted.current) {
+            const mine = Object.create(null);
+            for (const t of threadsRef.current) mine[t.den] = t.me.id;
+            const { uid } = newIn(conv.current.view(), conv.current.run(), dividers.current, mine);
+            dropHeld();
+            drawn.current = null;
+            where.went();
+            if (uid) where.read();
+            draw(uid ? { uid, offset: NEW_ROOM } : staying());
+        }
+        settleOwed();
+    }
+
+    // goBack is the bar's Back to where you were, after a quote's jump.
+    // Where the place can't be put back, its row gone since, the list
+    // stays and the pane says so: the button is gone by then.
+    async function goBack() {
+        const to = where.back;
+        where.takeBack();
+        focusBox();
+        if (to?.bottom) toNewest();
+        else if (to && !(await toPlace(to)) && mounted.current) setError(NOT_SHOWN, denOfUid(to.uid));
+    }
+
+    // toNewest goes to the newest message.
+    function toNewest() {
+        if (listRef.current.hasNewer) loadNewest();
+        else jumpToBottom();
     }
 
     // mark marks a row for a moment, as a jump does.
@@ -474,9 +581,13 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
         markRead();
     }, [newestKey]);
 
+    // A scroll the bar over unread made, to hold the rows where they are,
+    // is nothing to look at.
     function scrolled() {
+        if (scroll.own()) return;
         leavePin();
         checkEdges();
+        where.note(unreadRef.current);
     }
 
     // leavePin lets the run's pin go once its message isn't drawn, or lies
@@ -555,10 +666,10 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
     // lets it; one it couldn't show has had its word said. Either way it
     // leaves the bar for good.
     async function toPresent() {
+        focusBox();
         const first = unseenRef.current[0];
         if (!first) {
-            if (listRef.current.hasNewer) loadNewest();
-            else jumpToBottom();
+            toNewest();
             return;
         }
         const came = await jumpTo(first.den, first.id, { known: true });
@@ -612,11 +723,30 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
         // A jump names a den's channel and its message: any of the
         // conversation's threads is this pane's.
         const ours = (d, c) => threadsRef.current.some((t) => t.den === d && t.channel.id === c);
-        const asked = takeJump();
-        const jump = asked && ours(asked.denID, asked.channelID) ? asked : null;
-        if (jump?.messageID) jumpTo(jump.denID, jump.messageID, { opening: true });
-        else loadNewest();
-        const here = (d, c, id) => ours(d, c) && (id ? jumpTo(d, id) : listRef.current.hasNewer ? loadNewest() : jumpToBottom(), true);
+        const to = opensAt(threadsRef.current.map((t) => threadKey(t.den, t.channel.id)), ours);
+        if (to.jump) {
+            jumpTo(to.jump.denID, to.jump.messageID, { opening: true });
+        } else if (to.place) {
+            // A place that can't be put back, or whose jump ended with
+            // nothing loaded and no load under way, opens at the newest.
+            toPlace(to.place).then((there) => {
+                if (mounted.current && (!there || (!conv.current.view().loaded && !busy.current))) loadNewest();
+            });
+        } else {
+            loadNewest();
+        }
+        // Asked for its newest, as Esc asks, the conversation is read: the
+        // bar over unread goes.
+        const here = (d, c, id) => {
+            if (!ours(d, c)) return false;
+            if (id) {
+                jumpTo(d, id);
+            } else {
+                where.read();
+                toNewest();
+            }
+            return true;
+        };
         jumpers.add(here);
         const onVisible = () => markRead();
         document.addEventListener('visibilitychange', onVisible);
@@ -790,7 +920,9 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
             return;
         }
         if (r.below > 0 && !mine) {
-            atBottom.current = false;
+            // The page put the view there, so the bar offers the way back
+            // to the present, as after any jump.
+            where.went();
             draw({ jump: uid });
             mark(uid, d.ref);
             return;
@@ -961,7 +1093,7 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
         if (threadOf(entry.den)?.channel.id !== entry.channel) return;
         sentHere.current.set(entry.nonce, { den: entry.den, channel: entry.channel });
         if (listRef.current.hasNewer) loadNewest();
-        setPending((p) => [...p.filter((x) => x.nonce !== entry.nonce), { ...entry, failed: false }]);
+        setPending((p) => [...p.filter((x) => x.nonce !== entry.nonce), { ...entry, failed: false, at: Date.now() }]);
         anchor.current = { bottom: true };
         const uploaded = (got) => setPending((p) => p.map((x) => (x.nonce === entry.nonce ? { ...x, files: got, attachments: got.map((f) => f.result) } : x)));
         try {
@@ -1053,7 +1185,10 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
     const byTime = (a, b) => a.at - b.at;
     const mine = Object.create(null);
     for (const t of threads) mine[t.den] = t.me.id;
-    const fresh = newLine(shown, dividers.current, mine).uid;
+    // unread is where the New line lies and what the bar over it says, as
+    // the list is drawn.
+    const unread = newIn(list, drawn.current || conv.current.run(), dividers.current, mine);
+    unreadRef.current = unread;
     const rows = [];
     let prev = null;
     // under is the den whose line what's drawn now stands under: a den's own
@@ -1078,7 +1213,7 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
         // A line names the den above the first row and where it changes.
         head(t, `den-${m.uid}`, rows);
         const between = rows.length > before;
-        if (m.uid === fresh) rows.push(<div key="unread" class="divider divider-error my-0 cursor-default select-none text-xs text-error">New</div>);
+        if (m.uid === unread.line) rows.push(<NewDivider key="unread" />);
         const compact = continues(prev, m, line, between);
         // A reply's quote is looked up among its own den's rows, and is the
         // loaded copy only where that's the message its seal names.
@@ -1131,7 +1266,7 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
                     onSave={(from) => setSaving({ uid: m.uid, anchor: from })}
                     onEditDone={() => setEditing(null)}
                     onDelete={() => setDeleting(m)}
-                    onJump={(id) => jumpTo(t.den, id, { ref: m.reply_ref })}
+                    onJump={(id) => jumpTo(t.den, id, { ref: m.reply_ref, from: where.here() })}
                     onView={(f, covered) => setViewing(seen(t, m, f, covered))}
                     onToggle={toggled}
                     denID={t.den}
@@ -1145,22 +1280,44 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
         head(x.t, `den-after-${i}`, rows);
         rows.push(x.el);
     });
-    // A message sent shows under the line of the den it went through.
+    // A message waiting to go shows under the line of the den it goes
+    // through, drawn as its row will be, so nothing moves as the den
+    // answers: under the row before it, which is the run's last or the one
+    // waiting before it. One that failed is no row to come, and none is
+    // drawn under it. Its time goes by its own den's last row, own, shown
+    // or waiting: the row before it may be another den's.
     const sending = [];
     if (!list.hasNewer) {
+        let before = prev;
+        let lined = after.length > 0;
+        const own = new Map(shown.map((m) => [m.den, m]));
         for (const p of pending) {
             const t = lastOf(p.den);
             if (!t) continue;
+            const m = asSent(p, t.me.id, t.channel.expires_after, own.get(p.den));
+            if (!before || new Date(before.created_at).toDateString() !== new Date(m.created_at).toDateString()) {
+                sending.push(<DayDivider key={`day-${p.nonce}`} time={m.created_at} />);
+            }
+            const lines = sending.length;
             head(t, `den-${p.nonce}`, sending);
+            const between = lined || sending.length > lines;
             sending.push(
                 <InDen key={p.nonce} t={t}>
-                    <PendingRow p={p} me={t.me} line={line} onToggle={toggled} onRetry={byDen.get(p.den)?.channel.id === p.channel ? () => send(p) : null}
+                    <PendingRow p={p} m={m} me={t.me} author={t.members.get(t.me.id) || t.me} compact={continues(before, m, line, between)} line={line} marks={marks}
+                        repliedAuthor={p.reply ? t.members.get(p.reply.author_id) : null} editorNames={p.editors.map((id) => name(t.members.get(id)))}
+                        onToggle={toggled} onProfile={(member, from) => onProfile?.(t.den, member, from)}
+                        onJump={(id) => jumpTo(t.den, id, { ref: p.reply?.ref, from: where.here() })} denID={t.den}
+                        onRetry={byDen.get(p.den)?.channel.id === p.channel ? () => send(p) : null}
                         onDiscard={() => {
                             discard(p);
                             setPending((ps) => ps.filter((x) => x.nonce !== p.nonce));
                         }} />
                 </InDen>,
             );
+            if (p.failed) continue;
+            before = m;
+            own.set(p.den, m);
+            lined = false;
         }
     }
 
@@ -1199,8 +1356,11 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
                     {several ? <>{t.name} is offline. You're reading what this device kept of it.</> : OFFLINE_NOTE}
                 </div>
             ))}
-            <div ref={scroller} data-scroller class="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-2" style={backgroundStyle(background)} onScroll={scrolled}>
-                <div ref={content}>
+            <NewBar scroll={scroll} fresh={where.above && unread.count > 0 ? unread : null} onClick={toNew} />
+            {/* A list shorter than the pane sits at its foot, by the box. The
+                room at the bottom is where who's typing shows, over the list. */}
+            <div ref={scroller} data-scroller class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-2" style={backgroundStyle(background)} onScroll={scrolled}>
+                <div ref={content} class="mt-auto shrink-0 pb-6">
                     {list.loaded && !list.hasOlder && !stuck.length && !waiting.length && (
                         <div class="cursor-default select-none py-6 text-center text-sm text-base-content/60">
                             {one ? (
@@ -1259,7 +1419,7 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
                     ))}
                     {/* A single den offline says so above, as a channel's does, and loads no further. */}
                     {list.hasOlder && !one?.offline && <div class="py-3 text-center"><span class="loading loading-dots loading-sm"></span></div>}
-                    {!list.loaded && !error && <span class="loading loading-spinner"></span>}
+                    {!list.loaded && !error && <span class="appear-late"><span class="loading loading-spinner"></span></span>}
                     {rows}
                     {stuckNewer.map((den) => <StoppedLine key={den} t={byDen.get(den)} side="newer" />)}
                     {sending}
@@ -1269,16 +1429,7 @@ export function ConversationPane({ kind, threads, at, onProfile, onCompare, onTy
             {/* The pane's foot, the composer among it, which the call's button
                 floats above. */}
             <div ref={foot}>
-                {(list.hasNewer || counted > 0) && (
-                    <div class="flex cursor-default select-none items-center justify-between bg-primary px-4 py-1 text-sm text-primary-content">
-                        <span>
-                            {counted > 0 ? `${counted} new message${counted === 1 ? '' : 's'}` : "You're viewing older messages"}
-                        </span>
-                        <button type="button" class="btn btn-ghost btn-xs" onClick={toPresent} data-to-present>
-                            Jump to present
-                        </button>
-                    </div>
-                )}
+                {(list.hasNewer || counted > 0 || where.away) && <PresentBar count={counted} back={where.back} onBack={goBack} onPresent={toPresent} />}
                 {error && <Notice kind="error" class="mx-4 my-1">{error}</Notice>}
                 <InDen t={vt}>
                     {/* A box stranded beside a single thread still says so, and
@@ -1379,7 +1530,7 @@ function DenLine({ t }) {
             <span class="flex min-w-0 max-w-[80%] shrink flex-wrap items-baseline justify-center gap-x-1.5 whitespace-normal text-center">
                 <span class="min-w-0 break-words">Through <span class="font-medium text-base-content/80" data-den-name>{t.name}</span></span>
                 {' '}
-                <span class="min-w-0 break-all text-base-content/50" data-den-host>{t.host}</span>
+                <span class="min-w-0 break-all text-base-content/60" data-den-host>{t.host}</span>
             </span>
         </div>
     );
@@ -1394,7 +1545,7 @@ function StoppedLine({ t, side }) {
         <div class="cursor-default select-none py-3 text-center text-xs text-base-content/60" data-den-stopped={t.den} data-side={side}>
             Couldn't load {side === 'all' ? 'messages' : `${side} messages`} from <span class="font-medium text-base-content/80" data-den-name>{t.name}</span>
             {' '}
-            <span class="break-all text-base-content/50" data-den-host>{t.host}</span>
+            <span class="break-all text-base-content/60" data-den-host>{t.host}</span>
         </div>
     );
 }

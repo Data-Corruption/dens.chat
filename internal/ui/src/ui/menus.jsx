@@ -90,8 +90,10 @@ export function usePlaced(at, menu) {
 }
 
 /** menuKeys moves the focus through list's own items, not a flyout's, by
-    the arrow keys, Home and End; Escape runs close, and Tab tabbed */
+    the arrow keys, Home and End; Escape runs close, the press the menu's
+    alone, and Tab tabbed. A press a voice key took does nothing here. */
 export function menuKeys(e, list, close, tabbed) {
+    if (e.defaultPrevented) return;
     const all = [...list.querySelectorAll('[role^="menuitem"]:not(:disabled)')].filter((el) => el.closest('[role="menu"]') === list);
     const at = all.indexOf(document.activeElement);
     const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[e.key];

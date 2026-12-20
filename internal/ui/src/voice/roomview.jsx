@@ -658,29 +658,16 @@ function Tolerance() {
 // RoomSheet is the queue's panel on the phone layout: a sheet from the screen's
 // foot, which a swipe down, a tap above it, Back and Escape close. Its
 // fields keep Tab, which a menu's sheet takes for closing. It takes the
-// focus itself rather than the link's field, whose keyboard would cover
-// the queue, and gives it back as it closes.
+// focus itself, as a layer does, rather than the link's field, whose
+// keyboard would cover the queue, and gives it back as it closes.
 export function RoomSheet({ onClose, children }) {
-    useLayer(onClose);
+    const layer = useLayer(onClose);
     const backdrop = useBackdrop(onClose);
     const drag = useDragDown(onClose, (e) => !!e.target.closest('[data-sheet-top]') && !e.target.closest('button'));
-    useEffect(() => {
-        const opener = document.activeElement;
-        drag.ref.current?.focus({ preventScroll: true });
-        return () => {
-            if (opener?.isConnected) opener.focus({ preventScroll: true });
-        };
-    }, []);
     return (
-        <div class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40" {...backdrop}>
+        <div ref={layer} class="fixed inset-0 z-50 flex flex-col justify-end bg-black/40" {...backdrop}>
             <div ref={drag.ref} role="dialog" aria-modal="true" aria-label="Watch together" tabIndex={-1} style={drag.style} {...drag.handlers} data-room-sheet
-                class="flex max-h-[85%] flex-col overflow-hidden rounded-t-box bg-base-100 pb-[env(safe-area-inset-bottom)] shadow-xl outline-none"
-                onKeyDown={(e) => {
-                    if (e.key !== 'Escape') return;
-                    e.preventDefault();
-                    e.stopPropagation();
-                    onClose();
-                }}>
+                class="flex max-h-[85%] flex-col overflow-hidden rounded-t-box bg-base-100 pb-[env(safe-area-inset-bottom)] shadow-xl outline-none">
                 <div data-sheet-top class="shrink-0 touch-none">
                     <Handle />
                     <div class="flex items-center justify-between gap-2 px-4 pb-1">

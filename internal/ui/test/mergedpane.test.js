@@ -9,7 +9,7 @@
 import { browser, button, click, dialog, findAll, has, hear, settle, type, until } from './page.js';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { h, render as mount } from 'preact';
+import { h, render } from 'preact';
 import { FakeDen, anyDen, lyingDen, rng, rowsAt } from './fakeden.js';
 import { compareIds } from '../src/core/ids.js';
 
@@ -103,6 +103,15 @@ const writes = () => asked.filter((a) => !a.key.startsWith('GET ')).map((a) => a
 browser.open('/den/denA/5');
 const { MessagePane, openAt } = await import('../src/chat/messages.jsx');
 const { forgetAll } = await import('../src/chat/drafts.js');
+const { forgetPlaces } = await import('../src/chat/messagelist.js');
+
+// Each pane mounted here is a page's first: where the last one was left,
+// which the page would open the next at, isn't its to open at
+// (listplace.test.js has that).
+function mount(what, into) {
+    render(what, into);
+    if (what === null) forgetPlaces();
+}
 
 const root = document.createElement('div');
 // Each test opens a page of its own: what one left in a box, which a

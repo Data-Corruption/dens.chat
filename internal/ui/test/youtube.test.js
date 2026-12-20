@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MAX_VIDEOS, parse, videosIn } from '../src/chat/markdown.jsx';
 import { onYouTubePlayers, setYouTubePlayers, startSeconds, videoOf, youTubePlayers } from '../src/chat/links.js';
-import { playerClass } from '../src/appearance/sizes.js';
+import { playerBox } from '../src/appearance/sizes.js';
 import { Cover, YouTubeFrame, embedURL, pictureURL, videoID, watchURL } from '../src/chat/youtube.jsx';
 import linkCases from '../../denproto/testdata/links.json';
 
@@ -147,8 +147,8 @@ test("a Short plays in a portrait box, as tall as another's is wide, with its ow
     const short = `https://www.youtube.com/shorts/${ID}`;
     const video = videoOf(short);
     assert.deepEqual(video, { id: ID, start: 0, short: true });
-    assert.equal(playerClass('small', video.short), 'aspect-[9/16] w-[225px]');
-    assert.equal(playerClass('small', videoOf(watch()).short), 'aspect-video w-[400px]');
+    assert.deepEqual(playerBox(400, video.short), { width: 225, ratio: 'aspect-[9/16]' });
+    assert.deepEqual(playerBox(400, videoOf(watch()).short), { width: 400, ratio: 'aspect-video' });
     assert.equal(pictureURL(video), `/api/youtube/${ID}/portrait`);
     assert.equal(pictureURL(videoOf(watch())), `/api/youtube/${ID}/thumb`);
     // Its links go to it as a Short, and its player is any video's.

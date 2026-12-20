@@ -17,7 +17,7 @@ import { VideoControlsBar, useVideoControls } from './files.jsx';
 import { onSteamCards, steamCards } from './links.js';
 import { gamesIn } from './markdown.jsx';
 import { claimPlay, isPlaying, onPlayChange, releasePlay } from './playback.js';
-import { STEAM, steamCardClass, steamMediaClass, useShownSize } from '../appearance/sizes.js';
+import { ABOVE, BESIDE, STEAM, WIDE, steamForm, useShownWidth, useSteamLayout } from '../appearance/sizes.js';
 import { startTrailer } from './trailer.js';
 import { useCoarse } from '../core/touch.js';
 
@@ -86,11 +86,26 @@ export function Games({ text }) {
     );
 }
 
+// aboutBox is a description's box in a card whose picture is beside its
+// facts: the lines the picture's height leaves over the other rows' 162
+// pixels, 20 a line, the picture 202, 252 and 303 pixels high at 640, 800
+// and 960. A card the pane narrows keeps these rows, as v1.22's did, and
+// they then stand higher than its picture, so no stop takes more than 6.
+// Spelled out so Tailwind keeps each.
+function aboutBox(size) {
+    if (size >= 960) return 'h-30 line-clamp-6';
+    return size >= 800 ? 'h-20 line-clamp-4' : 'h-10 line-clamp-2';
+}
+
 // Card is a game's card. It asks about its game once it comes on screen,
 // since Steam hears of each game asked about, and its rows keep their
-// heights whatever comes, so it never changes size.
+// heights whatever comes, so it never changes size. Its form is by the
+// width and the layout chosen, the pane's width changing neither.
 function Card({ app }) {
-    const size = useShownSize(STEAM);
+    const size = useShownWidth(STEAM);
+    const form = steamForm(size, useSteamLayout());
+    const beside = form === BESIDE;
+    const wide = form === WIDE;
     const box = useRef(null);
     const [seen, setSeen] = useState(false);
     const [about, setAbout] = useState(null);
@@ -119,7 +134,6 @@ function Card({ app }) {
     const deck = card && deckLook(card.deck);
     const on = card ? systems(card) : [];
     const date = card ? when(card) : '';
-    const wide = size === 'large' || size === 'largest';
     const byText = card ? [card.developer, ...(card.tags || [])].filter(Boolean).join(' · ') : '';
     const link = 'link link-hover';
     const reviewsEl = look && (
@@ -151,10 +165,11 @@ function Card({ app }) {
         </div>
     );
     return (
-        <div ref={box} data-steam={app} data-steam-size={size}
+        <div ref={box} data-steam={app} data-steam-size={size} data-steam-layout={beside ? BESIDE : ABOVE}
             data-state={card ? 'found' : about?.missing ? 'missing' : about?.failed ? 'failed' : 'loading'}
-            class={`flex ${steamCardClass(size)} max-w-full overflow-hidden rounded-box border border-base-300 bg-base-200 text-sm`}>
-            <Pictures app={app} card={card} size={size}
+            style={{ width: `${size}px` }}
+            class={`flex ${beside ? 'flex-row' : 'flex-col'} max-w-full overflow-hidden rounded-box border border-base-300 bg-base-200 text-sm`}>
+            <Pictures app={app} card={card} size={size} beside={beside}
                 notice={about?.missing ? "Steam doesn't have this game." : about?.failed ? "Steam couldn't be reached." : ''} />
             {wide ? (
                 <div class="flex min-w-0 flex-1 flex-col gap-1.5 px-3 py-2.5" data-steam-facts="wide">
@@ -169,7 +184,7 @@ function Card({ app }) {
                         <div class="flex shrink-0 items-center gap-3 whitespace-nowrap">
                             <Price card={card} />
                             <span class="text-xs text-base-content/60 empty:hidden" data-steam-when>{date}</span>
-                            <span class="cursor-default select-none text-[10px] font-semibold tracking-widest text-base-content/50">STEAM</span>
+                            <span class="cursor-default select-none text-[10px] font-semibold tracking-widest text-base-content/60">STEAM</span>
                         </div>
                     </div>
                     <p class="h-5 truncate text-base-content/85" data-steam-about>{card?.description || ''}</p>
@@ -180,16 +195,16 @@ function Card({ app }) {
                     </div>
                 </div>
             ) : (
-                <div class="flex min-w-0 flex-1 flex-col gap-1.5 p-3">
+                <div class="flex min-w-0 flex-1 flex-col gap-1.5 p-3" data-steam-facts="rows">
                     <div class="flex h-6 items-center gap-2">
                         <a href={storeURL(app)} target="_blank" rel="noopener noreferrer nofollow" class={`${link} min-w-0 flex-1 truncate text-base font-semibold`}
                             data-steam-name>
                             {card?.name || (about ? 'Open it on Steam' : '')}
                         </a>
-                        <span class="shrink-0 cursor-default select-none text-[10px] font-semibold tracking-widest text-base-content/50">STEAM</span>
+                        <span class="shrink-0 cursor-default select-none text-[10px] font-semibold tracking-widest text-base-content/60">STEAM</span>
                     </div>
                     <p class="h-4 truncate text-xs text-base-content/70" data-steam-by>{byText}</p>
-                    <p class="line-clamp-2 h-10 text-base-content/85" data-steam-about>{card?.description || ''}</p>
+                    <p class={`${beside ? aboutBox(size) : 'h-10 line-clamp-2'} text-base-content/85`} data-steam-about>{card?.description || ''}</p>
                     <div class="flex h-5 items-center gap-3 overflow-hidden whitespace-nowrap text-xs">
                         {reviewsEl}
                         {playersEl}
@@ -215,7 +230,7 @@ function Price({ card }) {
     return (
         <span class="flex items-center gap-2" data-steam-price={p.final}>
             {p.discount > 0 && <span class="rounded bg-success px-1.5 py-0.5 text-xs font-bold text-success-content">-{p.discount}%</span>}
-            {p.discount > 0 && p.original && <span class="text-xs text-base-content/50 line-through">{p.original}</span>}
+            {p.discount > 0 && p.original && <span class="text-xs text-base-content/60 line-through">{p.original}</span>}
             <span class="font-semibold">{p.final}</span>
         </span>
     );
@@ -227,7 +242,7 @@ function Price({ card }) {
 // screenshots while a trailer plays keeps it playing behind a corner pill.
 // A game for adults only shows none until the member asks. notice says why
 // a card has nothing to show.
-function Pictures({ app, card, size, notice }) {
+function Pictures({ app, card, size, beside, notice }) {
     const touch = useCoarse();
     const token = useRef(null);
     if (!token.current) token.current = {};
@@ -294,7 +309,7 @@ function Pictures({ app, card, size, notice }) {
             onPointerMove={showingVideo ? vc.stir : undefined}
             onPointerDown={showingVideo ? vc.stir : undefined}
             onPointerLeave={showingVideo ? vc.rest : undefined}
-            class={`@container group group/pics relative ${steamMediaClass(size)} shrink-0 overflow-hidden bg-base-300 [&:fullscreen]:aspect-auto [&:fullscreen]:h-full [&:fullscreen]:w-full [&:fullscreen]:bg-black`}
+            class={`@container group group/pics relative aspect-video ${beside ? 'w-[56.25%]' : 'w-full'} shrink-0 overflow-hidden bg-base-300 [&:fullscreen]:aspect-auto [&:fullscreen]:h-full [&:fullscreen]:w-full [&:fullscreen]:bg-black`}
             data-steam-picture={at}>
             {activeVideo && (
                 <video ref={videoRef} playsinline class={`size-full bg-black object-contain ${showingVideo ? '' : 'hidden'}`} data-steam-video {...vc.videoProps} />

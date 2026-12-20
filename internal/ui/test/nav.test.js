@@ -291,6 +291,99 @@ test('a dialog that refuses Back, as Manage with changes unsaved, stays with its
     assert.equal(nav.trail.at(-1).k, 'layer');
 });
 
+test('Escape closes the layer on top alone, as its ✕ does, and one that refuses stays', async () => {
+    const win = fakeWindow('/den/a/1');
+    const nav = createNav(win);
+    nav.start();
+    assert.equal(nav.escape(), false, 'with nothing open, Escape is the page\'s');
+    const closed = [];
+    const under = nav.openLayer(() => closed.push('under'));
+    // A dialog's own closing takes its entry back, as its component does.
+    const over = nav.openLayer(() => {
+        closed.push('over');
+        nav.closeLayer(over);
+    });
+    await settle();
+    assert.equal(win.at, 4);
+    assert.equal(nav.escape(), true);
+    await settle();
+    assert.deepEqual(closed, ['over'], 'a press closes one layer');
+    assert.equal(win.at, 3, 'its entry taken back');
+    nav.closeLayer(under);
+    await settle();
+    let asked = 0;
+    nav.openLayer(() => {
+        asked++;
+        return false;
+    });
+    await settle();
+    assert.equal(nav.escape(), true, 'a layer that stays still took the press');
+    await settle();
+    assert.equal(asked, 1);
+    assert.equal(nav.trail.at(-1).k, 'layer', 'and stays, with its entry');
+});
+
+test("a layer's closing says whether the member asked for it: Escape and Back did, the page's own closing and a move didn't, and one that answered false wasn't closed by them", async () => {
+    const win = fakeWindow('/den/a/1');
+    const nav = createNav(win);
+    nav.start();
+    // The page closes one itself, as a den's event does.
+    const own = nav.openLayer(() => {});
+    await settle();
+    assert.equal(nav.closeLayer(own), false, "the page's own closing");
+    await settle();
+
+    // Escape, then the dialog's closing, as its component's cleanup asks.
+    const escaped = nav.openLayer(() => {});
+    await settle();
+    assert.equal(nav.escape(), true);
+    assert.equal(nav.closeLayer(escaped), true, 'Escape was the member\'s');
+    assert.equal(nav.closeLayer(escaped), false, 'said once');
+    await settle();
+
+    // Back drops the layer's entry, which closes it.
+    const backed = nav.openLayer(() => {});
+    await settle();
+    win.back();
+    await settle();
+    assert.equal(nav.closeLayer(backed), true, 'Back was the member\'s');
+    await settle();
+
+    // A move drops the layer's entry too, and may land long after the
+    // press that began it, as once a den answers: it says nothing of who.
+    let moved = 0;
+    const dropped = nav.openLayer(() => {
+        moved++;
+    });
+    await settle();
+    nav.open('/den/a/1');
+    await settle();
+    assert.equal(moved, 1, 'the move closed it');
+    assert.equal(nav.closeLayer(dropped), false, 'a move is no word of the member\'s');
+    await settle();
+
+    // One that stays, asked by Escape and by Back, and is closed later by
+    // the page: neither ask closed it.
+    let stays = true;
+    const kept = nav.openLayer(() => (stays ? false : undefined));
+    await settle();
+    nav.escape();
+    win.back();
+    await settle();
+    assert.equal(nav.trail.at(-1).k, 'layer', 'still open');
+    assert.equal(nav.closeLayer(kept), false, 'an ask it refused is none');
+    await settle();
+
+    // Under another, only the one on top is asked.
+    const under = nav.openLayer(() => {});
+    const over = nav.openLayer(() => {});
+    await settle();
+    nav.escape();
+    assert.equal(nav.closeLayer(under), false);
+    assert.equal(nav.closeLayer(over), true);
+    stays = false;
+});
+
 test('a move from under a dialog closes it first, and one dialog in place of another takes its place', async () => {
     const win = fakeWindow('/den/a/1');
     const nav = createNav(win);

@@ -55,6 +55,64 @@ export function withShareLevel(levels, den, member, level) {
     return next;
 }
 
+// A share the member muted starts muted the next time it's watched, which
+// the browser keeps by den and sharer beside its level, as the keys of an
+// object each holding true; one unmuted drops out.
+
+/** readShareMutes reads the mutes the browser kept, skipping anything
+    that isn't one */
+export function readShareMutes(text) {
+    let kept;
+    try {
+        kept = JSON.parse(text || '{}');
+    } catch {
+        return {};
+    }
+    const out = {};
+    if (!kept || typeof kept !== 'object' || Array.isArray(kept)) return out;
+    for (const [key, v] of Object.entries(kept)) {
+        if (v === true) out[key] = true;
+    }
+    return out;
+}
+
+/** shareMuted says whether a den's sharer starts muted as a watch of them
+    starts */
+export function shareMuted(mutes, den, member) {
+    return Object.hasOwn(mutes, levelKey(den, member));
+}
+
+/** withShareMute returns the mutes with a sharer's set, or dropped */
+export function withShareMute(mutes, den, member, on) {
+    const next = { ...mutes };
+    if (on) next[levelKey(den, member)] = true;
+    else delete next[levelKey(den, member)];
+    return next;
+}
+
+// A share the page was watching as it ended is watched again by itself
+// where its sharer starts another within WATCH_AGAIN, in the same call:
+// the member chose it once, and a sharer who restarts shouldn't cost each
+// watcher a click. The call keeps those shares by sharer, each with its
+// label and when it ended, by a clock that only runs forward.
+export const WATCH_AGAIN = 5 * 60 * 1000;
+
+/** startedAgain takes out of ended those whose time ran out at now, and
+    those whose sharer is among sharing, which it returns to watch again:
+    each is tried once */
+export function startedAgain(ended, sharing, now) {
+    const out = [];
+    for (const [member, e] of [...ended]) {
+        if (now - e.at > WATCH_AGAIN) {
+            ended.delete(member);
+        } else if (sharing.includes(member)) {
+            ended.delete(member);
+            out.push({ member, label: e.label });
+        }
+    }
+    return out;
+}
+
 /** slidShare is a watched share's volume and level as its slider sets
     the volume: a volume above 0 is its level from then on */
 export function slidShare(w, volume) {
