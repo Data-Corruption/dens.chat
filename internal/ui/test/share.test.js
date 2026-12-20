@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import answers from '../../denproto/testdata/answers.json';
 import {
     CALL_PRESETS, MAX_WATCHING, SHARE_DEFAULTS, displayOptions, fitPixels, mbps, ownBrowser, presetOf, readShare, readShareLevels, receivingSections,
-    refusalText, screenOwner, SEALING, shareAudio, shareBlocked, shareCost, shareLevel, shareQuality, sharersIn, sharingAcross, slidShare, stereoAnswer,
-    toggledShare, uploadNeeded, watchersOf, withShareLevel,
+    refusalText, screenOwner, SEALING, shareAudio, shareBlocked, shareCost, shareLevel, shareQuality, sharersIn, sharingAcross, slidShare, startedAgain,
+    stereoAnswer, toggledShare, uploadNeeded, WATCH_AGAIN, watchersOf, withShareLevel,
 } from '../src/voice/share.js';
 
 const limits = { members: 15, callers: 30, shares: 1, share_viewers: 8, share_bitrate: 2_000_000, share_height: 1080, share_fps: 30 };
@@ -190,6 +190,20 @@ test("a share's level is kept by den and sharer, and read as the next watch star
     assert.deepEqual(readShareLevels(JSON.stringify({ 'D:1': 0, 'D:2': 1.5, 'D:3': 'loud', 'D:4': 0.5 })), { 'D:4': 0.5 });
     assert.deepEqual(readShareLevels('nope'), {});
     assert.deepEqual(readShareLevels('[0.5]'), {});
+});
+
+test('a share watched as it ended is watched again while its sharer starts another within five minutes, once', () => {
+    assert.equal(WATCH_AGAIN, 5 * 60 * 1000);
+    const ended = new Map([['7', { label: 'Bo', at: 1000 }], ['8', { label: 'Cy', at: 2000 }], ['9', { label: 'Di', at: 3000 }]]);
+    assert.deepEqual(startedAgain(ended, [], 1000 + WATCH_AGAIN), [], 'nobody shares');
+    assert.deepEqual([...ended.keys()], ['7', '8', '9'], 'all still within their time, the first at its last moment');
+    // Bo's time ran out a moment ago; Cy shares in time; Di shares nothing.
+    assert.deepEqual(startedAgain(ended, ['7', '8', '5'], 1001 + WATCH_AGAIN), [{ member: '8', label: 'Cy' }]);
+    assert.deepEqual([...ended.keys()], ['9'], 'the one watched again and the one too late are both forgotten');
+    assert.deepEqual(startedAgain(ended, ['7', '8'], 1002 + WATCH_AGAIN), [], 'each once');
+    assert.deepEqual(startedAgain(ended, ['9'], 3001 + WATCH_AGAIN), []);
+    assert.equal(ended.size, 0);
+    assert.deepEqual(startedAgain(new Map(), ['7'], 0), [], 'a share never watched stays a click');
 });
 
 const FIREFOX = 'Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0';

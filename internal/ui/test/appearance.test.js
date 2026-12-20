@@ -2,14 +2,18 @@
 // window: a theme chosen in the list shows in the editor and the preview
 // and isn't worn until Use, which the list then marks; Customize copies a
 // built-in theme into the member's own; a theme's edits wait for Save, and
-// leaving with them unsaved asks first; and on a phone, each column is a
-// tab along the foot.
+// leaving with them unsaved asks first; Messages' sizes, each a slider of
+// nine widths, a Steam card's layout and the DMs slot's look, and Calls'
+// switches, each kept as it's chosen and shown beside it; and on a phone,
+// each column is a tab along the foot.
 
 import './dom.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { h, render as mount } from 'preact';
 import { AppearancePage } from '../src/appearance/appearance.jsx';
+import { SIGN_D, SLOT_FROM, SLOT_THEME, SLOT_TO, setSlot, setTileCalls, slot, tileCalls } from '../src/appearance/rail.js';
+import { ABOVE, MEDIA, PLAYERS, STEAM, setSteamLayout, setWidth, steamLayout, width } from '../src/appearance/sizes.js';
 import { builtInTheme, forgetTheme, keepTheme, ownChoice, ownThemes, setTheme, themeChoice } from '../src/appearance/theme.js';
 import { FIELDS, cleanTheme, variables } from '../src/appearance/themes.js';
 
@@ -198,6 +202,146 @@ test("a theme's edits wait for Save, and leaving with them unsaved asks first", 
     }
 });
 
+// A pane of the middle column, opened by its tab.
+async function pane(page, name) {
+    one(page.root, (n) => n.attributes['data-pane-tab'] === name).dispatch('click');
+    await settle();
+}
+const slider = (page, data) => one(page.root, (n) => n.localName === 'input' && data in n.attributes);
+async function slide(page, data, stop) {
+    slider(page, data).value = String(stop);
+    slider(page, data).dispatch('input');
+    await settle();
+}
+const radios = (page, data) => all(one(page.root, (n) => n.attributes.role === 'radiogroup' && data in n.attributes) || page.root, (n) => n.localName === 'input' && n.attributes.type === 'radio')
+    .map((n) => n.attributes.value + ('checked' in n.attributes ? '*' : ''));
+async function choose(page, name, value) {
+    one(page.root, (n) => n.localName === 'input' && n.attributes.name === name && n.attributes.value === value).dispatch('change');
+    await settle();
+}
+const classes = (n) => n.attributes.class.split(' ');
+
+test("Messages offers each size on a slider of nine widths, which says the one chosen, and a Steam card's layout, the preview showing each at a sixth", async () => {
+    setTheme('system');
+    const page = open();
+    try {
+        await pane(page, 'messages');
+        // Preact sets a value the test has set as a property, as a browser's is.
+        const read = (data) => ['min', 'max', 'step', 'value', data, 'aria-valuetext'].map((a) => String(slider(page, data)[a] ?? slider(page, data).attributes[a])).join(' ');
+        assert.equal(read('data-media-size'), '0 8 1 4 640 Medium, 640 px', 'photos and videos, Medium until chosen');
+        assert.equal(read('data-player-size'), '0 8 1 1 400 Small, 400 px');
+        assert.equal(read('data-steam-size'), '0 8 1 1 400 Small, 400 px');
+        assert.deepEqual(radios(page, 'data-steam-layout'), ['above*', 'beside'], "a card's picture above its facts until chosen");
+        const shown = () => {
+            const card = one(page.root, has('data-preview-steam'));
+            const [picture, facts] = card.childNodes;
+            return {
+                photo: [one(page.root, has('data-preview-photo')).style.width, one(page.root, has('data-preview-photo')).style.height],
+                player: one(page.root, has('data-preview-player')).style.width,
+                card: [card.style.width, card.attributes['data-preview-steam'], classes(card).includes('flex-row')],
+                picture: ['w-full', 'w-[56.25%]'].filter((c) => classes(picture).includes(c)).join(),
+                facts: facts.style.height || facts.style.minHeight,
+            };
+        };
+        const px = (n) => `${n}px`;
+        assert.deepEqual(shown(), { photo: [px(640 / 6), px(480 / 6)], player: px(400 / 6), card: [px(400 / 6), 'above', false], picture: 'w-full', facts: px(202 / 6) });
+
+        // A stop between two of the named, which says its width alone.
+        await slide(page, 'data-media-size', 2);
+        await slide(page, 'data-player-size', 3);
+        assert.deepEqual([width(MEDIA), width(PLAYERS)], [480, 560]);
+        assert.equal(read('data-media-size'), '0 8 1 2 480 480 px');
+        assert.deepEqual([shown().photo, shown().player], [[px(80), px(60)], px(560 / 6)]);
+
+        // A Steam card's form in the preview is the card's own.
+        await slide(page, 'data-steam-size', 5);
+        assert.equal(width(STEAM), 800);
+        assert.deepEqual([shown().card, shown().picture, shown().facts], [[px(800 / 6), 'wide', false], 'w-full', px(16)], 'stacked over one bar of facts');
+        await choose(page, 'steam-layout', 'beside');
+        assert.equal(steamLayout(), 'beside');
+        assert.deepEqual(radios(page, 'data-steam-layout'), ['above', 'beside*']);
+        assert.deepEqual([shown().card, shown().picture, shown().facts], [[px(800 / 6), 'beside', true], 'w-[56.25%]', px(202 / 6)]);
+        await slide(page, 'data-steam-size', 3);
+        assert.deepEqual([shown().card, shown().picture], [[px(560 / 6), 'above', false], 'w-full'], 'a card too narrow for beside stacks');
+        assert.equal(steamLayout(), 'beside', 'its layout still the choice');
+    } finally {
+        page.close();
+        setWidth(MEDIA, 640);
+        setWidth(PLAYERS, 400);
+        setWidth(STEAM, 400);
+        setSteamLayout(ABOVE);
+    }
+});
+
+test('Calls holds the switch for calls on den tiles, on until turned off', async () => {
+    const page = open();
+    try {
+        await pane(page, 'calls');
+        const toggle = () => one(page.root, (n) => n.attributes.id === 'tile-calls');
+        const label = () => one(page.root, (n) => n.localName === 'label' && n.attributes.for === 'tile-calls');
+        assert.equal(label().textContent, 'Calls on den tiles');
+        assert.equal(toggle().attributes.type, 'checkbox');
+        assert.equal('checked' in toggle().attributes, true);
+        assert.ok(one(page.root, (n) => n.attributes.id === 'call-timer'), "beside the call timer's");
+        toggle().dispatch('change', { currentTarget: { checked: false } });
+        await settle();
+        assert.equal(tileCalls(), false);
+        assert.equal('checked' in toggle().attributes, false);
+        toggle().dispatch('change', { currentTarget: { checked: true } });
+        await settle();
+        assert.equal(tileCalls(), true);
+    } finally {
+        page.close();
+        setTileCalls(true);
+    }
+});
+
+test("Messages chooses the DMs slot's colours, the member's two where they're their own, and its sign, drawn beside them as the rail draws it", async () => {
+    const page = open();
+    try {
+        await pane(page, 'messages');
+        const group = () => one(page.root, has('data-slot-look'));
+        const face = () => one(group(), has('data-slot-sample')).childNodes[0].childNodes[0];
+        const fields = () => all(group(), has('data-color')).map((n) => n.attributes['data-color']);
+        assert.match(group().textContent, /^Direct messages button/);
+        assert.deepEqual(radios(page, 'data-slot-colors'), ['theme*', 'dens', 'own']);
+        assert.deepEqual(radios(page, 'data-slot-sign'), ['d*', 'message']);
+        assert.deepEqual(fields(), [], 'no colours to pick while they are the theme\'s');
+        assert.deepEqual({ ...face().style }, {}, "the theme's colours, by its classes alone");
+
+        await choose(page, 'slot-colors', 'dens');
+        assert.equal(slot().colors, 'dens');
+        assert.deepEqual({ ...face().style }, { backgroundImage: 'linear-gradient(135deg, #ff4f9a, #8b5cf6 55%, #3b6cf6)', color: '#ffffff' }, "the mark's colours and its white D");
+        assert.deepEqual(fields(), []);
+
+        await choose(page, 'slot-colors', 'own');
+        assert.deepEqual(fields(), ['Top left', 'Bottom right']);
+        const typed = one(group(), (n) => n.localName === 'input' && n.attributes['aria-label'] === 'Top left, as hex');
+        assert.equal(typed.attributes.value, SLOT_FROM, "the member's two start as the mark's ends");
+        typed.value = '00FF00';
+        typed.dispatch('input');
+        await settle();
+        assert.deepEqual([slot().colors, slot().from, slot().to], ['own', '#00ff00', SLOT_TO], 'a colour typed is kept as #rrggbb');
+        assert.equal(face().style.backgroundImage, `linear-gradient(135deg, #00ff00, ${SLOT_TO})`);
+        // What isn't a colour is never kept, so it reaches no style.
+        typed.value = 'red;background:url(//x)';
+        typed.dispatch('input');
+        await settle();
+        assert.equal(slot().from, '#00ff00');
+        assert.equal(face().style.backgroundImage, `linear-gradient(135deg, #00ff00, ${SLOT_TO})`);
+
+        await choose(page, 'slot-sign', 'message');
+        assert.equal(slot().sign, 'message');
+        assert.deepEqual(radios(page, 'data-slot-sign'), ['d', 'message*']);
+        await choose(page, 'slot-colors', 'theme');
+        assert.deepEqual({ ...face().style }, { backgroundImage: '', color: '' }, 'the theme\'s again, the colours taken off');
+        assert.equal(slot().from, '#00ff00', 'the two kept for the next time');
+    } finally {
+        page.close();
+        setSlot({ colors: SLOT_THEME, from: SLOT_FROM, to: SLOT_TO, sign: SIGN_D });
+    }
+});
+
 test('on a phone each column is a tab along the foot, the themes first', async () => {
     phone = true;
     setTheme('system');
@@ -211,6 +355,14 @@ test('on a phone each column is a tab along the foot, the themes first', async (
         assert.deepEqual(tabs(), ['themes', 'editor*', 'preview']);
         assert.deepEqual(all(page.root, has('data-pane-tab')).map((t) => t.textContent.trim()), ['Theme', 'Messages', 'Calls']);
         assert.equal(page.read().name, 'System');
+        // The phone layout keeps Small, so Messages offers no size and no
+        // layout there; the rail's choices are the phone's too.
+        await pane(page, 'messages');
+        assert.equal(all(page.root, (n) => n.attributes.type === 'range').length, 0);
+        assert.equal(one(page.root, (n) => n.attributes.name === 'steam-layout'), undefined);
+        assert.ok(one(page.root, has('data-slot-look')));
+        await pane(page, 'calls');
+        assert.ok(one(page.root, (n) => n.attributes.id === 'tile-calls'));
         one(page.root, (n) => n.attributes['data-foot-tab'] === 'preview').dispatch('click');
         await settle();
         assert.ok(page.read().preview && !page.read().rows.length, 'the preview alone');

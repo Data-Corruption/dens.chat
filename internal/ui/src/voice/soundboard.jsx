@@ -142,7 +142,7 @@ function Board({ den, board, sounding, deafened, sheet, onClose }) {
                             title={why || `Play ${s.name} for the call`} aria-label={`Play ${s.name}`} data-sound-tile={s.id}
                             onClick={() => playBoardSound(s.id)}>
                             <span class="min-w-0 flex-1 truncate">{s.name}</span>
-                            <span class="shrink-0 text-xs text-base-content/50">{seconds(s.duration_ms)}</span>
+                            <span class="shrink-0 text-xs text-base-content/60">{seconds(s.duration_ms)}</span>
                         </button>
                     ))}
                 </div>

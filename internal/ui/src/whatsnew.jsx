@@ -101,7 +101,7 @@ function Release({ release }) {
     release's notes, newest first; the card's Every release shows those in
     its place. */
 export function WhatsNew({ all = false, onClose }) {
-    useLayer(onClose);
+    const layer = useLayer(onClose);
     const backdrop = useBackdrop(onClose);
     const narrow = useNarrow();
     const drag = useDragDown(onClose, (e) => narrow && !!e.target.closest('[data-sheet-top]') && !e.target.closest('button'));
@@ -118,16 +118,6 @@ export function WhatsNew({ all = false, onClose }) {
             live = false;
         };
     }, []);
-    // Escape closes this alone, before anything under it hears it.
-    useEffect(() => {
-        const escape = (e) => {
-            if (e.key !== 'Escape') return;
-            e.preventDefault();
-            onClose();
-        };
-        window.addEventListener('keydown', escape, true);
-        return () => window.removeEventListener('keydown', escape, true);
-    }, [onClose]);
     const releases = news?.releases || [];
     const current = releases.find((r) => r.version === news?.current);
     // A card with no release of its own to show shows them all.
@@ -139,7 +129,7 @@ export function WhatsNew({ all = false, onClose }) {
     }
     return (
         <InSheet.Provider value={narrow}>
-            <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center md:p-4" {...backdrop}>
+            <div ref={layer} class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center md:p-4" {...backdrop}>
                 <div ref={drag.ref} role="dialog" aria-modal="true" aria-label="What's new" data-whatsnew={card ? 'card' : 'all'}
                     style={drag.style} {...drag.handlers}
                     class="card flex max-h-[calc(100%-1.5rem)] w-full flex-col overflow-hidden bg-base-100 shadow-xl max-md:rounded-b-none md:max-h-full md:max-w-lg">

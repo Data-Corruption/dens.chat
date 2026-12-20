@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# The fullscreen spike's instances: alice's and bob's, paired, with alice's
+# den, and a window manager on the display the headed browsers use, which
+# a window's fullscreen takes. The turn's phases need no channel, only a
+# page under the shipped CSP.
+# shellcheck source=scripts/test/browser/lib.sh
+source "$(dirname "$0")/lib.sh"
+fresh
+for _ in $(seq 50); do
+    [[ -S /tmp/.X11-unix/X99 ]] && break
+    sleep 0.1
+done
+pgrep -u "$UID" -x openbox >/dev/null || { DISPLAY=:99 nohup openbox >openbox.log 2>&1 & }
+echo "DEN=$DEN"

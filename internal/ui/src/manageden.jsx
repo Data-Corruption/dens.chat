@@ -86,13 +86,9 @@ export function ManageDialog({ denID, section, onSection, onClose }) {
         else onClose();
     }
     const toList = () => onSection('');
-    useEffect(() => {
-        const escape = (e) => e.key === 'Escape' && !e.defaultPrevented && (narrow && section ? toList() : close());
-        document.addEventListener('keydown', escape);
-        return () => document.removeEventListener('keydown', escape);
-    });
-    // Back with changes unsaved asks, as the ✕ does, and the dialog stays.
-    useLayer(() => {
+    // Back and Escape with changes unsaved ask, as the ✕ does, and the
+    // dialog stays.
+    const layer = useLayer(() => {
         if (!dirty) return onClose();
         setLeaving(true);
         return false;
@@ -129,7 +125,7 @@ export function ManageDialog({ denID, section, onSection, onClose }) {
 
     if (!den) {
         return (
-            <SectionsFrame label="Manage" title="Manage" groups={[]} at="loading" narrow={narrow} onPick={() => {}} onList={onClose} onClose={onClose}>
+            <SectionsFrame label="Manage" title="Manage" groups={[]} at="loading" narrow={narrow} layer={layer} onPick={() => {}} onList={onClose} onClose={onClose}>
                 <span class="loading loading-spinner"></span>
             </SectionsFrame>
         );
@@ -186,7 +182,7 @@ export function ManageDialog({ denID, section, onSection, onClose }) {
         </div>
     );
     return (
-        <SectionsFrame label={`Manage ${den.name}`} title={den.name} groups={[['', sections]]} at={at} narrow={narrow} bar={bar}
+        <SectionsFrame label={`Manage ${den.name}`} title={den.name} groups={[['', sections]]} at={at} narrow={narrow} bar={bar} layer={layer}
             onPick={onSection} onList={toList} onClose={close}>
             {panel}
         </SectionsFrame>
@@ -220,18 +216,6 @@ function DenIcon({ den }) {
         act.setError('');
         setCropping(null);
     }
-    // Escape closes the crop alone: heard first, it never reaches
-    // Manage's own.
-    useEffect(() => {
-        if (!cropping) return undefined;
-        const escape = (e) => {
-            if (e.key !== 'Escape') return;
-            e.stopPropagation();
-            close();
-        };
-        document.addEventListener('keydown', escape, true);
-        return () => document.removeEventListener('keydown', escape, true);
-    }, [cropping]);
 
     function pick(e) {
         const file = e.currentTarget.files[0];

@@ -1,15 +1,16 @@
 // The call's pane in a window of its own, without a browser: the window's
 // life, from its open through its page's load, where the page dresses and
 // draws it under one title for every call, to its going, however it goes,
-// which takes away what was drawn; the pane drawn there, with no menu, no
-// profile, no share, no notices, no soundboard and no voice settings,
-// measured by the window's own observer; and the line in the pane's place.
+// which takes away what was drawn and keeps where it was, for the next to
+// open there; the pane drawn there, with no menu, no profile, no share, no
+// notices, no soundboard and no voice settings, measured by the window's
+// own observer; and the line in the pane's place.
 
 import './dom.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { h, render as mount } from 'preact';
-import { callWindow, closeCallWindow, onPopOut, openCallWindow } from '../src/voice/popout.js';
+import { callWindow, closeCallWindow, keptPlace, onPopOut, openCallWindow, placeOf, readWindowPlace, windowFeatures } from '../src/voice/popout.js';
 import { CallWindowed, Pane } from '../src/voice/callpane.jsx';
 import { setVoice } from '../src/voice/voice.js';
 
@@ -34,6 +35,14 @@ globalThis.window = {
     matchMedia: query(() => layout.wide),
 };
 globalThis.open = window.open;
+// What the browser keeps, the window's place among it.
+const kept = new Map();
+globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
+const PLACE = 'DENS_CALL_WINDOW';
+const keptPlaceNow = () => JSON.parse(kept.get(PLACE) ?? 'null');
+// at puts a window at a place on the screen, as the browser says it; one
+// that's gone says nothing.
+const at = (win, x, y, w, h) => Object.assign(win, { screenX: x, screenY: y, innerWidth: w, innerHeight: h });
 // A browser that shares screens and makes calls.
 globalThis.RTCPeerConnection = class {};
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: '', mediaDevices: { getDisplayMedia: async () => null } } });
@@ -141,9 +150,10 @@ function drawer() {
     return d;
 }
 
-// opens opens the call's window, from a fresh window, and loads its page.
-function opens(calls = fakeCalls(), d = drawer()) {
-    const win = callWin();
+// opens opens the call's window, from a fresh window, which place puts
+// somewhere on the screen, and loads its page.
+function opens(calls = fakeCalls(), d = drawer(), place = (w) => w) {
+    const win = place(callWin());
     next = win;
     openCallWindow(d.draw, calls.onCall);
     win.fire('load');
@@ -432,5 +442,169 @@ test("the pane's place says the call is in its window, after the header's lead, 
     } finally {
         mount(null, root);
         closeCallWindow();
+    }
+});
+
+test("the call's window's place reads only as one a screen could hold, and a new window asks for it", () => {
+    const place = { x: -1920, y: 40, w: 1280, h: 720 };
+    assert.deepEqual(readWindowPlace(JSON.stringify(place)), place, 'on a screen to the left');
+    assert.deepEqual(readWindowPlace('{"x":0,"y":0,"w":320,"h":240,"more":1}'), { x: 0, y: 0, w: 320, h: 240 }, 'and nothing more');
+    for (const junk of ['', 'null', '[]', '{', '"x"', '{"x":0,"y":0,"w":960}', '{"x":0,"y":0,"w":"960","h":580}', '{"x":0.5,"y":0,"w":960,"h":580}',
+        '{"x":0,"y":0,"w":100,"h":580}', '{"x":0,"y":0,"w":960,"h":100}', '{"x":0,"y":0,"w":99999,"h":580}', '{"x":99999,"y":0,"w":960,"h":580}',
+        '{"x":0,"y":-99999,"w":960,"h":580}', '{"x":null,"y":0,"w":960,"h":580}', '{"x":0,"y":0,"w":1e400,"h":580}']) {
+        assert.equal(readWindowPlace(junk), null, junk);
+    }
+    assert.equal(windowFeatures(null), 'popup,width=960,height=580', 'a first window, where the browser puts it');
+    assert.equal(windowFeatures(place), 'popup,width=1280,height=720,left=-1920,top=40');
+    assert.deepEqual(placeOf({ screenX: 10, screenY: 20, innerWidth: 800, innerHeight: 600 }), { x: 10, y: 20, w: 800, h: 600 });
+    assert.equal(placeOf({ screenX: 10.5, screenY: 20, innerWidth: 800, innerHeight: 600 }), null, "a window that doesn't say in whole pixels");
+    assert.equal(placeOf({}), null, 'nor one that says nothing, as a closed one');
+});
+
+test("the call's window opens where the last one was, at the size it had, however that one went", () => {
+    const moved = { x: -1800, y: 40, w: 1280, h: 720 };
+    for (const how of ['reload', 'back', 'call', 'page', 'closed', 'unseen']) {
+        kept.clear();
+        const { win, calls } = opens(fakeCalls(), drawer(), (w) => at(w, 100, 50, 960, 580));
+        // The member drags it to another screen and resizes it there.
+        at(win, moved.x, moved.y, moved.w, moved.h);
+        // Its place is read as it goes, where it still says.
+        if (how === 'reload') win.fire('pagehide');
+        if (how === 'back') closeCallWindow();
+        if (how === 'call') calls.say({ call: null });
+        if (how === 'page') page.pagehide.forEach((fn) => fn());
+        // A window that's gone says nothing, so what the page last saw of
+        // it is kept: closed by the member, and closed with no word of it.
+        if (how === 'closed' || how === 'unseen') look();
+        if (how === 'closed') {
+            at(win, 0, 0, 0, 0);
+            win.close();
+        }
+        if (how === 'unseen') {
+            at(win, 0, 0, 0, 0);
+            win.closed = true;
+            look();
+        }
+        assert.equal(callWindow(), null, how);
+        assert.deepEqual(keptPlaceNow(), moved, how);
+        assert.deepEqual([...kept.keys()], [PLACE], `${how}: and nothing else`);
+
+        const again = opens();
+        assert.equal(opened.at(-1).features, 'popup,width=1280,height=720,left=-1800,top=40', `${how}: the next opens there`);
+        closeCallWindow();
+        assert.deepEqual(keptPlaceNow(), moved, `${how}: a window that says no place leaves what's kept`);
+        assert.equal(again.win.closed, true);
+    }
+});
+
+test("a place that isn't one is never kept: a window off every screen, one not yet drawn, and one that never says", () => {
+    kept.clear();
+    // Minimized, as Windows says it, after the page saw it at a place.
+    const { win } = opens(fakeCalls(), drawer(), (w) => at(w, 100, 50, 960, 580));
+    at(win, 300, 200, 800, 600);
+    look();
+    at(win, -32000, -32000, 160, 28);
+    look();
+    closeCallWindow();
+    assert.deepEqual(keptPlaceNow(), { x: 300, y: 200, w: 800, h: 600 }, 'the last place it was seen at');
+
+    // A share played full screen there makes the window the screen's size,
+    // which the call's end then finds it at.
+    kept.clear();
+    const full = opens(fakeCalls(), drawer(), (w) => at(w, 100, 50, 960, 580));
+    at(full.win, 300, 200, 800, 600);
+    look();
+    full.win.document.fullscreenElement = {};
+    at(full.win, 0, 0, 1920, 1080);
+    look();
+    full.calls.say({ call: null });
+    assert.deepEqual(keptPlaceNow(), { x: 300, y: 200, w: 800, h: 600 }, 'where it was before the full screen');
+
+    // A window closed before its page loaded was never drawn.
+    kept.clear();
+    const early = at(callWin(), 10, 10, 960, 580);
+    next = early;
+    openCallWindow(drawer().draw, fakeCalls().onCall);
+    look();
+    closeCallWindow();
+    assert.equal(kept.has(PLACE), false, 'nothing drawn, nothing kept');
+
+    // What a page kept that is no place stays as it was, unread and
+    // unwritten, while the window says none.
+    kept.set(PLACE, '{"x":0,"y":0,"w":10,"h":10}');
+    opens();
+    assert.equal(opened.at(-1).features, 'popup,width=960,height=580');
+    closeCallWindow();
+    assert.equal(kept.get(PLACE), '{"x":0,"y":0,"w":10,"h":10}');
+});
+
+test("a window nobody moved or resized keeps the place it was asked for, whatever the browser says of it, so it doesn't creep from one open to the next", () => {
+    const asked = { x: 200, y: 100, w: 1000, h: 700 };
+    kept.clear();
+    kept.set(PLACE, JSON.stringify(asked));
+    // A browser under a page's zoom says another size and place than it
+    // was asked for.
+    let { win } = opens(fakeCalls(), drawer(), (w) => at(w, 160, 80, 800, 560));
+    look();
+    closeCallWindow();
+    assert.deepEqual(keptPlaceNow(), asked, 'left alone');
+    // Resized where it stands, its size is as the browser says, its place
+    // as asked; and moved, the other way round.
+    ({ win } = opens(fakeCalls(), drawer(), (w) => at(w, 160, 80, 800, 560)));
+    at(win, 160, 80, 900, 560);
+    closeCallWindow();
+    assert.deepEqual(keptPlaceNow(), { x: 200, y: 100, w: 900, h: 560 }, 'resized');
+    kept.set(PLACE, JSON.stringify(asked));
+    ({ win } = opens(fakeCalls(), drawer(), (w) => at(w, 160, 80, 800, 560)));
+    at(win, 400, 80, 800, 560);
+    closeCallWindow();
+    assert.deepEqual(keptPlaceNow(), { x: 400, y: 80, w: 1000, h: 700 }, 'moved');
+    // A first window is where the browser put it, at a new window's size.
+    kept.clear();
+    opens(fakeCalls(), drawer(), (w) => at(w, 60, 70, 768, 464));
+    closeCallWindow();
+    assert.deepEqual(keptPlaceNow(), { x: 60, y: 70, w: 960, h: 580 });
+
+    const first = { x: 1, y: 2, w: 800, h: 600 };
+    assert.deepEqual(keptPlace(first, first, asked), asked);
+    assert.deepEqual(keptPlace({ ...first, y: 3 }, first, asked), { x: 1, y: 3, w: 1000, h: 700 });
+    assert.deepEqual(keptPlace({ ...first, h: 601 }, first, asked), { x: 200, y: 100, w: 800, h: 601 });
+    assert.deepEqual(keptPlace(first, first, { w: 960, h: 580 }), { x: 1, y: 2, w: 960, h: 580 }, 'a window the browser placed');
+});
+
+test("a member muted for the member here has a struck speaker on their tile, at 0 alone, apart from their own mute's mark, in the page and the window", async () => {
+    const root = document.createElement('div');
+    realm = realmOf();
+    const tile = (id) => root.find((n) => n.attributes['data-call-tile'] === id);
+    try {
+        for (const win of [undefined, paneWin()]) {
+            const where = win ? 'the window' : 'the page';
+            // Bob, who muted himself too, and Cat, at 0 for the member here.
+            mount(h(Pane, paneProps({ win, volumes: { 'd1:2': 0, 'd1:3': 0, 'd1:1': 0 } })), root);
+            await wait();
+            for (const id of ['2', '3']) {
+                const mark = tile(id).find(marked('data-muted-here'));
+                assert.ok(mark, `${where}: ${id}`);
+                assert.equal(mark.parentNode.attributes['aria-label'], 'muted for you', where);
+                const tip = tile(id).find((n) => n.attributes.id === `tile-muted-here-${id}`);
+                assert.equal(tip.attributes.role, 'tooltip');
+                assert.equal(tip.textContent, 'Muted for you alone', where);
+            }
+            const own = buttons(tile('2')).filter((b) => b.attributes['aria-label'] === 'muted');
+            assert.equal(own.length, 1, `${where}: his own mute keeps its mark, a struck microphone`);
+            assert.equal(own[0].find(marked('data-muted-here')), null);
+            assert.equal(buttons(tile('3')).some((b) => b.attributes['aria-label'] === 'muted'), false, `${where}: and one muted here alone has none of it`);
+            assert.equal(tile('1').find(marked('data-muted-here')), null, `${where}: never the member's own`);
+
+            mount(h(Pane, paneProps({ win, volumes: { 'd1:2': 0.05, 'd1:3': 2 } })), root);
+            await wait();
+            assert.equal(root.find(marked('data-muted-here')), null, `${where}: nothing at any other volume`);
+            mount(h(Pane, paneProps({ win })), root);
+            await wait();
+            assert.equal(root.find(marked('data-muted-here')), null, `${where}: nor at full`);
+            mount(null, root);
+        }
+    } finally {
+        mount(null, root);
     }
 });

@@ -12,6 +12,7 @@ import { EmojiContext } from './denemoji.jsx';
 import { DENSITY_COMPACT, useDensity } from '../appearance/density.js';
 import { useStaffMarks } from '../ui/staffmarks.js';
 import { Viewer } from './files.jsx';
+import { focusBox } from '../core/focus.js';
 import { compareIds } from '../core/ids.js';
 import { channelLinkTo, linkTo } from './links.js';
 import { canSeeChannel } from '../core/roles.js';
@@ -29,13 +30,15 @@ import { ExpiryLine } from './disappearing.jsx';
 import { useCoarse } from '../core/touch.js';
 import { Forward } from './forward.jsx';
 import { SavePicker } from './collections.jsx';
-import { NOT_THERE, READ_EVERY, continues, dividerAt, editable, jumpers, readTarget, takeJump, viewed } from './messagelist.js';
+import { NEW_ROOM, NOT_SHOWN, NOT_THERE, READ_EVERY, asSent, continues, dividerAt, editable, jumpers, opensAt, readTarget, unreadOf, viewed } from './messagelist.js';
 import { name } from './messageparts.jsx';
-import { DayDivider, DeleteDialog, EditorsDialog, MessageRow, PendingRow, ReactingPicker } from './messagerow.jsx';
+import { DayDivider, DeleteDialog, EditorsDialog, MessageRow, NewDivider, PendingRow, ReactingPicker } from './messagerow.jsx';
+import { threadKey } from './threads.js';
 import { DraftComposer } from './composer.jsx';
 import { addDraftFiles, changeDraft, changeFile, draftOf, refreshDraft, removeFile, switchVersions, takeDraft, useDraft } from './drafts.js';
 import {
-    NO_ROOM, discard, edges, noteReaction, outgoing, postMessage, roomFor, useAnchor, useDrop, useDue, useEndPinned, useFoot, useOverlays, useScroll,
+    NO_ROOM, NewBar, PresentBar, discard, edges, noteReaction, outgoing, postMessage, roomFor, useAnchor, useDrop, useDue, useEndPinned, useFoot, useOverlays,
+    useScroll, useWhere,
 } from './pane.jsx';
 
 // boxParts is what of a draft the pane draws: the box's text and poll are the
@@ -107,6 +110,14 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
     const loading = useRef({ older: false, newer: false });
     const listRef = useRef(list);
     listRef.current = list;
+    // Where the view stands, and the place it's left at, kept for the
+    // pane that next opens on the channel.
+    const where = useWhere(scroll, listRef, () => [threadKey(denID, channel.id)]);
+    // unread is where the New line lies and what the bar over it says, as
+    // the list is drawn.
+    const unread = unreadOf(list, divider, me.id);
+    const unreadRef = useRef(unread);
+    unreadRef.current = unread;
     // While the den is offline, the note over the messages says why
     // the pages beyond what this computer kept don't load.
     const offlineRef = useRef(offline);
@@ -145,11 +156,21 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
         newer: loadNewer,
         end: () => {
             setNewCount(0);
+            where.arrived();
             markRead();
         },
     });
-    // A list too short to scroll gets no scroll events, so each draw looks.
-    useAnchor(scroll, list, () => checkEdges());
+    // looked is taken at each scroll, and at each draw: a list too short
+    // to scroll gets no scroll events. A scroll the bar over unread made,
+    // to hold the rows where they are, is nothing to look at.
+    function looked() {
+        checkEdges();
+        where.note(unreadRef.current);
+    }
+    function scrolled() {
+        if (!scroll.own()) looked();
+    }
+    useAnchor(scroll, list, looked);
 
     // fetchPage fetches a page, keeping the events that come while it's out
     // for replayed. A page that replaces the run counts as a new load; any
@@ -222,8 +243,10 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
     // opens on one it can't load, as from a den that's offline, opens at
     // the newest instead, saying why. A reply's quote jumps with ref, the
     // message its seal names: where the den lists another under the ID, or
-    // none, the list stays where it is, rather than show another as the quoted.
-    async function jumpTo(id, opening, ref) {
+    // none, the list stays where it is, rather than show another as the
+    // quoted; and with from, where the view was, which the bar then offers
+    // the way back to.
+    async function jumpTo(id, opening, ref, from) {
         let next = null;
         if (!listRef.current.messages.some((m) => m.id === id)) {
             try {
@@ -242,6 +265,7 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
             return;
         }
         anchor.current = { jump: id };
+        where.went(from);
         if (next) {
             dropHeld();
             setList(next);
@@ -249,6 +273,82 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
             setList((l) => ({ ...l }));
         }
         overlays.mark({ id, ref: row?.ref });
+    }
+
+    // toPlace puts the list back at a place, its row where it sat, loading
+    // the page around it, and says false where it couldn't: the row is
+    // gone, or its page didn't come, which leaves the list as it is.
+    async function toPlace(place) {
+        let next = null;
+        if (!listRef.current.messages.some((m) => m.id === place.uid)) {
+            let got = null;
+            try {
+                got = await fetchPage(`${base}?around=${place.uid}&limit=${PAGE}`, true);
+            } catch {
+                return false;
+            }
+            // A later load took this one's place.
+            if (!got) return true;
+            next = replayed(fromPage(got.page), got.since);
+            if (!next.messages.some((m) => m.id === place.uid)) return false;
+        }
+        anchor.current = { uid: place.uid, offset: place.offset };
+        where.went();
+        if (next) {
+            dropHeld();
+            setList(next);
+            setError('');
+        } else {
+            setList((l) => ({ ...l }));
+        }
+        return true;
+    }
+
+    // toNew is the click of the bar over unread: to the New line, in the
+    // run where it's there, and otherwise in the page around the read
+    // position, whose own row may be gone.
+    async function toNew() {
+        focusBox();
+        let next = null;
+        if (unreadRef.current.lies !== 'drawn') {
+            try {
+                const got = await fetchPage(`${base}?around=${divider}&limit=${PAGE}`, true);
+                if (!got) return;
+                next = replayed(fromPage(got.page), got.since);
+            } catch (e) {
+                setError(e.message);
+                return;
+            }
+        }
+        // The bar goes in the draw that places the line, so the line's
+        // room is under the list's top as it then is.
+        const { uid } = unreadOf(next || listRef.current, divider, me.id);
+        anchor.current = uid ? { uid, offset: NEW_ROOM } : { bottom: true };
+        where.went();
+        if (uid) where.read();
+        if (next) {
+            dropHeld();
+            setList(next);
+        } else {
+            setList((l) => ({ ...l }));
+        }
+    }
+
+    // toNewest goes to the newest message, as the bar's Jump to present.
+    function toNewest() {
+        if (listRef.current.hasNewer) loadNewest();
+        else jumpToBottom();
+    }
+
+    // goBack is the bar's Back to where you were, after a quote's jump.
+    // Where the place can't be put back, its row gone since, the list
+    // stays and the pane says so: the button is gone by then.
+    async function goBack() {
+        const to = where.back;
+        where.takeBack();
+        focusBox();
+        if (to?.bottom) toNewest();
+        else if (to && !(await toPlace(to))) setError(NOT_SHOWN);
     }
 
     // markRead moves the read position to the newest message once it's on
@@ -282,11 +382,22 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
         // Coming back to a draft whose files waited near the den's hour
         // sends them again.
         refreshDraft(denID, channel.id);
-        const asked = takeJump();
-        const jump = asked?.denID === denID && asked.channelID === channel.id ? asked.messageID : '';
-        if (jump) jumpTo(jump, true);
+        const to = opensAt([threadKey(denID, channel.id)], (d, c) => d === denID && c === channel.id);
+        if (to.jump) jumpTo(to.jump.messageID, true);
+        else if (to.place) toPlace(to.place).then((there) => there || loadNewest());
         else loadNewest();
-        const here = (d, c, id) => d === denID && c === channel.id && (id ? jumpTo(id) : listRef.current.hasNewer ? loadNewest() : jumpToBottom(), true);
+        // Asked for its newest, as Esc asks, the channel is read: the bar
+        // over unread goes.
+        const here = (d, c, id) => {
+            if (d !== denID || c !== channel.id) return false;
+            if (id) {
+                jumpTo(id);
+            } else {
+                where.read();
+                toNewest();
+            }
+            return true;
+        };
         jumpers.add(here);
         const onVisible = () => markRead();
         document.addEventListener('visibilitychange', onVisible);
@@ -449,7 +560,7 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
 
     async function send(entry) {
         if (listRef.current.hasNewer) loadNewest();
-        setPending((p) => [...p.filter((x) => x.nonce !== entry.nonce), { ...entry, failed: false }]);
+        setPending((p) => [...p.filter((x) => x.nonce !== entry.nonce), { ...entry, failed: false, at: Date.now() }]);
         anchor.current = { bottom: true };
         const uploaded = (files) => setPending((p) => p.map((x) => (x.nonce === entry.nonce ? { ...x, files, attachments: files.map((f) => f.result) } : x)));
         try {
@@ -506,7 +617,7 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
         for (const x of expiry.before.get(m.id) || []) rows.push(expiryLine(x));
         const between = rows.length > rowsBefore;
         if (divider && compareIds(m.id, divider) > 0 && (!prev || compareIds(prev.id, divider) <= 0) && m.author_id !== me.id) {
-            rows.push(<div key="unread" class="divider divider-error my-0 cursor-default select-none text-xs text-error">New</div>);
+            rows.push(<NewDivider key="unread" />);
         }
         const compact = continues(prev, m, line, between);
         // The loaded copy is newer than the den's preview, if there is one,
@@ -562,7 +673,7 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
                 onSave={(anchor) => setSaving({ id: m.id, anchor })}
                 onEditDone={() => setEditing(null)}
                 onDelete={() => setDeleting(m)}
-                onJump={(id) => jumpTo(id, false, m.reply_ref)}
+                onJump={(id) => jumpTo(id, false, m.reply_ref, where.here())}
                 onView={(f, covered) => setViewing(viewed(m, f, covered))}
                 onToggle={toggled}
                 denID={denID}
@@ -573,6 +684,34 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
     }
     rows.push(...changed.after.map(changeLine));
     rows.push(...expiry.after.map(expiryLine));
+    // A message waiting to go is drawn as its row will be, so nothing moves
+    // as the den answers: under the row before it, which is the run's last
+    // or the one waiting before it. One that failed is no row to come, and
+    // none is drawn under it.
+    const sending = [];
+    if (!list.hasNewer) {
+        const mine = members.get(me.id) || me;
+        let before = prev;
+        let lined = changed.after.length + expiry.after.length > 0;
+        for (const p of pending) {
+            const m = asSent(p, me.id, channel.expires_after, before);
+            if (!before || new Date(before.created_at).toDateString() !== new Date(m.created_at).toDateString()) {
+                sending.push(<DayDivider key={`day-${p.nonce}`} time={m.created_at} />);
+            }
+            sending.push(
+                <PendingRow key={p.nonce} p={p} m={m} me={me} author={mine} compact={continues(before, m, line, lined)} line={line} marks={marks}
+                    repliedAuthor={p.reply ? members.get(p.reply.author_id) : null} editorNames={p.editors.map((id) => name(members.get(id)))}
+                    onToggle={toggled} onProfile={onProfile} onJump={(id) => jumpTo(id, false, p.reply?.ref, where.here())} denID={denID}
+                    onRetry={() => send(p)} onDiscard={() => {
+                        discard(p);
+                        setPending((ps) => ps.filter((x) => x.nonce !== p.nonce));
+                    }} />,
+            );
+            if (p.failed) continue;
+            before = m;
+            lined = false;
+        }
+    }
 
     return (
         <div class="relative flex min-h-0 flex-1 flex-col" data-message-pane {...drop.on}>
@@ -582,9 +721,11 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
                     {OFFLINE_NOTE}
                 </div>
             )}
-            {/* The room at the bottom is where who's typing shows, over the list. */}
-            <div ref={scroller} data-scroller class="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-2" style={backgroundStyle(background)} onScroll={checkEdges}>
-                <div ref={content}>
+            <NewBar scroll={scroll} fresh={where.above && unread.count > 0 ? unread : null} onClick={toNew} />
+            {/* A list shorter than the pane sits at its foot, by the box. The
+                room at the bottom is where who's typing shows, over the list. */}
+            <div ref={scroller} data-scroller class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-2" style={backgroundStyle(background)} onScroll={scrolled}>
+                <div ref={content} class="mt-auto shrink-0 pb-6">
                     {list.loaded && !list.hasOlder && (
                         <div class="cursor-default select-none py-6 text-center text-sm text-base-content/60">
                             {notes ? (
@@ -614,27 +755,20 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
                         </div>
                     )}
                     {list.hasOlder && !offline && <div class="py-3 text-center"><span class="loading loading-dots loading-sm"></span></div>}
-                    {!list.loaded && !error && <span class="loading loading-spinner"></span>}
+                    {!list.loaded && !error && <span class="appear-late"><span class="loading loading-spinner"></span></span>}
                     {rows}
-                    {!list.hasNewer && pending.map((p) => <PendingRow key={p.nonce} p={p} me={me} line={line} onToggle={toggled} onRetry={() => send(p)} onDiscard={() => {
-                        discard(p);
-                        setPending((ps) => ps.filter((x) => x.nonce !== p.nonce));
-                    }} />)}
+                    {sending}
                     {list.hasNewer && <div class="py-3 text-center"><span class="loading loading-dots loading-sm"></span></div>}
                 </div>
             </div>
             {/* The pane's foot, the composer among it, which the call's button
                 floats above. */}
             <div ref={foot}>
-                {(list.hasNewer || newCount > 0) && (
-                    <div class="flex cursor-default select-none items-center justify-between bg-primary px-4 py-1 text-sm text-primary-content">
-                        <span>
-                            {newCount > 0 ? `${newCount} new message${newCount === 1 ? '' : 's'}` : "You're viewing older messages"}
-                        </span>
-                        <button type="button" class="btn btn-ghost btn-xs" onClick={() => (list.hasNewer ? loadNewest() : jumpToBottom())}>
-                            Jump to present
-                        </button>
-                    </div>
+                {(list.hasNewer || newCount > 0 || where.away) && (
+                    <PresentBar count={newCount} back={where.back} onBack={goBack} onPresent={() => {
+                        focusBox();
+                        toNewest();
+                    }} />
                 )}
                 {error && <Notice kind="error" class="mx-4 my-1">{error}</Notice>}
                 {!closed && (channel.kind === 'dm' || notes) && gate !== '' && (

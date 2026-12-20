@@ -43,7 +43,7 @@ globalThis.WebSocket = class {
     close() {}
 };
 
-const { PAGE_KEYS, layerOpen, listenForPageKeys, onPageKey, pageKey, takenBy } = await import('../src/core/keys.js');
+const { PAGE_KEYS, layerOpen, listenForPageKeys, onPageKey, pageKey, runPageKey, takenBy } = await import('../src/core/keys.js');
 const { keysElsewhere } = await import('../src/voice/voice.js');
 
 // press sends a keydown through the window's listeners, as a browser
@@ -110,6 +110,20 @@ test('Esc marks read only with nothing open to close and the message box empty',
         unset();
         stop();
     }
+});
+
+test('another press may stand for a page key, and runs what is set for it, or nothing', () => {
+    assert.equal(runPageKey('escape'), false, 'nothing set');
+    const heard = [];
+    const unset = onPageKey('escape', (at) => heard.push(at.layer));
+    try {
+        assert.equal(runPageKey('escape'), true);
+        assert.equal(runPageKey('next'), false);
+        assert.deepEqual(heard, [false]);
+    } finally {
+        unset();
+    }
+    assert.equal(runPageKey('escape'), false, 'unset, it runs nothing');
 });
 
 test('the getting-around keys go nowhere while something is open, and Ctrl+K is the page\'s even then', () => {

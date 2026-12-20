@@ -12,6 +12,10 @@ browser.open('/');
 const { MOST, accountShown, linkCandidates, linksAccounts, personOf } = await import('../src/core/linkpicker.js');
 const { HOLD, LinkPicker } = await import('../src/linkpicker.jsx');
 const { dens } = await import('../src/chat/denstore.js');
+const { listenForFocus } = await import('../src/core/focus.js');
+const { nav } = await import('../src/core/nav.js');
+// Escape closes the layer on top, as the app has the window hear it.
+listenForFocus(window, () => nav().escape());
 
 const root = document.createElement('div');
 after(() => {
@@ -269,7 +273,7 @@ test('Escape closes the picker', async () => {
     const was = closed;
     draw();
     await until(() => picks().length > 0, 'the picker');
-    // Opened anew, it listens once it has drawn.
+    // Opened anew, it's a layer once it has drawn.
     await settle(20);
     assert.equal(press('Escape'), true, 'the key taken');
     assert.equal(closed, was + 1);

@@ -682,10 +682,10 @@ export async function memberScreens(h, ctx) {
             await h.go(`/den/${den}/${general}`);
             await h.wait(COMPOSER, 'the composer');
             await h.b.attach('input[type=file][multiple]', [ctx.photo]);
-            await waitFor(() => h.ev(`[...document.querySelectorAll('ul[aria-label="Files to send"] li')].some((li) => /smaller|full size/.test(li.textContent))`), 'the photo to settle', 60000);
+            await waitFor(() => h.ev(`[...document.querySelectorAll('ul[aria-label="Files to send"] li')].some((li) => /· (smaller|full size)/.test(li.textContent))`), 'the photo to settle', 60000);
             await h.ev(`document.querySelector('textarea[placeholder^="Message "]').blur(), true`);
             await h.snap('files-chip');
-            await h.click(`[...document.querySelectorAll('ul[aria-label="Files to send"] li button')].find((b) => /ompare/.test(b.title + b.getAttribute('aria-label') + b.textContent))`, 'compare');
+            await h.click(`document.querySelector('ul[aria-label="Files to send"] li [data-chip-compare]')`, 'compare');
             await sleep(1500);
             await h.snap('compare');
             await h.escape();
@@ -1568,6 +1568,10 @@ export async function touching(h, ctx, d, report) {
     await h.go(`/den/${den}/${general}`);
     await h.wait(COMPOSER, 'the composer');
     await sleep(1500);
+    // On a touch screen a channel opens with its message box unfocused, so
+    // no keyboard stands over the messages until a tap on the box.
+    const focused = await h.ev(`document.activeElement === ${COMPOSER}`);
+    did(d.touch ? !focused : focused, d.touch ? `a channel opens with its message box unfocused (${!focused})` : `a channel opens with the focus in its message box (${focused})`);
     // A finger has no ⋯ on a message, its hover bar left out, and a mouse
     // has one on each.
     const dots = await h.ev(`[...document.querySelectorAll('[data-scroller] button[aria-label="Message actions"]')].filter((b) => b.getClientRects().length > 0).length`);

@@ -46,6 +46,11 @@ class Node {
         return siblings?.[siblings.indexOf(this) + 1] ?? null;
     }
 
+    contains(node) {
+        for (let at = node; at; at = at.parentNode) if (at === this) return true;
+        return false;
+    }
+
     get textContent() {
         return this.nodeType === 3 ? this.data : this.childNodes.map((c) => c.textContent).join('');
     }
@@ -134,7 +139,11 @@ class Node {
         return null;
     }
 
-    focus() {}
+    // The focus is the document's, on the node last given it: a test reads
+    // document.activeElement for where a dialog or the page put it.
+    focus() {
+        globalThis.document.activeElement = this;
+    }
 }
 
 // Preact names a listener as the element names the event's handler, so

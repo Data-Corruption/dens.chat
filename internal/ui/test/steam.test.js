@@ -1,5 +1,6 @@
-// Steam's cards: which links get one, and how a card says what Steam
-// told the member's Dens. Checked without a browser.
+// Steam's cards: which links get one, how a card says what Steam told
+// the member's Dens, and the form it takes from the size and the layout
+// the member chose. Checked without a browser.
 
 import './dom.js';
 import assert from 'node:assert/strict';
@@ -11,6 +12,131 @@ import { claimPlay, isPlaying, onPlayChange, releasePlay } from '../src/chat/pla
 import { Games, count, deckLook, reviewLook, systems, when } from '../src/chat/steam.jsx';
 import { AAC_TYPE, AV1_TYPE, H264_TYPE, pickVideoTrack, preferredEncodings, startTrailer } from '../src/chat/trailer.js';
 import { Videos } from '../src/chat/youtube.jsx';
+import { ABOVE, BESIDE, STEAM, STOPS, setSteamLayout, setWidth } from '../src/appearance/sizes.js';
+
+// What Steam says of the game the cards below show: a sale, so every row
+// of a card holds something.
+const GAME = {
+    name: 'Kingdom Come: Deliverance II', developer: 'Warhorse Studios', tags: ['Story Rich'], description: 'A story.', shots: 2, platforms: { windows: true, linux: true },
+    deck: 'verified', reviews: { score: 8, percent: 93, count: 148458 }, players: 7694, price: { final: '$19.79', original: '$59.99', discount: 67, ends: 4102444800 },
+};
+
+// cardsPage stands in for what a card needs of a page: a window as wide
+// as wide says, a card on screen at once, Steam's answer, and what the
+// browser keeps. It returns what puts the test's own back.
+function cardsPage({ wide = true, kept = new Map() } = {}) {
+    const was = { window: globalThis.window, IntersectionObserver: globalThis.IntersectionObserver, fetch: globalThis.fetch, localStorage: globalThis.localStorage };
+    globalThis.window = { matchMedia: () => ({ matches: wide, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {}, location: { reload() {} } };
+    globalThis.IntersectionObserver = class {
+        constructor(cb) {
+            this.cb = cb;
+        }
+        observe() {
+            queueMicrotask(() => this.cb([{ isIntersecting: true }]));
+        }
+        disconnect() {}
+    };
+    globalThis.fetch = async () => ({ ok: true, status: 200, headers: new Headers(), text: async () => JSON.stringify(GAME) });
+    globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)) };
+    return () => Object.assign(globalThis, was);
+}
+
+const drawn = () => new Promise((r) => setTimeout(r, 130));
+const classes = (n) => n.attributes.class.split(' ');
+
+// formOf reads a card's form as it's drawn: its width, its layout, how its
+// picture and its facts are laid, and its description's box.
+function formOf(root) {
+    const card = root.find((n) => 'data-steam' in n.attributes);
+    const picture = card.find((n) => 'data-steam-picture' in n.attributes);
+    return [
+        card.style.width, card.attributes['data-steam-layout'], ['flex-row', 'flex-col'].filter((c) => classes(card).includes(c)).join(),
+        ['w-full', 'w-[56.25%]'].filter((c) => classes(picture).includes(c)).join(), card.find((n) => 'data-steam-facts' in n.attributes).attributes['data-steam-facts'],
+        classes(card.find((n) => 'data-steam-about' in n.attributes)).filter((c) => /^(h-|line-clamp-|truncate)/.test(c)).sort().join(' '),
+    ];
+}
+
+const ROWS = ['above', 'flex-col', 'w-full', 'rows', 'h-10 line-clamp-2'];
+const BAR = ['above', 'flex-col', 'w-full', 'wide', 'h-5 truncate'];
+
+// First, before a test here makes a choice, which the page remembers.
+// v1.22 drew Small stacked, Medium with its picture beside its facts, and
+// Large and Largest stacked over one bar of facts.
+test("a v1.22 browser's Steam cards show as they did, whichever size it kept", async () => {
+    const root = document.createElement('div');
+    setSteamCards(true);
+    try {
+        for (const [named, form] of [
+            [null, ['400px', ...ROWS]], ['small', ['400px', ...ROWS]], ['medium', ['640px', 'beside', 'flex-row', 'w-[56.25%]', 'rows', 'h-10 line-clamp-2']],
+            ['large', ['960px', ...BAR]], ['largest', ['1280px', ...BAR]],
+        ]) {
+            const kept = new Map(named ? [['DENS_STEAM_SIZE', named]] : []);
+            const restore = cardsPage({ kept });
+            try {
+                mount(h(Games, { text: 'https://store.steampowered.com/app/1771300/' }), root);
+                await drawn();
+                assert.deepEqual(formOf(root), form, String(named));
+                assert.equal(root.find((n) => 'data-steam-name' in n.attributes).textContent, GAME.name, 'with what Steam said');
+                assert.deepEqual([...kept.keys()], named ? ['DENS_STEAM_SIZE'] : [], 'and a card writes nothing');
+            } finally {
+                mount(null, root);
+                restore();
+            }
+        }
+    } finally {
+        setSteamCards(false);
+    }
+});
+
+test("a card's picture is above its facts or beside them as the member chose, beside from 640 alone, and its facts and its description follow its width", async () => {
+    const root = document.createElement('div');
+    let restore = cardsPage();
+    setSteamCards(true);
+    try {
+        mount(h(Games, { text: 'https://store.steampowered.com/app/1771300/' }), root);
+        const at = async (width, layout) => {
+            setWidth(STEAM, width);
+            setSteamLayout(layout);
+            await drawn();
+            return formOf(root);
+        };
+        for (const w of STOPS) assert.deepEqual(await at(w, ABOVE), [`${w}px`, ...(w >= 800 ? BAR : ROWS)], `${w} above`);
+        // Beside, the picture's height is the card's, and the description
+        // takes the lines it leaves over the other rows' 162 pixels, six
+        // at most.
+        const lines = { 640: 'h-10 line-clamp-2', 800: 'h-20 line-clamp-4', 960: 'h-30 line-clamp-6', 1120: 'h-30 line-clamp-6', 1280: 'h-30 line-clamp-6' };
+        for (const w of STOPS) {
+            const form = await at(w, BESIDE);
+            if (w < 640) {
+                assert.deepEqual(form, [`${w}px`, ...ROWS], `${w}, too narrow for beside, stacks`);
+                continue;
+            }
+            assert.deepEqual(form, [`${w}px`, 'beside', 'flex-row', 'w-[56.25%]', 'rows', lines[w]], `${w} beside`);
+            const [height, clamp] = lines[w].match(/\d+/g).map(Number);
+            assert.equal(height * 4, clamp * 20, 'whole lines of 20 pixels');
+            assert.ok(162 + height * 4 <= ((w - 2) * 0.5625 * 9) / 16 + 1, `${w}: the rows stand no higher than the picture`);
+        }
+        const card = root.find((n) => 'data-steam' in n.attributes);
+        assert.ok(classes(card).includes('max-w-full'), "a card past the pane's width is the pane's");
+        assert.equal(card.attributes['data-steam-size'], '1280');
+        assert.equal(card.find((n) => /text-base-content\/50/.test(n.attributes.class || '')), null, 'no words fainter than the rest');
+
+        // The phone layout keeps Small, stacked, whatever was chosen.
+        mount(null, root);
+        restore();
+        restore = cardsPage({ wide: false });
+        mount(h(Games, { text: 'https://store.steampowered.com/app/1771300/' }), root);
+        await drawn();
+        assert.deepEqual(formOf(root), ['400px', ...ROWS]);
+    } finally {
+        mount(null, root);
+        restore();
+        setSteamCards(false);
+        // What the page remembers where storage is unavailable, as here.
+        setWidth(STEAM, 400);
+        setSteamLayout(ABOVE);
+    }
+});
 
 test("a link to a game's store page, its age check or its community hub names its app, and nothing else does", () => {
     const yes = {
@@ -96,24 +222,24 @@ test('rendition selection picks 480p on Small, best <= 720p on Medium+, and smal
         { id: '3', width: 1920, height: 1080, mime: 'video/mp4', codecs: 'avc1.640029' },
     ];
     const ok = () => true;
-    assert.equal(pickVideoTrack(tracks, 'small', ok).id, '1');
-    assert.equal(pickVideoTrack(tracks, 'medium', ok).id, '2');
-    assert.equal(pickVideoTrack(tracks, 'large', ok).id, '2');
-    assert.equal(pickVideoTrack(tracks, 'largest', ok).id, '2');
+    assert.equal(pickVideoTrack(tracks, 400, ok).id, '1');
+    assert.equal(pickVideoTrack(tracks, 480, ok).id, '2');
+    assert.equal(pickVideoTrack(tracks, 960, ok).id, '2');
+    assert.equal(pickVideoTrack(tracks, 1280, ok).id, '2');
 
     const older = [
         { id: '0', width: 700, height: 394, mime: 'video/mp4', codecs: 'avc1.640029' },
         { id: '1', width: 938, height: 528, mime: 'video/mp4', codecs: 'avc1.640029' },
     ];
-    assert.equal(pickVideoTrack(older, 'small', ok).id, '0');
-    assert.equal(pickVideoTrack(older, 'medium', ok).id, '1');
+    assert.equal(pickVideoTrack(older, 320, ok).id, '0');
+    assert.equal(pickVideoTrack(older, 640, ok).id, '1');
 
     const hiOnly = [
         { id: '2', width: 1280, height: 720, mime: 'video/mp4', codecs: 'avc1.640029' },
         { id: '3', width: 1920, height: 1080, mime: 'video/mp4', codecs: 'avc1.640029' },
     ];
-    assert.equal(pickVideoTrack(hiOnly, 'small', ok).id, '2');
-    assert.equal(pickVideoTrack(tracks, 'small', () => false), null);
+    assert.equal(pickVideoTrack(hiOnly, 400, ok).id, '2');
+    assert.equal(pickVideoTrack(tracks, 400, () => false), null);
 });
 
 // Fake EventTarget-like emitter for MSE unit tests.
@@ -252,7 +378,7 @@ test('dual-SourceBuffer MSE controller falls back to AV1, streams lookahead prog
     const errors = [];
     const stop = startTrailer({
         app: '1771300',
-        size: 'small',
+        size: 400,
         video,
         onReady: () => ready++,
         onError: (e) => errors.push(e),
@@ -476,7 +602,7 @@ test('startTrailer retries muted when unmuted autoplay is blocked', async () => 
         },
         revokeObjectURL() {},
     };
-    const stop = startTrailer({ app: '1771300', size: 'small', video, fetchImpl, MediaSourceCtor: FakeMS, URLObj });
+    const stop = startTrailer({ app: '1771300', size: 400, video, fetchImpl, MediaSourceCtor: FakeMS, URLObj });
     await new Promise((r) => setTimeout(r, 40));
     assert.equal(calls, 2);
     assert.equal(video.muted, true);

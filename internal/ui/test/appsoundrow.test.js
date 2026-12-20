@@ -78,7 +78,10 @@ test("an app's sound on offer: its button, and a menu of the apps playing, none 
             for (const [k, v] of Object.entries(n.attributes)) assert.ok(!v.includes('Game') && !v.includes('onerror'), `${n.localName}'s ${k}`);
         }
         assert.equal(root.find(marked('data-app-sound-line')), null, 'no line while apps play');
-        heard.keydown({ key: 'Escape' });
+        // The press is the menu's: what it's open over never hears it as its own.
+        let taken = 0;
+        heard.keydown({ key: 'Escape', preventDefault: () => taken++ });
+        assert.equal(taken, 1);
         await wait();
         assert.equal(root.find((n) => n.attributes.role === 'menu'), null, 'Escape closes it');
 

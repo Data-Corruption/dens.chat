@@ -554,8 +554,11 @@ function ProfilePopover({ from, onClose, children }) {
     }, [from]);
     useEffect(() => {
         const away = (e) => !box.current?.contains(e.target) && !from.contains(e.target) && closing.current();
+        // The press is the card's: its own entry in the history would
+        // otherwise hear it again from the window.
         const escape = (e) => {
             if (e.key !== 'Escape' || e.defaultPrevented) return;
+            e.preventDefault();
             closing.current();
             if (from.isConnected) from.focus();
         };

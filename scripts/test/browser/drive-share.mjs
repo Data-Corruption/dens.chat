@@ -313,10 +313,11 @@ try {
     report(await setLimits({ share_bitrate: 250000 }) === 200, 'the owner sets 250 kbps');
     await sleep(500);
     await clickButton(A, 'Share your screen', true);
-    await waitFor(async () => (await A.b.eval(`!!document.querySelector('[aria-label="Nobody is watching yet"]')`)), 'alice live again', 15000);
-    await waitFor(() => B.b.eval(`[...document.querySelectorAll('button')].some((x) => x.textContent.trim() === 'LIVE')`), 'bob sees LIVE again');
-    await B.b.eval(`[...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'LIVE').click(), true`, true);
-    await waitFor(() => B.b.eval(`(() => { const v = ${PLAYER}?.querySelector('video'); return v && v.videoWidth > 0; })()`), 'bob sees alice again', 15000).catch(() => {});
+    await waitFor(async () => (await A.b.eval(`!!document.querySelector('button[aria-label="Stop sharing your screen"]')`)), 'alice live again', 15000);
+    // Bob was watching as her last share ended, minutes ago at most, so
+    // his page watches this one by itself.
+    const itself = await waitFor(() => B.b.eval(`(() => { const v = ${PLAYER}?.querySelector('video'); return v && v.videoWidth > 0; })()`), 'bob sees alice again', 15000).then(() => true, () => false);
+    report(itself, `a share alice starts again, which bob was watching as her last one ended, is watched again by itself: ${itself}`);
     await sleep(3000);
     const c0 = await video(A); await sleep(4000); const c1 = await video(A);
     const kbps = Math.round(((c1.sent - c0.sent) * 8) / 4 / 1000);

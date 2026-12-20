@@ -221,6 +221,9 @@ async function linkTo(from, key, search, picture = '') {
 }
 // SIDE is the profile beside a DM, in the members' place, where it shows.
 const SIDE = `[...document.querySelectorAll('[data-profile]')].find((p) => !p.closest('[role=dialog]') && !p.closest('[inert]') && p.getClientRects().length > 0)`;
+// UNDER is that profile as it shows under a dialog, which holds the page
+// behind it inert.
+const UNDER = `[...document.querySelectorAll('[data-profile]')].find((p) => !p.closest('[role=dialog]') && p.getClientRects().length > 0)`;
 
 // fromDMsRow opens the ⋯ menu of a row of bob's DMs list, row being its
 // button as dmsRowOf gives it, picks an item by its words, and gives the
@@ -471,7 +474,7 @@ try {
         await press(`${SIDE}?.querySelector('[data-link-account]')`, 'Link with another account beside her DM');
         const all = await listedIn();
         await shot('picker-beside-dm');
-        const stays = (await alsoIn(SIDE))?.who === '@alice';
+        const stays = (await alsoIn(UNDER))?.who === '@alice';
         c.report(beside.link && sameSet(all, [keyOf('alice', SECOND), keyOf('carol', SECOND)]) && stays,
             `her profile beside her DM at Voice Den offers Link with another account (${beside.link}), its picker offers her account and carol's in Second Den (${offeredSaid(all)}), and the profile stays under it (${stays})`);
         await b.eval(`(document.querySelector('[data-link-picker] button[aria-label="Close"]')?.click(), true)`);

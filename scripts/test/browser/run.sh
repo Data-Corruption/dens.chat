@@ -264,8 +264,10 @@
 #                               offer, and his Devices at Second Den listing the laptop
 #   steam BROWSER               Steam's cards against a stand-in for Steam: off until bob turns them on,
 #                               asking nothing; each game once, three to a message, none in code or a
-#                               spoiler; Small (400 px stacked) by default and Medium/Large/Largest side
-#                               by side via Appearance; screenshots, primary fMP4 trailer playback with
+#                               spoiler; Small (400 px stacked) by default, and via Appearance a width
+#                               on nine stops and the picture above the facts or, from 640 px, beside
+#                               them, a Medium v1.22 kept still side by side; screenshots, primary fMP4
+#                               trailer playback with
 #                               zero CSP violations and one-at-a-time lock with YouTube; free, coming,
 #                               missing; and adults-only covered and unasked until shown
 #   review [PASS...] [-- PART...]  every screen for a review of the page, in Chromium at 1280 by 800
@@ -331,6 +333,18 @@
 #                               pick, after the share or outside a call, and no name in a log.
 #                               Firefox shares a screen with no sound of its own, while the member's
 #                               laptop listens over Relay; Chromium's own sound gives way and comes back
+#   feel BROWSER                what makes the page feel right, against a den 25 ms away each way: the
+#                               row being read still while others write, react and edit above it and as
+#                               older pages load; bob's own message taking its place once, its pending
+#                               row the shape it keeps; a letter typed after a click on a message, the
+#                               viewer's Escape and an edit landing in the message box; each dialog
+#                               taking the focus, keeping Tab, closing on Escape a layer a press and
+#                               giving the focus back; PageUp, PageDown and End from the box; the bar
+#                               over unread messages, a channel reopened where it was left, and a
+#                               quote's way back; and in a call Members at the foot's left edge, a
+#                               share's mute kept and its restart watched again, a member muted here
+#                               marked and still muted once they rejoin, and who is talking named in
+#                               the DMs place
 # BROWSER is chromium or firefox.
 
 set -euo pipefail

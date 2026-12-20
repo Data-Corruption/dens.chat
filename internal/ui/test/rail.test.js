@@ -1,17 +1,21 @@
 // The rail, drawn from the dens list alone: a tile a den in the list's
 // order, its icon or its name's letters, its marks, the place shown, its
 // stops for Tab and the arrow keys, a tile's tip, and its menu by how its
-// den stands.
+// den stands; and Appearance's choices for it, a tile's calls and the DMs
+// slot's look.
 
-import { answers, asked, browser, click, findAll, has, later, layout, list, settle, status, until, view } from './page.js';
+import { answers, asked, browser, click, findAll, has, kept, later, layout, list, settle, status, until, view } from './page.js';
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { h, render as mount } from 'preact';
 
 browser.open('/');
 const { Rail } = await import('../src/rail.jsx');
+const { SLOT_FROM, SLOT_TO, setSlot, setTileCalls, slotPaint } = await import('../src/appearance/rail.js');
+const { contrast, textOn } = await import('../src/appearance/themes.js');
 const { dens, useDensList } = await import('../src/chat/denstore.js');
 const { forgetAll, hasDraft, setDraftText } = await import('../src/chat/drafts.js');
+const { nav } = await import('../src/core/nav.js');
 const { LONG_PRESS } = await import('../src/core/touch.js');
 const { onOpenAddDen, onOpenAddDevice, onOpenManage } = await import('../src/ui/dialogs.js');
 
@@ -283,11 +287,17 @@ const lined = (n) => n.childNodes.filter((c) => c.nodeType === 1);
 const clips = (n) => /(^| )overflow-hidden( |$)/.test(n.attributes.class || '');
 const escape = (n) => n.dispatch('keydown', { key: 'Escape', preventDefault() {}, stopPropagation() {} });
 
-// Whatever a menu's test found, the next starts with none open.
+// Whatever a menu's test found, the next starts with none open. A menu
+// hears Escape itself; a sheet is a layer, which the page's Escape closes
+// once the sheet's effect has made it one.
 async function shut() {
-    const open = root.find(has('data-pointer-menu')) || root.find(has('data-sheet'));
-    if (open) escape(open);
-    await until(() => items().length === 0, 'the menu closed');
+    await until(() => {
+        if (items().length === 0) return true;
+        const menu = root.find(has('data-pointer-menu'));
+        if (menu) escape(menu);
+        else nav().escape();
+        return false;
+    }, 'the menu closed');
 }
 
 // A den picks its name and can copy another's, and on a touch screen no
@@ -412,4 +422,101 @@ test("the DMs slot draws the mark's D alone, in the rail's head, its rings insid
     const off = (n) => n.attributes.class.split(' ').filter((c) => c.startsWith('focus-visible:outline-offset-')).join();
     assert.equal(off(slot()), 'focus-visible:outline-offset-2');
     assert.deepEqual([...new Set([...tiles(), add()].map(off))], ['focus-visible:outline-offset-4']);
+});
+
+test('with calls on den tiles off a tile shows no count of its calls, and its label and its tip still say them', async () => {
+    draw({ dms: false });
+    await settle();
+    assert.match(part('a', 'data-rail-call').textContent, /^2$/, 'on until the member turns it off');
+    setTileCalls(false);
+    try {
+        await until(() => !part('a', 'data-rail-call'), 'the count gone');
+        assert.equal(kept.get('DENS_TILE_CALLS'), 'off');
+        assert.equal(tile('a').attributes['aria-label'], 'Alpha Den, a.example, 3 mentions, 2 in calls', "a screen reader's words are no mark");
+        assert.equal(part('a', 'data-rail-mentions').textContent, '3', 'its other marks stay');
+        tile('a').dispatch('pointerenter', { pointerType: 'mouse' });
+        await until(() => tip()?.attributes['data-rail-tip'] === 'a', 'its tip');
+        assert.ok(lined(tip()).some((n) => n.textContent === 'Lounge: Bo of a, Someone'), 'who is in its call');
+        tile('a').dispatch('pointerleave');
+        await until(() => !tip(), 'no tip');
+    } finally {
+        setTileCalls(true);
+    }
+    await until(() => part('a', 'data-rail-call'), 'the count back');
+    assert.equal(kept.has('DENS_TILE_CALLS'), false, 'on is nothing kept');
+});
+
+test("the slot's paint is nothing for the theme's colours, the mark's for Dens's, and for the member's two a sign that reads on the worse of them", () => {
+    const MARK = 'linear-gradient(135deg, #ff4f9a, #8b5cf6 55%, #3b6cf6)';
+    for (const theme of [{ colors: 'theme', from: '#112233', to: '#445566' }, {}, null, undefined, 'own', ['own'], { colors: 'Own' }]) assert.equal(slotPaint(theme), null, JSON.stringify(theme));
+    assert.deepEqual(slotPaint({ colors: 'dens', from: '#112233', to: '#445566' }), { ground: MARK, ink: '#ffffff' }, "the mark's three, and its D's white");
+    for (const [from, to] of [['#ffd000', '#ff0000'], ['#000000', '#101010'], ['#ffffff', '#eeeeee'], ['#ff4f9a', '#3b6cf6'], ['#000000', '#ffffff']]) {
+        const { ground, ink } = slotPaint({ colors: 'own', from, to });
+        assert.equal(ground, `linear-gradient(135deg, ${from}, ${to})`);
+        const worst = (c) => Math.min(contrast(c, from), contrast(c, to));
+        assert.ok([textOn(from), textOn(to)].includes(ink) && worst(ink) >= Math.max(worst(textOn(from)), worst(textOn(to))), `${from} to ${to}`);
+    }
+    assert.ok(contrast(slotPaint({ colors: 'own', from: '#ffd000', to: '#ff0000' }).ink, '#ffd000') > 7, 'a dark sign on yellow');
+    assert.ok(contrast(slotPaint({ colors: 'own', from: '#000000', to: '#101010' }).ink, '#101010') > 7, 'a light one on black');
+    // Nothing but a colour as the page writes one reaches the ground.
+    for (const not of ['red', '#12345', '#ABCDEF', 'url(//x)', '#112233;color:red', '#112233) , url(//x', 7, null, ['#112233']]) {
+        assert.equal(slotPaint({ colors: 'own', from: not, to: not }).ground, `linear-gradient(135deg, ${SLOT_FROM}, ${SLOT_TO})`, JSON.stringify(not));
+    }
+});
+
+test("the DMs slot wears Dens's colours or the member's two, says its look, and still shows its count and the place open", async () => {
+    const face = () => slot().childNodes[0];
+    const look = () => [slot().attributes['data-slot-colors'], slot().attributes['data-slot-sign'], face().style.backgroundImage || '', face().style.color || ''];
+    const rings = () => face().attributes.class.split(' ').filter((c) => /ring/.test(c));
+    const HOVER = ['group-hover:ring-2', 'group-hover:ring-inset', 'group-hover:ring-base-content/30'];
+    draw({ dms: false });
+    await settle();
+    assert.deepEqual(look(), ['theme', 'message', '', ''], 'what it shows: no D in this shell');
+    const was = document.getElementById;
+    document.getElementById = (id) => (id === 'app' ? { dataset: { markD: 'M1 2h3z' } } : null);
+    try {
+        setSlot({ sign: 'd' });
+        await until(() => slot().attributes['data-slot-sign'] === 'd', 'the D');
+        assert.deepEqual(look(), ['theme', 'd', '', '']);
+
+        setSlot({ colors: 'dens' });
+        await until(() => slot().attributes['data-slot-colors'] === 'dens', "Dens's colours");
+        assert.deepEqual(look(), ['dens', 'd', 'linear-gradient(135deg, #ff4f9a, #8b5cf6 55%, #3b6cf6)', '#ffffff']);
+        assert.ok(face().childNodes[0].attributes['data-mark'] === 'glyph' && face().childNodes.length === 1, 'the D alone on the face, which carries the colours itself');
+        assert.equal(slot().find(has('data-rail-count')).textContent, '3', 'its count');
+        assert.equal(slot().attributes['aria-label'], 'Direct messages, 3 unread');
+        assert.deepEqual(rings(), HOVER, 'another place');
+        // The ring of the place shown, over a ring of the rail's ground.
+        draw({ dms: true });
+        await settle();
+        assert.deepEqual(rings(), ['inset-ring-2', 'inset-ring-primary', 'ring-4', 'ring-inset', 'ring-base-200']);
+        assert.equal(slot().attributes['aria-current'], 'page');
+
+        setSlot({ colors: 'own', from: '#ffd000', to: '#ff0000', sign: 'message' });
+        await until(() => slot().attributes['data-slot-colors'] === 'own', "the member's colours");
+        const [, sign, ground, ink] = look();
+        assert.deepEqual([sign, ground], ['message', 'linear-gradient(135deg, #ffd000, #ff0000)']);
+        assert.ok(contrast(ink, '#ffd000') >= 3 && contrast(ink, '#ff0000') >= 3, `the sign reads on both: ${ink}`);
+        assert.equal(slot().find(has('data-mark')), null);
+        const icon = face().childNodes[0];
+        assert.equal(icon.localName, 'svg');
+        assert.deepEqual(['h-6', 'w-6', 'fill-current'].filter((c) => !icon.attributes.class.split(' ').includes(c)), [], 'a message, filled, inside the round');
+
+        // What the browser kept that is no look reaches no style. Any
+        // choice kept has the rail read its own again.
+        kept.set('DENS_DMS_SLOT', '{"colors":"own","from":"red;background:url(//x)","to":"#12345","sign":"<svg>"}');
+        setTileCalls(true);
+        await until(() => slot().attributes['data-slot-sign'] === 'd', 'what was kept, read');
+        assert.deepEqual(look().slice(0, 3), ['own', 'd', `linear-gradient(135deg, ${SLOT_FROM}, ${SLOT_TO})`], 'each part as it starts');
+        kept.set('DENS_DMS_SLOT', '<script>');
+        setTileCalls(true);
+        await until(() => slot().attributes['data-slot-colors'] === 'theme', 'the theme');
+        assert.deepEqual(look(), ['theme', 'd', '', '']);
+        assert.deepEqual(rings(), ['ring-2', 'ring-inset', 'ring-primary']);
+    } finally {
+        document.getElementById = was;
+        setSlot({ colors: 'theme', from: SLOT_FROM, to: SLOT_TO, sign: 'd' });
+        draw({ dms: false });
+        await settle();
+    }
 });

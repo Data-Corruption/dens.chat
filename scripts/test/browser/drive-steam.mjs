@@ -10,8 +10,9 @@
 // one Steam doesn't have; and one for adults only, its pictures and trailer
 // covered and unasked until bob shows them. A card starts at Small (400 px
 // stacked), keeps its size from before it loads, resizes independently via
-// Appearance's Steam cards setting (Medium 640 side by side; Large 960 and
-// Largest 1280 stacked with a compact wide bar below), steps through
+// Appearance's Steam cards setting, a width on nine stops, with its picture
+// above its facts, or beside them from 640 px, a choice of its own, and a
+// Medium that v1.22 kept by name still side by side, steps through
 // screenshots (with the trailer play button only on the header slide), plays
 // its dual-SourceBuffer fMP4 trailer on click with shared custom video
 // controls, carousel browsing during playback and zero CSP violations, and
@@ -167,29 +168,50 @@ try {
         && shots >= 3 && afterShots.w === loaded.w && afterShots.h === loaded.h,
         `the arrows step through three screenshots and back, ${shots} asked, play button header-only (${q(playOnSlide)}), size kept: ${q(pictures)}`);
 
-    step("Appearance's Steam cards setting resizes Medium side by side and Large / Largest stacked with wide bar");
-    const slideSteam = async (choice) => {
+    step("Appearance's Steam cards: a width on nine stops, and the picture above the facts or beside them, a choice of its own");
+    // The card at a width, by its slider's stop, and with layout given its
+    // picture above or beside, by the choice under the slider.
+    const STOPS = [320, 400, 480, 560, 640, 800, 960, 1120, 1280];
+    const slideSteam = async (width, layout) => {
         await openAppearance(b, 'Messages');
         await waitFor(() => b.eval(`!!document.querySelector('input[type=range][data-steam-size]')`), 'the Steam cards slider');
         await b.eval(`(() => { const s = document.querySelector('input[type=range][data-steam-size]');
-            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(s, ${['small', 'medium', 'large', 'largest'].indexOf(choice)});
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(s, ${STOPS.indexOf(width)});
             s.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+        if (layout) await b.eval(`document.querySelector('input[name=steam-layout][value=${layout}]').click(), true`);
         await sleep(200);
         await closeSettings(b);
         await show(first, 1771300);
         await sleep(300);
         return geom(first, 1771300);
     };
-    const med = await slideSteam('medium');
-    await shot('sale-medium');
-    const lrg = await slideSteam('large');
+    // Above until chosen: Medium stacks, and from 800 the facts are one bar.
+    const med = await slideSteam(640);
+    const wide = await slideSteam(800);
+    const lrg = await slideSteam(960);
     await shot('sale-large');
-    const max = await slideSteam('largest');
+    const max = await slideSteam(1280);
     const fits = await b.eval(`JSON.stringify((() => { const s = document.querySelector('[data-scroller]'); return [s.scrollWidth, s.clientWidth]; })())`).then(JSON.parse);
-    const kept = await b.eval(`JSON.stringify([localStorage.getItem('DENS_STEAM_SIZE'), localStorage.getItem('DENS_PLAYER_SIZE')])`);
-    c.report(med.w === 640 && med.beside && lrg.w === 960 && lrg.stacked && !lrg.beside && max.w === 1280 && max.stacked && !max.beside && fits[0] <= fits[1] && kept === '["largest",null]',
-        `Medium 640 side by side, Large 960 and Largest 1280 stacked within the pane (${q({ med, lrg, max, fits, kept })})`);
-    await slideSteam('medium');
+    c.report(med.w === 640 && med.stacked && wide.w === 800 && wide.stacked && lrg.w === 960 && lrg.stacked && max.w === 1280 && max.stacked && fits[0] <= fits[1],
+        `with the picture above, 640, 800, 960 and 1280 stack within the pane (${q({ med, wide, lrg, max, fits })})`);
+    // Beside, from the width its facts fit: a narrower card stacks.
+    const narrow = await slideSteam(560, 'beside');
+    const side = await slideSteam(640);
+    await shot('sale-medium');
+    const sideLarge = await slideSteam(960);
+    await shot('sale-large-beside');
+    const kept = await b.eval(`JSON.stringify(['DENS_STEAM_WIDTH', 'DENS_STEAM_LAYOUT', 'DENS_STEAM_SIZE', 'DENS_PLAYER_WIDTH'].map((k) => localStorage.getItem(k)))`);
+    c.report(narrow.w === 560 && narrow.stacked && !narrow.beside && side.w === 640 && side.beside && sideLarge.w === 960 && sideLarge.beside && kept === '["960","beside",null,null]',
+        `with the picture beside, 560 still stacks, and 640 and 960 stand side by side; the browser keeps the width and the layout apart (${q({ narrow, side, sideLarge, kept })})`);
+    // What v1.22 kept, Medium by name, with no width and no layout: side by
+    // side at 640, as it was.
+    await b.eval(`localStorage.removeItem('DENS_STEAM_WIDTH'), localStorage.removeItem('DENS_STEAM_LAYOUT'), localStorage.setItem('DENS_STEAM_SIZE', 'medium'), true`);
+    await b.go(`http://localhost:${BOB.port}/den/${den}/${general}`);
+    await waitFor(async () => (await cards(first)) !== '', 'the cards again');
+    await show(first, 1771300);
+    await sleep(600);
+    const old = await geom(first, 1771300);
+    c.report(old.w === 640 && old.beside, `a Medium that v1.22 kept by name still shows side by side at 640 (${q(old)})`);
 
     step('trailer: zero fetches before click, custom video controls, carousel browsing during play, 0 CSP violations, shared lock with YouTube');
     const noTrailerYet = !asked().some((u) => u.includes('/trailer/'));

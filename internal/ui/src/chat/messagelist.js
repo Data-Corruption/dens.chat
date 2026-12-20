@@ -1,7 +1,8 @@
 // What a channel's pane and a conversation's share of a message list, with
 // no drawing: where a row sits and how the list is scrolled to it, which
 // rows lie far from the view, what a message allows, where New goes and
-// what to mark read, and the panes' way to be told to jump to a message.
+// what to mark read, the panes' way to be told to jump to a message, where
+// the member left each, and where one opens.
 
 import { attachmentKind, placeOf } from './files.jsx';
 import { compareIds } from '../core/ids.js';
@@ -37,6 +38,83 @@ export function openAt(denID, channelID, messageID) {
         if (jump(denID, channelID, messageID)) return;
     }
     pendingJump = { denID, channelID, messageID };
+}
+
+// NEW_ROOM is how far under the list's top a jump to the New line puts the
+// first unread row, in px: room for the line over it, and a row's end
+// above that. The bar over unread goes in the jump's own draw, so the
+// list's top is its box's by then.
+export const NEW_ROOM = 56;
+
+// places holds where the member left each channel, DM and notes, by a key
+// of its pane's: the topmost row in view, as an anchor. It's the page's
+// memory, as a draft is, and written nowhere.
+const places = new Map();
+
+// keeps says whether a pane keeps a place, by its keys, one a thread: a
+// channel's does, and a conversation's of one thread. One of several
+// dens' threads keeps none: the page around a row is one den's to answer,
+// and would hold the other dens' threads back until it came.
+const keeps = (keys) => keys.length === 1;
+
+// keepPlace keeps the place a pane is left at under its key, or forgets
+// what its keys held: with none, as a pane left at its newest, which
+// opens there, and for a pane that keeps no place, so what one of its
+// threads kept alone doesn't come back once it's alone again.
+export function keepPlace(keys, place) {
+    for (const key of keys) {
+        if (place && keeps(keys)) places.set(key, place);
+        else places.delete(key);
+    }
+}
+
+// forgetPlaces forgets every place kept.
+export function forgetPlaces() {
+    places.clear();
+}
+
+// opensAt is where a pane opens, the one rule for a channel's and a
+// conversation's. A link's or a notification's message comes first, as
+// jump; one that asked for the pane's newest, as a channel's link does,
+// gets that; and with nothing asked the pane opens at place, where the
+// member left it, or at its newest, with none kept or where it keeps
+// none. keys name the pane's threads, and ours says whether a den's
+// channel is the pane's.
+export function opensAt(keys, ours) {
+    const asked = takeJump();
+    if (asked && ours(asked.denID, asked.channelID)) return asked.messageID ? { jump: asked } : {};
+    const place = keeps(keys) ? places.get(keys[0]) : undefined;
+    return place ? { place } : {};
+}
+
+// asSent is a message waiting to go as its row will show it once it's
+// sent, for continues and the row: the member's own, at the time it was
+// sent from here, never before own, the row over it in its den's thread,
+// as that den's clock won't put it, and disappearing after lasts seconds
+// where its DM's do. Another den's row is by another clock, and lends it
+// no time.
+export function asSent(p, me, lasts, own) {
+    const at = Math.max(p.at || 0, own?.created_at || 0);
+    return { author_id: me, created_at: at, text: p.text, reply_to: p.reply_to || '', expires_at: lasts ? at + lasts * 1000 : 0 };
+}
+
+// unreadOf is what a channel's bar over unread goes by, of its run and
+// the read position it opened at, divider. lies is where the New line
+// does: 'drawn' in the run, over the row uid; 'above' what's loaded, the
+// run starting past the read position with more before it; 'below' it;
+// or '' with none. count is the messages of others the run holds past the
+// read position, more whether others lie beyond it, and since when the
+// first was sent, where it's known.
+export function unreadOf(list, divider, me) {
+    const none = { lies: '', uid: '', count: 0, more: false, since: 0 };
+    const ms = list.messages;
+    if (!divider || !list.loaded || !ms.length) return none;
+    const at = ms.findIndex((m) => compareIds(m.id, divider) > 0);
+    if (at < 0) return { ...none, lies: list.hasNewer ? 'below' : '' };
+    const count = ms.slice(at).filter((m) => m.author_id !== me).length;
+    if (at === 0 && list.hasOlder) return { ...none, lies: 'above', count, more: true };
+    if (ms[at].author_id === me) return none;
+    return { lies: 'drawn', uid: ms[at].id, count, more: list.hasNewer, since: ms[at].created_at };
 }
 
 // continues says whether a message shows under the name of the one before
@@ -91,7 +169,8 @@ export function readTarget(list, readUpTo, lastMessage) {
 export const NOT_THERE = "The original message isn't where this den lists it.";
 
 // NOT_SHOWN is what a jump to a message that came says where the run still
-// can't show it, as beside a den whose times hold the other dens' rows back.
+// can't show it, as beside a den whose times hold the other dens' rows back,
+// and what the way back to a place says where its row is gone.
 export const NOT_SHOWN = "That message couldn't be shown here.";
 
 // rowsIn lists the rows a list lays out, each named by its uid.
@@ -101,13 +180,24 @@ export function rowsIn(box) {
 
 // topRow is the topmost row in view and where it sits, as an anchor that
 // keeps it there as rows around it come and go, or null; skip passes over
-// rows that are about to go.
-export function topRow(box, skip) {
+// rows that are about to go. Rows lie in order down the list, so the first
+// to reach into view is found by halving: a pane asks at each scroll.
+// over is how tall the bar over unread stands, between the list's place
+// and its box: a row sits by the place's top, which the bar doesn't move,
+// so an anchor holds its row where it is on screen as the bar comes and
+// goes.
+export function topRow(box, skip, over = 0) {
     const top = box.getBoundingClientRect().top;
-    for (const el of rowsIn(box)) {
-        if (skip?.(el)) continue;
-        const rect = el.getBoundingClientRect();
-        if (rect.bottom > top) return { uid: el.dataset.uid, offset: rect.top - top };
+    const rows = rowsIn(box);
+    let lo = 0;
+    let hi = rows.length;
+    while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (rows[mid].getBoundingClientRect().bottom > top) hi = mid;
+        else lo = mid + 1;
+    }
+    for (const el of rows.slice(lo)) {
+        if (!skip?.(el)) return { uid: el.dataset.uid, offset: el.getBoundingClientRect().top - top + over };
     }
     return null;
 }
@@ -115,8 +205,10 @@ export function topRow(box, skip) {
 // placeAnchor scrolls a list to an anchor: its end, a row back where it sat,
 // or a row a jump centers. The list scrolls itself, not what holds it:
 // scrollIntoView can move the phone layout's row of panes too, in Firefox.
-// A row is found by walking the rows, so no uid is read as a selector.
-export function placeAnchor(box, a) {
+// A row is found by walking the rows, so no uid is read as a selector. It
+// goes back by the top of the list's place, over above the box's (see
+// topRow).
+export function placeAnchor(box, a, over = 0) {
     if (a.bottom) {
         box.scrollTop = box.scrollHeight;
         return;
@@ -124,7 +216,7 @@ export function placeAnchor(box, a) {
     const want = a.uid || a.jump;
     const el = rowsIn(box).find((x) => x.dataset.uid === want);
     if (!el) return;
-    const centered = a.jump ? (box.clientHeight - el.offsetHeight) / 2 : a.offset;
+    const centered = a.jump ? (box.clientHeight - el.offsetHeight) / 2 : a.offset - over;
     box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - centered;
 }
 

@@ -1,6 +1,7 @@
 // A message in the list: its row, with its menu, its hover bar and its
 // sheet, the fold over a tall text, the edit in its place, a message still
-// being sent, and the dialogs a row opens: Delete, and who else may edit.
+// being sent, the lines between rows, a day's and New, and the dialogs a
+// row opens: Delete, and who else may edit.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../core/api.js';
@@ -20,6 +21,7 @@ import { Poll } from './polls.jsx';
 import { LOCKED } from '../private/private.js';
 import { Sheet } from '../ui/sheet.jsx';
 import { createPress } from '../core/touch.js';
+import { focusBox } from '../core/focus.js';
 import { BookmarkIcon, MenuIcon, SmileyIcon, TimerIcon } from '../ui/icons.jsx';
 import { Videos } from './youtube.jsx';
 import { ForwardedLabel } from './msglinks.jsx';
@@ -34,10 +36,16 @@ import { EditorList, Quoted, SmallProblem, joinNames, name } from './messagepart
 const FOLD = 400;
 
 export function DayDivider({ time }) {
-    return <div class="divider my-1 cursor-default select-none text-xs text-base-content/50">{new Date(time).toLocaleDateString(undefined, { dateStyle: 'medium' })}</div>;
+    return <div class="divider my-1 cursor-default select-none text-xs text-base-content/60">{new Date(time).toLocaleDateString(undefined, { dateStyle: 'medium' })}</div>;
 }
 
-function clock(ms) {
+// NewDivider is the New line, over the first message unread as its pane
+// opened.
+export function NewDivider() {
+    return <div class="divider divider-error my-0 cursor-default select-none text-xs text-error" data-new-line>New</div>;
+}
+
+export function clock(ms) {
     // A 12-hour clock without its leading zero, as 6:09 PM; a 24-hour
     // locale keeps its two digits by itself.
     return new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -52,8 +60,10 @@ function clock(ms) {
 // is a run's later message, under its first's name; line is Compact's row,
 // each a line of its own. children go under its files, as
 // Appearance's preview puts its photo. In a pane, uid names the row among
-// every den's, and in a conversation den is its den.
-export function MessageRow({ uid, den, m, compact, line, marks = false, author, replied, repliedAuthor, me, highlighted, editing, canReply, canEdit, canShare = false, canForward = false, canSave = false, canDelete, link, note = '', menuOpen, menuAt, narrow, touch, editorNames, canReact, canRemoveReactions, nameOf, onReact, onReactPick, onRemoveReactions, onUpdated, onPolled, onMenu, onReply, onEdit, onEditors, onForward, onSave, onEditDone, onDelete, onJump, onView, onProfile, onToggle, denID, channelID, children }) {
+// every den's, and in a conversation den is its den. pending is a message
+// still on its way, drawn as it will be but dimmed, with nothing to do to
+// it and no cover of a link's, which its den hasn't taken yet.
+export function MessageRow({ uid, den, m, pending = false, compact, line, marks = false, author, replied, repliedAuthor, me, highlighted, editing, canReply, canEdit, canShare = false, canForward = false, canSave = false, canDelete, link, note = '', menuOpen, menuAt, narrow, touch, editorNames, canReact, canRemoveReactions, nameOf, onReact, onReactPick, onRemoveReactions, onUpdated, onPolled, onMenu, onReply, onEdit, onEditors, onForward, onSave, onEditDone, onDelete, onJump, onView, onProfile, onToggle, denID, channelID, children }) {
     const [error, setError] = useState('');
     // copied says for a moment what the member just copied.
     const [copied, setCopied] = useState('');
@@ -80,7 +90,7 @@ export function MessageRow({ uid, den, m, compact, line, marks = false, author, 
     }
     // Add reaction opens the picker beside the ⋯ it was picked from, or as
     // a sheet.
-    const actions = [
+    const actions = pending ? [] : [
         canReply && { key: 'reply', label: 'Reply', icon: 'reply', run: onReply },
         canForward && { key: 'forward', label: 'Forward', icon: 'forward', run: onForward },
         canSave && { key: 'save', label: 'Save to collection', icon: 'bookmark', run: (from) => onSave(from) },
@@ -156,9 +166,9 @@ export function MessageRow({ uid, den, m, compact, line, marks = false, author, 
                 <div class={`wrap-break-word ${line ? '[&_blockquote]:flow-root' : ''}`}>
                     {lead}
                     {m.text.trim() && <Markdown text={m.text} me={me} everyone={m.everyone} onTask={canEdit ? tick : undefined} big />}
-                    {m.edited_at ? <span class="cursor-default select-none text-xs text-base-content/50" title={new Date(m.edited_at).toLocaleString()}> (edited)</span> : null}
+                    {m.edited_at ? <span class="cursor-default select-none text-xs text-base-content/60" title={new Date(m.edited_at).toLocaleString()}> (edited)</span> : null}
                     {editorNames.length > 0 && (
-                        <span class="cursor-default select-none text-xs text-base-content/50" title={`${joinNames(editorNames)} can edit this too`}> (shared)</span>
+                        <span class="cursor-default select-none text-xs text-base-content/60" title={`${joinNames(editorNames)} can edit this too`}> (shared)</span>
                     )}
                 </div>
             </Fold>
@@ -169,9 +179,9 @@ export function MessageRow({ uid, den, m, compact, line, marks = false, author, 
             {m.poll && !m.locked && !editing && <Poll m={m} me={me} denID={denID} nameOf={nameOf} onPolled={onPolled} />}
             {m.attachments?.length > 0 && <Attachments denID={denID} at={placeOf(m)} files={m.attachments} onOpen={onView} />}
             {children}
-            {!m.locked && !editing && m.text && <Videos text={m.text} />}
-            {!m.locked && !editing && m.text && <Games text={m.text} />}
-            {!m.locked && !editing && m.text && <EventCards text={m.text} />}
+            {!m.locked && !editing && !pending && m.text && <Videos text={m.text} />}
+            {!m.locked && !editing && !pending && m.text && <Games text={m.text} />}
+            {!m.locked && !editing && !pending && m.text && <EventCards text={m.text} />}
             <Reactions m={m} me={me} nameOf={nameOf} canReact={canReact} onToggle={(c, on) => onReact(reactionOf(c), on)} onAdd={onReactPick} />
             {error && <StatusText kind="error" role="alert">{error}</StatusText>}
         </>
@@ -184,7 +194,8 @@ export function MessageRow({ uid, den, m, compact, line, marks = false, author, 
             data-uid={uid || undefined}
             data-den={den || undefined}
             data-line={line ? '' : undefined}
-            class={`group relative rounded px-2 ${line ? 'py-0.5' : compact ? 'py-0' : 'mt-2 py-0.5'} ${highlighted ? 'bg-warning/20' : menuOpen ? 'bg-row' : 'hover:bg-row'} ${pressing ? 'select-none' : ''}`}
+            data-pending={pending ? '' : undefined}
+            class={`group relative rounded px-2 ${line ? 'py-0.5' : compact ? 'py-0' : 'mt-2 py-0.5'} ${highlighted ? 'bg-warning/20' : menuOpen ? 'bg-row' : 'hover:bg-row'} ${pressing ? 'select-none' : ''} ${pending ? 'opacity-60' : ''}`}
             {...presses}
             onClickCapture={(e) => {
                 if (!press.current.click()) return;
@@ -195,7 +206,7 @@ export function MessageRow({ uid, den, m, compact, line, marks = false, author, 
             {/* In Compact the quote sits over the name, past the time. */}
             {m.reply_to && replied && (
                 <button type="button" class={`flex w-fit min-w-0 max-w-full items-center gap-1 text-left text-xs text-base-content/60 hover:text-base-content ${line ? 'pl-14' : 'pl-2'}`}
-                    onClick={() => onJump(m.reply_to)}>
+                    data-quote onClick={() => onJump(m.reply_to)}>
                     <Spine />
                     {!line && <Avatar member={repliedAuthor} size="sm" />}
                     <Name member={repliedAuthor} class="shrink-0 font-medium" />
@@ -203,14 +214,14 @@ export function MessageRow({ uid, den, m, compact, line, marks = false, author, 
                 </button>
             )}
             {(m.reply_to || m.reply_ref) && !replied && (
-                <div class={`flex items-center gap-1 text-xs italic text-base-content/50 ${line ? 'pl-14' : 'pl-2'}`}>
+                <div class={`flex items-center gap-1 text-xs italic text-base-content/60 ${line ? 'pl-14' : 'pl-2'}`}>
                     <Spine />
                     The original message was deleted.
                 </div>
             )}
             <div class={`flex ${line ? 'gap-2' : 'gap-3'}`}>
                 {line ? (
-                    <span class="w-14 shrink-0 cursor-default select-none whitespace-nowrap text-xs leading-6 tabular-nums text-base-content/50"
+                    <span class="w-14 shrink-0 cursor-default select-none whitespace-nowrap text-xs leading-6 tabular-nums text-base-content/60"
                         title={new Date(m.created_at).toLocaleString()}>
                         {clock(m.created_at)}
                     </span>
@@ -219,7 +230,7 @@ export function MessageRow({ uid, den, m, compact, line, marks = false, author, 
                         {compact ? (
                             // Out of the flow, so the time never makes a row taller.
                             // A touch screen has it in the long press's sheet.
-                            <span class="invisible absolute -inset-x-1 top-1 cursor-default select-none whitespace-nowrap text-center text-[10px] text-base-content/50 group-hover:visible pointer-coarse:hidden">
+                            <span class="invisible absolute -inset-x-1 top-1 cursor-default select-none whitespace-nowrap text-center text-[10px] text-base-content/60 group-hover:visible pointer-coarse:hidden">
                                 {clock(m.created_at)}
                             </span>
                         ) : (
@@ -233,7 +244,7 @@ export function MessageRow({ uid, den, m, compact, line, marks = false, author, 
                     {!line && !compact && (
                         <div class="flex items-baseline gap-2">
                             {authorName}
-                            <span class="text-xs text-base-content/50" title={new Date(m.created_at).toLocaleString()}>{clock(m.created_at)}</span>
+                            <span class="text-xs text-base-content/60" title={new Date(m.created_at).toLocaleString()}>{clock(m.created_at)}</span>
                             {m.expires_at ? <Disappears at={m.expires_at} /> : null}
                         </div>
                     )}
@@ -393,20 +404,11 @@ function MessageMenu({ open, at, narrow, onOpen, actions, copied, onReact, onRep
 
 // DeleteDialog asks before a message is deleted, which is for everyone and
 // for good, with its files. Staff deleting another member's message
-// see whose it is. Closing it gives the focus back to the ⋯ that opened it.
+// see whose it is. Delete has the focus as it opens.
 export function DeleteDialog({ denID, m, author, me, onClose }) {
     const act = useAction();
     const confirm = useRef(null);
-    useEffect(() => {
-        const opener = document.activeElement;
-        confirm.current?.focus();
-        const escape = (e) => e.key === 'Escape' && onClose();
-        document.addEventListener('keydown', escape);
-        return () => {
-            document.removeEventListener('keydown', escape);
-            if (opener?.isConnected) opener.focus();
-        };
-    }, []);
+    useEffect(() => confirm.current?.focus(), []);
     const files = m.attachments?.length ? ', with its files' : '';
     const whose = m.author_id === me.id ? '' : author ? `This is @${author.username}'s message. ` : "This is another member's message. ";
     function remove() {
@@ -512,12 +514,18 @@ function Spine() {
     return <span aria-hidden="true" class="ml-2 mt-1.5 h-2 w-5 shrink-0 self-start rounded-tl border-l-2 border-t-2 border-base-content/30"></span>;
 }
 
-export function PendingRow({ p, me, line, onToggle, onRetry, onDiscard }) {
-    const status = <span class="cursor-default select-none text-xs">{p.failed ? 'Not sent' : 'Sending…'}</span>;
-    // In Compact, a line as the sent ones are.
-    const lead = line ? <span class="float-left mr-2 flex items-baseline gap-2"><Name member={me} class="font-semibold" />{status}</span> : null;
-    const below = (
-        <>
+// PendingRow is a message waiting to go, m as it will show once sent (see
+// asSent), drawn as its row will be, a run's later line or its first,
+// Compact's line in Compact, but dimmed: as the den answers, only the
+// dimness changes. Its files and a poll's choices show as their names,
+// which the sent row draws in full. One that failed keeps its text, and
+// says so with Retry, where it can still go, and Discard.
+export function PendingRow({ p, m, me, author, compact, line, marks, repliedAuthor, editorNames = [], onToggle, onRetry, onDiscard, onJump, onProfile, denID }) {
+    const none = () => {};
+    return (
+        <MessageRow m={m} pending me={me} author={author} compact={compact} line={line} marks={marks} replied={p.reply} repliedAuthor={repliedAuthor}
+            editorNames={editorNames} nameOf={() => ''} onReact={none} onReactPick={none} onMenu={none} onJump={onJump} onProfile={onProfile} onToggle={onToggle}
+            denID={denID}>
             {p.attachments?.length > 0 && (
                 <ul class="text-xs text-base-content/70">
                     {p.attachments.map((f) => <li key={f.id} class="truncate">{f.name} · {formatSize(f.size)}</li>)}
@@ -528,38 +536,15 @@ export function PendingRow({ p, me, line, onToggle, onRetry, onDiscard }) {
                     {p.poll.choices.map((c, i) => <li key={i} class="truncate">○ {c}</li>)}
                 </ul>
             )}
-            {p.failed && (
-                <div class="flex items-center gap-2 text-xs">
+            {p.failed ? (
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <span class="cursor-default select-none">Not sent</span>
                     <SmallProblem>{p.error}</SmallProblem>
                     {onRetry && <Button kind="quiet" size="xs" onClick={onRetry}>Retry</Button>}
                     <Button kind="danger" size="xs" onClick={onDiscard}>Discard</Button>
                 </div>
-            )}
-        </>
-    );
-    return (
-        <HoverRow class={`flex rounded px-2 py-0.5 opacity-60 ${line ? 'gap-2' : 'mt-2 gap-3'}`}>
-            <div class={`shrink-0 ${line ? 'w-14' : 'w-9'}`}>
-                {!line && <Avatar member={me} />}
-            </div>
-            <div class="min-w-0 flex-1">
-                {!line && (
-                    <div class="flex items-baseline gap-2">
-                        <Name member={me} class="font-semibold" />
-                        {status}
-                    </div>
-                )}
-                {p.text.trim() ? (
-                    <Fold onToggle={onToggle}>
-                        <div>
-                            {lead}
-                            <Markdown text={p.text} me={me} big />
-                        </div>
-                    </Fold>
-                ) : lead}
-                {line ? <div class="clear-both">{below}</div> : below}
-            </div>
-        </HoverRow>
+            ) : <span class="sr-only">Sending…</span>}
+        </MessageRow>
     );
 }
 
@@ -581,13 +566,23 @@ function EditBox({ m, denID, channelID, touch, onDone }) {
         el?.focus();
         el?.setSelectionRange(el.value.length, el.value.length);
     }, []);
+    // done ends the edit, saved or cancelled, and hands the focus it held
+    // to the message box, where that raises no keyboard: one the member
+    // put elsewhere while a save was out stays there.
+    const self = useRef(null);
+    function done() {
+        const at = document.activeElement;
+        const held = !at || at === document.body || !!self.current?.contains(at);
+        onDone();
+        if (held) focusBox();
+    }
     async function save() {
-        if (text === base.text) return onDone();
+        if (text === base.text) return done();
         setBusy(true);
         setError('');
         try {
             await api.patch(`/api/dens/${denID}/messages/${m.id}?channel=${channelID}`, { revision: base.revision, text, shown: base.shown });
-            onDone();
+            done();
         } catch (e) {
             if (e.status === 409 && e.data?.message) {
                 setConflict(e.data.message);
@@ -600,7 +595,7 @@ function EditBox({ m, denID, channelID, touch, onDone }) {
         }
     }
     return (
-        <div class="flex flex-col gap-1 py-1">
+        <div ref={self} class="flex flex-col gap-1 py-1">
             {conflict && (
                 <div class="rounded bg-warning/20 p-2 text-sm">
                     <p class="font-medium">This message changed while you were editing. It now reads:</p>
@@ -616,7 +611,11 @@ function EditBox({ m, denID, channelID, touch, onDone }) {
                 value={text}
                 onInput={(e) => setText(e.currentTarget.value)}
                 onKeyDown={(e) => {
-                    if (e.key === 'Escape') onDone();
+                    // The edit takes the key, so the press ends nothing else.
+                    if (e.key === 'Escape') {
+                        e.preventDefault();
+                        done();
+                    }
                     if (sends(e, touch)) {
                         e.preventDefault();
                         save();
@@ -626,8 +625,8 @@ function EditBox({ m, denID, channelID, touch, onDone }) {
             {error && <StatusText kind="error" role="alert">{error}</StatusText>}
             <Actions class="text-xs">
                 <Button kind="primary" size="xs" class="pointer-coarse:btn-sm" onClick={save} disabled={busy}>Save</Button>
-                <Button kind="quiet" size="xs" class="pointer-coarse:btn-sm" onClick={onDone}>Cancel</Button>
-                {!touch && <span class="ml-auto cursor-default select-none text-base-content/50">Enter to save, Escape to cancel</span>}
+                <Button kind="quiet" size="xs" class="pointer-coarse:btn-sm" onClick={done}>Cancel</Button>
+                {!touch && <span class="ml-auto cursor-default select-none text-base-content/60">Enter to save, Escape to cancel</span>}
             </Actions>
         </div>
     );

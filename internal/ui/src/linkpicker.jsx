@@ -35,16 +35,6 @@ export function LinkPicker({ account, onClose }) {
     const [error, setError] = useState('');
     const asked = useRef(0);
     const question = useRef(null);
-    // Escape closes the picker alone, before anything under it hears it.
-    useEffect(() => {
-        const escape = (e) => {
-            if (e.key !== 'Escape') return;
-            e.preventDefault();
-            onClose();
-        };
-        window.addEventListener('keydown', escape, true);
-        return () => window.removeEventListener('keydown', escape, true);
-    }, []);
     // The question takes the focus the picked button held, and neither of
     // its buttons does: a key held on the list presses nothing here.
     useEffect(() => {

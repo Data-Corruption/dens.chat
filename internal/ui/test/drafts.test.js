@@ -1,21 +1,25 @@
 // The page's memory of drafts, from outside any pane: the setter for text
 // and the adder for files a share calls, a list hearing only a draft's
 // holding something flip, uploads that land and go, a file past the hour
-// sent again, what ends a draft and what doesn't, and the DMs list's rows
-// and the notes' row marked with a pencil.
+// sent again, what ends a draft and what doesn't, the DMs list's rows
+// and the notes' row marked with a pencil, and a photo or a video sent
+// full size or smaller wherever its upload is.
 
-import { answers, asked, browser, click, findAll, has, hear, list, settle, status, until, view } from './page.js';
+import { answers, asked, browser, click, findAll, has, hear, later, list, sent, settle, status, until, view } from './page.js';
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { h, render as mount } from 'preact';
 
 // An upload's progress has a socket of its own, which mustn't take the
-// place of the page's stream that hear speaks on.
+// place of the page's stream that hear speaks on: follows keeps them, and
+// progress says how far the last upload is, as the service does.
 globalThis.location = globalThis.window.location;
 const Stream = globalThis.WebSocket;
+const follows = [];
 globalThis.WebSocket = new Proxy(Stream, {
-    construct: (Target, args) => (String(args[0]).includes('/progress/') ? { close() {}, send() {} } : new Target(...args)),
+    construct: (Target, args) => (String(args[0]).includes('/progress/') ? follows[follows.push({ close() {}, send() {} }) - 1] : new Target(...args)),
 });
+const progress = (stage, done = 0) => follows.at(-1).onmessage({ data: JSON.stringify({ t: 'progress', stage, done }) });
 // Each upload waits for the test to finish or fail it.
 const xhrs = [];
 globalThis.XMLHttpRequest = class {
@@ -44,7 +48,7 @@ browser.open('/');
 const drafts = await import('../src/chat/drafts.js');
 const { DMsList } = await import('../src/chat/dmsplace.jsx');
 const { dens, useDensList } = await import('../src/chat/denstore.js');
-const { addDraftFiles, changeDraft, changeFile, draftOf, forgetAll, holds, moveDraft, refreshDraft, removeFile, setDraftText, takeDraft, useDraftMarks, FRESH } = drafts;
+const { addDraftFiles, changeDraft, changeFile, draftOf, forgetAll, holds, moveDraft, refreshDraft, removeFile, sendAs, setDraftText, takeDraft, useDraftMarks, FRESH } = drafts;
 
 const root = document.createElement('div');
 afterEach(async () => {
@@ -491,3 +495,94 @@ test("closing a row of two dens' threads drops the draft of each that closed, wh
     said(status('a'), status('b'));
 });
 
+
+// A video with its two versions, as an upload answers with one: sent is
+// the version that went, and fits whether the den takes its full size.
+const clip = (id, sent, fits = true) => ({
+    id, name: 'clip.mp4', size: sent === 'full' ? 9_000_000 : 1_000_000, type: 'video/mp4',
+    versions: { sent, full: { type: 'video/mp4', size: 9_000_000, fits }, smaller: { type: 'video/mp4', size: 1_000_000, fits: true } },
+});
+// added adds a video to a place's draft, and gives what a test asks of it.
+function added(channel) {
+    xhrs.length = 0;
+    addDraftFiles('a', channel, [file('clip.mp4', 'video/mp4')], {});
+    const f = () => draftOf('a', channel).files[0];
+    const full = `POST /api/dens/a/progress/${f().progressKey}/full`;
+    answers[full] = { ok: true };
+    return {
+        f,
+        key: f().key,
+        askedFull: () => asked.filter((k) => k === full).length,
+        switches: (id) => asked.filter((k) => k === `POST /api/dens/a/uploads/${id}/switch`).length,
+    };
+}
+
+test("the full size asked for before a video's copy is being made waits for it, and is asked of the service once, which answers with the full size alone", async () => {
+    const { f, key, askedFull } = added('20');
+    sendAs('a', '20', key, 'full');
+    assert.deepEqual([f().wantsFull, askedFull()], [true, 0], 'nothing the service can be asked yet');
+    progress('preparing');
+    assert.equal(askedFull(), 0);
+    progress('copying', 0.1);
+    progress('copying', 0.2);
+    await settle(10);
+    assert.equal(askedFull(), 1, 'asked as the copy starts, once');
+    sendAs('a', '20', key, 'smaller');
+    assert.equal(f().wantsFull, true, "what the service was asked isn't taken back");
+    xhrs[0].finish({ id: 'u1', name: 'clip.mp4', size: 9_000_000, type: 'video/mp4' });
+    await settle(10);
+    assert.deepEqual([f().result.id, !!f().wantsFull, !!f().switching], ['u1', false, false], 'up at its full size, with no version to switch');
+    sendAs('a', '20', key, 'smaller');
+    await settle(10);
+    assert.equal(!!f().switching, false, 'and none to go smaller as');
+});
+
+test("the full size asked for while the copy is made is asked at once, and a file up as its copy all the same is switched, as the comparison's switch does", async () => {
+    const { f, key, askedFull, switches } = added('21');
+    progress('copying', 0.9);
+    // The service refuses: the copy was done as the page asked.
+    delete answers[`POST /api/dens/a/progress/${f().progressKey}/full`];
+    sendAs('a', '21', key, 'full');
+    await settle(10);
+    assert.equal(askedFull(), 1);
+    const other = later();
+    answers['POST /api/dens/a/uploads/u2/switch'] = other.answer;
+    xhrs[0].finish(clip('u2', 'smaller'));
+    await until(() => switches('u2') === 1, 'the switch');
+    assert.deepEqual(sent['POST /api/dens/a/uploads/u2/switch'], { to: 'full' });
+    assert.deepEqual([f().switching, f().switchTo, !!f().wantsFull], [true, 'full', false], 'on its way to its full size');
+    other.give(clip('u3', 'full'));
+    await until(() => f().result.id === 'u3', 'the full size up');
+    assert.deepEqual([f().switching, f().switchTo], [false, '']);
+
+    // Up, Send smaller and Send full size each switch it.
+    answers['POST /api/dens/a/uploads/u3/switch'] = clip('u4', 'smaller');
+    sendAs('a', '21', key, 'full');
+    await settle(10);
+    assert.equal(switches('u3'), 0, 'it goes full size already');
+    sendAs('a', '21', key, 'smaller');
+    await until(() => f().result.id === 'u4', 'the copy up again');
+    assert.deepEqual(sent['POST /api/dens/a/uploads/u3/switch'], { to: 'smaller' });
+});
+
+test("a wish for the full size is taken back while the service wasn't asked, and one the den won't take leaves the copy", async () => {
+    const one = added('22');
+    sendAs('a', '22', one.key, 'full');
+    sendAs('a', '22', one.key, 'smaller');
+    assert.equal(!!one.f().wantsFull, false);
+    progress('copying', 0.5);
+    xhrs[0].finish(clip('u5', 'smaller'));
+    await settle(20);
+    assert.deepEqual([one.askedFull(), one.switches('u5'), one.f().result.id], [0, 0, 'u5'], 'the copy went, as first asked');
+
+    // Asked while the file is still on its way to the service, and up as
+    // a copy whose full size is over the den's limit.
+    const two = added('23');
+    sendAs('a', '23', two.key, 'full');
+    xhrs[0].finish(clip('u6', 'smaller', false));
+    await settle(20);
+    assert.deepEqual([two.switches('u6'), !!two.f().wantsFull, !!two.f().switching], [0, false, false]);
+    sendAs('a', '23', two.key, 'full');
+    await settle(10);
+    assert.equal(two.switches('u6'), 0, "nor does a press once it's up");
+});

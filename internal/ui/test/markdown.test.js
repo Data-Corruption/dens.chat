@@ -198,10 +198,11 @@ test("a link to the page's own address is text, whatever its path and fragment, 
 // in input.css gives every element with DaisyUI's link that underline, so
 // each has a color of its own too, without which it would read as text:
 // a message's links, a cover's and the page's own.
-test('every link has a color, and is underlined only on hover and keyboard focus', () => {
+test('every link has a color, and is underlined only on hover and keyboard focus, or always on a theme whose primary barely reads', () => {
     const css = readFileSync('internal/ui/css/input.css', 'utf8').replace(/\s+/g, ' ');
     assert.ok(css.includes('@layer utilities { .link { text-decoration-line: none; &:focus-visible { text-decoration-line: underline; } ' +
-        '@media (hover: hover) { &:hover { text-decoration-line: underline; } } } }'), "input.css's rule for links");
+        '@media (hover: hover) { &:hover { text-decoration-line: underline; } } ' +
+        '[data-links-underlined] & { text-decoration-line: underline; } } }'), "input.css's rule for links");
     const COLOR = /^(link-(primary|secondary|accent|neutral|info|success|warning|error)|text-(primary|secondary|accent|neutral|info|success|warning|error|white|base-content)(\/\d+)?)$/;
     const SRC = 'internal/ui/src';
     let links = 0;

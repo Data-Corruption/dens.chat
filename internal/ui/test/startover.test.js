@@ -9,6 +9,8 @@ import { after, test } from 'node:test';
 import { h, render as mount } from 'preact';
 
 const { SECTIONS, SettingsDialog } = await import('../src/settings.jsx');
+const { listenForFocus } = await import('../src/core/focus.js');
+const { nav } = await import('../src/core/nav.js');
 
 let copied = '';
 Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'test', clipboard: { async writeText(t) { copied = t; } } }, configurable: true });
@@ -30,17 +32,8 @@ Object.assign(answers, {
     'GET /api/hosting': { can_host: false, enabled: false },
 });
 
-// The settings hear Escape on the document, which page.js leaves deaf:
-// what they listen with is kept here, for a test to press it to.
-const documentKeys = [];
-document.addEventListener = (type, fn) => type === 'keydown' && documentKeys.push(fn);
-document.removeEventListener = (type, fn) => type === 'keydown' && documentKeys.includes(fn) && documentKeys.splice(documentKeys.indexOf(fn), 1);
-// escape presses Escape as a browser tells the window's listeners, the
-// capturing ones first, and then the document's.
-function escape() {
-    const defaultPrevented = press('Escape');
-    for (const fn of [...documentKeys]) fn({ key: 'Escape', defaultPrevented, target: null });
-}
+// Escape closes the layer on top, as the app has the window hear it.
+listenForFocus(window, () => nav().escape());
 
 let closed = 0;
 mount(h(SettingsDialog, {
@@ -150,12 +143,13 @@ test('Start over everywhere refused keeps its dialog and says why, and Escape cl
         globalThis.fetch = inner;
     }
     assert.equal(!!root.find(has('data-new-seal')), false);
-    assert.ok(documentKeys.length > 0, "the settings' own Escape heard");
-    escape();
+    assert.equal(press('Escape'), true, 'the press taken');
     await until(() => dialogs().length === 0, 'the dialog closed');
     assert.equal(closed, 0, 'the settings still open');
     assert.ok(lost());
-    escape();
+    // The dialog's entry in the history goes as it closes.
+    await settle(20);
+    press('Escape');
     assert.equal(closed, 1, 'and the next Escape closes them');
 });
 

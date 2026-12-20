@@ -16,7 +16,7 @@ import { canCopy, followUpload } from './copier.js';
 import { dismisses } from '../core/touch.js';
 import { useFileNames } from '../appearance/filenames.js';
 import { claimPlay, onPlayChange, oneAtATime, releasePlay } from './playback.js';
-import { MEDIA, mediaBox, useShownSize } from '../appearance/sizes.js';
+import { MEDIA, mediaBox, useShownWidth } from '../appearance/sizes.js';
 import { fitted, isFitted, maxScale, useZoom } from '../ui/zoom.js';
 
 // The den's preview of an image is this many pixels on its longer side;
@@ -188,7 +188,7 @@ export function Attachments({ denID, at, files, onOpen }) {
     const others = files.filter((f) => !tiles.includes(f));
     // Previews fit a box of the size the member chose in Appearance; one
     // image gets more room than several.
-    const box = mediaBox(useShownSize(MEDIA), tiles.length > 1);
+    const box = mediaBox(useShownWidth(MEDIA), tiles.length > 1);
     const covered = new Set(tiles.filter((f) => covers(f, shown)).map((f) => f.id));
     return (
         <div class="mt-1 flex flex-col gap-1">
@@ -659,13 +659,13 @@ function ViewedImage({ denID, at, file, alt }) {
 // do the wheel and a double click, and a finger or the mouse pans it then
 // (zoom.js). Its name and size, Download and its ✕ sit in a bar at its
 // top, as a dialog's ✕ does, and ‹ and › at the picture's edges.
-// onIndex hears where to move; Back closes it. at is where they are
-// (placeOf).
+// onIndex hears where to move; Back and Escape close it, the focus going
+// back to what opened it. at is where they are (placeOf).
 // ARROW is the width of the viewer's ‹ and ›, a circle button's.
 const ARROW = 40;
 
 export function Viewer({ denID, at: place, files, index, onIndex, onClose }) {
-    useLayer(onClose);
+    const layer = useLayer(onClose);
     const narrow = useNarrow();
     const stageRef = useRef(null);
     const close = useRef(null);
@@ -689,7 +689,6 @@ export function Viewer({ denID, at: place, files, index, onIndex, onClose }) {
     }, []);
     useEffect(() => {
         const onKey = (e) => {
-            if (e.key === 'Escape') onClose();
             const delta = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
             if (!delta) return;
             e.preventDefault();
@@ -782,7 +781,7 @@ export function Viewer({ denID, at: place, files, index, onIndex, onClose }) {
         );
     };
     return (
-        <div role="dialog" aria-modal="true" aria-label={file.name} class="fixed inset-0 z-50 flex flex-col md:gap-3 md:p-4"
+        <div ref={layer} role="dialog" aria-modal="true" aria-label={file.name} class="fixed inset-0 z-50 flex flex-col md:gap-3 md:p-4"
             style={{ backgroundColor: `rgb(0 0 0 / ${shade})` }} {...backdrop}>
             <div class="flex shrink-0 items-center gap-2 px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] text-sm text-white max-md:bg-black/60 md:gap-3 md:p-0" data-viewer-bar>
                 {several && <span class="shrink-0 cursor-default select-none text-white/60">{index + 1} of {files.length}</span>}

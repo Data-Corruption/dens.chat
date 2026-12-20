@@ -23,6 +23,9 @@ export const COMPOSER_KEYS = [
     [['Shift', 'Enter'], 'Start a new line'],
     [['Ctrl', 'Enter'], 'Send from inside a code block'],
     [['↑'], 'Edit your last message, in an empty box'],
+    [['Page Up'], 'Scroll up through the messages'],
+    [['Page Down'], 'Scroll down through the messages'],
+    [['End'], 'Go to the newest message, in an empty box'],
     [['Esc'], 'Drop the reply you started'],
     [':th', 'Emoji that match, @ members to mention, and # channels to link'],
     [['Tab'], 'Put in the emoji, member or channel marked'],
@@ -68,11 +71,6 @@ function Section({ title, children }) {
 export function ShortcutsDialog({ onClose }) {
     const [keys, setKeys] = useState(() => voiceSettings().keys);
     useEffect(() => onKeys(() => setKeys(voiceSettings().keys)), []);
-    useEffect(() => {
-        const escape = (e) => e.key === 'Escape' && onClose();
-        document.addEventListener('keydown', escape);
-        return () => document.removeEventListener('keydown', escape);
-    }, [onClose]);
     const around = PAGE_KEYS.map((k) => {
         const by = takenBy(k, keys);
         return [k.keys, by ? `${k.what}. Your ${KEY_NAMES[by]} key takes it.` : k.what];

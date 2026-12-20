@@ -30,6 +30,10 @@ kept.clear();
 V119.forEach((value, key) => kept.set(key, value));
 const { SEEN, loadWhatsNew, sawNews, spans, takeNews } = await import('../src/core/whatsnew.js');
 const { WhatsNew } = await import('../src/whatsnew.jsx');
+const { listenForFocus } = await import('../src/core/focus.js');
+const { nav } = await import('../src/core/nav.js');
+// Escape closes the layer on top, as the app has the window hear it.
+listenForFocus(window, () => nav().escape());
 const { day } = await import('../src/ui/components.jsx');
 
 const BANNER = '/assets/whatsnew/v1.20.0.0123456789abcdef.gif';

@@ -25,7 +25,9 @@ import { EyeIcon, MenuIcon, StatusIcon } from '../ui/icons.jsx';
 import { STYLES_ALL, STYLES_COLORS, STYLES_OFF, setNameStyles, useNameStyles } from './names.js';
 import { useNarrow } from '../core/nav.js';
 import { DenPreview } from '../ui/preview.jsx';
-import { MEDIA, PLAYERS, SIZES, STEAM, setSize, useSize } from './sizes.js';
+import { SIGN_D, SIGN_MESSAGE, SLOT_DENS, SLOT_OWN, SLOT_THEME, setSlot, setTileCalls, useSlot, useTileCalls } from './rail.js';
+import { SlotFace } from '../rail.jsx';
+import { ABOVE, BESIDE, BESIDE_FROM, MEDIA, PLAYERS, STEAM, STOPS, setSteamLayout, setWidth, stopLabel, useSteamLayout, useWidth } from './sizes.js';
 import { setStaffMarks, useStaffMarks } from '../ui/staffmarks.js';
 import {
     THEMES, builtInTheme, forgetTheme, keepTheme, onTheme, ownChoice, ownThemes, setTheme, shownTheme, systemTheme, themeChoice, themeName,
@@ -533,38 +535,44 @@ function ColorGrid({ theme, chosen, onChoose }) {
     );
 }
 
-// The sizes' names, as the page shows them.
-const SIZE_NAMES = { small: 'Small', medium: 'Medium', large: 'Large', largest: 'Largest' };
+// The sizes' stops, each said by its width, after its name where it has
+// one.
+const SIZES = STOPS.map((w) => [w, stopLabel(w)]);
 
 // MessagesPane chooses how messages show: their Density; on a wide window,
-// how large their photos and videos show, and their YouTube players; how
-// the names members styled show; when animated pictures and the den's
-// emoji play; whether staff's marks and the verified mark show; but on a
-// touch screen, whether a photo's or a video's name shows on hover; and
-// the picture behind the chat. This browser keeps each, as it keeps the
-// theme, but the picture, which the service keeps.
+// how wide their photos and videos show, their YouTube players and their
+// Steam cards, and whether a card's picture is above its facts or beside
+// them; how the names members styled show; when animated pictures and the
+// den's emoji play; whether staff's marks and the verified mark show; but
+// on a touch screen, whether a photo's or a video's name shows on hover;
+// the picture behind the chat; and the look of the rail's DMs slot. This
+// browser keeps each, as it keeps the theme, but the picture, which the
+// service keeps.
 function MessagesPane() {
     const density = useDensity();
     const marks = useStaffMarks();
-    const media = useSize(MEDIA);
-    const players = useSize(PLAYERS);
-    const steam = useSize(STEAM);
+    const media = useWidth(MEDIA);
+    const players = useWidth(PLAYERS);
+    const steam = useWidth(STEAM);
+    const layout = useSteamLayout();
     const styles = useNameStyles();
     const animations = useAnimations();
     const verified = useVerifiedMarks();
     const names = useFileNames();
     const narrow = useNarrow();
     const touch = useCoarse();
-    const sizes = SIZES.map((s) => [s, SIZE_NAMES[s]]);
     return (
         <>
             <Choices label="Density" name="density" data="data-density" choice={density} onPick={setDensity}
                 choices={[[DENSITY_DEFAULT, 'Default'], [DENSITY_COMPACT, 'Compact']]} />
             {!narrow && (
                 <>
-                    <Steps label="Photos and videos" data="data-media-size" choice={media} onPick={(s) => setSize(MEDIA, s)} choices={sizes} />
-                    <Steps label="YouTube players" data="data-player-size" choice={players} onPick={(s) => setSize(PLAYERS, s)} choices={sizes} />
-                    <Steps label="Steam cards" data="data-steam-size" choice={steam} onPick={(s) => setSize(STEAM, s)} choices={sizes} />
+                    <Steps label="Photos and videos" data="data-media-size" choice={media} onPick={(w) => setWidth(MEDIA, w)} choices={SIZES} />
+                    <Steps label="YouTube players" data="data-player-size" choice={players} onPick={(w) => setWidth(PLAYERS, w)} choices={SIZES} />
+                    <Steps label="Steam cards" data="data-steam-size" choice={steam} onPick={(w) => setWidth(STEAM, w)} choices={SIZES} />
+                    <Choices label="Steam card picture" name="steam-layout" data="data-steam-layout" choice={layout} onPick={setSteamLayout}
+                        tip={`Beside shows from ${stopLabel(BESIDE_FROM)}. A narrower card keeps its picture above.`}
+                        choices={[[ABOVE, 'Above'], [BESIDE, 'Beside']]} />
                 </>
             )}
             <Choices label="Name styles" name="name-styles" data="data-name-styles" choice={styles} onPick={setNameStyles}
@@ -582,15 +590,52 @@ function MessagesPane() {
                     onChange={setFileNames} />
             )}
             <ChatBackground />
+            <SlotLook />
         </>
     );
 }
 
 // CallsPane chooses whether each call's length shows beside its channel,
-// on until the member turns it off.
+// and whether a den's tile shows how many are in its calls, each on until
+// the member turns it off.
 function CallsPane() {
-    const on = useCallTimer();
-    return <Toggle id="call-timer" label="Call timer" tip="Each call's length beside its channel." checked={on} onChange={setCallTimer} />;
+    const timer = useCallTimer();
+    const tiles = useTileCalls();
+    return (
+        <>
+            <Toggle id="call-timer" label="Call timer" tip="Each call's length beside its channel." checked={timer} onChange={setCallTimer} />
+            <Toggle id="tile-calls" label="Calls on den tiles" tip="How many are in a den's calls, on its tile." checked={tiles} onChange={setTileCalls} />
+        </>
+    );
+}
+
+// SlotLook chooses how the rail's DMs slot shows: its colours, the
+// member's two where they're their own, from its top left to its bottom
+// right, and its sign. The slot is drawn beside them as the rail draws
+// it, since Appearance covers the rail. This browser keeps the look,
+// outside any theme.
+function SlotLook() {
+    const look = useSlot();
+    return (
+        <div class="flex flex-col gap-3 border-t border-base-300 pt-4" data-slot-look>
+            <div class="flex items-center gap-3">
+                <h3 class="min-w-0 flex-1 text-sm font-semibold">Direct messages button</h3>
+                <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-box bg-base-200" aria-hidden="true" data-slot-sample>
+                    <span class="flex h-10 w-10"><SlotFace look={look} /></span>
+                </span>
+            </div>
+            <Choices label="Colors" name="slot-colors" data="data-slot-colors" choice={look.colors} onPick={(colors) => setSlot({ colors })}
+                choices={[[SLOT_THEME, 'Theme'], [SLOT_DENS, 'Dens'], [SLOT_OWN, 'My own']]} />
+            {look.colors === SLOT_OWN && (
+                <>
+                    <ColorField label="Top left" value={look.from} onChange={(from) => setSlot({ from })} />
+                    <ColorField label="Bottom right" value={look.to} onChange={(to) => setSlot({ to })} />
+                </>
+            )}
+            <Choices label="Icon" name="slot-sign" data="data-slot-sign" choice={look.sign} onPick={(sign) => setSlot({ sign })}
+                choices={[[SIGN_D, 'D'], [SIGN_MESSAGE, 'Message']]} />
+        </div>
+    );
 }
 
 // ChatBackground sets the picture behind the member's messages: Choose

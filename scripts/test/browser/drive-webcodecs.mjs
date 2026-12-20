@@ -39,7 +39,7 @@ async function add(file, waitMs) {
     const took = ((Date.now() - t0) / 1000).toFixed(1);
     let label = '';
     if (chip.includes('· smaller') || chip.includes('· full size')) {
-        await bob.eval(`document.querySelector('ul[aria-label="Files to send"] li button.link').click(), true`);
+        await bob.eval(`document.querySelector('ul[aria-label="Files to send"] li [data-chip-compare]').click(), true`);
         label = await waitFor(() => bob.eval(`${dialog}?.innerText.replace(/\\s+/g, ' ')`), 'the comparison');
         await bob.key('Escape');
         await waitFor(() => bob.eval(`!${dialog}`), 'the comparison closed');

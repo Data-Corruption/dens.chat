@@ -57,6 +57,8 @@ const [, , which, ...parts] = process.argv;
 const runs = (part) => parts.length === 0 || parts.includes(part);
 const { DEN: den, GENERAL: general, PHOTO: photo } = process.env;
 const c = checks();
+// Appearance's sizes, by width, in pixels: today's four are Small, 400, Medium, 640, Large, 960, and Largest, 1280.
+const STOPS = [320, 400, 480, 560, 640, 800, 960, 1120, 1280];
 const step = (what) => console.error(`.. ${what}`);
 
 // Wide enough for Wide's 1,200 pixels to bind inside the channel's pane.
@@ -737,9 +739,9 @@ try {
                 timer: !!p.querySelector('[data-call-length]'), photo: box(photo), player: box(p.querySelector('[data-preview-player]')), title: photo.getAttribute('title') || null };
         })())`));
         const radio = (name, value) => b.eval(`document.querySelector('input[name=${name}][value=${value}]').click(), true`);
-        // A size's slider goes to a stop, as a drag leaves it.
-        const slide = (group, size) => b.eval(`(() => { const s = document.querySelector('input[type=range][data-${group}]');
-            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(s, ${['small', 'medium', 'large', 'largest'].indexOf(size)});
+        // A size's slider goes to a stop, by its width, as a drag leaves it.
+        const slide = (group, width) => b.eval(`(() => { const s = document.querySelector('input[type=range][data-${group}]');
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(s, ${STOPS.indexOf(width)});
             s.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
         await pick(b, 'light');
         const light = await look();
@@ -762,12 +764,12 @@ try {
         await sleep(300);
         const roomy = await look();
         c.report(compact.lines === 3 && roomy.lines === 0, `Compact makes the preview's messages a line each (${compact.lines} of 3), Default gives them back (${roomy.lines})`);
-        await slide('media-size', 'large');
-        await slide('player-size', 'largest');
+        await slide('media-size', 960);
+        await slide('player-size', 1280);
         await sleep(300);
         const large = await look();
-        await slide('media-size', 'medium');
-        await slide('player-size', 'small');
+        await slide('media-size', 640);
+        await slide('player-size', 400);
         await b.eval(`document.getElementById('file-names').click(), true`);
         await sleep(300);
         const unnamed = await look();
@@ -818,9 +820,9 @@ try {
         const sized = async (group, choice) => {
             await openAppearance(b, 'Messages');
             await waitFor(() => b.eval(`!!document.querySelector('[${group}]')`), 'the sizes');
-            // The slider goes to the stop, as a drag leaves it.
+            // The slider goes to the stop, by its width, as a drag leaves it.
             await b.eval(`(() => { const s = document.querySelector('input[type=range][${group}]');
-                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(s, ${['Small', 'Medium', 'Large', 'Largest'].indexOf(choice)});
+                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(s, ${STOPS.indexOf(choice)});
                 s.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
             await sleep(200);
             await closeSettings(b);
@@ -834,36 +836,89 @@ try {
         c.report(q(first.tile) === q([360, 480]) && first.sharp === 'none' && q(first.player) === q([400, 225]) && first.picture === 'thumb',
             `until she chooses, a photo shows at Medium, 480 high, as its preview, and a player at Small: ${q(first)}`);
         await openAppearance(b, 'Messages');
-        // Each size is a slider of four stops, the one chosen named beside it.
+        // Each size is a slider of nine stops, the one chosen named beside it
+        // with its width.
         const choices = JSON.parse(await b.eval(`JSON.stringify(['data-media-size', 'data-player-size'].map((g) => {
             const s = document.querySelector('input[type=range][' + g + ']');
             return [s.min, s.max, s.step, s.getAttribute(g), s.getAttribute('aria-valuetext')].join(' ');
         }))`));
         const width = await b.eval(`!!document.querySelector('[data-width]')`);
         await closeSettings(b);
-        c.report(choices[0] === '0 3 1 medium Medium' && choices[1] === '0 3 1 small Small' && !width,
-            `Messages offers each four sizes on a slider, and no Width: ${q(choices)}`);
-        const large = await sized('data-media-size', 'Large');
+        c.report(choices[0] === '0 8 1 640 Medium, 640 px' && choices[1] === '0 8 1 400 Small, 400 px' && !width,
+            `Messages offers each nine widths on a slider, which says the one chosen, and no Width: ${q(choices)}`);
+        const large = await sized('data-media-size', 960);
         const drawn = await waitFor(async () => { const m = await measure(); return typeof m.sharp === 'number' && m; }, 'the photo itself over its preview');
         c.report(q(large.tile) === q([540, 720]) && drawn.sharp > 640 && q(large.player) === q(first.player),
             `Large shows the photo 720 high, the photo itself drawn over the den's preview, and leaves the player: ${q(drawn)}`);
         await b.shot(`${HOME}/shot-settings-${which}-large.png`);
-        const largest = await sized('data-media-size', 'Largest');
+        const largest = await sized('data-media-size', 1280);
         c.report(q(largest.tile) === q([720, 960]), `Largest shows it 960 high: ${q(largest.tile)}`);
-        const small = await sized('data-media-size', 'Small');
+        const small = await sized('data-media-size', 400);
         c.report(q(small.tile) === q([225, 300]) && small.sharp === 'none', `Small shows it 300 high, as its preview: ${q(small)}`);
-        const player = await sized('data-player-size', 'Large');
+        // A stop between two of the named: a player between Small and Medium.
+        const between = await sized('data-player-size', 480);
+        c.report(q(between.player) === q([480, 270]) && between.picture === 'large', `a player at 480 px, between Small and Medium, is 480 by 270: ${q(between)}`);
+        const player = await sized('data-player-size', 960);
         c.report(q(player.player) === q([960, 540]) && player.picture === 'large' && q(player.tile) === q(small.tile),
             `a Large player is 960 by 540, its cover the larger picture, and the photo stays: ${q(player)}`);
-        const kept = await b.eval(`[localStorage.getItem('DENS_MEDIA_SIZE'), localStorage.getItem('DENS_PLAYER_SIZE')].join(' ')`);
-        c.report(kept === 'small large', `the browser keeps both choices: ${kept}`);
+        const keys = ['DENS_MEDIA_WIDTH', 'DENS_PLAYER_WIDTH', 'DENS_MEDIA_SIZE', 'DENS_PLAYER_SIZE'];
+        const kept = await b.eval(`${JSON.stringify(keys)}.map((k) => String(localStorage.getItem(k))).join(' ')`);
+        c.report(kept === '400 960 null null', `the browser keeps both choices as widths, and writes nothing under v1.22's keys: ${kept}`);
+        const reopen = async () => {
+            await b.go(`http://localhost:${ALICE.port}/den/${den}/${general}`);
+            await waitFor(() => b.eval(`!!document.querySelector('[data-id="${photo}"] button[aria-label^="Open "]')`), 'general again');
+            await b.eval(`document.querySelector('[data-id="${photo}"]').scrollIntoView({ block: 'center' }), true`);
+            await sleep(400);
+        };
         // A narrow pane still holds each: neither runs past it.
-        await b.eval(`localStorage.setItem('DENS_MEDIA_SIZE', 'largest'), localStorage.setItem('DENS_PLAYER_SIZE', 'largest'), true`);
-        await b.go(`http://localhost:${ALICE.port}/den/${den}/${general}`);
-        await waitFor(() => b.eval(`!!document.querySelector('[data-id="${photo}"] button[aria-label^="Open "]')`), 'general again');
+        await b.eval(`localStorage.setItem('DENS_MEDIA_WIDTH', '1280'), localStorage.setItem('DENS_PLAYER_WIDTH', '1280'), true`);
+        await reopen();
         const fits = await b.eval(`JSON.stringify((() => { const s = document.querySelector('[data-scroller]'); return [s.scrollWidth, s.clientWidth]; })())`).then(JSON.parse);
         c.report(fits[0] <= fits[1], `at Largest nothing runs past the list's edge: ${q(fits)}`);
+        // What v1.22 kept, a name and no width, shows as it did.
+        await b.eval(`localStorage.removeItem('DENS_MEDIA_WIDTH'), localStorage.removeItem('DENS_PLAYER_WIDTH'),
+            localStorage.setItem('DENS_MEDIA_SIZE', 'large'), localStorage.setItem('DENS_PLAYER_SIZE', 'medium'), true`);
+        await reopen();
+        const old = await measure();
+        c.report(q(old.tile) === q([540, 720]) && q(old.player) === q([640, 360]), `the sizes v1.22 kept by name, Large and Medium, still show: ${q(old)}`);
         await b.eval(`localStorage.removeItem('DENS_MEDIA_SIZE'), localStorage.removeItem('DENS_PLAYER_SIZE'), localStorage.removeItem('DENS_YOUTUBE'), true`);
+
+        // The DMs slot's look, under Messages: the theme's until chosen, then
+        // Dens's own colours, then two of alice's with a message's icon,
+        // drawn on the rail as chosen, and kept on this device.
+        const SLOT = `document.querySelector('[data-rail-dms]')`;
+        const slot = () => b.eval(`JSON.stringify((() => { const s = ${SLOT}, face = s.querySelector('span'), st = getComputedStyle(face);
+            return { colors: s.dataset.slotColors, sign: s.dataset.slotSign, ground: st.backgroundImage, ink: st.color,
+                box: [Math.round(face.getBoundingClientRect().width), Math.round(face.getBoundingClientRect().height)], glyph: (() => { const g = face.querySelector('svg')?.getBoundingClientRect(); return g ? [Math.round(g.width), Math.round(g.height)] : null; })() }; })())`).then(JSON.parse);
+        const choose = async (name, value) => {
+            await openAppearance(b, 'Messages');
+            await waitFor(() => b.eval(`!!document.querySelector('input[name=${name}][value=${value}]')`), `the slot's ${name}`);
+            await b.eval(`document.querySelector('input[name=${name}][value=${value}]').click(), true`);
+            await sleep(200);
+        };
+        const plain = await slot();
+        await choose('slot-colors', 'dens');
+        await closeSettings(b);
+        const dens = await slot();
+        await b.shot(`${HOME}/shot-settings-${which}-slot-dens.png`);
+        await choose('slot-colors', 'own');
+        await b.eval(`(() => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+            for (const [label, value] of [['Top left, as hex', '#114466'], ['Bottom right, as hex', '#ffcc00']]) {
+                const i = document.querySelector('[data-slot-look] input[aria-label="' + label + '"]'); set.call(i, value); i.dispatchEvent(new Event('input', { bubbles: true })); }
+            return true; })()`);
+        await sleep(200);
+        await b.eval(`document.querySelector('input[name=slot-sign][value=message]').click(), true`);
+        await sleep(200);
+        await closeSettings(b);
+        const own = await slot();
+        await b.shot(`${HOME}/shot-settings-${which}-slot-own.png`);
+        const keptSlot = await b.eval(`localStorage.getItem('DENS_DMS_SLOT')`);
+        c.report(plain.colors === 'theme' && plain.sign === 'd' && plain.ground === 'none'
+            && dens.colors === 'dens' && /^linear-gradient/.test(dens.ground) && dens.sign === 'd'
+            && own.colors === 'own' && own.sign === 'message' && /17, ?68, ?102/.test(own.ground) && /255, ?204, ?0/.test(own.ground)
+            && q(own.box) === q(plain.box) && own.glyph && own.glyph[0] <= 28 && keptSlot === q({ colors: 'own', from: '#114466', to: '#ffcc00', sign: 'message' }),
+        `the DMs slot wears the theme (${q(plain)}), then Dens's colours (${q(dens)}), then alice's two with a message's icon (${q(own)}), kept as ${keptSlot}`);
+        await b.eval(`localStorage.removeItem('DENS_DMS_SLOT'), true`);
     }
 
     if (runs('themes')) {

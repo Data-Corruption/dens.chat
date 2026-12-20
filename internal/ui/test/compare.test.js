@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-    actualSize, comparable, describe, isVideo, mayGoSmaller, other, othersLabel, othersToSwitch, progressLabel,
+    actualSize, comparable, describe, isVideo, mayGoSmaller, mayHaveCopy, other, othersLabel, othersToSwitch, progressLabel,
     sendSmaller, sentLabel, setSendSmaller, switchBlocked, switchLabel, usage,
 } from '../src/private/compare.jsx';
 
@@ -44,6 +44,17 @@ test('a file over the limit may still go as a copy when it may be a photo or a v
     assert.equal(mayGoSmaller({ type: '', name: 'IMG_0001.MOV' }), true);
     assert.equal(mayGoSmaller({ type: 'audio/mpeg', name: 'song.mp3' }), false);
     assert.equal(mayGoSmaller({ type: '', name: 'heic.zip' }), false);
+});
+
+test('a copy may be made of a photo or a video, and of no picture that goes as it is', () => {
+    for (const f of [{ type: 'image/jpeg', name: 'a.jpg' }, { type: 'image/png', name: 'pasted image.png' }, { type: 'image/heic', name: 'a.heic' },
+        { type: '', name: 'IMG_0001.HEIC' }, { type: 'video/mp4', name: 'clip.mp4' }, { type: '', name: 'IMG_0001.MOV' }]) {
+        assert.equal(mayHaveCopy(f), true, f.name);
+    }
+    for (const f of [{ type: 'image/gif', name: 'party.gif' }, { type: 'image/webp', name: 'sticker.webp' }, { type: 'image/svg+xml', name: 'logo.svg' },
+        { type: 'application/pdf', name: 'paper.pdf' }, { type: 'audio/mpeg', name: 'song.mp3' }, { type: '', name: 'party.gif' }, null]) {
+        assert.equal(mayHaveCopy(f), false, f?.name);
+    }
 });
 
 const versions = (sent, fits = true) => ({

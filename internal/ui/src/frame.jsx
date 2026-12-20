@@ -183,10 +183,17 @@ function snapLeft(row, pane) {
     return pane === 'side' ? left + box.width - row.clientWidth : left;
 }
 
-// usePaneRow keeps the phone layout's row of panes at the pane at, which
-// the history shows, sliding there once it's placed; and hears where a
-// swipe settles, as the browser snaps it to a pane, through onSwipe.
-function usePaneRow(at, onSwipe) {
+/** slideBy is how the row of panes moves to a pane: a slide once the row
+    is placed, but at once where the system asks for less motion. A
+    swipe's motion is the browser's own, and isn't this. */
+export function slideBy(placed, win = window) {
+    return placed && !win.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant';
+}
+
+/** usePaneRow keeps the phone layout's row of panes at the pane at, which
+    the history shows, sliding there once it's placed; and hears where a
+    swipe settles, as the browser snaps it to a pane, through onSwipe. */
+export function usePaneRow(at, onSwipe) {
     const row = useRef(null);
     const placed = useRef(false);
     // heading is the pane the page is scrolling the row to: until it gets
@@ -204,7 +211,7 @@ function usePaneRow(at, onSwipe) {
         const left = snapLeft(r, at);
         if (Math.abs(r.scrollLeft - left) >= 2) {
             heading.current = at;
-            r.scrollTo({ left, behavior: placed.current ? 'smooth' : 'instant' });
+            r.scrollTo({ left, behavior: slideBy(placed.current) });
         }
         placed.current = true;
     }, [at]);

@@ -6,7 +6,7 @@
 // SectionsFrame.
 
 import { Fragment } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { buttonClass, useBackdrop } from './ui/components.jsx';
 import { BackIcon, OnwardIcon } from './ui/icons.jsx';
 import { nav } from './core/nav.js';
@@ -17,7 +17,10 @@ import { nav } from './core/nav.js';
 export function useSectionPage(shown, back) {
     const ref = useRef(back);
     ref.current = back;
-    useEffect(() => {
+    // In the draw that shows the page and out in the one that leaves it, as
+    // its frame's is: a second Escape would otherwise go to a page that's
+    // gone.
+    useLayoutEffect(() => {
         if (!shown) return undefined;
         const id = nav().openLayer(() => ref.current());
         return () => nav().closeLayer(id);
@@ -88,8 +91,10 @@ export const PLAIN_CARDS = 'max-md:[&>.card]:rounded-none max-md:[&>.card]:bg-tr
     none, and under a line of its own beneath the heading. The
     section's groups are cards in both, which a phone shows plain. A full
     section, Appearance, takes the window at any width, its list folded to
-    ← back, onList, and lays out what it holds itself. */
-export function SectionsFrame({ label, title, groups, at, narrow, full = false, onPick, onList, onClose, bar, children }) {
+    ← back, onList, and lays out what it holds itself. layer is the ref
+    of its opener's useLayer, which its outermost element takes in either
+    shape, so the frame holds the focus while it's open. */
+export function SectionsFrame({ label, title, groups, at, narrow, full = false, layer, onPick, onList, onClose, bar, children }) {
     const backdrop = useBackdrop(onClose);
     const all = groups.flatMap(([, items]) => items);
     const panel = full ? children : (
@@ -99,7 +104,7 @@ export function SectionsFrame({ label, title, groups, at, narrow, full = false, 
     );
     if (narrow || (full && at)) {
         return (
-            <div role="dialog" aria-modal="true" aria-label={label} class="fixed inset-0 z-50 flex flex-col bg-base-100">
+            <div ref={layer} role="dialog" aria-modal="true" aria-label={label} class="fixed inset-0 z-50 flex flex-col bg-base-100">
                 {at ? (
                     <>
                         <PageHeader title={all.find(([id]) => id === at)?.[1] || title} onBack={onList} onClose={narrow ? undefined : onClose} />
@@ -123,7 +128,7 @@ export function SectionsFrame({ label, title, groups, at, narrow, full = false, 
     );
     const shown = groups.filter(([, items]) => items.length);
     return (
-        <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" {...backdrop}>
+        <div ref={layer} class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" {...backdrop}>
             <div role="dialog" aria-modal="true" aria-label={label} class="card flex h-full max-h-[48rem] w-full max-w-3xl flex-col bg-base-100 shadow-xl">
                 <div class="flex items-center gap-2 border-b border-base-300 px-4 py-3">
                     <h2 class="card-title min-w-0 flex-1 truncate">{title}</h2>

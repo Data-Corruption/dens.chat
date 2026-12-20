@@ -3,11 +3,12 @@
 // the caret, and the guide to writing.
 
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { api } from '../core/api.js';
+import { soft } from '../core/focus.js';
+import { runPageKey } from '../core/keys.js';
 import { Button, DocsLink, Tip } from '../ui/components.jsx';
-import { progressLabel, sentLabel } from '../private/compare.jsx';
+import { mayHaveCopy, other, progressLabel, sentLabel } from '../private/compare.jsx';
 import { EmojiContext } from './denemoji.jsx';
-import { changeDraft, useDraft } from './drafts.js';
+import { changeDraft, draftKey, sendAs, useDraft } from './drafts.js';
 import {
     completeChannel, completeEmoji, completeMention, completionAt, denKey, emojiList, inTone, loadEmoji, noteSent, noteUses, skinTone, unicodeKey,
 } from './emoji.js';
@@ -47,6 +48,13 @@ const BOX_LEAST = 48;
 // text, which the copy it's measured by shares.
 const BOX_TEXT = 'py-3 pl-11 pr-10 text-sm/[1.5]';
 
+/** pageOf is how far PageUp and PageDown move a list of height, in
+    pixels: most of it, so the lines at its edge stay in view, as a
+    browser scrolls for the keys with the focus on the list */
+export function pageOf(height) {
+    return Math.max(1, Math.round(height * 0.875));
+}
+
 /** boxHeight is the message box's height: its text's, from a line's up to
     half of the room its pane has, past which it scrolls */
 export function boxHeight(text, room, least = BOX_LEAST) {
@@ -62,8 +70,9 @@ export function boxHeight(text, room, least = BOX_LEAST) {
 // whose question is its text. With onText, the text is held outside
 // (text), as with onPoll the poll being written (poll) and with onSharing
 // whether other editors are being picked (sharing), and onSend returning
-// false keeps what the box holds.
-export function Composer({ denID, limits, placeholder, replyTo, replyAuthor, typing, files, candidates, mentionable, everyone, channels = null, channelLink, polls, shares = true, editors, onEditors, onAddFiles, onRemoveFile, canSpoil, onSpoiler, onCompare, onCancelReply, onSend, onEditLast, onTyping, narrow, touch, text: heldText = '', onText, poll: heldPoll = null, onPoll, sharing: heldSharing = false, onSharing }) {
+// false keeps what the box holds. place names the draft the box shows,
+// where it shows one, which may change under a box that stays.
+export function Composer({ denID, limits, placeholder, replyTo, replyAuthor, typing, files, candidates, mentionable, everyone, channels = null, channelLink, polls, shares = true, editors, onEditors, onAddFiles, onRemoveFile, canSpoil, onSpoiler, onCompare, onCancelReply, onSend, onEditLast, onTyping, narrow, touch, place, text: heldText = '', onText, poll: heldPoll = null, onPoll, sharing: heldSharing = false, onSharing }) {
     const [ownText, setOwnText] = useState('');
     const text = onText ? heldText : ownText;
     const setText = onText || setOwnText;
@@ -102,10 +111,10 @@ export function Composer({ denID, limits, placeholder, replyTo, replyAuthor, typ
             if (!e.target.closest?.('[data-emoji-picker]') && !e.target.closest?.('[data-emoji-button]')) setPicking(false);
         };
         const escape = (e) => {
-            if (e.key === 'Escape') {
-                setPicking(false);
-                box.current?.focus();
-            }
+            if (e.key !== 'Escape' || e.defaultPrevented) return;
+            e.preventDefault();
+            setPicking(false);
+            box.current?.focus();
         };
         document.addEventListener('pointerdown', away);
         document.addEventListener('keydown', escape);
@@ -120,7 +129,9 @@ export function Composer({ denID, limits, placeholder, replyTo, replyAuthor, typ
             if (!e.target.closest?.('[data-compose-menu]')) setAdding(false);
         };
         const escape = (e) => {
-            if (e.key === 'Escape') setAdding(false);
+            if (e.key !== 'Escape' || e.defaultPrevented) return;
+            e.preventDefault();
+            setAdding(false);
         };
         document.addEventListener('pointerdown', away);
         document.addEventListener('keydown', escape);
@@ -142,10 +153,18 @@ export function Composer({ denID, limits, placeholder, replyTo, replyAuthor, typ
     // The box takes the focus without scrolling to it: on the phone layout
     // the row of panes is sliding to the channel as it opens, which Firefox
     // stops short at a focus that scrolls. A dialog opened meanwhile, as
-    // the switcher, keeps it.
+    // the switcher, keeps it. Where the focus would raise a keyboard on
+    // the screen, the box waits for a tap, but for a reply chosen now: not
+    // one its draft kept, as the box is made or shows another place's.
+    const shown = useRef(null);
     useEffect(() => {
+        const chosen = !!replyTo && shown.current === place;
+        if (soft(window) && !chosen) return;
         if (!document.activeElement?.closest?.('[role="dialog"]')) box.current?.focus({ preventScroll: true });
     }, [replyTo]);
+    useEffect(() => {
+        shown.current = place;
+    });
     // The box grows with its text up to half of its pane's room: the pane's
     // height, or less of it where a phone's keyboard covers the rest.
     useLayoutEffect(() => {
@@ -172,16 +191,21 @@ export function Composer({ denID, limits, placeholder, replyTo, replyAuthor, typ
         };
     }, []);
     // Files added however they came, dropped, pasted or picked, leave the
-    // box ready for Enter.
+    // box ready for Enter, but where the focus would raise a keyboard on
+    // the screen: a share landing in the place shown, the phone's Attach
+    // files and a draft that kept some are no tap on the box.
     const fileCount = useRef(files.length);
     useEffect(() => {
-        if (files.length > fileCount.current) box.current?.focus();
+        if (files.length > fileCount.current && !soft(window)) box.current?.focus();
         fileCount.current = files.length;
     }, [files.length]);
     const length = [...text].length;
     const uploading = files.some((f) => (!f.result && !f.error) || f.switching);
     const failed = files.some((f) => f.error);
     const something = !!text.trim() || files.length > 0;
+    // unsent says the box holds something beside its text, which Esc and
+    // End leave alone.
+    const unsent = files.length > 0 || !!poll || !!replyTo;
     function submit() {
         if (!something || length > MAX_TEXT || uploading || failed) return;
         const held = poll && draftProblem(poll, text);
@@ -312,7 +336,7 @@ export function Composer({ denID, limits, placeholder, replyTo, replyAuthor, typ
             {/* Who's typing, how the files are doing and the length float just
                 above the composer, so it never jumps as they come and go. The
                 line is always here, empty or not, for screen readers. */}
-            <div class="pointer-events-none absolute inset-x-4 bottom-full flex cursor-default select-none items-end justify-between gap-2 pb-0.5 text-xs text-base-content/50">
+            <div class="pointer-events-none absolute inset-x-4 bottom-full flex cursor-default select-none items-end justify-between gap-2 pb-0.5 text-xs text-base-content/60">
                 {typers ? (
                     <span class="truncate rounded bg-base-100 px-1 font-medium text-base-content/70" aria-live="polite">{typers}</span>
                 ) : uploading ? (
@@ -420,7 +444,7 @@ export function Composer({ denID, limits, placeholder, replyTo, replyAuthor, typ
                         class={`block min-h-12 w-full resize-none bg-transparent outline-none ${BOX_TEXT}`}
                         rows={1}
                         data-message-box
-                        data-unsent={files.length > 0 || !!poll || !!replyTo ? '' : undefined}
+                        data-unsent={unsent ? '' : undefined}
                         placeholder={poll ? 'Ask your question' : placeholder}
                         enterkeyhint={touch ? 'enter' : 'send'}
                         value={text}
@@ -452,7 +476,7 @@ export function Composer({ denID, limits, placeholder, replyTo, replyAuthor, typ
                                     completeWith(completing.items[completing.index]);
                                     return;
                                 }
-                                if (e.key === 'Escape') {
+                                if (e.key === 'Escape' && !e.defaultPrevented) {
                                     e.preventDefault();
                                     e.stopPropagation();
                                     dismissed.current = text;
@@ -460,14 +484,27 @@ export function Composer({ denID, limits, placeholder, replyTo, replyAuthor, typ
                                     return;
                                 }
                             }
+                            const plain = !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.defaultPrevented && !e.isComposing;
                             if (sends(e, touch)) {
                                 e.preventDefault();
                                 submit();
-                            } else if (e.key === 'Escape' && replyTo) {
+                            } else if (e.key === 'Escape' && replyTo && !picking && !adding && !e.defaultPrevented) {
+                                // The picker or the + menu, open, closes first.
+                                e.preventDefault();
                                 onCancelReply();
                             } else if (e.key === 'ArrowUp' && !text && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
                                 e.preventDefault();
                                 onEditLast();
+                            } else if ((e.key === 'PageUp' || e.key === 'PageDown') && plain) {
+                                // The list takes the key, as with the focus
+                                // on it, and the caret stays where it is.
+                                const list = e.currentTarget.closest('[data-message-pane]')?.querySelector('[data-scroller]');
+                                if (!list) return;
+                                e.preventDefault();
+                                list.scrollBy({ top: (e.key === 'PageUp' ? -1 : 1) * pageOf(list.clientHeight), behavior: 'instant' });
+                            } else if (e.key === 'End' && plain && !text && !unsent && !picking && !adding && runPageKey('escape')) {
+                                // As Esc: with the box empty and nothing open.
+                                e.preventDefault();
                             }
                         }}
                     ></textarea>
@@ -518,7 +555,7 @@ const written = (d) => ({ text: d.text, poll: d.poll });
 // above it. The rest of what it takes is Composer's.
 export function DraftComposer({ den, channel, ...props }) {
     const { text, poll } = useDraft(den, channel, written);
-    return <Composer {...props} text={text} onText={(t) => changeDraft(den, channel, { text: t })} poll={poll} onPoll={(p) => changeDraft(den, channel, { poll: p })} />;
+    return <Composer {...props} place={draftKey(den, channel)} text={text} onText={(t) => changeDraft(den, channel, { text: t })} poll={poll} onPoll={(p) => changeDraft(den, channel, { poll: p })} />;
 }
 
 // SendIcon is a paper plane, flying right.
@@ -537,11 +574,6 @@ function SendIcon() {
 // how sending goes. The rest of writing a message is the guide's, linked
 // at its foot.
 function WritingGuide({ touch, onClose }) {
-    useEffect(() => {
-        const escape = (e) => e.key === 'Escape' && onClose();
-        document.addEventListener('keydown', escape);
-        return () => document.removeEventListener('keydown', escape);
-    }, [onClose]);
     return (
         <Dialog title="Formatting help" onClose={onClose}>
             <div class="flex flex-col gap-4 text-sm">
@@ -607,17 +639,47 @@ export function spoilable(f) {
     return type.startsWith('image/') || type.startsWith('video/');
 }
 
+/** chipLines is what a photo's or a video's chip offers from the moment
+    it's added, so that neither comes and goes with a copy made in a
+    moment: full, the version a press sends it as in place of the one it
+    goes as, where the den takes its full size, and compare. Each is off
+    while a press could do nothing: a switch under way, a file up with no
+    copy, or no copy to compare yet. It's null for any other file. */
+export function chipLines(f, limits) {
+    const versions = f.result?.versions;
+    if (f.error || !(versions || mayHaveCopy(f.file))) return null;
+    const done = !!f.result;
+    // Whether the den takes the full size is the local service's to say,
+    // once it has the file; until then its size says.
+    const fits = versions ? versions.full.fits : done || !limits?.file_size || f.size <= limits.file_size;
+    // What it goes as: up, the version sent, or the one a switch is
+    // sending; on its way up, the one asked for.
+    let goes;
+    if (!done) goes = f.wantsFull || f.send === 'full' ? 'full' : 'smaller';
+    else if (f.switching && f.switchTo) goes = f.switchTo;
+    else goes = versions ? versions.sent : 'full';
+    const to = other(goes);
+    // A press switches a file that's up, asks for the full size of one on
+    // its way up, and takes that back while the service wasn't asked.
+    const can = done ? !!versions && !f.switching : to === 'full' || (!!f.wantsFull && !f.askedFull);
+    return { full: fits ? { to, disabled: !can } : null, compare: { disabled: !versions } };
+}
+
+// LINE is one of a chip's two lines: a link as tall as a pointer needs,
+// dimmed while it's off.
+const LINE = 'link flex min-h-6 cursor-pointer items-center whitespace-nowrap text-base-content/60 disabled:cursor-default disabled:no-underline disabled:opacity-50';
+
 // FileChip is a file waiting to go with the message: its preview or icon,
 // how far its upload is, the size it will send, whether its metadata came
 // out, and whether a photo browsers can't show was turned into one they
-// can, which then shows the preview the upload has. A photo or video with
-// two versions says which one it goes as, and its size opens the
-// comparison. While a video's copy is made, by the local service or
-// this browser, it says how far that is, as the upload's socket tells it
-// (following), and offers to send the video full size instead when the den
-// takes it. A photo or video has Spoiler, where the message
-// may carry one, canSpoil, which blurs its preview here as it'll show
-// covered.
+// can, which then shows the preview the upload has. A photo or video says
+// which version it goes as, and carries two lines that stay (chipLines):
+// Send full size, or Send smaller once full is what goes, and Compare,
+// which opens the comparison. While a video's copy is made, by the local
+// service or this browser, it says how far that is, as the upload's
+// socket tells it (following). A photo or video has Spoiler, where the
+// message may carry one, canSpoil, which blurs its preview here as it'll
+// show covered.
 function FileChip({ denID, f, limits, canSpoil, onSpoiler, onRemove, onCompare }) {
     const done = !!f.result;
     const name = f.result?.name || f.name;
@@ -627,17 +689,8 @@ function FileChip({ denID, f, limits, canSpoil, onSpoiler, onRemove, onCompare }
     const busy = !done ? f.progress >= 1 : f.switching;
     const following = !done && !f.error ? f.following : null;
     const counting = progressLabel(following);
-    const [askedFull, setAskedFull] = useState(false);
-    const [fullError, setFullError] = useState('');
-    const fullFits = !limits?.file_size || f.size <= limits.file_size;
-    function sendFull() {
-        setAskedFull(true);
-        setFullError('');
-        api.post(`/api/dens/${denID}/progress/${f.progressKey}/full`, {}).catch((e) => {
-            setAskedFull(false);
-            setFullError(e.message);
-        });
-    }
+    const lines = chipLines(f, limits);
+    const noCopy = done && !versions ? 'No smaller copy was made' : undefined;
     return (
         <li class={`flex w-60 max-w-full items-center gap-2 rounded border bg-base-200 p-1.5 ${f.error ? 'border-error' : 'border-base-300'}`}>
             <span class={`shrink-0 overflow-hidden rounded ${f.spoiler ? '[&>*]:blur-sm' : ''}`}>
@@ -655,13 +708,8 @@ function FileChip({ denID, f, limits, canSpoil, onSpoiler, onRemove, onCompare }
                     <SmallProblem>{f.error}</SmallProblem>
                 ) : done ? (
                     <>
-                        <p class="flex items-center gap-1 text-base-content/60">
-                            {versions ? (
-                                <button type="button" class="link inline-flex min-h-6 cursor-pointer items-center whitespace-nowrap text-base-content/60" onClick={onCompare}
-                                    title={`Compare it with the ${versions.sent === 'smaller' ? 'full size' : 'smaller copy'}`}>
-                                    {formatSize(f.result.size)} · {sentLabel(versions)}
-                                </button>
-                            ) : formatSize(f.result.size)}
+                        <p class="flex items-center gap-1 whitespace-nowrap text-base-content/60">
+                            {versions ? `${formatSize(f.result.size)} · ${sentLabel(versions)}` : formatSize(f.result.size)}
                             {f.result.stripped && <MetadataRemoved id={`metadata-${f.key}`} />}
                         </p>
                         {versions?.sent === 'smaller' && !versions.full.fits && (
@@ -677,17 +725,23 @@ function FileChip({ denID, f, limits, canSpoil, onSpoiler, onRemove, onCompare }
                     <>
                         <p class="truncate text-base-content/60">{counting}</p>
                         <progress class="progress progress-primary h-1.5 w-full" value={Math.round(following.done * 100)} max="100"></progress>
-                        {following.stage === 'copying' && fullFits && !askedFull && (
-                            <button type="button" class="link min-h-6 cursor-pointer text-base-content/60" onClick={sendFull}>
-                                Send full size instead
-                            </button>
-                        )}
-                        {fullError && <SmallProblem>{fullError}</SmallProblem>}
                     </>
                 ) : busy ? (
                     <progress class="progress progress-primary h-1.5 w-full"></progress>
                 ) : (
                     <progress class="progress progress-primary h-1.5 w-full" value={Math.round(f.progress * 100)} max="100"></progress>
+                )}
+                {lines?.full && (
+                    <button type="button" class={LINE} data-chip-full={lines.full.to} disabled={lines.full.disabled} title={noCopy}
+                        onClick={() => sendAs(f.den, f.channel, f.key, lines.full.to)}>
+                        {lines.full.to === 'full' ? 'Send full size' : 'Send smaller'}
+                    </button>
+                )}
+                {lines && (
+                    <button type="button" class={LINE} data-chip-compare disabled={lines.compare.disabled} onClick={onCompare}
+                        title={versions ? `Compare it with the ${versions.sent === 'smaller' ? 'full size' : 'smaller copy'}` : noCopy}>
+                        Compare
+                    </button>
                 )}
                 {canSpoil && !f.error && spoilable(f) && (
                     <button type="button" class={`btn btn-ghost btn-xs mt-0.5 ${f.spoiler ? 'btn-active' : ''}`} aria-pressed={!!f.spoiler}

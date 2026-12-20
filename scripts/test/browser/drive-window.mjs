@@ -154,6 +154,8 @@ try {
     // Closing the window: the player takes the share while bob reads a
     // channel, and the pane is back at the call's channel, its stage
     // playing it.
+    const sizeOf = async () => JSON.parse(await B.b.windowEval('JSON.stringify([innerWidth, innerHeight])'));
+    const had = await sizeOf();
     await B.b.closeWindow();
     const inPlayer = await waitFor(() => B.b.eval(PLAYS(`${PLAYER}?.querySelector('video')`)), 'the share back in the player', 10000).catch((e) => e.message);
     report(await windows(0) && sized(inPlayer), `closing the window, the player plays alice's screen beside the channel: ${inPlayer}`);
@@ -161,9 +163,17 @@ try {
     const back = await waitFor(() => B.b.eval(`!!${PANE} && !${WINDOWED} && ${PLAYS(`${PANE}.querySelector('[data-call-stage] video')`)}`), 'the pane back, playing the share', 10000).catch((e) => e.message);
     report(sized(back), `the pane is back, its stage playing alice's screen: ${back}`);
 
-    // Bring it back closes the window and brings the pane back.
+    // Bring it back closes the window and brings the pane back. The window
+    // opens at the size the last one had, which the browser kept as it went.
     report(await openWindow('again'), 'bob opens the window again');
     await waitFor(() => B.b.eval(`!!${WINDOWED}`), 'the line in the pane\'s place', 5000);
+    const place = JSON.parse(await B.b.eval(`localStorage.getItem('DENS_CALL_WINDOW') || 'null'`));
+    const has = await sizeOf();
+    // Headless Chromium opens every window at one size, whatever it's asked
+    // for, so there the place kept is what's checked.
+    const sizedAs = which === 'chromium' || (Math.abs(has[0] - had[0]) <= 2 && Math.abs(has[1] - had[1]) <= 2);
+    report(!!place && place.w === had[0] && place.h === had[1] && had[1] !== 580 && sizedAs,
+        `the window opens at the size the last one had: ${JSON.stringify(had)} kept as ${JSON.stringify(place)}, and now ${JSON.stringify(has)}`);
     await B.b.eval(`${button('Bring it back', WINDOWED)}.click(), true`);
     const brought = await windows(0) && await waitFor(() => B.b.eval(`!!${PANE}`), 'the pane back', 5000).catch(() => false);
     report(brought === true, `Bring it back closes the window, and the pane is back: ${brought}`);

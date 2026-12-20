@@ -1,0 +1,1617 @@
+{
+ "scenario": "turn-live",
+ "browser": "chromium",
+ "version": "Chrome/156.0.8078.79",
+ "headed": true,
+ "input": "DevTools Input.dispatch*",
+ "note": "a live stream in a new frame; the zoo loaded into it, then the stream again, then Rick",
+ "results": {
+  "live": "rFZHOHl-L8A",
+  "live to a video": {
+   "msgs": [
+    [
+     17,
+     7,
+     "infoDelivery",
+     {
+      "playerState": 3,
+      "currentTime": 0,
+      "duration": 0,
+      "muted": false,
+      "volume": 100,
+      "id": "jNQXAC9IVRw",
+      "live": false,
+      "cpn": "Jc1V"
+     },
+     "",
+     ""
+    ],
+    [
+     17,
+     7,
+     "alreadyInitialized",
+     null,
+     "",
+     ""
+    ],
+    [
+     19,
+     7,
+     "infoDelivery",
+     {
+      "playerState": 2,
+      "currentTime": 0,
+      "duration": 0,
+      "id": "jNQXAC9IVRw",
+      "live": false,
+      "cpn": "Jc1V"
+     },
+     "",
+     ""
+    ],
+    [
+     19,
+     7,
+     "onStateChange",
+     2,
+     "",
+     ""
+    ],
+    [
+     22,
+     7,
+     "infoDelivery",
+     {
+      "playerState": -1,
+      "currentTime": 0,
+      "duration": 0,
+      "id": "jNQXAC9IVRw",
+      "live": false,
+      "cpn": "Jc1V"
+     },
+     "",
+     ""
+    ],
+    [
+     22,
+     7,
+     "onStateChange",
+     -1,
+     "",
+     ""
+    ],
+    [
+     30,
+     7,
+     "infoDelivery",
+     {
+      "playerState": 3,
+      "currentTime": 0,
+      "duration": 0,
+      "id": "jNQXAC9IVRw",
+      "live": false,
+      "cpn": "Jc1V"
+     },
+     "",
+     ""
+    ],
+    [
+     30,
+     7,
+     "onStateChange",
+     3,
+     "",
+     ""
+    ],
+    [
+     184,
+     7,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     191,
+     7,
+     "apiInfoDelivery",
+     "{\u2026}",
+     "",
+     ""
+    ],
+    [
+     191,
+     7,
+     "apiInfoDelivery",
+     "{\u2026}",
+     "",
+     ""
+    ],
+    [
+     202,
+     7,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     307,
+     7,
+     "infoDelivery",
+     {
+      "playerState": 1,
+      "currentTime": 0.02,
+      "duration": 19.02,
+      "id": "jNQXAC9IVRw",
+      "live": false,
+      "cpn": "Jc1V"
+     },
+     "",
+     ""
+    ],
+    [
+     308,
+     7,
+     "onStateChange",
+     1,
+     "",
+     ""
+    ],
+    [
+     471,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 0.17
+     },
+     "",
+     ""
+    ],
+    [
+     473,
+     7,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     731,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 0.43
+     },
+     "",
+     ""
+    ],
+    [
+     996,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 0.69
+     },
+     "",
+     ""
+    ],
+    [
+     1260,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 0.96
+     },
+     "",
+     ""
+    ],
+    [
+     1526,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 1.22
+     },
+     "",
+     ""
+    ],
+    [
+     1796,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 1.49
+     },
+     "",
+     ""
+    ],
+    [
+     2057,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 1.76
+     },
+     "",
+     ""
+    ],
+    [
+     2322,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 2.02
+     },
+     "",
+     ""
+    ],
+    [
+     2596,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 2.29
+     },
+     "",
+     ""
+    ],
+    [
+     2854,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 2.55
+     },
+     "",
+     ""
+    ],
+    [
+     3121,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 2.82
+     },
+     "",
+     ""
+    ],
+    [
+     3385,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 3.08
+     },
+     "",
+     ""
+    ],
+    [
+     3651,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 3.35
+     },
+     "",
+     ""
+    ],
+    [
+     3921,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 3.62
+     },
+     "",
+     ""
+    ],
+    [
+     4182,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 3.88
+     },
+     "",
+     ""
+    ],
+    [
+     4456,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 4.16
+     },
+     "",
+     ""
+    ],
+    [
+     4721,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 4.42
+     },
+     "",
+     ""
+    ],
+    [
+     4979,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 4.68
+     },
+     "",
+     ""
+    ]
+   ],
+   "sig": [],
+   "keys": [],
+   "sent": [
+    [
+     1,
+     "loadVideoById",
+     "[{\"videoId\":\"jNQXAC9IVRw\",\"startSeconds\":0}]"
+    ],
+    [
+     2,
+     "listening",
+     "\"\""
+    ]
+   ],
+   "after": {
+    "fs": null,
+    "active": "BODY",
+    "has": true,
+    "frame": [
+     960,
+     540
+    ],
+    "inner": [
+     1272,
+     713
+    ],
+    "screen": [
+     1600,
+     900
+    ],
+    "inside": {
+     "fs": null,
+     "size": [
+      960,
+      540
+     ],
+     "time": 4.71,
+     "paused": false,
+     "muted": false,
+     "volume": 1,
+     "error": null,
+     "inputs": {
+      "pointer": 0,
+      "key": 0,
+      "dbl": 0
+     }
+    }
+   }
+  },
+  "a video to live": {
+   "msgs": [
+    [
+     13,
+     7,
+     "infoDelivery",
+     {
+      "playerState": 3,
+      "currentTime": 0,
+      "duration": 0,
+      "muted": false,
+      "volume": 100,
+      "id": "rFZHOHl-L8A",
+      "live": false,
+      "cpn": "3h1Y"
+     },
+     "",
+     ""
+    ],
+    [
+     14,
+     7,
+     "alreadyInitialized",
+     null,
+     "",
+     ""
+    ],
+    [
+     17,
+     7,
+     "infoDelivery",
+     {
+      "playerState": 2,
+      "currentTime": 0,
+      "duration": 0,
+      "id": "rFZHOHl-L8A",
+      "live": false,
+      "cpn": "3h1Y"
+     },
+     "",
+     ""
+    ],
+    [
+     17,
+     7,
+     "onStateChange",
+     2,
+     "",
+     ""
+    ],
+    [
+     19,
+     7,
+     "infoDelivery",
+     {
+      "playerState": -1,
+      "currentTime": 0,
+      "duration": 0,
+      "id": "rFZHOHl-L8A",
+      "live": false,
+      "cpn": "3h1Y"
+     },
+     "",
+     ""
+    ],
+    [
+     19,
+     7,
+     "onStateChange",
+     -1,
+     "",
+     ""
+    ],
+    [
+     25,
+     7,
+     "infoDelivery",
+     {
+      "playerState": 3,
+      "currentTime": 0,
+      "duration": 0,
+      "id": "rFZHOHl-L8A",
+      "live": false,
+      "cpn": "3h1Y"
+     },
+     "",
+     ""
+    ],
+    [
+     25,
+     7,
+     "onStateChange",
+     3,
+     "",
+     ""
+    ],
+    [
+     283,
+     7,
+     "infoDelivery",
+     {
+      "playerState": -1,
+      "currentTime": 0,
+      "duration": 0,
+      "id": "rFZHOHl-L8A",
+      "live": true,
+      "cpn": "3h1Y"
+     },
+     "",
+     ""
+    ],
+    [
+     283,
+     7,
+     "onStateChange",
+     -1,
+     "",
+     ""
+    ],
+    [
+     283,
+     7,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     285,
+     7,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     310,
+     7,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     383,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548178.77
+     },
+     "",
+     ""
+    ],
+    [
+     387,
+     7,
+     "infoDelivery",
+     {
+      "playerState": 3,
+      "currentTime": 10548178.77,
+      "duration": 10551778.77,
+      "id": "rFZHOHl-L8A",
+      "live": true,
+      "cpn": "3h1Y"
+     },
+     "",
+     ""
+    ],
+    [
+     387,
+     7,
+     "onStateChange",
+     3,
+     "",
+     ""
+    ],
+    [
+     416,
+     7,
+     "infoDelivery",
+     {
+      "playerState": 1,
+      "currentTime": 10548178.78,
+      "duration": 10551778.77,
+      "id": "rFZHOHl-L8A",
+      "live": true,
+      "cpn": "3h1Y"
+     },
+     "",
+     ""
+    ],
+    [
+     416,
+     7,
+     "onStateChange",
+     1,
+     "",
+     ""
+    ],
+    [
+     643,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548178.96
+     },
+     "",
+     ""
+    ],
+    [
+     705,
+     7,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     914,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548179.23
+     },
+     "",
+     ""
+    ],
+    [
+     1174,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548179.49
+     },
+     "",
+     ""
+    ],
+    [
+     1440,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548179.75
+     },
+     "",
+     ""
+    ],
+    [
+     1713,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548180.03
+     },
+     "",
+     ""
+    ],
+    [
+     1971,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548180.29
+     },
+     "",
+     ""
+    ],
+    [
+     2238,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548180.55
+     },
+     "",
+     ""
+    ],
+    [
+     2502,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548180.82
+     },
+     "",
+     ""
+    ],
+    [
+     2768,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548181.08
+     },
+     "",
+     ""
+    ],
+    [
+     3038,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548181.35
+     },
+     "",
+     ""
+    ],
+    [
+     3300,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548181.61
+     },
+     "",
+     ""
+    ],
+    [
+     3566,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548181.88
+     },
+     "",
+     ""
+    ],
+    [
+     3837,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548182.15
+     },
+     "",
+     ""
+    ],
+    [
+     4096,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548182.41
+     },
+     "",
+     ""
+    ],
+    [
+     4363,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548182.68
+     },
+     "",
+     ""
+    ],
+    [
+     4627,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548182.94
+     },
+     "",
+     ""
+    ],
+    [
+     4893,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548183.21
+     },
+     "",
+     ""
+    ],
+    [
+     5163,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548183.48
+     },
+     "",
+     ""
+    ],
+    [
+     5425,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548183.74
+     },
+     "",
+     ""
+    ],
+    [
+     5690,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548184.01
+     },
+     "",
+     ""
+    ],
+    [
+     5962,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548184.28
+     },
+     "",
+     ""
+    ],
+    [
+     6221,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548184.54
+     },
+     "",
+     ""
+    ],
+    [
+     6488,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548184.8
+     },
+     "",
+     ""
+    ],
+    [
+     6752,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 10548185.07
+     },
+     "",
+     ""
+    ]
+   ],
+   "sig": [],
+   "keys": [],
+   "sent": [
+    [
+     1,
+     "loadVideoById",
+     "[{\"videoId\":\"rFZHOHl-L8A\",\"startSeconds\":0}]"
+    ],
+    [
+     2,
+     "listening",
+     "\"\""
+    ]
+   ],
+   "after": {
+    "fs": null,
+    "active": "BODY",
+    "has": true,
+    "frame": [
+     960,
+     540
+    ],
+    "inner": [
+     1272,
+     713
+    ],
+    "screen": [
+     1600,
+     900
+    ],
+    "inside": {
+     "fs": null,
+     "size": [
+      960,
+      540
+     ],
+     "time": 46796.66,
+     "paused": false,
+     "muted": false,
+     "volume": 1,
+     "error": null,
+     "inputs": {
+      "pointer": 0,
+      "key": 0,
+      "dbl": 0
+     }
+    }
+   }
+  },
+  "live to a longer video": {
+   "msgs": [
+    [
+     14,
+     7,
+     "infoDelivery",
+     {
+      "playerState": 3,
+      "currentTime": 0,
+      "duration": 0,
+      "muted": false,
+      "volume": 100,
+      "id": "dQw4w9WgXcQ",
+      "live": false,
+      "cpn": "tuqs"
+     },
+     "",
+     ""
+    ],
+    [
+     14,
+     7,
+     "alreadyInitialized",
+     null,
+     "",
+     ""
+    ],
+    [
+     15,
+     7,
+     "infoDelivery",
+     {
+      "playerState": 2,
+      "currentTime": 0,
+      "duration": 0,
+      "id": "dQw4w9WgXcQ",
+      "live": false,
+      "cpn": "tuqs"
+     },
+     "",
+     ""
+    ],
+    [
+     15,
+     7,
+     "onStateChange",
+     2,
+     "",
+     ""
+    ],
+    [
+     17,
+     7,
+     "infoDelivery",
+     {
+      "playerState": -1,
+      "currentTime": 0,
+      "duration": 0,
+      "id": "dQw4w9WgXcQ",
+      "live": false,
+      "cpn": "tuqs"
+     },
+     "",
+     ""
+    ],
+    [
+     17,
+     7,
+     "onStateChange",
+     -1,
+     "",
+     ""
+    ],
+    [
+     22,
+     7,
+     "infoDelivery",
+     {
+      "playerState": 3,
+      "currentTime": 0,
+      "duration": 0,
+      "id": "dQw4w9WgXcQ",
+      "live": false,
+      "cpn": "tuqs"
+     },
+     "",
+     ""
+    ],
+    [
+     22,
+     7,
+     "onStateChange",
+     3,
+     "",
+     ""
+    ],
+    [
+     181,
+     7,
+     "apiInfoDelivery",
+     "{\u2026}",
+     "",
+     ""
+    ],
+    [
+     181,
+     7,
+     "apiInfoDelivery",
+     "{\u2026}",
+     "",
+     ""
+    ],
+    [
+     181,
+     7,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     226,
+     7,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     431,
+     7,
+     "infoDelivery",
+     {
+      "playerState": 1,
+      "currentTime": 0.01,
+      "duration": 213.06,
+      "id": "dQw4w9WgXcQ",
+      "live": false,
+      "cpn": "tuqs"
+     },
+     "",
+     ""
+    ],
+    [
+     431,
+     7,
+     "onStateChange",
+     1,
+     "",
+     ""
+    ],
+    [
+     492,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 0.02
+     },
+     "",
+     ""
+    ],
+    [
+     576,
+     7,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     759,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 0.27
+     },
+     "",
+     ""
+    ],
+    [
+     1027,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 0.54
+     },
+     "",
+     ""
+    ],
+    [
+     1289,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 0.8
+     },
+     "",
+     ""
+    ],
+    [
+     1555,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 1.06
+     },
+     "",
+     ""
+    ],
+    [
+     1827,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 1.34
+     },
+     "",
+     ""
+    ],
+    [
+     2086,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 1.6
+     },
+     "",
+     ""
+    ],
+    [
+     2352,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 1.86
+     },
+     "",
+     ""
+    ],
+    [
+     2617,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 2.13
+     },
+     "",
+     ""
+    ],
+    [
+     2883,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 2.39
+     },
+     "",
+     ""
+    ],
+    [
+     3152,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 2.66
+     },
+     "",
+     ""
+    ],
+    [
+     3415,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 2.92
+     },
+     "",
+     ""
+    ],
+    [
+     3679,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 3.19
+     },
+     "",
+     ""
+    ],
+    [
+     3952,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 3.46
+     },
+     "",
+     ""
+    ],
+    [
+     4211,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 3.72
+     },
+     "",
+     ""
+    ],
+    [
+     4477,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 3.99
+     },
+     "",
+     ""
+    ],
+    [
+     4742,
+     7,
+     "infoDelivery",
+     {
+      "currentTime": 4.25
+     },
+     "",
+     ""
+    ]
+   ],
+   "sig": [],
+   "keys": [],
+   "sent": [
+    [
+     1,
+     "loadVideoById",
+     "[{\"videoId\":\"dQw4w9WgXcQ\",\"startSeconds\":0}]"
+    ],
+    [
+     2,
+     "listening",
+     "\"\""
+    ]
+   ],
+   "after": {
+    "fs": null,
+    "active": "BODY",
+    "has": true,
+    "frame": [
+     960,
+     540
+    ],
+    "inner": [
+     1272,
+     713
+    ],
+    "screen": [
+     1600,
+     900
+    ],
+    "inside": {
+     "fs": null,
+     "size": [
+      960,
+      540
+     ],
+     "time": 4.52,
+     "paused": false,
+     "muted": false,
+     "volume": 0.89,
+     "error": null,
+     "inputs": {
+      "pointer": 0,
+      "key": 0,
+      "dbl": 0
+     }
+    }
+   }
+  }
+ },
+ "sent": [
+  {
+   "ms": 190036,
+   "data": {
+    "event": "listening",
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 190036,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onStateChange"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 190036,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onError"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 190036,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onAutoplayBlocked"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 197149,
+   "data": {
+    "event": "command",
+    "func": "loadVideoById",
+    "args": [
+     {
+      "videoId": "jNQXAC9IVRw",
+      "startSeconds": 0
+     }
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 197150,
+   "data": {
+    "event": "listening",
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 202157,
+   "data": {
+    "event": "command",
+    "func": "loadVideoById",
+    "args": [
+     {
+      "videoId": "rFZHOHl-L8A",
+      "startSeconds": 0
+     }
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 202158,
+   "data": {
+    "event": "listening",
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 209167,
+   "data": {
+    "event": "command",
+    "func": "loadVideoById",
+    "args": [
+     {
+      "videoId": "dQw4w9WgXcQ",
+      "startSeconds": 0
+     }
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 209168,
+   "data": {
+    "event": "listening",
+    "id": 1,
+    "channel": "widget"
+   }
+  }
+ ],
+ "marks": [
+  {
+   "ms": 189830,
+   "label": "fresh frame: https://www.youtube-nocookie.com/embed/rFZHOHl-L8A?autoplay=1&enablejsapi=1",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 190036,
+   "label": "frame load",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 197148,
+   "label": "live to a video",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 202156,
+   "label": "a video to live",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 209166,
+   "label": "live to a longer video",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  }
+ ],
+ "sig": [],
+ "keys": [],
+ "messages": [
+  {"ms":190044,"frame":7,"size":2981,"inFrame":false,"fs":null,"data":{"event":"initialDelivery","info":{"apiInterface":["cueVideoById","loadVideoById","cueVideoByUrl","loadVideoByUrl","playVideo","pauseVideo","stopVideo","clearVideo","getVideoBytesLoaded","getVideoBytesTotal","getVideoLoadedFraction","getVideoStartBytes","cuePlaylist","loadPlaylist","nextVideo","previousVideo","playVideoAt","setShuffle","setLoop","getPlaylist","getPlaylistIndex","getPlaylistId","loadModule","unloadModule","setOption","getOption","getOptions","mute","unMute","isMuted","setVolume","getVolume","seekTo","getPlayerMode","getPlayerState","getAvailablePlaybackRates","getPlaybackQuality","setPlaybackQuality","getAvailableQualityLevels","getCurrentTime","getDuration","addEventListener","removeEventListener","getDebugText","getVideoData","addCueRange","removeCueRange","setSize","getApiInterface","destroy","mutedAutoplay","getVideoEmbedCode","getVideoUrl","getMediaReferenceTime","getSize","setFauxFullscreen","setCenterCrop","logImaAdEvent","preloadVideoById","wakeUpControls","showVideoInfo","hideVideoInfo","isVideoInfoVisible","getPlaybackRate","setPlaybackRate","getSphericalProperties","setSphericalProperties"],"videoBytesLoaded":0,"videoBytesTotal":1,"videoLoadedFraction":0,"videoStartBytes":0,"playlist":null,"playlistIndex":-1,"playlistId":null,"option":null,"options":[],"muted":false,"volume":100,"playerMode":{},"playerState":3,"availablePlaybackRates":[0.25,0.5,0.75,1,1.25,1.5,1.75,2],"playbackQuality":"unknown","availableQualityLevels":[],"currentTime":0,"duration":0,"debugText":"{\n  \"debug_videoId\": \"rFZHOHl-L8A\",\n  \"debug_playbackQuality\": \"unknown\",\n  \"debug_date\": \"Sat Dec 19 2026 09:54:59 GMT+0000 (Coordinated Universal Time)\",\n  \"origin\": \"https://www.youtube-nocookie.com\",\n  \"timestamp\": 1797674099647\n}","videoEmbedCode":"<iframe width=\"960\" height=\"540\" src=\"https://www.youtube.com/embed/rFZHOHl-L8A\" title=\"lofi hip hop radio \ud83d\udcda beats to relax/study to\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>","videoUrl":"https://www.youtube.com/watch?v=rFZHOHl-L8A","mediaReferenceTime":0,"size":{"width":960,"height":540},"videoInfoVisible":false,"playbackRate":1,"sphericalProperties":{},"videoData":{"video_id":"rFZHOHl-L8A","author":"","title":"lofi hip hop radio \ud83d\udcda beats to relax/study to","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"jmosnf78nk9rX6Ly","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4ej88JnfmAMVKNotAB0nzhFYygEENam42A==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"currentTimeLastUpdated_":1797674099.647},"channel":"widget","id":1}},
+  {"ms":190044,"frame":7,"size":57,"inFrame":false,"fs":null,"data":{"event":"onReady","info":null,"channel":"widget","id":1}},
+  {"ms":190280,"frame":7,"size":1416,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":-1,"currentTime":0,"duration":0,"videoData":{"video_id":"rFZHOHl-L8A","author":"Lofi Girl","title":"lofi hip hop radio \ud83d\udcda beats to relax/study to","isPlayable":true,"errorCode":null,"backgroundable":false,"eventId":"c1Qma8TqLvyRsfIPtozEiAI","cpn":"jmosnf78nk9rX6Ly","isLive":true,"isWindowedLive":false,"isManifestless":true,"allowLiveDvr":true,"isListed":true,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQu2kiEwiE8I3xmd-YAxX8SEwIHTYGESHKAQQ1qbjY","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":["hd1080","hd720","large","medium","small","tiny","auto"],"currentTimeLastUpdated_":1797674099.882,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=rFZHOHl-L8A","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":false,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":true,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":190280,"frame":7,"size":61,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":-1,"channel":"widget","id":1}},
+  {"ms":190280,"frame":7,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":190308,"frame":7,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":190443,"frame":7,"size":194,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playbackQuality":"hd720","availableQualityLevels":["hd1080","hd720","large","medium","small","tiny","auto"],"preferredQuality":"auto"},"channel":"widget","id":1}},
+  {"ms":190444,"frame":7,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":190537,"frame":7,"size":646,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548163.766666666,"videoBytesLoaded":0.9286546374565073,"videoLoadedFraction":0.9286546374565073,"currentTimeLastUpdated_":1797674100.139,"playbackRate":1,"mediaReferenceTime":1797674080.4921803,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548163.766665999,"displayedStart":-1,"duration":10551763.766666666,"ingestionTime":1797674080.4921803,"isAtLiveHead":true,"loaded":46795.000666,"seekableStart":10504968.666666666,"seekableEnd":10548163.766665999,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":190567,"frame":7,"size":1635,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":3,"currentTime":10548163.766665999,"duration":10551763.766666666,"videoData":{"video_id":"rFZHOHl-L8A","author":"Lofi Girl","title":"lofi hip hop radio \ud83d\udcda beats to relax/study to","isPlayable":true,"errorCode":null,"video_quality":"hd720","video_quality_features":[],"backgroundable":false,"eventId":"c1Qma8TqLvyRsfIPtozEiAI","cpn":"jmosnf78nk9rX6Ly","isLive":true,"isWindowedLive":false,"isManifestless":true,"allowLiveDvr":true,"isListed":true,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQu2kiEwiE8I3xmd-YAxX8SEwIHTYGESHKAQQ1qbjY","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0.9286546374565073,"playbackQuality":"hd720","availableQualityLevels":["hd1080","hd720","large","medium","small","tiny","auto"],"currentTimeLastUpdated_":1797674100.14,"playbackRate":1,"mediaReferenceTime":1797674080.4921803,"videoUrl":"https://www.youtube.com/watch?v=rFZHOHl-L8A","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548163.766665999,"displayedStart":-1,"duration":10551763.766666666,"ingestionTime":1797674080.4921803,"isAtLiveHead":true,"loaded":46795.000666,"seekableStart":10504968.666666666,"seekableEnd":10548163.766665999,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":190567,"frame":7,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":3,"channel":"widget","id":1}},
+  {"ms":190580,"frame":7,"size":1636,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":1,"currentTime":10548163.780121999,"duration":10551763.766666666,"videoData":{"video_id":"rFZHOHl-L8A","author":"Lofi Girl","title":"lofi hip hop radio \ud83d\udcda beats to relax/study to","isPlayable":true,"errorCode":null,"video_quality":"hd720","video_quality_features":[],"backgroundable":false,"eventId":"c1Qma8TqLvyRsfIPtozEiAI","cpn":"jmosnf78nk9rX6Ly","isLive":true,"isWindowedLive":false,"isManifestless":true,"allowLiveDvr":true,"isListed":true,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQu2kiEwiE8I3xmd-YAxX8SEwIHTYGESHKAQQ1qbjY","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0.9286546374565073,"playbackQuality":"hd720","availableQualityLevels":["hd1080","hd720","large","medium","small","tiny","auto"],"currentTimeLastUpdated_":1797674100.181,"playbackRate":1,"mediaReferenceTime":1797674080.5056362,"videoUrl":"https://www.youtube.com/watch?v=rFZHOHl-L8A","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548163.780121999,"displayedStart":-1,"duration":10551763.766666666,"ingestionTime":1797674080.5056362,"isAtLiveHead":true,"loaded":46795.000666,"seekableStart":10504968.666666666,"seekableEnd":10548163.780121999,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":190580,"frame":7,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":1,"channel":"widget","id":1}},
+  {"ms":190600,"frame":7,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":190799,"frame":7,"size":646,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548163.951617999,"videoBytesLoaded":0.9288527865347568,"videoLoadedFraction":0.9288527865347568,"currentTimeLastUpdated_":1797674100.401,"playbackRate":1,"mediaReferenceTime":1797674080.6775963,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548163.952081999,"displayedStart":-1,"duration":10548163.651428571,"ingestionTime":1797674080.6775963,"isAtLiveHead":true,"loaded":46804.985418,"seekableStart":10504978.666666666,"seekableEnd":10548163.952081999,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":191069,"frame":7,"size":637,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548164.221396,"videoBytesLoaded":0.9288527865347568,"videoLoadedFraction":0.9288527865347568,"currentTimeLastUpdated_":1797674100.672,"playbackRate":1,"mediaReferenceTime":1797674080.9480023,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548164.222488,"displayedStart":-1,"duration":10548163.651428571,"ingestionTime":1797674080.9480023,"isAtLiveHead":true,"loaded":46804.985418,"seekableStart":10504978.666666666,"seekableEnd":10548164.222488,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":191330,"frame":7,"size":643,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548164.482927,"videoBytesLoaded":0.9288527865347568,"videoLoadedFraction":0.9288527865347568,"currentTimeLastUpdated_":1797674100.933,"playbackRate":1,"mediaReferenceTime":1797674081.2089374,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548164.483422998,"displayedStart":-1,"duration":10548163.651428571,"ingestionTime":1797674081.2089374,"isAtLiveHead":true,"loaded":46804.985418,"seekableStart":10504978.666666666,"seekableEnd":10548164.483422998,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":191597,"frame":7,"size":638,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548164.748490999,"videoBytesLoaded":0.9288530891338745,"videoLoadedFraction":0.9288530891338745,"currentTimeLastUpdated_":1797674101.199,"playbackRate":1,"mediaReferenceTime":1797674081.4747944,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548164.74928,"displayedStart":-1,"duration":10548168.666666666,"ingestionTime":1797674081.4747944,"isAtLiveHead":true,"loaded":46805.000666,"seekableStart":10504983.666666666,"seekableEnd":10548164.74928,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":191870,"frame":7,"size":643,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548165.021408,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674101.471,"playbackRate":1,"mediaReferenceTime":1797674081.7476034,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548165.022088999,"displayedStart":-1,"duration":10548168.666666666,"ingestionTime":1797674081.7476034,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504983.666666666,"seekableEnd":10548165.022088999,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":192127,"frame":7,"size":639,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548165.279773999,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674101.73,"playbackRate":1,"mediaReferenceTime":1797674082.0059013,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548165.280387,"displayedStart":-1,"duration":10548168.666666666,"ingestionTime":1797674082.0059013,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504983.666666666,"seekableEnd":10548165.280387,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":192394,"frame":7,"size":646,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548165.546382999,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674101.996,"playbackRate":1,"mediaReferenceTime":1797674082.2723293,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548165.546814999,"displayedStart":-1,"duration":10548168.666666666,"ingestionTime":1797674082.2723293,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504983.666666666,"seekableEnd":10548165.546814999,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":192658,"frame":7,"size":646,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548165.811029999,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674102.261,"playbackRate":1,"mediaReferenceTime":1797674082.5369003,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548165.811385999,"displayedStart":-1,"duration":10548168.666666666,"ingestionTime":1797674082.5369003,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504983.666666666,"seekableEnd":10548165.811385999,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":192925,"frame":7,"size":642,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548166.07673,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674102.527,"playbackRate":1,"mediaReferenceTime":1797674082.8031304,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548166.077615999,"displayedStart":-1,"duration":10548168.666666666,"ingestionTime":1797674082.8031304,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504983.666666666,"seekableEnd":10548166.077615999,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":193194,"frame":7,"size":640,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548166.346400999,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674102.796,"playbackRate":1,"mediaReferenceTime":1797674083.0722864,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548166.346772,"displayedStart":-1,"duration":10548168.666666666,"ingestionTime":1797674083.0722864,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504983.666666666,"seekableEnd":10548166.346772,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":193455,"frame":7,"size":640,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548166.607903998,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674103.058,"playbackRate":1,"mediaReferenceTime":1797674083.3337963,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548166.608282,"displayedStart":-1,"duration":10548168.666666666,"ingestionTime":1797674083.3337963,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504983.666666666,"seekableEnd":10548166.608282,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":193721,"frame":7,"size":643,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548166.873549,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674103.323,"playbackRate":1,"mediaReferenceTime":1797674083.5996573,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548166.874142999,"displayedStart":-1,"duration":10548168.666666666,"ingestionTime":1797674083.5996573,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504983.666666666,"seekableEnd":10548166.874142999,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":193993,"frame":7,"size":637,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548167.146389,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674103.596,"playbackRate":1,"mediaReferenceTime":1797674083.8721404,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548167.146626,"displayedStart":-1,"duration":10548168.666666666,"ingestionTime":1797674083.8721404,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504983.666666666,"seekableEnd":10548167.146626,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":194252,"frame":7,"size":640,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548167.404857999,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674103.854,"playbackRate":1,"mediaReferenceTime":1797674084.1307163,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548167.405202,"displayedStart":-1,"duration":10548168.666666666,"ingestionTime":1797674084.1307163,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504983.666666666,"seekableEnd":10548167.405202,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":194519,"frame":7,"size":637,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548167.671479,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674104.121,"playbackRate":1,"mediaReferenceTime":1797674084.3972793,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548167.671765,"displayedStart":-1,"duration":10548168.666666666,"ingestionTime":1797674084.3972793,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504983.666666666,"seekableEnd":10548167.671765,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":194784,"frame":7,"size":643,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548167.936164,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674104.386,"playbackRate":1,"mediaReferenceTime":1797674084.6623664,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548167.936851999,"displayedStart":-1,"duration":10548168.666666666,"ingestionTime":1797674084.6623664,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504983.666666666,"seekableEnd":10548167.936851999,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":195049,"frame":7,"size":643,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548168.201793,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674104.651,"playbackRate":1,"mediaReferenceTime":1797674084.9276824,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548168.202167999,"displayedStart":-1,"duration":10548168.666666666,"ingestionTime":1797674084.9276824,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504983.666666666,"seekableEnd":10548168.202167999,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":195318,"frame":7,"size":637,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548168.471498,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674104.921,"playbackRate":1,"mediaReferenceTime":1797674085.1973393,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548168.471825,"displayedStart":-1,"duration":10548168.666666666,"ingestionTime":1797674085.1973393,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504983.666666666,"seekableEnd":10548168.471825,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":195580,"frame":7,"size":643,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548168.733056,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674105.183,"playbackRate":1,"mediaReferenceTime":1797674085.3956294,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548168.733438998,"displayedStart":-1,"duration":10548168.666666666,"ingestionTime":1797674085.3956294,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504983.666666666,"seekableEnd":10548168.733438998,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":195846,"frame":7,"size":638,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548168.998677999,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674105.448,"playbackRate":1,"mediaReferenceTime":1797674085.6611803,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548168.99899,"displayedStart":-1,"duration":10548168.666666666,"ingestionTime":1797674085.6611803,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504983.666666666,"seekableEnd":10548168.99899,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":196119,"frame":7,"size":643,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548169.271513,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674105.721,"playbackRate":1,"mediaReferenceTime":1797674085.9340932,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548169.271902999,"displayedStart":-1,"duration":10548168.666666666,"ingestionTime":1797674085.9340932,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504983.666666666,"seekableEnd":10548169.271902999,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":196377,"frame":7,"size":640,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548169.529920999,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674105.979,"playbackRate":1,"mediaReferenceTime":1797674086.1924784,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548169.530288,"displayedStart":-1,"duration":10548168.666666666,"ingestionTime":1797674086.1924784,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504983.666666666,"seekableEnd":10548169.530288,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":196644,"frame":7,"size":638,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548169.796591999,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674106.246,"playbackRate":1,"mediaReferenceTime":1797674086.4591403,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548169.79695,"displayedStart":-1,"duration":10548173.659229025,"ingestionTime":1797674086.4591403,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504988.666666666,"seekableEnd":10548169.79695,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":196908,"frame":7,"size":646,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548170.061209999,"videoBytesLoaded":0.9290513930242776,"videoLoadedFraction":0.9290513930242776,"currentTimeLastUpdated_":1797674106.511,"playbackRate":1,"mediaReferenceTime":1797674086.7237084,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548170.061517999,"displayedStart":-1,"duration":10548173.659229025,"ingestionTime":1797674086.7237084,"isAtLiveHead":true,"loaded":46814.993219,"seekableStart":10504988.666666666,"seekableEnd":10548170.061517999,"offset":10501373.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":197165,"frame":7,"size":2888,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"apiInterface":["cueVideoById","loadVideoById","cueVideoByUrl","loadVideoByUrl","playVideo","pauseVideo","stopVideo","clearVideo","getVideoBytesLoaded","getVideoBytesTotal","getVideoLoadedFraction","getVideoStartBytes","cuePlaylist","loadPlaylist","nextVideo","previousVideo","playVideoAt","setShuffle","setLoop","getPlaylist","getPlaylistIndex","getPlaylistId","loadModule","unloadModule","setOption","getOption","getOptions","mute","unMute","isMuted","setVolume","getVolume","seekTo","getPlayerMode","getPlayerState","getAvailablePlaybackRates","getPlaybackQuality","setPlaybackQuality","getAvailableQualityLevels","getCurrentTime","getDuration","addEventListener","removeEventListener","getDebugText","getVideoData","addCueRange","removeCueRange","setSize","getApiInterface","destroy","mutedAutoplay","getVideoEmbedCode","getVideoUrl","getMediaReferenceTime","getSize","setFauxFullscreen","setCenterCrop","logImaAdEvent","preloadVideoById","wakeUpControls","showVideoInfo","hideVideoInfo","isVideoInfoVisible","getPlaybackRate","setPlaybackRate","getSphericalProperties","setSphericalProperties"],"videoBytesLoaded":0,"videoBytesTotal":1,"videoLoadedFraction":0,"videoStartBytes":0,"playlist":null,"playlistIndex":-1,"playlistId":null,"option":null,"options":[],"muted":false,"volume":100,"playerMode":{},"playerState":3,"availablePlaybackRates":[0.25,0.5,0.75,1,1.25,1.5,1.75,2],"playbackQuality":"unknown","availableQualityLevels":[],"currentTime":0,"duration":0,"debugText":"{\n  \"debug_videoId\": \"jNQXAC9IVRw\",\n  \"debug_playbackQuality\": \"unknown\",\n  \"debug_date\": \"Sat Dec 19 2026 09:55:06 GMT+0000 (Coordinated Universal Time)\",\n  \"origin\": \"https://www.youtube-nocookie.com\",\n  \"timestamp\": 1797674106768\n}","videoEmbedCode":"<iframe width=\"960\" height=\"540\" src=\"https://www.youtube.com/embed/jNQXAC9IVRw\" title=\"\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>","videoUrl":"https://www.youtube.com/watch?v=jNQXAC9IVRw","mediaReferenceTime":0,"size":{"width":960,"height":540},"videoInfoVisible":false,"playbackRate":1,"sphericalProperties":{},"videoData":{"video_id":"jNQXAC9IVRw","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"Jc1VMJJ_8GHz4fTz","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4ej88JnfmAMVKNotAB0nzhFYygEENam42A==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"currentTimeLastUpdated_":1797674106.768},"channel":"widget","id":1}},
+  {"ms":197165,"frame":7,"size":68,"inFrame":false,"fs":null,"data":{"event":"alreadyInitialized","info":null,"channel":"widget","id":1}},
+  {"ms":197167,"frame":7,"size":1278,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":2,"currentTime":0,"duration":0,"videoData":{"video_id":"jNQXAC9IVRw","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"Jc1VMJJ_8GHz4fTz","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4ej88JnfmAMVKNotAB0nzhFYygEENam42A==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797674106.769,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=jNQXAC9IVRw","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":197167,"frame":7,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":2,"channel":"widget","id":1}},
+  {"ms":197170,"frame":7,"size":1279,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":-1,"currentTime":0,"duration":0,"videoData":{"video_id":"jNQXAC9IVRw","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"Jc1VMJJ_8GHz4fTz","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4ej88JnfmAMVKNotAB0nzhFYygEENam42A==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797674106.771,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=jNQXAC9IVRw","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":197170,"frame":7,"size":61,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":-1,"channel":"widget","id":1}},
+  {"ms":197178,"frame":7,"size":1278,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":3,"currentTime":0,"duration":0,"videoData":{"video_id":"jNQXAC9IVRw","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"Jc1VMJJ_8GHz4fTz","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4ej88JnfmAMVKNotAB0nzhFYygEENam42A==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797674106.781,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=jNQXAC9IVRw","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":197178,"frame":7,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":3,"channel":"widget","id":1}},
+  {"ms":197332,"frame":7,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":197339,"frame":7,"size":8188,"inFrame":false,"fs":null,"data":{"event":"apiInfoDelivery","info":{"namespaces":["captions"]},"channel":"widget","id":1}},
+  {"ms":197339,"frame":7,"size":8188,"inFrame":false,"fs":null,"data":{"event":"apiInfoDelivery","info":{"namespaces":["captions"]},"channel":"widget","id":1}},
+  {"ms":197349,"frame":7,"size":160,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playbackQuality":"small","availableQualityLevels":["small","tiny","auto"],"preferredQuality":"auto"},"channel":"widget","id":1}},
+  {"ms":197350,"frame":7,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":197455,"frame":7,"size":1453,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":1,"currentTime":0.020259,"duration":19.021,"videoData":{"video_id":"jNQXAC9IVRw","author":"jawed","title":"Me at the zoo","isPlayable":true,"errorCode":null,"video_quality":"small","video_quality_features":[],"backgroundable":false,"eventId":"elQma9mPMfiRsfIPk6vFsQ8","cpn":"Jc1VMJJ_8GHz4fTz","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":true,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQu2kiEwjZtLv0md-YAxX4SEwIHZNVMfbKAQQ1qbjY","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":1,"playbackQuality":"small","availableQualityLevels":["small","tiny","auto"],"currentTimeLastUpdated_":1797674107.058,"playbackRate":1,"mediaReferenceTime":0.020259,"videoUrl":"https://www.youtube.com/watch?v=jNQXAC9IVRw","videoContentRect":{"left":120,"top":0,"width":720,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0.020259,"displayedStart":-1,"duration":19.021,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.021,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":197456,"frame":7,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":1,"channel":"widget","id":1}},
+  {"ms":197619,"frame":7,"size":523,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":0.169557,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797674107.221,"playbackRate":1,"mediaReferenceTime":0.170111,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0.170111,"displayedStart":-1,"duration":19.021,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.021,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":197621,"frame":7,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":197879,"frame":7,"size":522,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":0.428044,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797674107.48,"playbackRate":1,"mediaReferenceTime":0.428557,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0.428557,"displayedStart":-1,"duration":19.021,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.021,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":198144,"frame":7,"size":523,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":0.694579,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797674107.746,"playbackRate":1,"mediaReferenceTime":0.694919,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0.694919,"displayedStart":-1,"duration":19.021,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.021,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":198408,"frame":7,"size":523,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":0.959229,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797674108.011,"playbackRate":1,"mediaReferenceTime":0.959503,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0.959503,"displayedStart":-1,"duration":19.021,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.021,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":198674,"frame":7,"size":523,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":1.224895,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797674108.276,"playbackRate":1,"mediaReferenceTime":1.225324,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":1.225324,"displayedStart":-1,"duration":19.021,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.021,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":198944,"frame":7,"size":521,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":1.494611,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797674108.546,"playbackRate":1,"mediaReferenceTime":1.49494,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":1.49494,"displayedStart":-1,"duration":19.021,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.021,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":199205,"frame":7,"size":523,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":1.756172,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797674108.807,"playbackRate":1,"mediaReferenceTime":1.756404,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":1.756404,"displayedStart":-1,"duration":19.021,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.021,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":199470,"frame":7,"size":523,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":2.021786,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797674109.073,"playbackRate":1,"mediaReferenceTime":2.021993,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":2.021993,"displayedStart":-1,"duration":19.021,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.021,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":199744,"frame":7,"size":522,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":2.29472,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797674109.346,"playbackRate":1,"mediaReferenceTime":2.295096,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":2.295096,"displayedStart":-1,"duration":19.021,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.021,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":200002,"frame":7,"size":523,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":2.553133,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797674109.605,"playbackRate":1,"mediaReferenceTime":2.553585,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":2.553585,"displayedStart":-1,"duration":19.021,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.021,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":200269,"frame":7,"size":523,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":2.819682,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797674109.871,"playbackRate":1,"mediaReferenceTime":2.819962,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":2.819962,"displayedStart":-1,"duration":19.021,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.021,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":200533,"frame":7,"size":523,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":3.084342,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797674110.136,"playbackRate":1,"mediaReferenceTime":3.084585,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":3.084585,"displayedStart":-1,"duration":19.021,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.021,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":200799,"frame":7,"size":523,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":3.349993,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797674110.401,"playbackRate":1,"mediaReferenceTime":3.350313,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":3.350313,"displayedStart":-1,"duration":19.021,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.021,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":201069,"frame":7,"size":523,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":3.619764,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797674110.671,"playbackRate":1,"mediaReferenceTime":3.620187,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":3.620187,"displayedStart":-1,"duration":19.021,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.021,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":201330,"frame":7,"size":523,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":3.881263,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797674110.932,"playbackRate":1,"mediaReferenceTime":3.881548,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":3.881548,"displayedStart":-1,"duration":19.021,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.021,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":201604,"frame":7,"size":522,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":4.15507,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797674111.206,"playbackRate":1,"mediaReferenceTime":4.155384,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":4.155384,"displayedStart":-1,"duration":19.021,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.021,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":201869,"frame":7,"size":523,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":4.419763,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797674111.471,"playbackRate":1,"mediaReferenceTime":4.420041,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":4.420041,"displayedStart":-1,"duration":19.021,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.021,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":202127,"frame":7,"size":523,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":4.678166,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797674111.729,"playbackRate":1,"mediaReferenceTime":4.678512,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":4.678512,"displayedStart":-1,"duration":19.021,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.021,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":202169,"frame":7,"size":2888,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"apiInterface":["cueVideoById","loadVideoById","cueVideoByUrl","loadVideoByUrl","playVideo","pauseVideo","stopVideo","clearVideo","getVideoBytesLoaded","getVideoBytesTotal","getVideoLoadedFraction","getVideoStartBytes","cuePlaylist","loadPlaylist","nextVideo","previousVideo","playVideoAt","setShuffle","setLoop","getPlaylist","getPlaylistIndex","getPlaylistId","loadModule","unloadModule","setOption","getOption","getOptions","mute","unMute","isMuted","setVolume","getVolume","seekTo","getPlayerMode","getPlayerState","getAvailablePlaybackRates","getPlaybackQuality","setPlaybackQuality","getAvailableQualityLevels","getCurrentTime","getDuration","addEventListener","removeEventListener","getDebugText","getVideoData","addCueRange","removeCueRange","setSize","getApiInterface","destroy","mutedAutoplay","getVideoEmbedCode","getVideoUrl","getMediaReferenceTime","getSize","setFauxFullscreen","setCenterCrop","logImaAdEvent","preloadVideoById","wakeUpControls","showVideoInfo","hideVideoInfo","isVideoInfoVisible","getPlaybackRate","setPlaybackRate","getSphericalProperties","setSphericalProperties"],"videoBytesLoaded":0,"videoBytesTotal":1,"videoLoadedFraction":0,"videoStartBytes":0,"playlist":null,"playlistIndex":-1,"playlistId":null,"option":null,"options":[],"muted":false,"volume":100,"playerMode":{},"playerState":3,"availablePlaybackRates":[0.25,0.5,0.75,1,1.25,1.5,1.75,2],"playbackQuality":"unknown","availableQualityLevels":[],"currentTime":0,"duration":0,"debugText":"{\n  \"debug_videoId\": \"rFZHOHl-L8A\",\n  \"debug_playbackQuality\": \"unknown\",\n  \"debug_date\": \"Sat Dec 19 2026 09:55:11 GMT+0000 (Coordinated Universal Time)\",\n  \"origin\": \"https://www.youtube-nocookie.com\",\n  \"timestamp\": 1797674111773\n}","videoEmbedCode":"<iframe width=\"960\" height=\"540\" src=\"https://www.youtube.com/embed/rFZHOHl-L8A\" title=\"\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>","videoUrl":"https://www.youtube.com/watch?v=rFZHOHl-L8A","mediaReferenceTime":0,"size":{"width":960,"height":540},"videoInfoVisible":false,"playbackRate":1,"sphericalProperties":{},"videoData":{"video_id":"rFZHOHl-L8A","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"3h1YOeboBNGiLdLT","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4ej88JnfmAMVKNotAB0nzhFYygEENam42A==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"currentTimeLastUpdated_":1797674111.773},"channel":"widget","id":1}},
+  {"ms":202170,"frame":7,"size":68,"inFrame":false,"fs":null,"data":{"event":"alreadyInitialized","info":null,"channel":"widget","id":1}},
+  {"ms":202173,"frame":7,"size":1278,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":2,"currentTime":0,"duration":0,"videoData":{"video_id":"rFZHOHl-L8A","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"3h1YOeboBNGiLdLT","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4ej88JnfmAMVKNotAB0nzhFYygEENam42A==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797674111.775,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=rFZHOHl-L8A","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":202173,"frame":7,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":2,"channel":"widget","id":1}},
+  {"ms":202175,"frame":7,"size":1279,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":-1,"currentTime":0,"duration":0,"videoData":{"video_id":"rFZHOHl-L8A","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"3h1YOeboBNGiLdLT","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4ej88JnfmAMVKNotAB0nzhFYygEENam42A==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797674111.777,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=rFZHOHl-L8A","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":202175,"frame":7,"size":61,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":-1,"channel":"widget","id":1}},
+  {"ms":202181,"frame":7,"size":1278,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":3,"currentTime":0,"duration":0,"videoData":{"video_id":"rFZHOHl-L8A","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"3h1YOeboBNGiLdLT","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4ej88JnfmAMVKNotAB0nzhFYygEENam42A==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797674111.785,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=rFZHOHl-L8A","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":202181,"frame":7,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":3,"channel":"widget","id":1}},
+  {"ms":202439,"frame":7,"size":1415,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":-1,"currentTime":0,"duration":0,"videoData":{"video_id":"rFZHOHl-L8A","author":"Lofi Girl","title":"lofi hip hop radio \ud83d\udcda beats to relax/study to","isPlayable":true,"errorCode":null,"backgroundable":false,"eventId":"f1Qma7DROfP9sfIP6IywwA8","cpn":"3h1YOeboBNGiLdLT","isLive":true,"isWindowedLive":false,"isManifestless":true,"allowLiveDvr":true,"isListed":true,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQu2kiEwjwjPX2md-YAxXzfkwIHWgGDPjKAQQ1qbjY","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":["hd1080","hd720","large","medium","small","tiny","auto"],"currentTimeLastUpdated_":1797674112.042,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=rFZHOHl-L8A","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":true,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":202439,"frame":7,"size":61,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":-1,"channel":"widget","id":1}},
+  {"ms":202439,"frame":7,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":202441,"frame":7,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":202465,"frame":7,"size":194,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playbackQuality":"hd720","availableQualityLevels":["hd1080","hd720","large","medium","small","tiny","auto"],"preferredQuality":"auto"},"channel":"widget","id":1}},
+  {"ms":202466,"frame":7,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":202539,"frame":7,"size":646,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548178.766666666,"videoBytesLoaded":0.9286546374565073,"videoLoadedFraction":0.9286546374565073,"currentTimeLastUpdated_":1797674112.141,"playbackRate":1,"mediaReferenceTime":1797674095.4095545,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548178.766665999,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674095.4095545,"isAtLiveHead":true,"loaded":46795.000666,"seekableStart":10504983.666666666,"seekableEnd":10548178.766665999,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":202543,"frame":7,"size":1636,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":3,"currentTime":10548178.766665999,"duration":10551778.766666666,"videoData":{"video_id":"rFZHOHl-L8A","author":"Lofi Girl","title":"lofi hip hop radio \ud83d\udcda beats to relax/study to","isPlayable":true,"errorCode":null,"video_quality":"hd720","video_quality_features":[],"backgroundable":false,"eventId":"f1Qma7DROfP9sfIP6IywwA8","cpn":"3h1YOeboBNGiLdLT","isLive":true,"isWindowedLive":false,"isManifestless":true,"allowLiveDvr":true,"isListed":true,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQu2kiEwjwjPX2md-YAxXzfkwIHWgGDPjKAQQ1qbjY","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0.9286546374565073,"playbackQuality":"hd720","availableQualityLevels":["hd1080","hd720","large","medium","small","tiny","auto"],"currentTimeLastUpdated_":1797674112.142,"playbackRate":1,"mediaReferenceTime":1797674095.4095545,"videoUrl":"https://www.youtube.com/watch?v=rFZHOHl-L8A","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548178.766665999,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674095.4095545,"isAtLiveHead":true,"loaded":46795.000666,"seekableStart":10504983.666666666,"seekableEnd":10548178.766665999,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":202543,"frame":7,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":3,"channel":"widget","id":1}},
+  {"ms":202572,"frame":7,"size":1627,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":1,"currentTime":10548178.775321,"duration":10551778.766666666,"videoData":{"video_id":"rFZHOHl-L8A","author":"Lofi Girl","title":"lofi hip hop radio \ud83d\udcda beats to relax/study to","isPlayable":true,"errorCode":null,"video_quality":"hd720","video_quality_features":[],"backgroundable":false,"eventId":"f1Qma7DROfP9sfIP6IywwA8","cpn":"3h1YOeboBNGiLdLT","isLive":true,"isWindowedLive":false,"isManifestless":true,"allowLiveDvr":true,"isListed":true,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQu2kiEwjwjPX2md-YAxXzfkwIHWgGDPjKAQQ1qbjY","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0.9286546374565073,"playbackQuality":"hd720","availableQualityLevels":["hd1080","hd720","large","medium","small","tiny","auto"],"currentTimeLastUpdated_":1797674112.175,"playbackRate":1,"mediaReferenceTime":1797674095.4182096,"videoUrl":"https://www.youtube.com/watch?v=rFZHOHl-L8A","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548178.775321,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674095.4182096,"isAtLiveHead":true,"loaded":46795.000666,"seekableStart":10504988.666666666,"seekableEnd":10548178.775321,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":202572,"frame":7,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":1,"channel":"widget","id":1}},
+  {"ms":202799,"frame":7,"size":637,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548178.958428,"videoBytesLoaded":0.9288527883406671,"videoLoadedFraction":0.9288527883406671,"currentTimeLastUpdated_":1797674112.402,"playbackRate":1,"mediaReferenceTime":1797674095.6018524,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548178.958964,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674095.6018524,"isAtLiveHead":true,"loaded":46804.985509,"seekableStart":10504993.666666666,"seekableEnd":10548178.958964,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":202861,"frame":7,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":203070,"frame":7,"size":646,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548179.227706999,"videoBytesLoaded":0.9288527883406671,"videoLoadedFraction":0.9288527883406671,"currentTimeLastUpdated_":1797674112.671,"playbackRate":1,"mediaReferenceTime":1797674095.8713555,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548179.228466999,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674095.8713555,"isAtLiveHead":true,"loaded":46804.985509,"seekableStart":10504993.666666666,"seekableEnd":10548179.228466999,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":203330,"frame":7,"size":637,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548179.489286,"videoBytesLoaded":0.9288527883406671,"videoLoadedFraction":0.9288527883406671,"currentTimeLastUpdated_":1797674112.933,"playbackRate":1,"mediaReferenceTime":1797674096.1326454,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548179.489757,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674096.1326454,"isAtLiveHead":true,"loaded":46804.985509,"seekableStart":10504993.666666666,"seekableEnd":10548179.489757,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":203596,"frame":7,"size":637,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548179.754911,"videoBytesLoaded":0.9288527883406671,"videoLoadedFraction":0.9288527883406671,"currentTimeLastUpdated_":1797674113.198,"playbackRate":1,"mediaReferenceTime":1797674096.3982844,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548179.755396,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674096.3982844,"isAtLiveHead":true,"loaded":46804.985509,"seekableStart":10504993.666666666,"seekableEnd":10548179.755396,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":203869,"frame":7,"size":637,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548180.027768,"videoBytesLoaded":0.9288527883406671,"videoLoadedFraction":0.9288527883406671,"currentTimeLastUpdated_":1797674113.471,"playbackRate":1,"mediaReferenceTime":1797674096.6711314,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548180.028243,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674096.6711314,"isAtLiveHead":true,"loaded":46804.985509,"seekableStart":10504993.666666666,"seekableEnd":10548180.028243,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":204127,"frame":7,"size":636,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548180.28623,"videoBytesLoaded":0.9288527883406671,"videoLoadedFraction":0.9288527883406671,"currentTimeLastUpdated_":1797674113.729,"playbackRate":1,"mediaReferenceTime":1797674096.9295344,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548180.286646,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674096.9295344,"isAtLiveHead":true,"loaded":46804.985509,"seekableStart":10504993.666666666,"seekableEnd":10548180.286646,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":204394,"frame":7,"size":640,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548180.552842999,"videoBytesLoaded":0.9288527883406671,"videoLoadedFraction":0.9288527883406671,"currentTimeLastUpdated_":1797674113.996,"playbackRate":1,"mediaReferenceTime":1797674097.1963754,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548180.553487,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674097.1963754,"isAtLiveHead":true,"loaded":46804.985509,"seekableStart":10504993.666666666,"seekableEnd":10548180.553487,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":204658,"frame":7,"size":640,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548180.817512998,"videoBytesLoaded":0.9288527883406671,"videoLoadedFraction":0.9288527883406671,"currentTimeLastUpdated_":1797674114.261,"playbackRate":1,"mediaReferenceTime":1797674097.4608335,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548180.817945,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674097.4608335,"isAtLiveHead":true,"loaded":46804.985509,"seekableStart":10504993.666666666,"seekableEnd":10548180.817945,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":204924,"frame":7,"size":646,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548181.083238998,"videoBytesLoaded":0.9288527883406671,"videoLoadedFraction":0.9288527883406671,"currentTimeLastUpdated_":1797674114.527,"playbackRate":1,"mediaReferenceTime":1797674097.7267563,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548181.083867999,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674097.7267563,"isAtLiveHead":true,"loaded":46804.985509,"seekableStart":10504993.666666666,"seekableEnd":10548181.083867999,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":205194,"frame":7,"size":643,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548181.352899,"videoBytesLoaded":0.9288527883406671,"videoLoadedFraction":0.9288527883406671,"currentTimeLastUpdated_":1797674114.796,"playbackRate":1,"mediaReferenceTime":1797674097.9962313,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548181.353342999,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674097.9962313,"isAtLiveHead":true,"loaded":46804.985509,"seekableStart":10504993.666666666,"seekableEnd":10548181.353342999,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":205456,"frame":7,"size":636,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548181.61443,"videoBytesLoaded":0.9288527883406671,"videoLoadedFraction":0.9288527883406671,"currentTimeLastUpdated_":1797674115.058,"playbackRate":1,"mediaReferenceTime":1797674098.2577405,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548181.614852,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674098.2577405,"isAtLiveHead":true,"loaded":46804.985509,"seekableStart":10504993.666666666,"seekableEnd":10548181.614852,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":205722,"frame":7,"size":646,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548181.879997998,"videoBytesLoaded":0.9288527883406671,"videoLoadedFraction":0.9288527883406671,"currentTimeLastUpdated_":1797674115.324,"playbackRate":1,"mediaReferenceTime":1797674098.5238624,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548181.880973998,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674098.5238624,"isAtLiveHead":true,"loaded":46804.985509,"seekableStart":10504993.666666666,"seekableEnd":10548181.880973998,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":205993,"frame":7,"size":637,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548182.152942,"videoBytesLoaded":0.9288527883406671,"videoLoadedFraction":0.9288527883406671,"currentTimeLastUpdated_":1797674115.596,"playbackRate":1,"mediaReferenceTime":1797674098.7961454,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548182.153257,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674098.7961454,"isAtLiveHead":true,"loaded":46804.985509,"seekableStart":10504993.666666666,"seekableEnd":10548182.153257,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":206252,"frame":7,"size":635,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548182.411384,"videoBytesLoaded":0.9288527883406671,"videoLoadedFraction":0.9288527883406671,"currentTimeLastUpdated_":1797674115.854,"playbackRate":1,"mediaReferenceTime":1797674099.0545685,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548182.41168,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674099.0545685,"isAtLiveHead":true,"loaded":46804.985509,"seekableStart":10504993.666666666,"seekableEnd":10548182.41168,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":206519,"frame":7,"size":637,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548182.677854,"videoBytesLoaded":0.9288530891338745,"videoLoadedFraction":0.9288530891338745,"currentTimeLastUpdated_":1797674116.121,"playbackRate":1,"mediaReferenceTime":1797674099.3210444,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548182.678156,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674099.3210444,"isAtLiveHead":true,"loaded":46805.000666,"seekableStart":10504993.666666666,"seekableEnd":10548182.678156,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":206783,"frame":7,"size":640,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548182.942662999,"videoBytesLoaded":0.9289324698048214,"videoLoadedFraction":0.9289324698048214,"currentTimeLastUpdated_":1797674116.386,"playbackRate":1,"mediaReferenceTime":1797674099.5858324,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548182.942944,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674099.5858324,"isAtLiveHead":true,"loaded":46809.000666,"seekableStart":10504998.666666666,"seekableEnd":10548182.942944,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":207049,"frame":7,"size":640,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548183.208240999,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674116.651,"playbackRate":1,"mediaReferenceTime":1797674099.8516273,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548183.208739,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674099.8516273,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504998.666666666,"seekableEnd":10548183.208739,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":207319,"frame":7,"size":643,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548183.478015,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674116.921,"playbackRate":1,"mediaReferenceTime":1797674100.1212375,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548183.478348998,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674100.1212375,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504998.666666666,"seekableEnd":10548183.478348998,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":207581,"frame":7,"size":636,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548183.73955,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674117.183,"playbackRate":1,"mediaReferenceTime":1797674100.3879092,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548183.740051,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674100.3879092,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504998.666666666,"seekableEnd":10548183.740051,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":207846,"frame":7,"size":643,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548184.005204,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674117.449,"playbackRate":1,"mediaReferenceTime":1797674100.6537724,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548184.005913999,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674100.6537724,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504998.666666666,"seekableEnd":10548184.005913999,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":208118,"frame":7,"size":637,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548184.278027,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674117.721,"playbackRate":1,"mediaReferenceTime":1797674100.9262643,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548184.278406,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674100.9262643,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504998.666666666,"seekableEnd":10548184.278406,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":208377,"frame":7,"size":636,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548184.536532,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674117.98,"playbackRate":1,"mediaReferenceTime":1797674101.1849163,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548184.537058,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674101.1849163,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504998.666666666,"seekableEnd":10548184.537058,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":208644,"frame":7,"size":640,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548184.803035999,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674118.246,"playbackRate":1,"mediaReferenceTime":1797674101.4512913,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548184.803433,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674101.4512913,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504998.666666666,"seekableEnd":10548184.803433,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":208908,"frame":7,"size":640,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":10548185.067708999,"videoBytesLoaded":0.9289523149725581,"videoLoadedFraction":0.9289523149725581,"currentTimeLastUpdated_":1797674118.511,"playbackRate":1,"mediaReferenceTime":1797674101.7160573,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":10548185.068199,"displayedStart":-1,"duration":10551778.766666666,"ingestionTime":1797674101.7160573,"isAtLiveHead":true,"loaded":46810.000666,"seekableStart":10504998.666666666,"seekableEnd":10548185.068199,"offset":10501388.666,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":209180,"frame":7,"size":2888,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"apiInterface":["cueVideoById","loadVideoById","cueVideoByUrl","loadVideoByUrl","playVideo","pauseVideo","stopVideo","clearVideo","getVideoBytesLoaded","getVideoBytesTotal","getVideoLoadedFraction","getVideoStartBytes","cuePlaylist","loadPlaylist","nextVideo","previousVideo","playVideoAt","setShuffle","setLoop","getPlaylist","getPlaylistIndex","getPlaylistId","loadModule","unloadModule","setOption","getOption","getOptions","mute","unMute","isMuted","setVolume","getVolume","seekTo","getPlayerMode","getPlayerState","getAvailablePlaybackRates","getPlaybackQuality","setPlaybackQuality","getAvailableQualityLevels","getCurrentTime","getDuration","addEventListener","removeEventListener","getDebugText","getVideoData","addCueRange","removeCueRange","setSize","getApiInterface","destroy","mutedAutoplay","getVideoEmbedCode","getVideoUrl","getMediaReferenceTime","getSize","setFauxFullscreen","setCenterCrop","logImaAdEvent","preloadVideoById","wakeUpControls","showVideoInfo","hideVideoInfo","isVideoInfoVisible","getPlaybackRate","setPlaybackRate","getSphericalProperties","setSphericalProperties"],"videoBytesLoaded":0,"videoBytesTotal":1,"videoLoadedFraction":0,"videoStartBytes":0,"playlist":null,"playlistIndex":-1,"playlistId":null,"option":null,"options":[],"muted":false,"volume":100,"playerMode":{},"playerState":3,"availablePlaybackRates":[0.25,0.5,0.75,1,1.25,1.5,1.75,2],"playbackQuality":"unknown","availableQualityLevels":[],"currentTime":0,"duration":0,"debugText":"{\n  \"debug_videoId\": \"dQw4w9WgXcQ\",\n  \"debug_playbackQuality\": \"unknown\",\n  \"debug_date\": \"Sat Dec 19 2026 09:55:18 GMT+0000 (Coordinated Universal Time)\",\n  \"origin\": \"https://www.youtube-nocookie.com\",\n  \"timestamp\": 1797674118782\n}","videoEmbedCode":"<iframe width=\"960\" height=\"540\" src=\"https://www.youtube.com/embed/dQw4w9WgXcQ\" title=\"\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>","videoUrl":"https://www.youtube.com/watch?v=dQw4w9WgXcQ","mediaReferenceTime":0,"size":{"width":960,"height":540},"videoInfoVisible":false,"playbackRate":1,"sphericalProperties":{},"videoData":{"video_id":"dQw4w9WgXcQ","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"tuqslmOI55NDJYTZ","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4ej88JnfmAMVKNotAB0nzhFYygEENam42A==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"currentTimeLastUpdated_":1797674118.782},"channel":"widget","id":1}},
+  {"ms":209180,"frame":7,"size":68,"inFrame":false,"fs":null,"data":{"event":"alreadyInitialized","info":null,"channel":"widget","id":1}},
+  {"ms":209181,"frame":7,"size":1278,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":2,"currentTime":0,"duration":0,"videoData":{"video_id":"dQw4w9WgXcQ","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"tuqslmOI55NDJYTZ","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4ej88JnfmAMVKNotAB0nzhFYygEENam42A==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797674118.783,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=dQw4w9WgXcQ","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":209181,"frame":7,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":2,"channel":"widget","id":1}},
+  {"ms":209183,"frame":7,"size":1279,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":-1,"currentTime":0,"duration":0,"videoData":{"video_id":"dQw4w9WgXcQ","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"tuqslmOI55NDJYTZ","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4ej88JnfmAMVKNotAB0nzhFYygEENam42A==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797674118.785,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=dQw4w9WgXcQ","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":209183,"frame":7,"size":61,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":-1,"channel":"widget","id":1}},
+  {"ms":209188,"frame":7,"size":1278,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":3,"currentTime":0,"duration":0,"videoData":{"video_id":"dQw4w9WgXcQ","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"tuqslmOI55NDJYTZ","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4ej88JnfmAMVKNotAB0nzhFYygEENam42A==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797674118.792,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=dQw4w9WgXcQ","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":209188,"frame":7,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":3,"channel":"widget","id":1}},
+  {"ms":209347,"frame":7,"size":8823,"inFrame":false,"fs":null,"data":{"event":"apiInfoDelivery","info":{"namespaces":["captions"]},"channel":"widget","id":1}},
+  {"ms":209347,"frame":7,"size":8823,"inFrame":false,"fs":null,"data":{"event":"apiInfoDelivery","info":{"namespaces":["captions"]},"channel":"widget","id":1}},
+  {"ms":209347,"frame":7,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":209391,"frame":7,"size":212,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playbackQuality":"hd720","availableQualityLevels":["hd2160","hd1440","hd1080","hd720","large","medium","small","tiny","auto"],"preferredQuality":"auto"},"channel":"widget","id":1}},
+  {"ms":209392,"frame":7,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":209597,"frame":7,"size":1566,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":1,"currentTime":0.013697,"duration":213.061,"videoData":{"video_id":"dQw4w9WgXcQ","author":"Rick Astley","title":"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)","isPlayable":true,"errorCode":null,"video_quality":"hd720","video_quality_features":[],"backgroundable":false,"eventId":"hlQma_P6MemXsfIPkL6cqAY","cpn":"tuqslmOI55NDJYTZ","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":true,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQu2kiEwjz1Zj6md-YAxXpS0wIHRAfB2XKAQQ1qbjY","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0.004693491535288016,"playbackQuality":"hd720","availableQualityLevels":["hd2160","hd1440","hd1080","hd720","large","medium","small","tiny","auto"],"currentTimeLastUpdated_":1797674119.2,"playbackRate":1,"mediaReferenceTime":0.013697,"videoUrl":"https://www.youtube.com/watch?v=dQw4w9WgXcQ","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0.013697,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":1,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":209597,"frame":7,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":1,"channel":"widget","id":1}},
+  {"ms":209658,"frame":7,"size":545,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":0.021517,"videoBytesLoaded":0.014080474605864047,"videoLoadedFraction":0.014080474605864047,"currentTimeLastUpdated_":1797674119.261,"playbackRate":1,"mediaReferenceTime":0.021517,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0.021517,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":3,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":209742,"frame":7,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":209925,"frame":7,"size":545,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":0.267578,"videoBytesLoaded":0.0936820910443488,"videoLoadedFraction":0.0936820910443488,"currentTimeLastUpdated_":1797674119.526,"playbackRate":1,"mediaReferenceTime":0.267922,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0.267922,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.96,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":210193,"frame":7,"size":547,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":0.537367,"videoBytesLoaded":0.09724914461116768,"videoLoadedFraction":0.09724914461116768,"currentTimeLastUpdated_":1797674119.796,"playbackRate":1,"mediaReferenceTime":0.537644,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0.537644,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":20.72,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":210455,"frame":7,"size":545,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":0.798885,"videoBytesLoaded":0.09724914461116768,"videoLoadedFraction":0.09724914461116768,"currentTimeLastUpdated_":1797674120.057,"playbackRate":1,"mediaReferenceTime":0.79918,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0.79918,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":20.72,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":210721,"frame":7,"size":546,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":1.06454,"videoBytesLoaded":0.09724914461116768,"videoLoadedFraction":0.09724914461116768,"currentTimeLastUpdated_":1797674120.323,"playbackRate":1,"mediaReferenceTime":1.065098,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":1.065098,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":20.72,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":210993,"frame":7,"size":545,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":1.337396,"videoBytesLoaded":0.09724914461116768,"videoLoadedFraction":0.09724914461116768,"currentTimeLastUpdated_":1797674120.596,"playbackRate":1,"mediaReferenceTime":1.33765,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":1.33765,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":20.72,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":211252,"frame":7,"size":543,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":1.595766,"videoBytesLoaded":0.09724914461116768,"videoLoadedFraction":0.09724914461116768,"currentTimeLastUpdated_":1797674120.854,"playbackRate":1,"mediaReferenceTime":1.5961,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":1.5961,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":20.72,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":211518,"frame":7,"size":545,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":1.862389,"videoBytesLoaded":0.09724914461116768,"videoLoadedFraction":0.09724914461116768,"currentTimeLastUpdated_":1797674121.121,"playbackRate":1,"mediaReferenceTime":1.86264,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":1.86264,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":20.72,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":211783,"frame":7,"size":547,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":2.126996,"videoBytesLoaded":0.09724914461116768,"videoLoadedFraction":0.09724914461116768,"currentTimeLastUpdated_":1797674121.386,"playbackRate":1,"mediaReferenceTime":2.127245,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":2.127245,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":20.72,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":212049,"frame":7,"size":546,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":2.39265,"videoBytesLoaded":0.09724914461116768,"videoLoadedFraction":0.09724914461116768,"currentTimeLastUpdated_":1797674121.651,"playbackRate":1,"mediaReferenceTime":2.392978,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":2.392978,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":20.72,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":212318,"frame":7,"size":547,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":2.662403,"videoBytesLoaded":0.09724914461116768,"videoLoadedFraction":0.09724914461116768,"currentTimeLastUpdated_":1797674121.921,"playbackRate":1,"mediaReferenceTime":2.662651,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":2.662651,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":20.72,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":212581,"frame":7,"size":547,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":2.924217,"videoBytesLoaded":0.09724914461116768,"videoLoadedFraction":0.09724914461116768,"currentTimeLastUpdated_":1797674122.183,"playbackRate":1,"mediaReferenceTime":2.924697,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":2.924697,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":20.72,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":212845,"frame":7,"size":545,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":3.189528,"videoBytesLoaded":0.09724914461116768,"videoLoadedFraction":0.09724914461116768,"currentTimeLastUpdated_":1797674122.448,"playbackRate":1,"mediaReferenceTime":3.18982,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":3.18982,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":20.72,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":213118,"frame":7,"size":545,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":3.462407,"videoBytesLoaded":0.09724914461116768,"videoLoadedFraction":0.09724914461116768,"currentTimeLastUpdated_":1797674122.721,"playbackRate":1,"mediaReferenceTime":3.46265,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":3.46265,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":20.72,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":213377,"frame":7,"size":545,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":3.72093,"videoBytesLoaded":0.09724914461116768,"videoLoadedFraction":0.09724914461116768,"currentTimeLastUpdated_":1797674122.98,"playbackRate":1,"mediaReferenceTime":3.721336,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":3.721336,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":20.72,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":213643,"frame":7,"size":547,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":3.987493,"videoBytesLoaded":0.09724914461116768,"videoLoadedFraction":0.09724914461116768,"currentTimeLastUpdated_":1797674123.246,"playbackRate":1,"mediaReferenceTime":3.987747,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":3.987747,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":20.72,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":213908,"frame":7,"size":547,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":4.252132,"videoBytesLoaded":0.09724914461116768,"videoLoadedFraction":0.09724914461116768,"currentTimeLastUpdated_":1797674123.511,"playbackRate":1,"mediaReferenceTime":4.252511,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":4.252511,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":20.72,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":214174,"frame":7,"size":545,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":4.517753,"videoBytesLoaded":0.09724914461116768,"videoLoadedFraction":0.09724914461116768,"currentTimeLastUpdated_":1797674123.776,"playbackRate":1,"mediaReferenceTime":4.51805,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":4.51805,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":20.72,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}}
+ ]
+}

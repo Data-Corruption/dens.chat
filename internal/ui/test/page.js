@@ -209,6 +209,89 @@ export function press(key, mods = {}) {
     return e.defaultPrevented;
 }
 
+// hearDocument has the document keep what listens to it, which the page's
+// stand-in otherwise leaves deaf, for keyOn to tell: a test of a menu's or a
+// picker's own keys calls it before it mounts.
+const documentHeard = [];
+export function hearDocument() {
+    globalThis.document.addEventListener = (type, fn, how) => {
+        documentHeard.push({ type, fn, capture: capturing(how) });
+    };
+    globalThis.document.removeEventListener = (type, fn, how) => {
+        const at = documentHeard.findIndex((l) => l.type === type && l.fn === fn && l.capture === capturing(how));
+        if (at >= 0) documentHeard.splice(at, 1);
+    };
+}
+
+// keyOn is a key the member presses with the focus on node, told as a
+// browser tells it: to the window's and the document's capturing
+// listeners, to node and each element above it, then to the document's
+// and the window's, until one stops it. It returns the event, which says
+// whether its default was taken; mods may say one was taken already, as
+// by a voice key.
+export function keyOn(node, key, mods = {}) {
+    const e = {
+        type: 'keydown', key, code: key, target: node, repeat: false, isComposing: false, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false,
+        defaultPrevented: false,
+        stopped: false,
+        ...mods,
+        preventDefault() {
+            this.defaultPrevented = true;
+        },
+        stopPropagation() {
+            this.stopped = true;
+        },
+        stopImmediatePropagation() {
+            this.stopped = true;
+        },
+    };
+    const tell = (all, capture) => {
+        for (const l of all.filter((x) => x.capture === capture)) if (!e.stopped) l.fn(e);
+    };
+    const win = [...(heard.keydown || [])];
+    const doc = documentHeard.filter((l) => l.type === 'keydown');
+    tell(win, true);
+    tell(doc, true);
+    for (let at = node; at && !e.stopped; at = at.parentNode) {
+        e.currentTarget = at;
+        at.listeners?.keydown?.call(at, e);
+    }
+    tell(doc, false);
+    tell(win, false);
+    return e;
+}
+
+// rooted gives the page's elements what the focus's owner (focus.js) reads
+// of a real page, which dom.js leaves out: an element's parent and
+// children, whether it's in the page, and the dialog inside it; and, since
+// a menu then looks up through its parents for one that clips it, styles
+// that clip nothing. It returns the page's body, for a test of a dialog's
+// focus to mount in. Nothing here keeps the focus out of what's inert, or
+// takes it off an element that leaves the page, as a browser does.
+export function rooted() {
+    const doc = globalThis.document;
+    doc.defaultView.getComputedStyle ??= () => ({ overflowX: 'visible', overflowY: 'visible' });
+    const proto = Object.getPrototypeOf(doc.createElement('div'));
+    const body = doc.createElement('body');
+    Object.defineProperties(proto, {
+        parentElement: { configurable: true, get() { return this.parentNode; } },
+        children: { configurable: true, get() { return this.childNodes.filter((n) => n.nodeType === 1); } },
+        isConnected: { configurable: true, get() { return body.contains(this); } },
+    });
+    const none = proto.querySelector;
+    proto.querySelector = function querySelector(selector) {
+        if (selector !== '[role="dialog"]') return none.call(this, selector);
+        for (const child of this.childNodes) {
+            const found = child.find((n) => n.attributes.role === 'dialog');
+            if (found) return found;
+        }
+        return null;
+    };
+    doc.body = body;
+    doc.activeElement = body;
+    return body;
+}
+
 export const button = (text) => (n) => n.localName === 'button' && n.textContent.trim() === text;
 export const dialog = (n) => n.attributes?.role === 'dialog';
 

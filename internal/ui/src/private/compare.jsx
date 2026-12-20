@@ -52,6 +52,14 @@ export function mayGoSmaller(file) {
         /\.(heic|heif|hif|tiff?|psd|jp2|j2k|jpx|mov|mp4|m4v|mkv|webm|3gp)$/i.test(file.name || '');
 }
 
+// mayHaveCopy says whether the local service may make a smaller copy of a
+// file the member picked, to compare it with and to send in its place: a
+// video or a photo, which a GIF, a WebP and a drawing aren't.
+export function mayHaveCopy(file) {
+    if (!file || /^image\/(gif|webp|svg\+xml|avif|bmp|x-icon|vnd\.microsoft\.icon)$/.test(file.type || '')) return false;
+    return mayGoSmaller(file);
+}
+
 // versionURL is where the local service serves a version of a photo or
 // video waiting to be sent.
 export const versionURL = (denID, uploadID, which) => `/api/dens/${denID}/uploads/${uploadID}/versions/${which}`;
@@ -181,7 +189,7 @@ export function Compare({ denID, files, index, limits, onIndex, onSwitch, onClos
     const backdrop = useBackdrop(onClose);
     const touch = useCoarse();
     const narrow = useNarrow();
-    useLayer(onClose);
+    const dialog = useLayer(onClose);
     at.current = index;
 
     // The stage's size is known before the first paint, so the photo
@@ -204,7 +212,6 @@ export function Compare({ denID, files, index, limits, onIndex, onSwitch, onClos
         // a checkbox, which it ticks.
         const space = (e) => e.key === ' ' && !(e.target instanceof HTMLInputElement && e.target.type === 'checkbox');
         const onDown = (e) => {
-            if (e.key === 'Escape') onClose();
             if (space(e)) {
                 e.preventDefault();
                 if (!e.repeat) setHeld(true);
@@ -230,7 +237,7 @@ export function Compare({ denID, files, index, limits, onIndex, onSwitch, onClos
             window.removeEventListener('keyup', onUp, true);
             window.removeEventListener('blur', onBlur);
         };
-    }, [files, onClose, onIndex]);
+    }, [files, onIndex]);
 
     const full = versions.full;
     const several = files.length > 1;
@@ -342,7 +349,7 @@ export function Compare({ denID, files, index, limits, onIndex, onSwitch, onClos
     const label = (which) => `${entry.result.name}, ${which === 'full' ? 'full size' : 'smaller copy'}`;
     const layer = (which) => `absolute inset-0 h-full w-full object-fill ${visible === which ? '' : 'opacity-0'}`;
     return (
-        <div role="dialog" aria-modal="true" aria-label={`Compare the two versions of ${entry.result.name}`}
+        <div ref={dialog} role="dialog" aria-modal="true" aria-label={`Compare the two versions of ${entry.result.name}`}
             class={`fixed inset-0 z-50 flex flex-col gap-3 p-4 max-md:pb-0 ${narrow ? 'bg-black' : 'bg-black/85'}`} {...backdrop}>
             <div class="flex shrink-0 items-center gap-2 pt-[env(safe-area-inset-top)] text-sm text-white">
                 {several && <span class="shrink-0 cursor-default select-none text-white/60">{index + 1} of {files.length}</span>}

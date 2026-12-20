@@ -54,7 +54,7 @@ try {
     await shot(bob, 'chip');
 
     // Its size opens the comparison: both versions load, the copy shows.
-    await bob.eval(`document.querySelector('ul[aria-label="Files to send"] li button.link').click(), true`);
+    await bob.eval(`document.querySelector('ul[aria-label="Files to send"] li [data-chip-compare]').click(), true`);
     let v = await waitFor(async () => {
         const p = await bob.eval(players);
         return p?.length === 2 && p.every((x) => x.ready >= 2) ? p : null;
@@ -126,7 +126,7 @@ try {
         const c = await bob.eval(chips);
         return c.length === 1 && c[0].includes('· smaller') ? c[0] : null;
     }, 'the HEVC video with its copy', 240000);
-    await bob.eval(`document.querySelector('ul[aria-label="Files to send"] li button.link').click(), true`);
+    await bob.eval(`document.querySelector('ul[aria-label="Files to send"] li [data-chip-compare]').click(), true`);
     v = await waitFor(async () => {
         const p = await bob.eval(players);
         const full = p && one(p, 'full');
@@ -150,11 +150,11 @@ try {
     curl('alice', 'POST', `/api/dens/${den}/settings`, { limits: { ...limits, file_size: 64 << 20 } });
     await waitFor(() => curl('bob', 'GET', `/api/dens/${den}/state`).limits.file_size === 64 << 20, "bob's view of the limit");
     await bob.attach('input[type=file][multiple]', [`${HOME}/videos/iphone-12-pro-hevc.mov`]);
-    await waitFor(() => bob.eval(`(() => { const b = [...document.querySelectorAll('ul[aria-label="Files to send"] li button')]
-        .find((x) => x.textContent.includes('Send full size instead')); if (b) b.click(); return !!b; })()`), 'the offer to send it full size', 60000);
+    await waitFor(() => bob.eval(`(() => { const b = document.querySelector('ul[aria-label="Files to send"] li [data-chip-full="full"]:not(:disabled)');
+        if (b) b.click(); return !!b; })()`), 'the offer to send it full size', 60000);
     const full = await waitFor(async () => {
         const c = await bob.eval(chips);
-        return c.length === 1 && /33 MB/.test(c[0]) && !c[0].includes('smaller') ? c[0] : null;
+        return c.length === 1 && /33 MB/.test(c[0]) && !c[0].includes('· smaller') ? c[0] : null;
     }, 'the chip at full size', 120000);
     ok(`sent full size instead: ${full}`);
     await bob.eval(`document.querySelector('ul[aria-label="Files to send"] li button[aria-label^="Remove"]').click(), true`);

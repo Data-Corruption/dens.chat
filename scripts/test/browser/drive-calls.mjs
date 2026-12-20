@@ -24,7 +24,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import fs from 'node:fs';
-import { HOME, backFromPane, checks, launch, lib, openAppearance, openDMs, paired, tileMenu, token, waitFor } from './browsers.mjs';
+import { HOME, backFromPane, checks, launch, lib, openAppearance, openDMs, paired, tileMenu, tileTip, token, waitFor } from './browsers.mjs';
 
 const PRELOAD = `() => {
     const Orig = window.RTCPeerConnection;
@@ -848,7 +848,7 @@ try {
             dot: !!body?.querySelector('.badge-xs.badge-warning, .badge-xs.badge-success'), header: !!document.querySelector('header.navbar') });
     })()`));
     report(outOfCall.panel === outOfCall.bar && inCall.panel === inCall.bar && inCall.avatar === outOfCall.avatar && outOfCall.avatar >= 32
-        && row.labels === "The call is end-to-end encrypted: compare codes|Away|Share your screen|Mute|Deafen|Leave the call" && row.even && row.lines === 1 && row.height <= 48 && row.above === 0
+        && row.labels === "Away|Share your screen|Mute|Deafen|The call is end-to-end encrypted: compare codes|Leave the call" && row.even && row.lines === 1 && row.height <= 48 && row.above === 0
         && row.status === lounge && row.said && !row.line && row.shade && row.standsOut >= 15
         && speaker.state === 'connected' && speaker.green && speaker.label === `${loungeName}, connected` && edit === true && cog === 'Chat'
         && head.rail && head.foot && head.dms && head.here === 'page' && head.menu && !head.dot && !head.header,
@@ -876,6 +876,30 @@ try {
     await A.b.shot(`${HOME}/shot-calls-${A.browser}-tile.png`).catch((e) => console.log('shot', e.message));
     report(said === 200 && !!marks && marks.within && marks.apart && marks.corners,
         `${A.browser} tile's count and its call's pill keep within its top and bottom, apart, the pill at its left and the count at its right (sent ${said}): ${JSON.stringify(marks)}`);
+
+    // Calls on den tiles, off in Appearance's Calls: the pill goes, and the
+    // tile's tip still names who is in the call; on again, it's back.
+    const TC_PILL = `document.querySelector(${JSON.stringify(`[data-rail-den="${den}"] [data-rail-call]`)})`;
+    await openAppearance(A.b, 'Calls');
+    await waitFor(() => A.b.eval(`!!document.getElementById('tile-calls')`), 'the switch for calls on den tiles');
+    const tcWas = await A.b.eval(`document.getElementById('tile-calls').checked`);
+    await A.b.eval(`document.getElementById('tile-calls').click(), true`);
+    await sleep(300);
+    const tcOff = await A.b.eval(`localStorage.getItem('DENS_TILE_CALLS')`);
+    await A.b.eval(`document.querySelector('[role=dialog][aria-label="Settings"] button[aria-label="Close"]').click(), true`);
+    await waitFor(async () => !(await A.b.eval(`!!document.querySelector('[role=dialog][aria-label="Settings"]')`)), 'the settings closed');
+    const tcGone = !(await A.b.eval(`!!${TC_PILL}`));
+    const tcTip = await tileTip(A.b, den).catch((e) => e.message);
+    await openAppearance(A.b, 'Calls');
+    await waitFor(() => A.b.eval(`!!document.getElementById('tile-calls')`), 'the switch again');
+    await A.b.eval(`document.getElementById('tile-calls').click(), true`);
+    await sleep(300);
+    const tcOn = await A.b.eval(`localStorage.getItem('DENS_TILE_CALLS')`);
+    await A.b.eval(`document.querySelector('[role=dialog][aria-label="Settings"] button[aria-label="Close"]').click(), true`);
+    await waitFor(async () => !(await A.b.eval(`!!document.querySelector('[role=dialog][aria-label="Settings"]')`)), 'the settings closed again');
+    const tcBack = await A.b.eval(`!!${TC_PILL}`);
+    report(tcWas === true && tcOff === 'off' && tcGone && /Lounge/.test(JSON.stringify(tcTip)) && tcOn === null && tcBack,
+        `with Calls on den tiles off (${tcWas} to ${tcOff}) the tile has no pill (${tcGone}) and its tip still names the call (${JSON.stringify(tcTip).slice(0, 160)}); on again (${tcOn}), the pill is back (${tcBack})`);
 
     // Every theme, with its colors, in Appearance's list: System,
     // Light and Dark first; a theme chosen shows in the editor, Use wears

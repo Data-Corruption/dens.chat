@@ -2,7 +2,7 @@
 // per-member role picker, and helpers shared with channels, mentions,
 // events and profiles.
 
-import { useLayoutEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { api } from './core/api.js';
 import { Actions, Button, Card, ErrorText, Field, SubmitButton, TextInput, Tip, useAction } from './ui/components.jsx';
 import { Dialog } from './manage.jsx';
@@ -146,23 +146,10 @@ export function RolesSection({ denID, view, onChanged }) {
     );
 }
 
-// MemberRolesDialog sets the custom roles one member holds. When nested
-// inside Manage, stopEscape intercepts Escape so Manage stays open.
-export function MemberRolesDialog({ denID, member, roles, stopEscape = false, onClose }) {
+// MemberRolesDialog sets the custom roles one member holds.
+export function MemberRolesDialog({ denID, member, roles, onClose }) {
     const [picked, setPicked] = useState(() => new Set(member.role_ids || []));
     const save = useAction();
-
-    useLayoutEffect(() => {
-        if (!stopEscape) return undefined;
-        const escape = (e) => {
-            if (e.key !== 'Escape') return;
-            e.preventDefault();
-            e.stopImmediatePropagation();
-            onClose(false);
-        };
-        document.addEventListener('keydown', escape, true);
-        return () => document.removeEventListener('keydown', escape, true);
-    }, [stopEscape, onClose]);
 
     function toggle(id) {
         setPicked((prev) => {
