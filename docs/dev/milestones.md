@@ -114,6 +114,16 @@ Should the spike find that neither way holds, M30.1 is the release alone, and th
 - *One frame, if the spike holds it.* The next video loads into the room's frame by the page's command, so YouTube's own fullscreen carries, and a frame the page turned to the room's next video isn't made again. Options: fullscreen on the stage, from a button on Dens's bar, with YouTube's own taken away (`fs=0`), which is the fallback; nothing, where neither holds.
 - *The room's volume stays YouTube's*, unless the spike shows one frame keeps it. Dens reading and setting it would widen what the page reads from the frame. *(proposed)*
 
+**M30.0 as built**, where it departs from the picks above.
+
+- *The bar over unread takes room of its own* above the list, the list placed again in the same draw so no row moves: laid over the list it could stand in front of a YouTube player scrolled under the list's top.
+- *A conversation of several dens' threads keeps no place* and opens at its newest: the page around a row is one den's to answer, and would hold the other dens' threads back until it did.
+- *A pending row says nothing in words*: it's its message, dimmed, and Not sent where it didn't go. Its files, a poll and a link's cover still come as it lands, so those rows grow once.
+- *Escape is the history's*: the layer on top closes as Back closes it, by one listener on the window (`core/focus.js`), where the plan had `Dialog` hear it. A layer gives the focus back only where the member closed it, and no key goes to the message box while the field the member typed in last is gone from the page, since a dialog a den closes under their hands would otherwise hand their next keys, an Enter among them, to the box.
+- *Beside holds from 640 pixels*, Medium, the narrowest card whose facts fit there; a card's form goes by the width chosen, never the room the pane leaves it, as v1.22's did.
+- *Members shows its word where there's room*: in a pane too narrow for it beside the foot's row it's its icon alone, or a line of its own over the row, so the row never moves.
+- *The spike held*: one frame keeps YouTube's fullscreen from a video to the next in Chromium, Firefox and the Android app (`spikes/m30-room-fullscreen/README.md`), with the rule for a late report M30.1 builds on; its patched room ran in the two browsers, and in the app its records replayed.
+
 **M30 left out.** A jump to a date, which search brings; scroll acceleration and a scroll speed, each of which takes the wheel from the browser; volume sliders by loudness, one sound for a burst of messages, and mute's red, each a question for members first; and a volume for a person across their dens.
 
 **M30 workers.** The session coordinates, and owns what's named for it and every file two workers touch. The files are by reading; the coordinator may move one.
