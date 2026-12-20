@@ -439,6 +439,7 @@ const CHROMIUM_KEYS = {
     ContextMenu: ['ContextMenu', 93],
     v: ['KeyV', 86, 'v'],
     k: ['KeyK', 75, 'k'],
+    h: ['KeyH', 72, 'h'],
     '/': ['Slash', 191, '/'],
 };
 
@@ -663,6 +664,7 @@ const FIREFOX_KEYS = {
     End: '\uE010',
     v: 'v',
     k: 'k',
+    h: 'h',
     '/': '/',
 };
 const FIREFOX_BUTTONS = { left: 0, right: 2, back: 3 };

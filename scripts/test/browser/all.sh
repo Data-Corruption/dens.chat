@@ -125,6 +125,7 @@ drafts        one
 window        one
 watch         two
 appsound      one
+feel          one
 '
 
 # About how long the longer entries take, in seconds, by ID, by name in
@@ -138,6 +139,7 @@ phone-firefox-mouse   415
 review                305
 calls                 140
 settings              128
+feel                  100
 codes                  90
 link                   90
 soundboard             85

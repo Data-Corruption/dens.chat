@@ -250,8 +250,12 @@ try {
     const titled = await b.eval(`${chip(0)}.title === ${JSON.stringify(link(general, bob1))}`);
     c.report(JSON.stringify(chips) === JSON.stringify(['#general', '#random', '#unknown', '#general', '127.0.0.1:18499', '#general', '127.0.0.1:18485']) && titled,
         `the chips read ${JSON.stringify(chips)}, with the address on hover (${titled})`);
+    // The list settles first: the foot's bar goes as the view reaches the
+    // newest, which moves the rows over it.
     const click = async (sel) => {
-        const p = await waitFor(() => at(b, sel), sel);
+        await waitFor(() => at(b, sel), sel);
+        await sleep(400);
+        const p = await at(b, sel);
         await b.click(p[0], p[1]);
     };
     const why = (i) => b.eval(`${chip(i)}.nextElementSibling?.getAttribute('role') === 'status' ? ${chip(i)}.nextElementSibling.textContent : ''`);

@@ -221,8 +221,17 @@ try {
 } catch (e) {
     console.error(`${command}: ${e.message}`);
     // What the page showed, for the logs.
+    // With where the focus is, what's open, and whether the message box
+    // and Send can be reached: on screen, and in nothing inert.
     const shown = await b.eval(`JSON.stringify({ path: location.pathname, box: ${box}?.value ?? null,
         alerts: [...document.querySelectorAll('[role=alert]')].map((a) => a.innerText.trim()),
+        focus: document.activeElement?.tagName + (document.activeElement?.getAttribute('aria-label') ? ' ' + document.activeElement.getAttribute('aria-label') : ''),
+        dialogs: [...document.querySelectorAll('[role=dialog]')].map((d) => d.getAttribute('aria-label')),
+        inert: [...document.querySelectorAll('[inert]')].map((e) => e.tagName + (e.dataset.pane ? ' pane ' + e.dataset.pane : '') + ' ' + (e.className || '').slice(0, 40)).slice(0, 8),
+        reach: (() => { const send = document.querySelector('button[aria-label="Send"]'); const r = send?.getBoundingClientRect();
+            const hit = r ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+            return { send: r ? [Math.round(r.left), Math.round(r.top), Math.round(r.width)] : null, disabled: send?.disabled ?? null,
+                hit: hit ? hit.tagName + ' ' + (hit.getAttribute('aria-label') || '') : null, boxInert: !!${box}?.closest('[inert]'), wide: innerWidth, tall: innerHeight }; })(),
         text: document.body.innerText.replace(/\\s+/g, ' ').slice(-400) })`).catch(() => '');
     if (shown) console.error(`${command}: the page showed ${shown}`);
     process.exitCode = 1;

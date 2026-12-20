@@ -40,9 +40,15 @@ try {
     }, 'three chips with their copies', 60000);
     ok(`chips: ${added.join(' | ')}`);
     await shot(bob, 'chips');
+    // Each chip keeps two lines once its copy is made: the offer of the
+    // full size, and Compare, which is on now there's a copy to compare.
+    const lines = JSON.parse(await bob.eval(`JSON.stringify([...document.querySelectorAll('ul[aria-label="Files to send"] li')].map((li) => {
+        const full = li.querySelector('[data-chip-full]'), compare = li.querySelector('[data-chip-compare]');
+        return [full?.textContent.trim(), full?.getAttribute('data-chip-full'), compare?.textContent.trim(), compare?.disabled]; }))`));
+    c.report(lines.every((l) => l.join() === 'Send full size,full,Compare,false'), `${bobIn}: each chip keeps Send full size and Compare beside its size: ${JSON.stringify(lines)}`);
 
-    // The first chip's size opens the comparison, fitted, on the copy.
-    await bob.eval(`document.querySelector('ul[aria-label="Files to send"] li button.link').click(), true`);
+    // The first chip's Compare opens the comparison, fitted, on the copy.
+    await bob.eval(`document.querySelector('ul[aria-label="Files to send"] li [data-chip-compare]').click(), true`);
     let p = await waitFor(async () => {
         const v = await bob.eval(picture);
         return v?.loaded ? v : null;
@@ -152,7 +158,7 @@ try {
         const c = await bob.eval(chips);
         return c.length === 1 && c[0].includes('· smaller') && c[0].includes('over this den') ? c : null;
     }, 'a chip over the limit');
-    await bob.eval(`document.querySelector('ul[aria-label="Files to send"] li button.link').click(), true`);
+    await bob.eval(`document.querySelector('ul[aria-label="Files to send"] li [data-chip-compare]').click(), true`);
     await waitFor(() => bob.eval(`${buttonIn('Send full size instead')}?.disabled && ${dialog}.innerText.includes('over this den')`), 'the button disabled, with why');
     await shot(bob, 'over');
     ok(`over the limit: ${over[0]}`);
