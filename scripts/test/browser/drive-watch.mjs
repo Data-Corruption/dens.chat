@@ -4,11 +4,14 @@
 // their frames as the youtube check reads one, stay within the room's
 // tolerance after a play, a seek by the room's keys, a pause in alice's
 // own player, which gives the room the focus back, and a late join; alice
-// adds the links of a text channel's day, none from code or a spoiler,
-// skips to the next, and its end empties the queue. Bob's room in the
+// adds the links of a text channel's day, none from code or a spoiler, and
+// with her player full screen skips to the next, which plays in the same
+// frame, still full screen; its end empties the queue. Bob's room in the
 // call's window waits for a click there and plays after Watch. With Staff
 // only on, bob watches, his pause is his own, and Catch up brings him
-// back. Every frame is read for YouTube's errors in its text, Error 153
+// back; alice's next on the paused room cues the next video in the frame
+// each has, and her play plays it for both. Every frame is read for
+// YouTube's errors in its text, Error 153
 // among them, which .ytp-error misses.
 // YouTube is on the internet, so this check needs it, and plays videos
 // YouTube plays in the container's browsers.
@@ -38,17 +41,28 @@ const PRELOAD = `() => {
     }).observe({ type: 'resource', buffered: true });
 }`;
 
-// What YouTube's player says inside its frame: its video's time, whether
-// it's paused or muted, and any error its text shows.
+// What YouTube's player says inside its frame: the video it plays, by the
+// player's own word, its time, whether it's paused or muted, and any error
+// its text shows.
 const STATE = `JSON.stringify((() => {
     const v = document.querySelector('video');
     const text = (document.body?.innerText || '').replace(/\\s+/g, ' ').trim();
     const shown = document.querySelector('.ytp-error')?.innerText || (/\\bError \\d+|An error occurred|Video unavailable|This video is unavailable/i.test(text) ? text : '');
-    return { error: shown ? shown.replace(/\\s+/g, ' ').trim().slice(0, 120) : null, ad: !!document.querySelector('.ad-showing'),
+    let id = null;
+    try {
+        id = document.getElementById('movie_player')?.getVideoData?.()?.video_id || null;
+    } catch {}
+    return { id, error: shown ? shown.replace(/\\s+/g, ' ').trim().slice(0, 120) : null, ad: !!document.querySelector('.ad-showing'),
         time: v ? Math.round(v.currentTime * 10) / 10 : null, paused: v ? v.paused : null, muted: v ? v.muted : null };
 })())`;
-const EMBED = (id) => `youtube-nocookie.com/embed/${id}`;
-const frameState = async (s, id) => JSON.parse((await s.b.frameEval(EMBED(id), STATE)) || 'null');
+// The room's frame, by where it's from: its address names the video it
+// was made for, which the page then turns to the next by a command.
+const EMBED = 'youtube-nocookie.com/embed/';
+const frameState = async (s) => JSON.parse((await s.b.frameEval(EMBED, STATE)) || 'null');
+// frameKey is the count the page gave the room's frame as it made it,
+// which a frame made again doesn't share.
+const frameKey = (s) => s.b.eval(`document.querySelector('[data-room-frame]')?.getAttribute('data-room-frame') ?? null`);
+const fullscreen = (s) => s.b.eval(`!!document.fullscreenElement && document.fullscreenElement === document.querySelector('[data-room-frame]')`);
 
 const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
 const press = (s, sel, gesture = true) => s.b.eval(`(() => { const b = ${q(sel)}; if (!b) return 'missing'; if (b.disabled) return 'disabled'; b.click(); return 'clicked'; })()`, gesture);
@@ -66,11 +80,11 @@ const key = (s, k) => s.b.eval(`(() => { const st = ${q('[data-room-stage]')}; i
 // which gives the frame the page's focus; where the browser's input doesn't
 // reach inside the frame, as Firefox's BiDi doesn't, the video is paused
 // there as the click would have.
-async function pauseInPlayer(s, id) {
+async function pauseInPlayer(s) {
     const at = JSON.parse(await s.b.eval(`(() => { const r = ${q('[data-room-frame]')}.getBoundingClientRect(); return JSON.stringify({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); })()`));
     await s.b.click(at.x, at.y);
     await sleep(400);
-    if ((await frameState(s, id))?.paused !== true) await s.b.frameEval(EMBED(id), `(document.querySelector('video').pause(), true)`);
+    if ((await frameState(s))?.paused !== true) await s.b.frameEval(EMBED, `(document.querySelector('video').pause(), true)`);
 }
 const stageHasFocus = (s) => s.b.eval(`!!document.activeElement?.hasAttribute('data-room-stage')`);
 // queue is the room's queue as a member's page shows it: the video on the
@@ -92,10 +106,10 @@ const shot = (s, name) => s.b.shot(`${process.env.HOME}/shot-watch-${s.browser}-
 // sound, and reports what it found.
 async function playing(s, id, from, what) {
     const st = await waitFor(async () => {
-        const v = await frameState(s, id);
-        return v && (v.error || (v.time !== null && v.time > from && v.paused === false)) ? v : false;
-    }, `${s.name} plays ${id}`, 30000).catch((e) => ({ timeout: e.message }));
-    const good = !st.timeout && !st.error && st.paused === false && st.muted === false;
+        const v = await frameState(s);
+        return v && (v.error || (v.id === id && v.time !== null && v.time > from && v.paused === false)) ? v : false;
+    }, `${s.name} plays ${id}`, 30000).catch(async (e) => ({ timeout: e.message, last: await frameState(s).catch(() => null) }));
+    const good = !st.timeout && !st.error && st.id === id && st.paused === false && st.muted === false;
     report(good, `${what}: ${s.name}'s player plays ${id} with its sound: ${JSON.stringify(st)}`);
     return good;
 }
@@ -103,10 +117,10 @@ async function playing(s, id, from, what) {
 // together reads both players, one after the other, and reports whether
 // they're within the room's tolerance of each other, playing as asked.
 async function together(id, what, paused = false) {
-    const a = await frameState(A, id);
-    const b = await frameState(B, id);
+    const a = await frameState(A);
+    const b = await frameState(B);
     const apart = a && b && a.time !== null && b.time !== null ? Math.round(Math.abs(a.time - b.time) * 10) / 10 : null;
-    const good = apart !== null && apart <= TOLERANCE && !a.error && !b.error && a.paused === paused && b.paused === paused;
+    const good = apart !== null && apart <= TOLERANCE && a.id === id && b.id === id && !a.error && !b.error && a.paused === paused && b.paused === paused;
     report(good, `${what}: the players are ${apart} s apart, ${paused ? 'paused' : 'playing'}: alice ${JSON.stringify(a)}, bob ${JSON.stringify(b)}`);
     return a;
 }
@@ -162,7 +176,7 @@ try {
     await together(RICK, 'after a play');
 
     // A seek by the room's key reaches bob.
-    const before = (await frameState(A, RICK))?.time || 0;
+    const before = (await frameState(A))?.time || 0;
     report(await key(A, 'l') === 'pressed', "alice seeks 10 s on with the room's key");
     await playing(A, RICK, before + 8, 'after the seek');
     await playing(B, RICK, before + 8, 'after the seek');
@@ -171,8 +185,8 @@ try {
 
     // A pause in alice's own player is the room's, and the room takes the
     // focus back; its key plays it again.
-    await pauseInPlayer(A, RICK);
-    const paused = await waitFor(async () => (await frameState(B, RICK))?.paused === true, "bob's player paused", 8000).catch(() => false);
+    await pauseInPlayer(A);
+    const paused = await waitFor(async () => (await frameState(B))?.paused === true, "bob's player paused", 8000).catch(() => false);
     report(paused === true, "alice's pause in YouTube's player pauses bob's");
     await together(RICK, 'paused', true);
     report(await stageHasFocus(A), 'the room takes the focus back from alice\'s player once her pause has gone');
@@ -182,13 +196,13 @@ try {
 
     // The queue's panel and the members' row come and go around the same
     // frame: a mark left in it stays, which a frame loaded again wouldn't.
-    await A.b.frameEval(EMBED(RICK), '(window.__kept = 1, true)');
+    await A.b.frameEval(EMBED, '(window.__kept = 1, true)');
     for (const sel of ['[data-room-queue]', '[data-call-members]', '[data-call-members]', '[data-room-queue]']) {
         await press(A, sel);
         await sleep(500);
     }
-    const kept = await A.b.frameEval(EMBED(RICK), 'window.__kept === 1');
-    report(kept === true && (await frameState(A, RICK))?.paused === false, `alice's player is the same frame, playing, after the queue and the members' row came and went (${kept})`);
+    const kept = await A.b.frameEval(EMBED, 'window.__kept === 1');
+    report(kept === true && (await frameState(A))?.paused === false, `alice's player is the same frame, playing, after the queue and the members' row came and went (${kept})`);
 
     // Bob leaves the call and joins again: a late joiner starts where the
     // room stands.
@@ -196,7 +210,7 @@ try {
     await waitFor(() => B.b.eval(`!document.querySelector('[data-room-frame]')`), "bob's player gone with his call", 10000);
     await joinCall(B);
     await openRoom(B, false);
-    const at = (await frameState(A, RICK))?.time || 0;
+    const at = (await frameState(A))?.time || 0;
     await playing(B, RICK, at - TOLERANCE, 'bob joined again late');
     await sleep(5000);
     await together(RICK, 'after a late join');
@@ -216,13 +230,27 @@ try {
     await press(A, '[data-room-more]');
     await shot(A, 'panel');
 
-    // Next plays the zoo for both, and its end empties the queue.
+    // Alice's player goes full screen by the room's key, and Next plays
+    // the zoo for both: hers in the frame she has, still full screen, a
+    // mark left in it kept, where a frame made again would have neither.
+    // The zoo's end empties the queue, and her player goes with it.
+    report(await key(A, 'f') === 'pressed', "alice asks full screen of her player with the room's key");
+    const full = await waitFor(() => fullscreen(A), "alice's player full screen", 5000).catch(() => false);
+    const [aKey, bKey] = [await frameKey(A), await frameKey(B)];
+    await A.b.frameEval(EMBED, '(window.__turned = 1, true)');
+    report(full === true && aKey !== null, `alice's player is full screen, in frame ${aKey}`);
     report(await press(A, '[data-room-next]') === 'clicked', 'alice skips to the next video');
     await playing(A, ZOO, 1, 'the next video');
     await playing(B, ZOO, 1, 'the next video');
     await together(ZOO, 'the next video');
+    const turned = { key: await frameKey(A), mark: await A.b.frameEval(EMBED, 'window.__turned === 1'), full: await fullscreen(A), bob: await frameKey(B) };
+    report(turned.key === aKey && turned.mark === true && turned.full === true && turned.bob === bKey,
+        `the next video plays in the frame each had, alice's still full screen: ${JSON.stringify(turned)}, from ${aKey} and ${bKey}`);
+    await shot(A, 'turned');
     const ended = await waitFor(async () => (await queue(A)).length === 0 && (await queue(B)).length === 0, 'the queue empty after the zoo ends', 45000).catch(() => false);
     report(ended === true, `the zoo's end empties both queues: alice ${JSON.stringify(await queue(A))}, bob ${JSON.stringify(await queue(B))}`);
+    const left = await waitFor(() => A.b.eval(`!document.fullscreenElement && !document.querySelector('[data-room-frame]')`), "alice's player gone", 5000).catch(() => false);
+    report(left === true, "alice's player goes with the queue's last video, and full screen with it");
 
     // Bob's room in the call's window waits for a click there, and plays
     // after Watch, under the player.
@@ -242,9 +270,9 @@ try {
     await waitFor(async () => (await B.b.windows()) === 0, 'the window closed');
     // Back in the page, which had clicks, the player plays by itself.
     const back = await waitFor(async () => {
-        const v = await frameState(B, RICK);
+        const v = await frameState(B);
         return v && v.paused === false && v.time > 1 ? v : false;
-    }, "bob's player back in the page", 20000).catch(async () => ({ frame: await frameState(B, RICK),
+    }, "bob's player back in the page", 20000).catch(async () => ({ frame: await frameState(B),
         page: await B.b.eval(`JSON.stringify(['[data-room-watch]', '[data-room-failed]', '[data-room-step]', '[data-room-stage]'].map((s) => [s, document.querySelector(s)?.innerText?.slice(0, 80) ?? null]))`) }));
     report(back.paused === false, `closing the window, bob's player plays on in the page by itself: ${JSON.stringify(back)}`);
 
@@ -265,17 +293,34 @@ try {
         return !!document.querySelector('[data-room-staff-only]') && !!document.querySelector('[data-room-tolerance]') && document.querySelectorAll('[data-room-entry]').length === 1
             && !['[data-room-next]', '[data-room-add]', '[data-room-link]', '[data-room-from]', '[data-room-remove]', '[data-room-up]', '[data-room-down]', '[data-room-clear]', '[data-room-staff]'].some(live);
     })()`), "bob's controls gone", 8000).catch(() => false);
-    const watching = await frameState(B, RICK);
+    const watching = await frameState(B);
     report(held === true && watching && watching.paused === false, `with Staff only on, bob has no control of the room and still watches: ${JSON.stringify(watching)}`);
-    await pauseInPlayer(B, RICK);
+    await pauseInPlayer(B);
     const own = await waitFor(() => B.b.eval(`${q('[data-room-step]')}?.getAttribute('data-room-step') === 'behind'`), "bob's own way", 8000).catch(() => false);
-    const aliceOn = await frameState(A, RICK);
+    const aliceOn = await frameState(A);
     report(own === true && aliceOn?.paused === false, `bob's pause is his own, alice's plays on: ${JSON.stringify(aliceOn)}`);
     report(await press(B, '[data-room-catch-up]') === 'clicked', 'bob catches up');
     await playing(B, RICK, (aliceOn?.time || 0), 'bob caught up');
     report(await key(A, 'k') === 'pressed', 'alice still pauses the room');
-    const staffPaused = await waitFor(async () => (await frameState(B, RICK))?.paused === true, "bob's player paused by staff", 8000).catch(() => false);
+    const staffPaused = await waitFor(async () => (await frameState(B))?.paused === true, "bob's player paused by staff", 8000).catch(() => false);
     report(staffPaused === true, "staff's pause reaches bob");
+
+    // A paused room's next video is cued in the frame each has, a mark
+    // left in it kept, and plays on the room's play.
+    const [aCue, bCue] = [await frameKey(A), await frameKey(B)];
+    for (const s of [A, B]) await s.b.frameEval(EMBED, '(window.__cued = 1, true)');
+    report(await press(A, '[data-room-next]') === 'clicked', 'alice skips to the next video, the room paused');
+    const cued = await waitFor(async () => {
+        const [a, b] = [await frameState(A), await frameState(B)];
+        return a?.id === ZOO && b?.id === ZOO && !a.error && !b.error && a.paused !== false && b.paused !== false ? { a, b } : false;
+    }, 'the zoo cued in both players', 15000).catch(async () => ({ timeout: true, a: await frameState(A), b: await frameState(B) }));
+    const cuedIn = { alice: await frameKey(A), bob: await frameKey(B), marks: [await A.b.frameEval(EMBED, 'window.__cued === 1'), await B.b.frameEval(EMBED, 'window.__cued === 1')] };
+    report(!cued.timeout && cuedIn.alice === aCue && cuedIn.bob === bCue && cuedIn.marks.every((m) => m === true),
+        `a paused room's next video is cued in the frame each had, paused: ${JSON.stringify({ cued, cuedIn })}, from ${aCue} and ${bCue}`);
+    report(await key(A, 'k') === 'pressed', 'alice plays the room');
+    await playing(A, ZOO, 0.5, 'the cued video');
+    await playing(B, ZOO, 0.5, 'the cued video');
+    await together(ZOO, 'the cued video');
 } catch (e) {
     c.fail(e);
     for (const s of [A, B]) {
