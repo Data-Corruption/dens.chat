@@ -17,6 +17,7 @@ import { isStaff } from '../people.jsx';
 import { Button, StatusText, Toggle, useBackdrop } from '../ui/components.jsx';
 import { ChevronIcon, HashIcon, PlayIcon } from '../ui/icons.jsx';
 import { Handle, useDragDown } from '../ui/sheet.jsx';
+import { forgetRoom, restorePlayer } from './minimize.js';
 import { TOLERANCES, mayChange, setTolerance, tolerance } from './room.js';
 import { RoomPlayer } from './roomplayer.jsx';
 import { clearRoomSaid, onCall, sendRoom } from './voice.js';
@@ -67,6 +68,9 @@ export function openRoom(call, on, wire = { send: sendRoom, onCall }, { panel = 
         closeOpened();
         return;
     }
+    // A minimized player would hold the room's frame out of sight, where
+    // YouTube's player may not play: every open, from wherever, shows it.
+    restorePlayer();
     drop();
     const o = { key: callKey(call), send: wire.send, first: true, room: null, passed: '', panel };
     opened = o;
@@ -103,6 +107,13 @@ function follow(o, s) {
         told();
         return;
     }
+    // A den that stops keeping rooms closes the page's, which would
+    // otherwise come back as YouTube's frame, with no click, should the
+    // den keep them again.
+    if (s.den && !s.den.watch) {
+        closeOpened();
+        return;
+    }
     // The snapshot current at the click is the room as it was, whose
     // video passed over, if it says one, the member wasn't there for.
     if (o.first) {
@@ -121,8 +132,12 @@ function follow(o, s) {
 }
 
 // Turning YouTube's players off closes the room, whose player is
-// YouTube's.
-onYouTubePlayers((on) => !on && closeOpened());
+// YouTube's, and a minimized player's tab no longer opens it.
+onYouTubePlayers((on) => {
+    if (on) return;
+    closeOpened();
+    forgetRoom();
+});
 
 // showPanel shows the open room's queue's panel, or hides it.
 export function showPanel(on) {
