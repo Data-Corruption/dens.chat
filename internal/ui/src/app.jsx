@@ -476,8 +476,12 @@ export function App({ instance, version, pair, pairLink }) {
         page = <Lead><Paired browser={!!(pair || pairLink)} onDone={() => setAsked(true)} /></Lead>;
     }
 
+    // Nothing inside scrolls the window: each screen scrolls within
+    // itself, and what runs past the window's edge for a moment, as a
+    // tip before it's moved in, would give the window scroll bars, which
+    // where they take room make room for themselves to stay.
     return (
-        <div class="flex h-screen flex-col">
+        <div class="flex h-screen flex-col overflow-clip">
             {open && !live && (
                 <Notice kind="warning" class="shrink-0 rounded-none">Lost touch with the Dens service on this device; reconnecting…</Notice>
             )}
