@@ -11,7 +11,7 @@
 // screen at a time, which the browser's own scrolling swipes between,
 // snapping to each, and the page's history walks.
 
-import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Button, ErrorText } from './ui/components.jsx';
 import { StripLine } from './ui/strip.jsx';
 import { chatRoute, nav, paneOf, pathOf, useNarrow } from './core/nav.js';
@@ -83,8 +83,6 @@ export function Frame({ list, trail, navigate, status, onSetUp }) {
     const shownDen = useDen(denID);
     const place = !denID ? 'dms' : joined ? placeOf(shownDen.view, channelID) : '';
     const at = narrow ? den.at : '';
-    // A swipe that settles on another pane goes there in the history too.
-    const row = usePaneRow(at, (near) => near !== at && den.toPane(near));
     // A DM's address opens as a channel of its den's, with the den's list
     // beneath it on the phone layout, and goes to the DMs place here.
     useEffect(() => {
@@ -131,45 +129,68 @@ export function Frame({ list, trail, navigate, status, onSetUp }) {
                 member watches across its top; where no den's channel shows,
                 they dock here, so they go on playing. */}
             {narrow && !den.ready && <DockedPlayer />}
-            {/* On the phone layout a row that scrolls sideways, snapping to
-                each pane; the side panes take 85% of it, so the channel shows
-                at their edge, dimmed, and a tap there goes back to it. Panes
-                off screen are inert. With nothing open in the DMs place the
-                list is all there is, and the row doesn't scroll: a swipe onto
-                the empty channel would have nowhere to go in the history. */}
-            <div ref={row}
-                class={`relative flex min-h-0 flex-1 snap-x snap-mandatory overscroll-x-contain [scrollbar-width:none] md:snap-none md:overflow-x-visible [&::-webkit-scrollbar]:hidden ${denID ? 'overflow-x-auto' : 'overflow-x-hidden'}`}
-                onClick={(e) => at && at !== 'chan' && e.target === e.currentTarget && den.toPane('chan')}>
-                <aside data-pane="list" inert={!!at && at !== 'list'} class="flex min-h-0 w-[85%] shrink-0 snap-start flex-col bg-base-200 md:w-[19.5rem]">
-                    <div class="flex min-h-0 flex-1">
-                        <Rail dens={dens} shown={place === 'den' ? denID : ''} dms={place === 'dms'} />
-                        <div class="flex min-h-0 min-w-0 flex-1 flex-col" data-pane-body>
-                            {listed}
+            <Panes at={at} scrolls={!!denID} toPane={den.toPane} chan={chan} side={side || null}
+                list={(
+                    <>
+                        <div class="flex min-h-0 flex-1">
+                            <Rail dens={dens} shown={place === 'den' ? denID : ''} dms={place === 'dms'} />
+                            <div class="flex min-h-0 min-w-0 flex-1 flex-col" data-pane-body>
+                                {listed}
+                            </div>
                         </div>
-                    </div>
-                    {/* The call names its den wherever that den's list
-                        isn't the one above it. */}
-                    <div class="shrink-0" data-pane-foot>
-                        <RelayBar />
-                        <CallBlock denID={place === 'den' ? denID : ''} roomy={button} />
-                        {own}
-                    </div>
-                </aside>
-                <section data-pane="chan" inert={!!at && at !== 'chan'}
-                    class="relative flex w-full min-w-0 shrink-0 snap-start snap-always flex-col md:w-auto md:flex-1 md:shrink">
-                    {chan}
-                    {at && at !== 'chan' && <div class="pointer-events-none absolute inset-0 z-30 bg-black/40"></div>}
-                </section>
-                {side && (
-                    <aside data-pane="side" inert={!!at && at !== 'side'} class="flex w-[85%] shrink-0 snap-end flex-col overflow-y-auto bg-base-200 md:w-60">
-                        {side}
-                    </aside>
-                )}
-            </div>
+                        {/* The call names its den wherever that den's list
+                            isn't the one above it. */}
+                        <div class="shrink-0" data-pane-foot>
+                            <RelayBar />
+                            <CallBlock denID={place === 'den' ? denID : ''} roomy={button} />
+                            {own}
+                        </div>
+                    </>
+                )} />
             {den.ready && den.over}
         </div>,
     );
 }
+
+// Panes is the row of panes: the list, with the rail at its left and the
+// call at its foot, the channel, and what's beside it, where there is
+// something. On the phone layout it scrolls sideways, snapping to each
+// pane; the side panes take 85% of it, so the channel shows at their edge,
+// dimmed, and a tap there goes back to it. Panes off screen are inert,
+// which is what sends that tap to the row. With nothing open in the DMs
+// place the list is all there is, and the row doesn't scroll (scrolls): a
+// swipe onto the empty channel would have nowhere to go in the history.
+//
+// A swipe that settles on another pane goes there in the history too
+// (toPane). Past halfway to it the channel's dim goes by that pane, so
+// the channel undims, or dims, before the row rests; the pane takes taps
+// once the history has it. Which pane that is is kept here, so a swipe's
+// halfway draws the row again and nothing a pane holds.
+function Panes({ at, scrolls, toPane, list, chan, side }) {
+    const [row, ahead] = usePaneRow(at, (near) => near !== at && toPane(near));
+    return (
+        <div ref={row}
+            class={`relative flex min-h-0 flex-1 snap-x snap-mandatory overscroll-x-contain [scrollbar-width:none] md:snap-none md:overflow-x-visible [&::-webkit-scrollbar]:hidden ${scrolls ? 'overflow-x-auto' : 'overflow-x-hidden'}`}
+            onClick={(e) => at && at !== 'chan' && e.target === e.currentTarget && toPane('chan')}>
+            <aside data-pane="list" inert={!!at && at !== 'list'} class="flex min-h-0 w-[85%] shrink-0 snap-start flex-col bg-base-200 md:w-[19.5rem]">
+                {list}
+            </aside>
+            <section data-pane="chan" inert={!!at && at !== 'chan'}
+                class="relative flex w-full min-w-0 shrink-0 snap-start snap-always flex-col md:w-auto md:flex-1 md:shrink">
+                {chan}
+                {at && (ahead || at) !== 'chan' && <div class="pointer-events-none absolute inset-0 z-30 bg-black/40" data-pane-dim></div>}
+            </section>
+            {side && (
+                <aside data-pane="side" inert={!!at && at !== 'side'} class="flex w-[85%] shrink-0 snap-end flex-col overflow-y-auto bg-base-200 md:w-60">
+                    {side}
+                </aside>
+            )}
+        </div>
+    );
+}
+
+// PANES are the row's panes, in its order.
+const PANES = ['list', 'chan', 'side'];
 
 // snapLeft is where the phone layout's row scrolls to show a pane: a side
 // pane at its edge, the channel whole. It's the pane's place to the
@@ -183,6 +204,24 @@ function snapLeft(row, pane) {
     return pane === 'side' ? left + box.width - row.clientWidth : left;
 }
 
+// snaps are the panes the row holds, each with where the row shows it.
+function snaps(row) {
+    return PANES.filter((pane) => row.querySelector(`:scope > [data-pane="${pane}"]`)).map((pane) => [pane, snapLeft(row, pane)]);
+}
+
+// nearest is the pane the row's scroll is nearest to: the one a row let
+// go there, at rest, snaps to, and past halfway to it, the one the
+// channel's dim goes by.
+function nearest(row) {
+    let near = '';
+    let least = Infinity;
+    for (const [pane, left] of snaps(row)) {
+        const away = Math.abs(row.scrollLeft - left);
+        if (away < least) [near, least] = [pane, away];
+    }
+    return near;
+}
+
 /** slideBy is how the row of panes moves to a pane: a slide once the row
     is placed, but at once where the system asks for less motion. A
     swipe's motion is the browser's own, and isn't this. */
@@ -192,10 +231,22 @@ export function slideBy(placed, win = window) {
 
 /** usePaneRow keeps the phone layout's row of panes at the pane at, which
     the history shows, sliding there once it's placed; and hears where a
-    swipe settles, as the browser snaps it to a pane, through onSwipe. */
+    swipe settles, as the browser snaps it to a pane, through onSwipe. The
+    slide after a finger lifts is the browser's own, slow as it is after a
+    lift in motion: the snap a browser starts at the lift can't be ended
+    by the page, and one the page outran took the row back as the page let
+    it go. It gives the row's ref and the pane ahead of the history, or
+    '': the one a swipe of the member's has the row nearest to, while that
+    isn't at. */
 export function usePaneRow(at, onSwipe) {
     const row = useRef(null);
     const placed = useRef(false);
+    // live is that pane with the at it was found under, so a history that
+    // moves, by the swipe's own settle or anything else, ends it with no
+    // draw between.
+    const [live, setLive] = useState(null);
+    const shown = useRef(at);
+    shown.current = at;
     // heading is the pane the page is scrolling the row to: until it gets
     // there, or the member takes over, the row settling elsewhere is the
     // page's own doing, as a snap after it settles late, not a swipe.
@@ -203,6 +254,9 @@ export function usePaneRow(at, onSwipe) {
     const swiped = useRef(onSwipe);
     swiped.current = onSwipe;
     useLayoutEffect(() => {
+        // What was ahead of the last pane isn't ahead of this one, should
+        // the history come back to that one.
+        setLive(null);
         const r = row.current;
         if (!r || !at) {
             placed.current = false;
@@ -221,7 +275,7 @@ export function usePaneRow(at, onSwipe) {
         // Midway, as when a swipe lets go between panes, isn't settled.
         let snapping = false;
         const settle = () => {
-            const near = ['list', 'chan', 'side'].find((p) => r.querySelector(`:scope > [data-pane="${p}"]`) && Math.abs(r.scrollLeft - snapLeft(r, p)) < 2);
+            const near = PANES.find((p) => r.querySelector(`:scope > [data-pane="${p}"]`) && Math.abs(r.scrollLeft - snapLeft(r, p)) < 2);
             if (heading.current) {
                 if (near !== heading.current) return;
                 // Firefox ends a slide on a whole pixel, short of a snap
@@ -239,25 +293,39 @@ export function usePaneRow(at, onSwipe) {
                 swiped.current(near);
             }
         };
-        // WebViews before 114 have no scrollend: a pause in scrolling stands
-        // in for it.
-        let timer = 0;
-        const later = () => {
-            clearTimeout(timer);
-            timer = setTimeout(settle, 150);
-        };
-        const event = 'onscrollend' in r ? 'scrollend' : 'scroll';
-        const heard = event === 'scrollend' ? settle : later;
         const takeOver = () => {
             heading.current = '';
         };
-        r.addEventListener(event, heard);
+        // The row the page moves is live where it's going from the start,
+        // as the history says.
+        const track = () => {
+            if (heading.current) return;
+            const pane = nearest(r);
+            const from = shown.current;
+            setLive((cur) => {
+                if (!pane || pane === from) return null;
+                return cur && cur.pane === pane && cur.from === from ? cur : { pane, from };
+            });
+        };
+        // WebViews before 114 have no scrollend: a pause in scrolling stands
+        // in for it.
+        const ends = 'onscrollend' in r;
+        let timer = 0;
+        const scrolled = () => {
+            track();
+            if (ends) return;
+            clearTimeout(timer);
+            timer = setTimeout(settle, 150);
+        };
+        r.addEventListener('scroll', scrolled, { passive: true });
+        if (ends) r.addEventListener('scrollend', settle);
         for (const input of ['pointerdown', 'touchstart', 'wheel']) r.addEventListener(input, takeOver, { passive: true });
         return () => {
             clearTimeout(timer);
-            r.removeEventListener(event, heard);
+            r.removeEventListener('scroll', scrolled);
+            r.removeEventListener('scrollend', settle);
             for (const input of ['pointerdown', 'touchstart', 'wheel']) r.removeEventListener(input, takeOver);
         };
     }, [!!at]);
-    return row;
+    return [row, live && live.from === at && live.pane !== at ? live.pane : ''];
 }
