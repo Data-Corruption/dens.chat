@@ -3,6 +3,8 @@
 // recorded reports through it: nothing here reads a clock or touches the
 // page, and roomplayer.jsx carries out what they return.
 
+import { videoID } from '../chat/videoid.js';
+
 // TOLERANCES are the member's choices of how far their player may stray
 // from the room before it's sought back, in seconds.
 export const TOLERANCES = [2, 3, 10];
@@ -81,8 +83,9 @@ const seconds = (x) => typeof x === 'number' && Number.isFinite(x) && x >= 0 && 
 // the room's first: null where it isn't that frame's, or isn't as its
 // player sends. Otherwise it says what the rules read and nothing else:
 // first for the player's first report; time and length, in seconds; state;
-// error; blocked, for an autoplay refused; live; and matched or other, as
-// the video the player names is the room's or another.
+// error; blocked, for an autoplay refused; live; matched or other, as the
+// video the player names is the room's or another; and errored or clean,
+// where it says the video it names has an error or has none.
 export function readMessage(ev, source, video) {
     if (!ev || !source || ev.source !== source || ev.origin !== YOUTUBE) return null;
     if (typeof ev.data !== 'string' || ev.data.length > MAX_MESSAGE) return null;
@@ -137,6 +140,11 @@ function delivery(info, video, first) {
             if (typeof v.isLive !== 'boolean') return null;
             r.live = v.isLive;
         }
+        // The player sends null for a video with no error, and YouTube's
+        // code, as "auth" for a refusal, for one with an error. Anything
+        // else says neither, so a kind YouTube changed costs no report.
+        if (typeof v.errorCode === 'string' && v.errorCode) r.errored = true;
+        else if (v.errorCode === null || v.errorCode === '') r.clean = true;
     }
     return r;
 }
@@ -172,6 +180,12 @@ export const SETTLE = 500;
 // room is a seek for the room, whatever their tolerance.
 const SEEK = 2;
 const TIMED = new Set([1, 2, 3]);
+// LOADS are the commands that turn the frame to another video.
+const LOADS = new Set(['loadVideoById', 'cueVideoById']);
+// TURN is how long a frame the page turned to the room's next video has
+// to name it before it's made again: recorded players named it 4 to 48 ms
+// after a load and 65 to 243 ms after a cue.
+const TURN = 5000;
 
 // following is a player's state before the room comes.
 export function following() {
@@ -179,8 +193,10 @@ export function following() {
         // The room as the den last said, and its first video, the frame's.
         room: null,
         video: '',
-        // The frame to draw, { key, id, start, play, counter }, made again
-        // whenever its key changes; null for an empty room.
+        // The frame to draw, { key, id, start, play, counter }: the video
+        // and start it was made with or last turned to, and the room's
+        // counter then. Made again whenever its key changes; null for an
+        // empty room.
         frame: null,
         key: 0,
         // What the frames said of the video: that it's live, and its length
@@ -203,12 +219,20 @@ export function following() {
         act: null,
         then: null,
         actedAt: -Infinity,
+        // The frame turning to the room's next video, until a report names
+        // it: { at }, when the first of its turns was posted, and refusal,
+        // where a refusal was heard since, kept for that report.
+        turn: null,
+        // Whether the frame has been turned since it was made, and whether
+        // its player has played since.
+        turned: false,
+        played: false,
         ...framed(),
     };
 }
 
-// framed is what a frame's player has said, which a frame made again
-// hasn't.
+// framed is what a frame's player has said, which a frame made again or
+// turned hasn't.
 function framed() {
     return {
         answered: false,
@@ -220,10 +244,22 @@ function framed() {
         timeAt: 0,
         started: false,
         matched: false,
+        // In a frame turned, an error counts once the player has both sent
+        // it (refusal, or failure for any other) and named the room's
+        // video as having an error (inError), in either order. A report
+        // naming that video as having none clears all three, and one of it
+        // playing the refusal: an error names no video, and can be the last
+        // one's.
+        refusal: false,
+        failure: false,
+        inError: false,
         refused: false,
         failed: false,
         blocked: false,
         edged: false,
+        // A load posted whose player hasn't played since, nor been refused
+        // its start: its 1 and 3 are its echo, however late.
+        loading: false,
         echoes: [],
         // The longest length the frame reported, in milliseconds.
         longest: 0,
@@ -285,8 +321,8 @@ export function step(s, ev, now, tol) {
 const send = (t, body) => ({ send: { t, body } });
 
 // follow takes the den's room. Only a change commands the player: a new
-// counter, or a new first video, for which the frame is made again. The
-// same counter is the same room, a viewer come or gone or the queue's end
+// counter, or a new first video, to which the frame is turned. The same
+// counter is the same room, a viewer come or gone or the queue's end
 // changed, whose at is its position's new base alone.
 function follow(n, room, now, tol) {
     const before = n.room;
@@ -299,8 +335,7 @@ function follow(n, room, now, tol) {
         n.act = null;
         n.then = null;
         settle(n);
-        makeFrame(n, now);
-        return [];
+        return turnFrame(n, now);
     }
     if (!room || before?.counter === room.counter) return [];
     // A change settling is made against a room that's gone, which the den
@@ -333,16 +368,46 @@ function settle(n) {
 }
 
 // makeFrame has the frame made again where the room stands, a live video's
-// with no start, since its player starts at its edge.
+// with no start, since its player starts at its edge. Any turn goes with
+// the frame it was of.
 function makeFrame(n, now) {
     Object.assign(n, framed());
     n.act = null;
     n.then = null;
+    n.turn = null;
+    n.turned = false;
+    n.played = false;
     n.key += 1;
     const r = n.room;
     n.frame = n.video && r
         ? { key: n.key, id: n.video, start: n.live ? 0 : Math.floor(roomPosition(r, now) / 1000), play: !!r.playing, counter: r.counter }
         : null;
+}
+
+// turnFrame turns the frame to the room's new first video, where the frame
+// stands and its player has answered: the page loads the video there, or
+// cues it for a paused room, and the frame stays, with YouTube's own
+// fullscreen. What the player said of the last video is forgotten but that
+// it answered and whether its autoplay was refused; its first answer goes
+// too, since a late handshake's backlog is told by that answer's time. Any
+// other frame is made again, as is one whose command would carry what the
+// page wouldn't put in an address: an ID that isn't a video's, or a start
+// that isn't whole seconds from 0.
+function turnFrame(n, now) {
+    const r = n.room;
+    const start = Math.floor(roomPosition(r, now) / 1000);
+    if (!r || !n.frame || !n.answered || n.lost || n.failed || n.refused || !videoID(n.video) || !Number.isSafeInteger(start) || start < 0) {
+        makeFrame(n, now);
+        return [];
+    }
+    // A second turn before the first is named counts from the first, so a
+    // frame that names nothing is made again however often the video changes.
+    const at = n.turn ? n.turn.at : now;
+    Object.assign(n, framed(), { answered: true, blocked: n.blocked, loading: !!r.playing });
+    n.frame = { ...n.frame, id: n.video, start, play: !!r.playing, counter: r.counter };
+    n.turn = { at };
+    n.turned = true;
+    return [command(n, r.playing ? 'loadVideoById' : 'cueVideoById', [{ videoId: n.video, startSeconds: start }], now)];
 }
 
 // command records what the page asks of its player, so its reports read
@@ -362,8 +427,25 @@ function command(n, func, args, now) {
 }
 
 // echoed says whether a state is what one of the page's commands asked for.
+// A load or a cue can pass through a 2 before its player's first -1 after
+// it: of 122 recorded, 69 did, each before that -1, 10 to 49 ms after a
+// load and 73 to 145 after a cue, so a pause after that -1 is the member's.
+// A load's 1 and 3 are its own until its first 1, however late, since a
+// load from a start can play past 2 s after it; a cue doesn't play.
 function echoed(n, state, now) {
-    return n.echoes.some((e) => now - e.at <= ECHO && (e.func === 'pauseVideo' ? state === 2 : (e.func === 'playVideo' || e.func === 'seekTo') && (state === 1 || state === 3)));
+    if ((state === 1 || state === 3) && n.loading) return true;
+    return n.echoes.some((e) => {
+        if (now - e.at > ECHO) return false;
+        if (state === 2) return e.func === 'pauseVideo' || (LOADS.has(e.func) && !e.passed);
+        return (state === 1 || state === 3) && (e.func === 'playVideo' || e.func === 'seekTo');
+    });
+}
+
+// passed marks the loads and cues the player has passed, at a -1 it
+// reports after them, each as a new entry, since the state before shares
+// the old.
+function passed(n) {
+    if (n.echoes.some((e) => LOADS.has(e.func) && !e.passed)) n.echoes = n.echoes.map((e) => (LOADS.has(e.func) && !e.passed ? { ...e, passed: true } : e));
 }
 
 // sought says whether a time is a recent seek's: where it went, as the
@@ -389,11 +471,14 @@ function playerAt(n, now) {
 // align has the player follow the room: play or pause as it does, and a
 // seek where it's further from it than the tolerance, which spares
 // Firefox's player its 1.85 s stall at each play and pause. A live video
-// plays at its edge. A seek plays a player that isn't paused, so one that
-// hasn't started is made again where a paused room stands.
+// plays at its edge. A seek plays a player that isn't paused, so where a
+// paused room stands, one that isn't at 2, or hasn't started since its
+// frame was made or turned, as at the 2 a cue passes through, is made
+// again. One a load will play is left to the judge. A frame turning waits
+// for its next video's name.
 function align(n, now, tol) {
     const r = n.room;
-    if (!r || !n.frame || !n.answered || n.lost) return [];
+    if (!r || !n.frame || !n.answered || n.lost || n.turn) return [];
     const moving = n.state === 1 || n.state === 3;
     if (n.live) {
         if (!r.playing) return moving ? [command(n, 'pauseVideo', [], now)] : [];
@@ -411,7 +496,7 @@ function align(n, now, tol) {
     const fx = [];
     if (!r.playing) {
         if (moving) fx.push(command(n, 'pauseVideo', [], now));
-        else if (n.state !== 2 && off) {
+        else if ((!n.started || n.state !== 2) && off) {
             makeFrame(n, now);
             return [];
         }
@@ -428,7 +513,30 @@ function align(n, now, tol) {
 // heard takes a report of the frame's.
 function heard(n, r, now, tol, held) {
     if (!n.frame || n.lost) return [];
-    const first = !n.answered;
+    // A frame turning says the last video's until a report names the
+    // room's: none of it counts, an end, a time, a length or another
+    // video's name among it, and the report that names it is the frame's
+    // first again. A refusal, which names no video, is kept for that
+    // report to tell whose it was: the room's video's where it names that
+    // video as having an error, the last's where it names it with none, as
+    // a refused cue's can come ahead of its name. Any other error goes with
+    // the rest. An autoplay refused is the frame's, whichever video it was
+    // for.
+    const closing = !!n.turn;
+    if (closing) {
+        if (r.error !== undefined) {
+            if (REFUSALS.includes(r.error)) n.turn = { ...n.turn, refusal: true };
+            return [];
+        }
+        if (r.blocked) {
+            refuseAutoplay(n);
+            return [];
+        }
+        if (!r.matched) return [];
+        if (r.errored && n.turn.refusal) n.refusal = true;
+        n.turn = null;
+    }
+    const first = !n.answered || closing;
     n.answered = true;
     if (r.first && n.answerTime === null) {
         n.answerAt = now;
@@ -450,7 +558,11 @@ function heard(n, r, now, tol, held) {
         }
         return [];
     }
-    if (r.matched) n.matched = true;
+    if (r.matched) {
+        n.matched = true;
+        if (r.errored) n.inError = true;
+        else if (r.clean) n.refusal = n.failure = n.inError = false;
+    }
     if (r.live) n.live = true;
     // A later, shorter report doesn't bring the end earlier for the whole
     // call; a live video's length is its edge, which its latest says.
@@ -459,11 +571,21 @@ function heard(n, r, now, tol, held) {
         n.longest = Math.max(n.longest, ms);
         n.length = n.live ? ms : n.longest;
     }
+    // A frame made for its video hears only that video's errors, which
+    // count alone; one turned can hear the last video's.
     if (r.error !== undefined) {
-        if (REFUSALS.includes(r.error)) n.refused = true;
+        const refusal = REFUSALS.includes(r.error);
+        if (n.turned) {
+            if (refusal) n.refusal = true;
+            else n.failure = true;
+        } else if (refusal) n.refused = true;
         else n.failed = true;
     }
-    if (r.blocked) n.blocked = true;
+    if (n.inError) {
+        if (n.refusal) n.refused = true;
+        if (n.failure) n.failed = true;
+    }
+    if (r.blocked) refuseAutoplay(n);
     const fx = r.state !== undefined || r.time !== undefined ? moved(n, r, now, tol, first, held) : [];
     // The room changed while the frame loaded, which its address didn't
     // know of; or a live video, once its length says where its edge is.
@@ -471,6 +593,15 @@ function heard(n, r, now, tol, held) {
     else if (n.live && !n.edged && n.length > 0 && n.room.playing && !n.own) fx.push(...align(n, now, tol));
     fx.push(...sayUnplayable(n, now));
     return fx;
+}
+
+// refuseAutoplay takes the browser's refusal to start the player: a load
+// it refused won't play by itself, so a play after it is no load's echo.
+// It goes by the refusal heard, not by one from before a turn, since a
+// click on the page since may let the next load play.
+function refuseAutoplay(n) {
+    n.blocked = true;
+    n.loading = false;
 }
 
 // moved takes a report of the player's state or time. No report names its
@@ -508,6 +639,7 @@ function moved(n, r, now, tol, first, held) {
             n.timeAt = now;
         }
         n.state = r.state;
+        if (r.state === -1) passed(n);
     }
     if (r.time !== undefined) {
         n.time = r.time;
@@ -527,7 +659,12 @@ function moved(n, r, now, tol, first, held) {
     }
     if (n.state !== 1) return fx;
     n.started = true;
+    n.played = true;
+    n.loading = false;
     n.blocked = false;
+    // A video that plays isn't refused: a refusal still unplaced is the
+    // last video's, come too late for a name with no error to clear.
+    n.refusal = false;
     // A frame's first play is put where the room stands, uncounted: its
     // address's start is whole seconds, and its load takes a moment.
     if (started || !n.room.playing || n.live || n.own) return fx;
@@ -593,15 +730,22 @@ function settleAct(n, now, tol) {
 // while its member has gone their own way. A player further from the room
 // than the tolerance, or playing where it doesn't, is put back twice, then
 // left behind. Buffering is a player catching up, and an end is the room's
-// to say.
+// to say. A live video's position is nobody's to judge, but its player
+// playing in a paused room is put back. A frame that hasn't named the video
+// it was turned to in TURN is made again.
 function tick(n, now, tol) {
     if (!n.frame || !n.room) return [];
+    if (n.turn && now - n.turn.at >= TURN) {
+        makeFrame(n, now);
+        return [];
+    }
     const fx = [...settleAct(n, now, tol), ...sayEnd(n, now), ...sayUnplayable(n, now)];
     if (now - n.judged < JUDGE || now - n.sought < JUDGE) return fx;
-    if (n.own || n.behind || !n.started || n.live || n.lost || n.failed || n.refused || n.blocked) return fx;
+    if (n.own || n.behind || !n.started || n.lost || n.failed || n.refused || n.blocked) return fx;
     if (n.state === 3 || n.state === 0) return fx;
+    if (n.live && (n.room.playing || n.state !== 1)) return fx;
     n.judged = now;
-    const astray = Math.abs(playerAt(n, now) - roomPosition(n.room, now) / 1000) > tol || n.room.playing !== (n.state === 1);
+    const astray = n.live || Math.abs(playerAt(n, now) - roomPosition(n.room, now) / 1000) > tol || n.room.playing !== (n.state === 1);
     if (!astray) return fx;
     if (n.corrections >= CORRECTIONS) {
         n.behind = true;
@@ -636,9 +780,11 @@ function sayUnplayable(n, now) {
 
 // bar takes the member's act on Dens's bar or the stage's keys, which
 // changes the room where they may. A seek within a second of the room isn't
-// sent; any other is, whatever the tolerance, as the member asked for it. A
-// live video has no seek, and its pause is its member's own, a second press
-// catching up.
+// sent; any other is, whatever the tolerance, as the member asked for it,
+// held within the length the frame reported, or before one, as after a
+// turn until the next video plays, within the den's bound. A live video
+// has no seek, and its pause is its member's own, a second press catching
+// up.
 function bar(n, ev, now, tol) {
     const r = n.room;
     if (!r || !n.video) return [];
@@ -649,8 +795,8 @@ function bar(n, ev, now, tol) {
         n.own = true;
         return n.state === 1 || n.state === 3 ? [command(n, 'pauseVideo', [], now)] : [];
     }
-    if (n.live || !(n.length > 0) || !Number.isFinite(ev.ms)) return [];
-    const to = Math.round(Math.min(Math.max(ev.ms, 0), n.length, MAX_POSITION));
+    if (n.live || !Number.isFinite(ev.ms)) return [];
+    const to = Math.round(Math.min(Math.max(ev.ms, 0), n.length > 0 ? n.length : MAX_POSITION, MAX_POSITION));
     if (Math.abs(to - roomPosition(r, now)) <= JUMP * 1000) return [];
     return [send('watch.seek', { counter: r.counter, position_ms: to })];
 }

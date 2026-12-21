@@ -322,9 +322,11 @@
 #   watch BROWSER BROWSER       the call's room: players asked for on its tile, a video added from its
 #                               link, two players within the tolerance after a play, a seek by the
 #                               room's key, a pause in a member's own player, which gives the room the
-#                               focus back, and a late join; a channel's day of links added; next, and
-#                               an end emptying the queue; the call's window waiting for Watch; and
-#                               Staff only leaving a member watching, their pause their own
+#                               focus back, and a late join; a channel's day of links added; next
+#                               with a player full screen, which stays so in the frame it has; an end
+#                               emptying the queue; the call's window waiting for Watch; Staff only
+#                               leaving a member watching, their pause their own; and a paused
+#                               room's next video cued in the same frame, playing on the room's play
 #   appsound BROWSER            an app's sound in BROWSER's share, picked in the share's row among the
 #                               apps playing, each a tone under a name of its own: one app alone at a
 #                               Chromium and a Firefox watcher, sealed, on its two sides, the others

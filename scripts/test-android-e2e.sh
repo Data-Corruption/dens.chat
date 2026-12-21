@@ -70,7 +70,10 @@
 # held, has it let go as the notification shade comes down mid-press, plays
 # the soundboard's sound and hears the owner's, hears the owner leave and
 # join again, the page playing the sounds through the call's context,
-# and leaves from the bar.
+# and leaves from the bar. Alone in Lounge, the member opens the call's
+# room, which plays YouTube's videos, so the harness needs the internet:
+# two videos queued by their links, the player full screen through the
+# shell, and the next video in the frame the room has, still full screen.
 #
 # An install of the member's own beside the owner's signs in through the
 # phone's approval and shares that computer's sound, a tone; on the phone,
@@ -913,6 +916,15 @@ waitfor 20 "the page in front" front
 walk call || fail "a call by the call's button"
 wait "$desk" || fail "desk's side of the call: $(tail -n 3 "$RUN_LOG_DIR/desk.log")"
 ok "in a call with desk, its length on Lounge's row as desk's page showed it, from general and never back to the list: the bar, desk's share docked above the channel, full screen and back, a tap on the call's button muting and unmuting, the button held to talk while desk saw the member ring and let go as the shade came down, desk's sound played from the call's track through the call's context and the phone's from its bar to desk, and the call left from the bar"
+# The call's room, which plays YouTube's videos, so this needs the
+# internet: the member alone in Lounge opens the room, queues two videos,
+# and with the player full screen skips to the next, which plays in the
+# frame the room has, still full screen.
+echo ">> The call's room, full screen from one video to the next"
+phone start
+waitfor 20 "the page in front" front
+walk room || fail "the call's room in the WebView"
+ok "the call's room opened from its tile, two videos queued by their links played in the WebView, and the next one played in the frame the room had, still full screen through the shell, until Back"
 # Relay: an install of the member's own on desk's computer, its
 # sign-in approved on the phone, as a member's second device's is, so both
 # hold the member's seal; it shares that computer's sound, which the phone

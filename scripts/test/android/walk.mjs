@@ -34,7 +34,11 @@
 // through Android's own touch while desk sees the member ring, with no
 // long press's buzz, and let go as the notification shade comes down
 // mid-press, desk leaving and joining again, whose sounds the page plays
-// through the call's context, and the call left from its bar;
+// through the call's context, and the call left from its bar; room:
+// the call's room, which needs YouTube, on the internet: opened from its
+// tile, two videos queued by their links, the player full screen through
+// the shell, and the next video playing in the frame the room has, still
+// full screen, until Back;
 // reactions: desk's reaction on the member's message, whose
 // phone_msg CTX names, shown as a chip, and the member's on desk's,
 // desk_msg, from the long press's quick row, which stays for desk to see,
@@ -583,6 +587,148 @@ async function pollsWalk(h, d, c) {
     }
 }
 
+// roomWalk walks the call's room, which plays YouTube's videos, on the
+// internet: the member joins Lounge alone and opens the room from its
+// tile, saying yes to YouTube's players where it asks; queues two videos
+// by their links, the first playing; has the player go full screen by the
+// page's own request, as the room's key does on a desktop, which the shell
+// shows; and skips to the next, which plays in the frame the room has,
+// still full screen, a mark left in the frame's document kept: a frame
+// made again, or loaded again, would have left full screen and lost it.
+// Back leaves full screen, the queue is cleared for the next run, since
+// the den keeps it, and the call is left.
+async function roomWalk(h, d, c) {
+    const RICK = 'dQw4w9WgXcQ';
+    const ZOO = 'jNQXAC9IVRw';
+    const FRAME = `document.querySelector('[data-room-frame]')`;
+    const inList = (name) => `[...document.querySelectorAll('nav[aria-label=Channels] button')].find((b) => b.textContent.trim() === ${JSON.stringify(name)})`;
+    const said = (line) => d.shellLog().split('\n').filter((l) => l.includes(line)).length;
+    const step = async (name, fn) => {
+        try {
+            await fn();
+        } catch (e) {
+            report(false, `${name}: ${e.message}`);
+            await h.snap(`${name}-failed`).catch(() => {});
+        }
+    };
+    const press = (sel) => h.ev(`(() => { const b = document.querySelector(${JSON.stringify(sel)}); if (!b) return 'missing'; if (b.disabled) return 'disabled'; b.click(); return 'clicked'; })()`);
+    // The room's first video, as the page has it, and the videos up next.
+    const queue = () => h.ev(`[document.querySelector('[data-room-stage]')?.getAttribute('data-room-stage'),
+        ...[...document.querySelectorAll('[data-room-entry]')].map((e) => e.getAttribute('data-room-video'))].filter(Boolean)`);
+    const panel = async () => {
+        if (!(await h.has(`document.querySelector('[data-room-panel]')`))) await press('[data-room-queue]');
+        await h.wait(`document.querySelector('[data-room-panel]')`, "the queue's panel", 5000);
+    };
+    const add = async (id) => {
+        await panel();
+        await h.ev(`(() => { const e = document.querySelector('[data-room-link]');
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, ${JSON.stringify(`https://youtu.be/${id}`)});
+            e.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+        await press('[data-room-add]');
+        await waitFor(async () => (await queue()).includes(id), `${id} in the queue`, 10000);
+    };
+    // inFrame reads the player's document, in a world of the walk's own
+    // there: the WebView keeps the frame in the page's process. A document
+    // loaded again has lost the world, and what was left in it.
+    let world = null;
+    const inFrame = async (expression) => {
+        const { frameTree } = await h.b.cdp('Page.getFrameTree');
+        const found = [];
+        const each = (t) => {
+            if (t.frame.parentId && t.frame.url.includes('youtube-nocookie.com/embed/')) found.push(t.frame.id);
+            (t.childFrames || []).forEach(each);
+        };
+        each(frameTree);
+        const frame = found.at(-1);
+        if (!frame) return null;
+        const run = async () => {
+            if (world?.frame !== frame) world = { frame, context: (await h.b.cdp('Page.createIsolatedWorld', { frameId: frame, worldName: 'walk' })).executionContextId };
+            const r = await h.b.cdp('Runtime.evaluate', { expression, contextId: world.context, returnByValue: true });
+            if (r.exceptionDetails) throw new Error(r.exceptionDetails.text);
+            return r.result.value;
+        };
+        return run().catch(() => {
+            world = null;
+            return run().catch(() => null);
+        });
+    };
+    const VIDEO = `(() => { const v = document.querySelector('video');
+        return v ? { time: Math.round(v.currentTime * 10) / 10, length: Math.round(v.duration || 0), paused: v.paused, muted: v.muted } : null; })()`;
+    // plays waits for the room's player to play id, by the stage's word
+    // for the room's first video and the length of the video in the frame.
+    const plays = (id, length, what) => waitFor(async () => {
+        const first = (await queue())[0];
+        const v = await inFrame(VIDEO);
+        return first === id && v && v.length === length && v.time > 1 && v.paused === false ? v : false;
+    }, what, 45000).catch(async () => ({ timeout: true, first: (await queue())[0], video: await inFrame(VIDEO) }));
+    const key = () => h.ev(`${FRAME}?.getAttribute('data-room-frame') ?? null`);
+    const full = () => h.ev(`!!document.fullscreenElement && document.fullscreenElement === ${FRAME}`);
+
+    await step('room-open', async () => {
+        await h.go('/');
+        await h.wait(RAIL, 'the rail');
+        await openDen(h.b, c.den, (x) => d.tap(x));
+        await h.wait(inList('Lounge'), "the den's list");
+        await d.tap(inList('Lounge'));
+        await h.wait(`[...document.querySelectorAll('[role=status]')].some((e) => e.textContent.includes('Connected'))`, 'the call', 30000);
+        await h.wait(`document.querySelector('[data-call-pane] [data-room-tile]')`, "the room's tile in the call's pane", 15000);
+        await d.tap(`document.querySelector('[data-room-tile]')`);
+        if (await waitFor(() => h.has(`document.querySelector('[data-room-players-on]')`), 'the ask', 3000).catch(() => false)) await d.tap(`document.querySelector('[data-room-players-on]')`);
+        const open = await waitFor(() => h.has(`document.querySelector('[data-room-cell]')`), 'the room open', 10000).catch(() => false);
+        report(open, "the room opens from its tile in the call's pane");
+        // A queue the den kept from another run.
+        if ((await queue()).length) {
+            await panel();
+            if (!(await h.has(`document.querySelector('[data-room-clear]')`))) await press('[data-room-more]');
+            await press('[data-room-clear]');
+            await waitFor(async () => (await queue()).length === 0, 'the queue cleared', 10000);
+        }
+    });
+    await step('room-queue', async () => {
+        await add(RICK);
+        await add(ZOO);
+        const queued = await queue();
+        if (await h.has(`document.querySelector('[data-room-sheet]')`)) await d.back();
+        await waitFor(async () => !(await h.has(`document.querySelector('[data-room-sheet]')`)), "the queue's sheet closed", 5000).catch(() => {});
+        const playing = await plays(RICK, 213, 'the first video playing');
+        await h.snap('room-playing');
+        report(JSON.stringify(queued) === JSON.stringify([RICK, ZOO]) && playing.paused === false,
+            `two videos queued by their links, ${JSON.stringify(queued)}, and the first plays in the WebView: ${JSON.stringify(playing)}`);
+    });
+    await step('room-turn', async () => {
+        const [shown, hidden] = [said('page: full screen'), said('page: out of full screen')];
+        const asked = await h.ev(`${FRAME}.requestFullscreen().then(() => true, (e) => e.message)`);
+        const entered = await waitFor(async () => (await full()) && said('page: full screen') > shown, 'full screen through the shell', 8000).catch(() => false);
+        const before = await key();
+        await inFrame('(window.__kept = 1, true)');
+        await sleep(1500);
+        await h.snap('room-full');
+        report(asked === true && entered, `the room's player goes full screen through the shell, in frame ${before}: ${JSON.stringify({ asked, entered })}`);
+        report(await press('[data-room-next]') === 'clicked', 'the member skips to the next video');
+        const playing = await plays(ZOO, 19, 'the next video playing');
+        const after = { key: await key(), mark: await inFrame('window.__kept === 1'), full: await full(), left: said('page: out of full screen') - hidden };
+        await h.snap('room-turned');
+        report(playing.paused === false && after.key === before && after.mark === true && after.full === true && after.left === 0,
+            `the next video plays in the frame the room had, still full screen: ${JSON.stringify({ playing, after })}`);
+        await d.back();
+        const out = await waitFor(async () => !(await h.ev('!!document.fullscreenElement')) && said('page: out of full screen') > hidden, 'out of full screen', 8000).catch(() => false);
+        report(out && (await key()) === before, 'Back leaves full screen, the frame as it was');
+    });
+    await step('room-leave', async () => {
+        await panel();
+        if (!(await h.has(`document.querySelector('[data-room-clear]')`))) await press('[data-room-more]');
+        const pressed = await press('[data-room-clear]');
+        const cleared = await waitFor(async () => (await queue()).length === 0, 'the queue cleared', 10000).catch(() => false);
+        if (await h.has(`document.querySelector('[data-room-sheet]')`)) await d.back();
+        await waitFor(async () => !(await h.has(`document.querySelector('[data-room-sheet]')`)), "the queue's sheet closed", 5000).catch(() => {});
+        report(cleared, `the queue cleared (${pressed}), for the next run: ${JSON.stringify(await queue())}`);
+        await d.tap(`document.querySelector('[data-call-pane] button[aria-label="Leave the call"]')`);
+        const ended = await waitFor(async () => !(await h.has(FRAME)) && !(await h.has(`document.querySelector('[data-call-pane]')`)), 'the call to end', 10000).catch(() => false);
+        await h.snap('room-left');
+        report(ended, `the call is left from its pane's foot, and the room's player goes with it: ${JSON.stringify(await h.ev(`({ frame: !!${FRAME}, pane: !!document.querySelector('[data-call-pane]'), path: location.pathname })`))}`);
+    });
+}
+
 // relayWalk is Relay on the phone, from the DMs list by Android's own
 // taps, and the call it joins from the den's list.
 async function relayWalk(h, d, c) {
@@ -878,6 +1024,9 @@ try {
         } finally {
             await fetch(`${ctx.desk}/quit`, { method: 'POST' }).catch(() => {});
         }
+    }
+    if (want('room')) {
+        await roomWalk(h, d, ctx).catch((e) => report(false, e.message));
     }
     if (want('screens')) {
         // The member's own message, newest, whose menu holds everything.

@@ -153,7 +153,16 @@ try {
             break;
         }
         case 'picker': {
-            console.log(`picker: says "${await sharePicker(Number(arg), rest[0] ?? '')}"`);
+            const says = await sharePicker(Number(arg), rest[0] ?? '');
+            // The e2e's Back comes next, sooner than any member's. The
+            // picker takes the focus from the message box, and while
+            // Android puts that box's keyboard away, for 0.2 s that ended
+            // 0.6 s after the share came, Back is the keyboard's: a run
+            // whose Back fell inside it left the picker open. Back then
+            // closes the picker by its entry in the page's history.
+            await waitFor(() => b.eval(`history.state?.trail?.at(-1)?.k === 'layer'`), "the picker's entry in the page's history", 5000).catch(() => {});
+            await sleep(1000);
+            console.log(`picker: says "${says}"`);
             break;
         }
         case 'share': {

@@ -7,9 +7,9 @@
   "sent": [{"ms": 5471, "data": {"event": "listening", "id": 1, "channel": "widget"}}],
   "marks": [{"ms": 5279, "label": "frame load"}],
   "messages": [
-    {"ms":5474,"data":{"event":"initialDelivery","info":{"playerState":3,"currentTime":0.014417,"duration":888.061,"videoData":{"video_id":"eRsGyueVLvQ","isLive":false}},"channel":"widget","id":1}},
+    {"ms":5474,"data":{"event":"initialDelivery","info":{"playerState":3,"currentTime":0.014417,"duration":888.061,"videoData":{"video_id":"eRsGyueVLvQ","isLive":false,"errorCode":null}},"channel":"widget","id":1}},
     {"ms":5474,"data":{"event":"onReady","info":null,"channel":"widget","id":1}},
-    {"ms":5550,"data":{"event":"infoDelivery","info":{"playerState":1,"currentTime":0.022863,"duration":888.061,"videoData":{"video_id":"eRsGyueVLvQ","isLive":false}},"channel":"widget","id":1}},
+    {"ms":5550,"data":{"event":"infoDelivery","info":{"playerState":1,"currentTime":0.022863,"duration":888.061,"videoData":{"video_id":"eRsGyueVLvQ","isLive":false,"errorCode":null}},"channel":"widget","id":1}},
     {"ms":5550,"data":{"event":"onStateChange","info":1,"channel":"widget","id":1}},
     {"ms":5706,"data":{"event":"infoDelivery","info":{"currentTime":0.176259},"channel":"widget","id":1}},
     {"ms":5972,"data":{"event":"infoDelivery","info":{"currentTime":0.441895},"channel":"widget","id":1}},
@@ -65,7 +65,7 @@
     {"ms":47940,"data":{"event":"infoDelivery","info":{"currentTime":42.415445},"channel":"widget","id":1}},
     {"ms":48206,"data":{"event":"infoDelivery","info":{"currentTime":42.681083},"channel":"widget","id":1}},
     {"ms":48265,"data":{"event":"onError","info":5,"channel":"widget","id":1}},
-    {"ms":48268,"data":{"event":"infoDelivery","info":{"playerState":-1,"currentTime":42.681083,"duration":888,"videoData":{"video_id":"eRsGyueVLvQ","isLive":false}},"channel":"widget","id":1}},
+    {"ms":48268,"data":{"event":"infoDelivery","info":{"playerState":-1,"currentTime":42.681083,"duration":888,"videoData":{"video_id":"eRsGyueVLvQ","isLive":false,"errorCode":"ump.spsrejectfailure"}},"channel":"widget","id":1}},
     {"ms":48268,"data":{"event":"onStateChange","info":-1,"channel":"widget","id":1}}
   ]
 }
