@@ -44,7 +44,7 @@ YouTube's player is a frame from another origin, so the browser keeps it from th
 
 - It's sandboxed to scripts, its own origin and popups: it can't navigate the page, download files or open dialogs. A popup, such as YouTube's "Watch on YouTube", opens in a new tab that can't reach the page, since the page's `Cross-Origin-Opener-Policy: same-origin` cuts it off.
 - It's allowed autoplay, encrypted media, picture-in-picture and full screen, and nothing else. The page's `Permissions-Policy` keeps the microphone and camera from it whatever it asks.
-- The page builds the frame's address from the ID and start time it checked itself, since a hostile den or sender could skip the den's rewrite. Its CSP takes frames only from `https://www.youtube-nocookie.com`.
+- The page builds the frame's address from the ID and start time it checked itself, since a hostile den or sender could skip the den's rewrite; a room's command to its frame names a video by an ID checked the same way (`chat/videoid.js`). Its CSP takes frames only from `https://www.youtube-nocookie.com`.
 - A message's player is sent nothing, and the page listens for none of its messages. A call's room drives its player and reads it by `postMessage` ([The room](calls.md#the-room)), reading only what [security.md](security.md#client-page-and-listener) names. YouTube's `iframe_api` script is refused by the CSP, so the page speaks the frame's messages itself.
 
 ### The page's address
