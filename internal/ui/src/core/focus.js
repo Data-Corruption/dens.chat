@@ -12,7 +12,8 @@
 //     takes keys, goes to the message box in view. A voice key bound to it
 //     took its default first, and the room's stage keeps what it holds.
 //   - The message box takes the focus by itself only where that raises no
-//     keyboard on the screen (soft).
+//     keyboard on the screen (soft), and not while a password's field the
+//     member was in is gone from under them (passwordGone).
 
 import { hasKeys } from './platform.js';
 import { coarse } from './touch.js';
@@ -99,6 +100,24 @@ function character(e) {
 // message was deleted, the keys they go on typing were meant for it: none
 // goes to the message box, where Enter would send them.
 let typedIn = null;
+
+// underHands counts the field that has the focus as typed in, though no
+// key came yet: the page is about to take it away by no act of the
+// member's, as the Unlock screen goes once the keyring opens Dens.
+export function underHands(doc = globalThis.document) {
+    const at = doc?.activeElement;
+    if (takesKeys(at)) typedIn = at;
+}
+
+// passwordGone says whether the field the member was typing in was a
+// password's and is gone from the page. A message box then leaves the
+// focus where it is as its pane is made, where it otherwise takes it,
+// since what they go on typing is the rest of a password. Any other
+// field's keys are held back by boxFor alone, so a move of the member's
+// own, as Alt+↓ from an edit, still ends with the focus in the box.
+export function passwordGone() {
+    return !!typedIn && !typedIn.isConnected && typedIn.getAttribute?.('type') === 'password';
+}
 
 // composing says whether a keydown is an input method's: each key of a
 // composition, and the Enter that confirms a conversion, which one
@@ -319,8 +338,8 @@ export function modal(el, opener) {
             // after it are the page's.
             typedIn = null;
             if (top) handBack(el, opener);
-        } else if (top && inside(el, doc) && takesKeys(doc.activeElement)) {
-            typedIn = doc.activeElement;
+        } else if (top && inside(el, doc)) {
+            underHands(doc);
         }
     };
 }

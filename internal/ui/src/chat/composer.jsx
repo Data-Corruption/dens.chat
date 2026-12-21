@@ -3,7 +3,7 @@
 // the caret, and the guide to writing.
 
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { soft } from '../core/focus.js';
+import { passwordGone, soft } from '../core/focus.js';
 import { runPageKey } from '../core/keys.js';
 import { Button, DocsLink, Tip } from '../ui/components.jsx';
 import { mayHaveCopy, other, progressLabel, sentLabel } from '../private/compare.jsx';
@@ -155,11 +155,15 @@ export function Composer({ denID, limits, placeholder, replyTo, replyAuthor, typ
     // stops short at a focus that scrolls. A dialog opened meanwhile, as
     // the switcher, keeps it. Where the focus would raise a keyboard on
     // the screen, the box waits for a tap, but for a reply chosen now: not
-    // one its draft kept, as the box is made or shows another place's.
+    // one its draft kept, as the box is made or shows another place's. A
+    // password's field gone from under the member, as the page opened or
+    // moved while they typed in it, leaves the focus on nothing: the rest
+    // of the password is no message's.
     const shown = useRef(null);
     useEffect(() => {
         const chosen = !!replyTo && shown.current === place;
         if (soft(window) && !chosen) return;
+        if (passwordGone()) return;
         if (!document.activeElement?.closest?.('[role="dialog"]')) box.current?.focus({ preventScroll: true });
     }, [replyTo]);
     useEffect(() => {

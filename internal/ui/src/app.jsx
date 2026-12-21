@@ -17,7 +17,7 @@ import { onConnection, onStatus, onUnpaired } from './core/events.js';
 import { Card, DocsTip, ErrorText, Field, Lead, Notice, PasswordFields, SubmitButton, TextInput, Waiting, checkPasswords, useAction } from './ui/components.jsx';
 import { onOpenAddDen, onOpenAddDevice, onOpenLinkPicker, onOpenManage, onOpenShortcuts, onOpenSwitcher, onOpenWhatsNew, onShowNewKey } from './ui/dialogs.js';
 import { listenForPageKeys, onPageKey } from './core/keys.js';
-import { listenForFocus } from './core/focus.js';
+import { listenForFocus, underHands } from './core/focus.js';
 import { ShortcutsDialog } from './ui/shortcuts.jsx';
 import { Switcher } from './ui/switcher.jsx';
 import { AddDen, AddDevice, HostDen, NoDens } from './addden.jsx';
@@ -459,20 +459,6 @@ export function App({ instance, version, pair, pairLink }) {
     useEffect(() => {
         if (locked || state.phase === 'unpaired') forgetAll();
     }, [locked, state.phase]);
-    // The keyring may open a locked Flatpak while the page waits for the
-    // password.
-    useEffect(() => {
-        if (!locked) return undefined;
-        const timer = setInterval(async () => {
-            try {
-                const status = await api.get('/api/status');
-                if (!status.locked) setState({ phase: 'ready', status });
-            } catch {
-                // The next try says.
-            }
-        }, 2000);
-        return () => clearInterval(timer);
-    }, [locked]);
     let page;
     // The first run's screens, and unlocking, are one thing to do each,
     // in the middle of the window under the mark.
@@ -485,7 +471,7 @@ export function App({ instance, version, pair, pairLink }) {
     } else if (!passwordSet) {
         page = <Lead><SetPassword canRemember={'remember' in state.status} onDone={load} /></Lead>;
     } else if (locked) {
-        page = <Lead><Unlock remembered={!!state.status.remember?.on} onDone={load} /></Lead>;
+        page = <Lead><Unlock remembered={!!state.status.remember?.on} onDone={load} onOpened={(status) => setState({ phase: 'ready', status })} /></Lead>;
     } else {
         page = <Lead><Paired browser={!!(pair || pairLink)} onDone={() => setAsked(true)} /></Lead>;
     }
@@ -582,11 +568,34 @@ function Remember({ checked, onChange }) {
 }
 
 // Unlock opens the Flatpak, which starts locked unless it remembers its
-// key, with the local password.
-function Unlock({ remembered, onDone }) {
+// key, with the local password. The keyring may open it meanwhile, which
+// onOpened hears.
+function Unlock({ remembered, onDone, onOpened }) {
     const [password, setPassword] = useState('');
     const [remember, setRemember] = useState(remembered);
     const { busy, error, run } = useAction();
+    // The page then opens under the member's hands, so the password's
+    // field counts as typed in (focus.js) and what they type on reaches no
+    // message box. Their own Unlock, on its way, opens the page itself.
+    const sending = useRef(false);
+    sending.current = busy;
+    useEffect(() => {
+        let live = true;
+        const timer = setInterval(async () => {
+            try {
+                const status = await api.get('/api/status');
+                if (!live || status.locked || sending.current) return;
+                underHands(document);
+                onOpened(status);
+            } catch {
+                // The next try says.
+            }
+        }, 2000);
+        return () => {
+            live = false;
+            clearInterval(timer);
+        };
+    }, []);
 
     function submit(e) {
         e.preventDefault();
