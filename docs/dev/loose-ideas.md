@@ -40,6 +40,7 @@ Ideas and fixes no milestone has taken up yet. A lot of these are still loose, a
 
 ## Small
 
+- Asked of the page's feel, each a question for members first: a volume slider that goes by loudness, one sound for a burst of messages, and red for a mute; and a volume for a person that holds across their dens.
 - On Windows each key held in memory takes a locked page of its own (`host.AllocLocked`), and a process may lock only about as many pages as its minimum working set, a few dozen by default: an install holding enough keys, a seal and a signing key a den beside its own, is refused the next with "Insufficient quota". Raise the service's working set at its start, or keep several keys to a page. One test whose installs ran out on a Windows runner is how it showed.
 - A den's start over shows the member's old identity again for a moment: the den publishes `member.updated` before it answers, and the device, finding the den holds no identity for it, publishes the one its old seal makes before the new seal is kept, so others see the keys go, come back and change. Hold the identity's publishing at a den while its start over is out.
 - On the Pixel 9 Pro in the spike, a call held with the screen off sent rougher sound through a quiet spell, until the screen came on (android.md's Calls). The page's notes on a call tell a renderer short of CPU from Opus adapting to mobile data; the fix waits for a Pixel's call with the screen off, and its logs.
@@ -100,6 +101,7 @@ Ideas and fixes no milestone has taken up yet. A lot of these are still loose, a
 
 ## Probably not doing
 
+- Scroll acceleration, or a scroll speed of the page's own. Each takes the wheel from the browser, whose scrolling is the one the member's system already set; far travel is by jumps.
 - A picture behind the whole page, under every pane, sheet and menu: each would go translucent, and every text's contrast would depend on the picture. Dens puts one behind the message list alone, under a scrim the member dims.
 - A color picker the page draws, so it looks the same in every browser. The browser's `<input type="color">` with a hex field beside it does, and the hex field is the same everywhere.
 - Calls from a DM, with a call button in the conversation. Calls stay in voice channels, which are encrypted end to end, until members ask for calls of their own.
