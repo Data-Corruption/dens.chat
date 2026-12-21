@@ -38,6 +38,66 @@ export async function waitFor(fn, what, ms = 20000) {
 // PANE finds it, and backFromPane goes back to the channel shown before,
 // which keeps the call, with its block, its bar and the player.
 export const PANE = `document.querySelector('[data-call-pane]')`;
+
+// lengthTip moves the pointer onto the call's length in the pane's
+// header, at the pane's top right, on b's page, and says what its tip
+// does: whether it opens, whether it stands inside the pane, and which
+// boxes of the page, the window among them, gained something to scroll,
+// by the axis: at any frame of the half second after the pointer came
+// (flashed), and once the tip stands (after). A box with something to
+// scroll shows scroll bars, on Windows ones that take room. The bars it
+// looks for came on some hovers and not others, so times hovers it that
+// many times over, and every one counts.
+export async function lengthTip(b, times = 1) {
+    const all = { open: true, inside: true, flashed: [], after: [] };
+    for (let i = 0; i < times; i++) {
+        const tip = await hoverLength(b);
+        if (tip.open !== true) all.open = tip.open;
+        all.inside = all.inside && tip.inside;
+        all.flashed.push(...tip.flashed);
+        all.after.push(...tip.after);
+        await new Promise((r) => setTimeout(r, 400));
+    }
+    return all;
+}
+
+async function hoverLength(b) {
+    const TRIGGER = `document.querySelector('[data-call-pane] button[aria-describedby^="pane-call-length-"]')`;
+    const TIP = `document.querySelector('[data-call-pane] [role=tooltip][id^="pane-call-length-"]')`;
+    const at = await b.eval(`(() => { const r = ${TRIGGER}?.getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2] : null; })()`);
+    if (!at) return { open: 'no length in the pane', inside: false, flashed: [], after: [] };
+    // The boxes that can scroll are found once; each frame reads their
+    // sizes alone.
+    await b.eval(`(() => {
+        const d = document.documentElement;
+        const boxes = [[d, 'window', true, true]];
+        for (const e of document.querySelectorAll('body *')) {
+            const c = getComputedStyle(e);
+            const x = /auto|scroll/.test(c.overflowX);
+            const y = /auto|scroll/.test(c.overflowY);
+            if (x || y) boxes.push([e, e.dataset.pane || e.getAttribute('aria-label') || e.tagName.toLowerCase() + '.' + (e.className + '').split(' ').slice(0, 2).join('.'), x, y]);
+        }
+        const now = () => boxes.flatMap(([e, name, x, y]) => [x && e.scrollWidth > e.clientWidth + 1 ? name + ' sideways' : '', y && e.scrollHeight > e.clientHeight + 1 ? name + ' down' : '']).filter(Boolean);
+        const before = new Set(now());
+        const seen = new Set();
+        const t0 = performance.now();
+        const frame = () => {
+            for (const s of now()) if (!before.has(s)) seen.add(s);
+            if (performance.now() - t0 < 700) requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+        window.__tip = { now, before, seen };
+        return true;
+    })()`);
+    await b.move(at[0], at[1]);
+    const open = await waitFor(() => b.eval(`${TIP}?.hidden === false`), "the pane's length's tip", 3000).catch((e) => e.message);
+    await new Promise((r) => setTimeout(r, 800));
+    const got = await b.eval(`(() => { const t = ${TIP}.getBoundingClientRect(); const p = document.querySelector('[data-call-pane]').getBoundingClientRect();
+        return { inside: t.width > 0 && t.left >= p.left && t.right <= p.right + 0.5 && t.top >= p.top && t.bottom <= p.bottom,
+            flashed: [...window.__tip.seen], after: window.__tip.now().filter((s) => !window.__tip.before.has(s)) }; })()`);
+    await b.move(640, 400);
+    return { open, ...got };
+}
 export async function backFromPane(b, who = 'the page') {
     await waitFor(() => b.eval(`!!${PANE}`), `${who}'s call's pane`);
     // From a task of its own: Chromium's evaluate doesn't return around it.

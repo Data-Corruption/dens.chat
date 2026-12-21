@@ -6,7 +6,10 @@
 // them, their workers opening its frames and dropping none, as alice's
 // seals them; and with a preload that sets the sound's transform a task
 // late, as the page did before v1.10.1, alice's page stops the sound within a
-// second and says so. Then bob turns alice's share down, mutes and
+// second and says so. Bob minimizes the player to its tab by the call's
+// block: the share plays on out of sight, on the call's pane's stage and
+// back, the tab over no message, and its click brings the player back
+// where it was. Then bob turns alice's share down, mutes and
 // unmutes it, and it plays where it was, and again as he watches it anew.
 //
 //   run.sh share
@@ -257,6 +260,70 @@ try {
     await sleep(300);
     const bigger = JSON.parse(await B.b.eval(`JSON.stringify(${PLAYER}.getBoundingClientRect())`));
     report(Math.round(bigger.width - after.width) === 120 && Math.round(bigger.height - after.height) === 60, `the corner resized it to ${Math.round(bigger.width)}×${Math.round(bigger.height)}`);
+
+    // The player minimizes to a tab by the call's block: the share plays
+    // on, heard and not seen; the tab hangs out of the block's right edge
+    // over no message; and its click brings the player back where it was.
+    {
+        const TAB = `document.querySelector('[data-player-tab]')`;
+        const SHARED = `${PLAYER}?.querySelector('video:not([aria-label="Your screen"])')`;
+        const plays = async () => JSON.parse(await B.b.eval(`(() => { const v = ${SHARED}; return JSON.stringify(v ? { paused: v.paused, muted: v.muted, t: v.currentTime, seen: v.getClientRects().length > 0 } : null); })()`));
+        const minimized = () => B.b.eval(`(() => { const p = ${PLAYER}; const t = ${TAB}; return JSON.stringify({ player: !!p && p.getClientRects().length > 0, minimized: !!p && p.hasAttribute('data-minimized'), tab: !!t && t.getClientRects().length > 0 }); })()`).then(JSON.parse);
+        // Its button's line is level with the ✕ beside it: across the
+        // middle of a button at the ✕'s height, and by the ✕'s own ink,
+        // as the font draws it here, within two pixels.
+        const level = JSON.parse(await B.b.eval(`(() => { const m = ${PLAYER}.querySelector('[data-player-minimize]'); const x = m.nextElementSibling;
+            const mid = (r) => r.top + r.height / 2;
+            const range = document.createRange(); range.selectNodeContents(x);
+            const ctx = document.createElement('canvas').getContext('2d'); ctx.font = getComputedStyle(x).font;
+            const ink = ctx.measureText(x.textContent);
+            return JSON.stringify({ line: mid(m.querySelector('path').getBoundingClientRect()), button: mid(m.getBoundingClientRect()), close: mid(x.getBoundingClientRect()), closes: x.textContent.trim(),
+                ink: range.getBoundingClientRect().top + ink.fontBoundingBoxAscent - (ink.actualBoundingBoxAscent - ink.actualBoundingBoxDescent) / 2 }); })()`));
+        report(level.closes === '✕' && Math.abs(level.line - level.button) <= 0.5 && Math.abs(level.button - level.close) <= 0.5 && Math.abs(level.line - level.ink) <= 2,
+            `the Minimize button's line is level with the ✕ beside it: ${JSON.stringify(level)}`);
+        await B.b.eval(`${PLAYER}.querySelector('[data-player-minimize]').click(), true`);
+        const tucked = await waitFor(async () => { const m = await minimized(); return m.minimized && m.tab && m; }, 'the player minimized', 5000).catch(minimized);
+        const p0 = await plays();
+        await sleep(1500);
+        const p1 = await plays();
+        // Where the tab stands: against the list pane's right edge, within
+        // the block's height, and left of where a message's row starts its
+        // words and pictures.
+        const tab = JSON.parse(await B.b.eval(`(() => {
+            const t = ${TAB}.getBoundingClientRect();
+            const list = document.querySelector('[data-pane=list]').getBoundingClientRect();
+            const leave = [...document.querySelectorAll('[data-pane=list] button')].find((x) => x.getAttribute('aria-label') === 'Leave the call').getBoundingClientRect();
+            const under = [...document.querySelectorAll('[data-pane=chan] [data-id]')].flatMap((row) => [...row.querySelectorAll('img, p, time, video, button, a')])
+                .map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top).length;
+            const top = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2);
+            return JSON.stringify({ left: Math.round(t.left), right: Math.round(t.right), w: Math.round(t.width), h: Math.round(t.height), list: Math.round(list.right),
+                level: t.top < leave.bottom && t.bottom > leave.top, under, onTop: !!top?.closest('[data-player-tab]'), ground: getComputedStyle(${TAB}).backgroundColor === getComputedStyle(${TAB}.parentElement).backgroundColor });
+        })()`));
+        await B.b.shot(`${HOME}/shot-share-minimized.png`).catch((e) => console.log('shot', e.message));
+        report(tucked.minimized && !tucked.player && tucked.tab && p0 && p1 && !p1.paused && !p1.muted && p1.t > p0.t + 0.5 && !p1.seen,
+            `Minimize takes the player out of sight, its share playing on, heard and not seen: ${JSON.stringify(tucked)}, ${JSON.stringify([p0, p1])}`);
+        report(Math.abs(tab.left - tab.list) <= 1 && tab.w >= 24 && tab.h >= 24 && tab.level && tab.under === 0 && tab.onTop && tab.ground,
+            `the tab hangs out of the call's block's right edge, level with its buttons, in its colour, over no message's words or pictures: ${JSON.stringify(tab)}`);
+        // The call's pane still plays the share on its stage, with no tab,
+        // and a text channel again has the player still minimized.
+        await B.b.eval(`document.querySelector('nav[aria-label=Channels] button[title^="Join the call"]').click(), true`, true);
+        const staged = await waitFor(() => B.b.eval(`(() => { const v = document.querySelector('[data-call-pane] [data-call-stage] video'); return !!v && v.videoWidth > 0 && !${TAB}; })()`), 'the share on the stage', 8000).catch(() => false);
+        if (staged === true) await backFromPane(B.b, 'bob');
+        const still = await waitFor(async () => { const m = await minimized(); return m.minimized && m.tab && m; }, 'minimized still', 5000).catch(minimized);
+        // The player's tiles were made again out of sight: they play all
+        // the same.
+        const h0 = await plays();
+        await sleep(1500);
+        const h1 = await plays();
+        report(staged === true && still.minimized && still.tab && !still.player && h0 && h1 && !h1.paused && !h1.muted && !h1.seen && h1.t > h0.t + 0.5,
+            `the call's pane plays the share on its stage, no tab beside it (${staged}), and a text channel again has the player minimized still, its share playing out of sight: ${JSON.stringify(still)}, ${JSON.stringify([h0, h1])}`);
+        await B.b.eval(`${TAB}.click(), true`);
+        const restored = await waitFor(async () => { const m = await minimized(); return m.player && !m.minimized && !m.tab && m; }, 'the player back', 5000).catch(minimized);
+        const where = JSON.parse(await B.b.eval(`JSON.stringify(${PLAYER}.getBoundingClientRect())`));
+        const p2 = await plays();
+        report(restored.player && !restored.minimized && !restored.tab && Math.round(where.x) === Math.round(bigger.x) && Math.round(where.width) === Math.round(bigger.width) && p2 && !p2.paused && !p2.muted && p2.seen && p2.t >= h1.t,
+            `the tab brings the player back where it was, the share playing: ${JSON.stringify(restored)}, at ${Math.round(where.x)},${Math.round(where.y)} ${Math.round(where.width)}×${Math.round(where.height)}, ${JSON.stringify(p2)}`);
+    }
 
     // A share turned down, muted and unmuted plays where it was, and the
     // next watch of the sharer starts there.
