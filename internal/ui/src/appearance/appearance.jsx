@@ -14,7 +14,7 @@ import { ALWAYS, ON_HOVER, setAnimations, useAnimations } from './animations.js'
 import {
     DIM_MOST, DIM_STEP, HOVER_MOST, KINDS, backgroundURL, checkBackground, removeBackground, setBackground, setDim, setHover, slideDim, slideHover,
 } from './background.js';
-import { setCallTimer, useCallTimer } from '../voice/calltimer.js';
+import { setCallEffects, setCallTimer, useCallEffects, useCallTimer } from '../voice/calltimer.js';
 import {
     Actions, Button, Choices, ColorField, CopyButton, ErrorText, Field, PLAIN, PreviewFrame, Slider, StatusText, Steps, SubmitButton, TextInput, Ticks, Tip, Toggle, useAction,
     useBackground,
@@ -27,7 +27,7 @@ import { useNarrow } from '../core/nav.js';
 import { DenPreview } from '../ui/preview.jsx';
 import { SIGN_D, SIGN_MESSAGE, SLOT_DENS, SLOT_OWN, SLOT_THEME, setSlot, setTileCalls, useSlot, useTileCalls } from './rail.js';
 import { SlotFace } from '../rail.jsx';
-import { ABOVE, BESIDE, BESIDE_FROM, MEDIA, PLAYERS, STEAM, STOPS, setSteamLayout, setWidth, stopLabel, useSteamLayout, useWidth } from './sizes.js';
+import { ABOVE, BESIDE, BESIDE_FROM, MEDIA, PLAYERS, STEAM, STOPS, setSteamLayout, setWidth, stopLabel, stopName, useSteamLayout, useWidth } from './sizes.js';
 import { setStaffMarks, useStaffMarks } from '../ui/staffmarks.js';
 import {
     THEMES, builtInTheme, forgetTheme, keepTheme, onTheme, ownChoice, ownThemes, setTheme, shownTheme, systemTheme, themeChoice, themeName,
@@ -412,7 +412,8 @@ const offered = (choices, value, unit) => (choices.some(([v]) => v === value) ? 
 // ThemeEditor changes a theme of the member's own: its name, Use, its
 // colors, each a tile chosen to change it below them, which says where it
 // reads poorly on the background; the corners as tiles, the border's width
-// on a slider, depth, noise and Dark; then Copy code and Remove.
+// on a slider, Raised buttons, Grain on buttons and Dark scroll bars; then
+// Copy code and Remove.
 function ThemeEditor({ theme, worn, edited, onChange, onUse, onRemove }) {
     const [color, setColor] = useState('base');
     const label = COLOR_NAMES[color];
@@ -460,12 +461,9 @@ function ThemeEditor({ theme, worn, edited, onChange, onUse, onRemove }) {
             </div>
             <div role="group" aria-label="Options" class="flex flex-col gap-3">
                 <h3 class="text-sm font-semibold">Options</h3>
-                <Toggle id="theme-depth" label="Depth" tip="Buttons and fields raised a little, with a shade." checked={numberShown(theme, 'depth') > 0}
-                    onChange={(on) => onChange({ depth: on ? 1 : 0 })} />
-                <Toggle id="theme-noise" label="Noise" tip="A grain over buttons, toggles and menus' picks." checked={numberShown(theme, 'noise') > 0}
-                    onChange={(on) => onChange({ noise: on ? 1 : 0 })} />
-                <Toggle id="theme-dark" label="Dark" tip="Scroll bars and the browser's own controls drawn dark." checked={theme.dark}
-                    onChange={(on) => onChange({ dark: on })} />
+                <Toggle id="theme-depth" label="Raised buttons" checked={numberShown(theme, 'depth') > 0} onChange={(on) => onChange({ depth: on ? 1 : 0 })} />
+                <Toggle id="theme-noise" label="Grain on buttons" checked={numberShown(theme, 'noise') > 0} onChange={(on) => onChange({ noise: on ? 1 : 0 })} />
+                <Toggle id="theme-dark" label="Dark scroll bars" checked={theme.dark} onChange={(on) => onChange({ dark: on })} />
             </div>
             <div class="flex flex-wrap gap-2 border-t border-base-300 pt-4">
                 <CopyButton text={themeCode({ ...theme, name: cleanName(theme.name) || 'My theme' })} label="Copy code" />
@@ -571,7 +569,7 @@ function MessagesPane() {
                     <Steps label="YouTube players" data="data-player-size" choice={players} onPick={(w) => setWidth(PLAYERS, w)} choices={SIZES} />
                     <Steps label="Steam cards" data="data-steam-size" choice={steam} onPick={(w) => setWidth(STEAM, w)} choices={SIZES} />
                     <Choices label="Steam card picture" name="steam-layout" data="data-steam-layout" choice={layout} onPick={setSteamLayout}
-                        tip={`Beside shows from ${stopLabel(BESIDE_FROM)}. A narrower card keeps its picture above.`}
+                        tip={`Beside needs a card size of ${stopName(BESIDE_FROM)} or larger.`}
                         choices={[[ABOVE, 'Above'], [BESIDE, 'Beside']]} />
                 </>
             )}
@@ -579,32 +577,38 @@ function MessagesPane() {
                 tip="The colors and fonts members give their names."
                 choices={[[STYLES_ALL, 'Color & font'], [STYLES_COLORS, 'Color'], [STYLES_OFF, 'Off']]} />
             <Choices label="Animations" name="animations" data="data-animations" choice={animations} onPick={setAnimations}
-                tip="Animated pictures and emoji. On Hover, they play while the pointer is over their message or member, and in a profile you open; on a touch screen, only in profiles."
+                tip={touch ? 'Animated pictures and emoji. Hover plays them only in profiles you open.'
+                    : 'Animated pictures and emoji. Hover plays them under your pointer and in profiles you open.'}
                 choices={[[ALWAYS, 'Always'], [ON_HOVER, 'Hover']]} />
             <Choices label="Verified mark" name="verified-marks" data="data-verified-marks" choice={verified} onPick={setVerifiedMarks}
-                tip="Beside people you've compared codes with."
+                tip="A check mark beside people you've compared codes with."
                 choices={touch ? [[MARKS_ALWAYS, 'On'], [MARKS_NEVER, 'Off']] : [[MARKS_ALWAYS, 'Always'], [MARKS_HOVER, 'Hover'], [MARKS_NEVER, 'Off']]} />
-            <Toggle id="staff-marks" label="Staff marks" tip="A crown or a shield beside staff's names." checked={marks} onChange={setStaffMarks} />
-            {!touch && (
-                <Toggle id="file-names" label="File names on hover" tip="A photo's or a video's name, as the pointer rests on it." checked={names}
-                    onChange={setFileNames} />
-            )}
+            <Toggle id="staff-marks" label="Staff marks" tip="A crown for the owner and a shield for staff." checked={marks} onChange={setStaffMarks} />
+            {!touch && <Toggle id="file-names" label="File names on hover" checked={names} onChange={setFileNames} />}
             <ChatBackground />
             <SlotLook />
         </>
     );
 }
 
-// CallsPane chooses whether each call's length shows beside its channel,
-// and whether a den's tile shows how many are in its calls, each on until
-// the member turns it off.
+// EFFECTS_TIP says what the timer's effects are, which its label can't.
+const EFFECTS_TIP = "Fireworks when a call passes its channel's longest, then a rainbow.";
+
+// CallsPane chooses whether each call's length shows beside its channel;
+// while it does, set in under it as part of it, whether a call past its
+// channel's longest shows the rainbow and the fireworks; and whether a
+// den's tile shows how many are in its calls. Each is on until the member
+// turns it off.
 function CallsPane() {
     const timer = useCallTimer();
+    const effects = useCallEffects();
     const tiles = useTileCalls();
     return (
         <>
-            <Toggle id="call-timer" label="Call timer" tip="Each call's length beside its channel." checked={timer} onChange={setCallTimer} />
-            <Toggle id="tile-calls" label="Calls on den tiles" tip="How many are in a den's calls, on its tile." checked={tiles} onChange={setTileCalls} />
+            <Toggle id="call-timer" label="Call timer" checked={timer} onChange={setCallTimer}>
+                {timer && <Toggle id="call-effects" label="Effects" tip={EFFECTS_TIP} checked={effects} onChange={setCallEffects} />}
+            </Toggle>
+            <Toggle id="tile-calls" label="Call count on den icons" checked={tiles} onChange={setTileCalls} />
         </>
     );
 }
@@ -658,7 +662,7 @@ function ChatBackground() {
         <div class="flex flex-col gap-3 border-t border-base-300 pt-4" data-chat-background>
             <h3 class="flex items-center text-sm font-semibold">
                 Chat background
-                <Tip id="chat-background-tip" label="About Chat background" wrap="-my-1 inline-flex">A picture behind your messages. Only you see it.</Tip>
+                <Tip id="chat-background-tip" label="About Chat background" wrap="-my-1 inline-flex">Only you see it.</Tip>
             </h3>
             {background && (
                 <div class="relative h-24 w-40 overflow-hidden rounded-box border border-base-content/10" data-background-preview aria-hidden="true">
@@ -691,7 +695,7 @@ function ChatBackground() {
                 <label class="flex flex-col gap-1">
                     <span class="flex items-center text-sm">
                         Hover
-                        <Tip id="background-hover-tip" label="About Hover" wrap="-my-1 inline-flex">How far a message under the pointer covers the picture.</Tip>
+                        <Tip id="background-hover-tip" label="About Hover" wrap="-my-1 inline-flex">How much a hovered message hides the picture.</Tip>
                     </span>
                     <span class="flex items-center gap-3">
                         <Slider class="min-w-0 flex-1" min="0" max={HOVER_MOST} step={DIM_STEP} value={background.hover}

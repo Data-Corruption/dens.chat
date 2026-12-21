@@ -1,10 +1,11 @@
 // The call timer's marks: a call's length at its channel's row's
 // right, its tip naming the channel's record, the rainbow while the call
-// beats it, and fireworks over the row as it passes. The stylesheet draws
-// both, and holds them still where less motion is asked for.
+// beats it, and fireworks over the row as it passes, but where the member
+// turned the timer's Effects off. The stylesheet draws both, and
+// holds them still where less motion is asked for.
 
 import { Tip } from '../ui/components.jsx';
-import { callLength, sparks, useCallClock, useCallTimer } from './calltimer.js';
+import { callLength, sparks, useCallClock, useCallEffects, useCallTimer } from './calltimer.js';
 
 // CallLength is a call's length for its channel's row, or for the call's
 // pane's header, as where says, where the member's Dens gives one and they
@@ -17,17 +18,19 @@ export function CallLength({ call, where = '' }) {
 
 function Length({ call, where }) {
     const clock = useCallClock(call);
+    const effects = useCallEffects();
+    const beating = effects && clock.beating;
     const record = call.record_ms > 0 ? `Longest call: ${callLength(call.record_ms)}` : 'No longest call yet';
     const figures = (
-        <span class={`text-xs tabular-nums ${clock.beating ? 'call-rainbow font-semibold' : ''}`} data-call-length={call.channel_id}
-            data-beating={clock.beating || undefined}>
+        <span class={`text-xs tabular-nums ${beating ? 'call-rainbow font-semibold' : ''}`} data-call-length={call.channel_id}
+            data-beating={beating || undefined}>
             {clock.text}
         </span>
     );
     return (
         <>
             <Tip id={`${where}call-length-${call.channel_id}`} label={`Call length ${clock.text}`} trigger={figures}>{record}</Tip>
-            {clock.burst > 0 && <Fireworks key={clock.burst} />}
+            {effects && clock.burst > 0 && <Fireworks key={clock.burst} />}
         </>
     );
 }
