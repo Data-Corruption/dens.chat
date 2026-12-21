@@ -295,6 +295,115 @@ export function trials(w, { dir, shots = dir }) {
             await act('a good video into the frame that started refused', turnTo(ZOO), 5000);
         });
 
+        // The error and the load crossing: a turn away from a refused video
+        // before YouTube has said it refuses it, 85 to 276 ms after its own
+        // load. Does that error still come once the next video is named?
+        await run('errcross', "one frame, Rick playing; a video its owner refuses loaded, and the zoo loaded so many ms after it, from 0 to 300, before or as YouTube's error for the refused one comes; then an ID no video has, the same way", async () => {
+            await fresh(RICK);
+            await sleep(3000);
+            const steps = [...[0, 10, 25, 40, 60, 80, 100, 130, 160, 200, 250, 300].map((o) => [REFUSED, o]), ...[40, 100, 160, 250].map((o) => [MISSING, o])];
+            for (const [id, offset] of steps) {
+                const label = `${id === MISSING ? 'a missing video' : 'a refused video'}, then the zoo ${offset} ms after`;
+                const at = await mark(label);
+                await ev(`(() => { const yt = __yt; yt.cmd('loadVideoById', [{ videoId: ${JSON.stringify(id)}, startSeconds: 0 }]);
+                    setTimeout(() => yt.cmd('loadVideoById', [{ videoId: ${JSON.stringify(ZOO)}, startSeconds: 0 }]), ${offset}); return true; })()`);
+                await sleep(offset + 5000);
+                const r = await ev(SPAN(at, at + 60000));
+                results[label] = r;
+                out(label, r.msgs.filter((m) => m[2] !== 'apiInfoDelivery' && m[2] !== 'alreadyInitialized').slice(0, 16));
+                await cmd('loadVideoById', [{ videoId: RICK, startSeconds: 0 }]);
+                await plays(RICK, 10000);
+                await sleep(1000);
+            }
+        });
+
+        // A refused video that isn't loaded into a playing player: cued,
+        // as a paused room's next video is, or loaded into a player that's
+        // paused, ended or never started. Where does its error come against
+        // its first name?
+        await run('errcue', "one frame: a video its owner refuses cued into a playing player, played, and cued into a paused one; an ID no video has cued; a refused video loaded into a paused player, an ended one and one that never started, and cued into that one", async () => {
+            await fresh(RICK);
+            await sleep(3000);
+            await act('a refused video cued into a playing player', turnTo(REFUSED, { func: 'cueVideoById' }), 4000);
+            await act('playVideo after the refused cue', () => cmd('playVideo'), 3000);
+            await act('a good video loaded after the refused cue', turnTo(RICK), 4000);
+            await act('pauseVideo', () => cmd('pauseVideo'), 1500);
+            await act('a refused video cued into a paused player', turnTo(REFUSED, { func: 'cueVideoById' }), 4000);
+            await act('a good video cued after', turnTo(ZOO, { func: 'cueVideoById' }), 3000);
+            await act('a missing video cued into a cued player', turnTo(MISSING, { func: 'cueVideoById' }), 4000);
+            await act('a good video loaded after the missing cue', turnTo(RICK), 4000);
+            await act('pauseVideo again', () => cmd('pauseVideo'), 1500);
+            await act('a refused video loaded into a paused player', turnTo(REFUSED), 4000);
+            await act('the zoo loaded from 15 s', turnTo(ZOO, { start: 15 }), 500);
+            await waitState(0, 15000);
+            await sleep(1000);
+            await act('a refused video loaded into an ended player', turnTo(REFUSED), 4000);
+            await act('a new frame of the zoo, not played', () => fresh(ZOO, { play: false, wait: false }), 3000);
+            await act('a refused video loaded into a player that never started', turnTo(REFUSED), 4000);
+            await act('a new frame of Rick, not played', () => fresh(RICK, { play: false, wait: false }), 3000);
+            await act('a refused video cued into a player that never started', turnTo(REFUSED, { func: 'cueVideoById' }), 4000);
+            await act('a good video cued after it', turnTo(ZOO, { func: 'cueVideoById' }), 3000);
+        });
+
+        // A play posted while a cue is still landing, as a paused room's
+        // next video played at once: does the player play, or keep the cue?
+        await run('cueplay', "one frame: the zoo cued as Rick plays, and as Rick stands paused, with playVideo posted 0 to 200 ms after the cue, before or as the cue lands; Rick loaded again between", async () => {
+            await fresh(RICK);
+            await sleep(3000);
+            for (const paused of [false, true]) {
+                for (const offset of [0, 20, 40, 60, 80, 100, 130, 160, 200]) {
+                    if (paused) {
+                        await cmd('pauseVideo');
+                        await sleep(800);
+                    }
+                    const label = `the zoo cued into a ${paused ? 'paused' : 'playing'} player, then played ${offset} ms after`;
+                    const at = await mark(label);
+                    await ev(`(() => { const yt = __yt; yt.cmd('cueVideoById', [{ videoId: ${JSON.stringify(ZOO)}, startSeconds: 0 }]);
+                        setTimeout(() => yt.cmd('playVideo'), ${offset}); return true; })()`);
+                    await sleep(offset + 4000);
+                    const r = await ev(SPAN(at, at + 60000));
+                    results[label] = r;
+                    out(label, r.msgs.filter((m) => m[2] === 'infoDelivery' && m[3] && typeof m[3] === 'object' && 'playerState' in m[3]).map((m) => `${m[0]}:${m[3].playerState}`).join(' '));
+                    await cmd('loadVideoById', [{ videoId: RICK, startSeconds: 0 }]);
+                    await plays(RICK, 10000);
+                    await sleep(800);
+                }
+            }
+        });
+
+        // The play the page itself would post: at the first report that
+        // names the cued video, which is the cue's 2 or -1, its 5 still to
+        // come.
+        await run('cuename', "one frame: the zoo cued as Rick plays, and as Rick stands paused, with playVideo posted as the first report naming the zoo comes, six times each; Rick loaded again between", async () => {
+            await fresh(RICK);
+            await sleep(3000);
+            for (const paused of [false, true]) {
+                for (let i = 0; i < 6; i++) {
+                    if (paused) {
+                        await cmd('pauseVideo');
+                        await sleep(800);
+                    }
+                    const label = `the zoo cued into a ${paused ? 'paused' : 'playing'} player, played at its first name (${i})`;
+                    const at = await mark(label);
+                    await ev(`(() => { const yt = __yt; const on = (e) => {
+                            if (e.source !== yt.frame.contentWindow) return;
+                            let d; try { d = JSON.parse(e.data); } catch { return; }
+                            if (d && d.info && d.info.videoData && d.info.videoData.video_id === ${JSON.stringify(ZOO)}) { removeEventListener('message', on); yt.cmd('playVideo'); }
+                        };
+                        addEventListener('message', on);
+                        yt.cmd('cueVideoById', [{ videoId: ${JSON.stringify(ZOO)}, startSeconds: 0 }]); return true; })()`);
+                    await sleep(4500);
+                    const r = await ev(SPAN(at, at + 60000));
+                    results[label] = r;
+                    const posted = r.sent.find((x) => x[1] === 'playVideo')?.[0];
+                    out(label, `play at ${posted}: ` + r.msgs.filter((m) => m[2] === 'infoDelivery' && m[3] && typeof m[3] === 'object' && 'playerState' in m[3]).map((m) => `${m[0]}:${m[3].playerState}`).join(' '));
+                    await cmd('loadVideoById', [{ videoId: RICK, startSeconds: 0 }]);
+                    await plays(RICK, 10000);
+                    await sleep(800);
+                }
+            }
+        });
+
         await run('live', 'a live stream in a new frame; the zoo loaded into it, then the stream again, then Rick', async () => {
             let live = null;
             for (const id of LIVES) {

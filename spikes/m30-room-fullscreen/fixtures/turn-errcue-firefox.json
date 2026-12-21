@@ -1,0 +1,3109 @@
+{
+ "scenario": "turn-errcue",
+ "browser": "firefox",
+ "version": "Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0",
+ "headed": true,
+ "input": "the X server's, by xdotool",
+ "note": "one frame: a video its owner refuses cued into a playing player, played, and cued into a paused one; an ID no video has cued; a refused video loaded into a paused player, an ended one and one that never started, and cued into that one",
+ "results": {
+  "a refused video cued into a playing player": {
+   "msgs": [
+    [
+     5,
+     0,
+     "infoDelivery",
+     {
+      "playerState": 1,
+      "currentTime": 3.04,
+      "duration": 214,
+      "muted": false,
+      "volume": 100,
+      "id": "dQw4w9WgXcQ",
+      "live": false,
+      "cpn": "9whW"
+     },
+     "",
+     ""
+    ],
+    [
+     5,
+     0,
+     "alreadyInitialized",
+     null,
+     "",
+     ""
+    ],
+    [
+     114,
+     0,
+     "infoDelivery",
+     {
+      "playerState": 2,
+      "currentTime": 0,
+      "duration": 0,
+      "id": "MeJVWBSsPAY",
+      "live": false,
+      "err": "auth",
+      "cpn": "KGJ4"
+     },
+     "",
+     ""
+    ],
+    [
+     116,
+     0,
+     "onStateChange",
+     2,
+     "",
+     ""
+    ],
+    [
+     116,
+     0,
+     "infoDelivery",
+     {
+      "playerState": -1,
+      "currentTime": 0,
+      "duration": 0,
+      "id": "MeJVWBSsPAY",
+      "live": false,
+      "err": "auth",
+      "cpn": "KGJ4"
+     },
+     "",
+     ""
+    ],
+    [
+     119,
+     0,
+     "onStateChange",
+     -1,
+     "",
+     ""
+    ],
+    [
+     121,
+     0,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     122,
+     0,
+     "onError",
+     150,
+     "",
+     ""
+    ]
+   ],
+   "sig": [],
+   "keys": [],
+   "sent": [
+    [
+     1,
+     "cueVideoById",
+     "[{\"videoId\":\"MeJVWBSsPAY\",\"startSeconds\":0}]"
+    ],
+    [
+     2,
+     "listening",
+     "\"\""
+    ]
+   ],
+   "after": {
+    "fs": null,
+    "active": "BODY",
+    "has": true,
+    "frame": [
+     960,
+     540
+    ],
+    "inner": [
+     1280,
+     775
+    ],
+    "screen": [
+     1600,
+     900
+    ],
+    "inside": {
+     "fs": null,
+     "size": [
+      960,
+      540
+     ],
+     "time": 0,
+     "paused": true,
+     "muted": false,
+     "volume": 1,
+     "error": "Video unavailable Playback on other websites has been disabled by the video owner Watch on YouTube",
+     "inputs": {
+      "pointer": 0,
+      "key": 0,
+      "dbl": 0
+     }
+    }
+   }
+  },
+  "playVideo after the refused cue": {
+   "msgs": [],
+   "sig": [],
+   "keys": [],
+   "sent": [
+    [
+     0,
+     "playVideo",
+     "[]"
+    ]
+   ],
+   "after": {
+    "fs": null,
+    "active": "BODY",
+    "has": true,
+    "frame": [
+     960,
+     540
+    ],
+    "inner": [
+     1280,
+     775
+    ],
+    "screen": [
+     1600,
+     900
+    ],
+    "inside": {
+     "fs": null,
+     "size": [
+      960,
+      540
+     ],
+     "time": 0,
+     "paused": true,
+     "muted": false,
+     "volume": 1,
+     "error": "Video unavailable Playback on other websites has been disabled by the video owner Watch on YouTube",
+     "inputs": {
+      "pointer": 0,
+      "key": 0,
+      "dbl": 0
+     }
+    }
+   }
+  },
+  "a good video loaded after the refused cue": {
+   "msgs": [
+    [
+     15,
+     0,
+     "infoDelivery",
+     {
+      "playerState": 3,
+      "currentTime": 0,
+      "duration": 0,
+      "muted": false,
+      "volume": 100,
+      "id": "dQw4w9WgXcQ",
+      "live": false,
+      "cpn": "NvQQ"
+     },
+     "",
+     ""
+    ],
+    [
+     19,
+     0,
+     "infoDelivery",
+     {
+      "playerState": 3,
+      "currentTime": 0,
+      "duration": 0,
+      "id": "dQw4w9WgXcQ",
+      "live": false,
+      "cpn": "NvQQ"
+     },
+     "",
+     ""
+    ],
+    [
+     19,
+     0,
+     "onStateChange",
+     3,
+     "",
+     ""
+    ],
+    [
+     30,
+     0,
+     "alreadyInitialized",
+     null,
+     "",
+     ""
+    ],
+    [
+     176,
+     0,
+     "apiInfoDelivery",
+     "{…}",
+     "",
+     ""
+    ],
+    [
+     176,
+     0,
+     "apiInfoDelivery",
+     "{…}",
+     "",
+     ""
+    ],
+    [
+     176,
+     0,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     196,
+     0,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     880,
+     0,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     2133,
+     0,
+     "infoDelivery",
+     {
+      "playerState": 1,
+      "currentTime": 0.04,
+      "duration": 213.06,
+      "id": "dQw4w9WgXcQ",
+      "live": false,
+      "cpn": "NvQQ"
+     },
+     "",
+     ""
+    ],
+    [
+     2133,
+     0,
+     "onStateChange",
+     1,
+     "",
+     ""
+    ],
+    [
+     2135,
+     0,
+     "infoDelivery",
+     {
+      "currentTime": 0.04
+     },
+     "",
+     ""
+    ],
+    [
+     2415,
+     0,
+     "infoDelivery",
+     {
+      "currentTime": 0.32
+     },
+     "",
+     ""
+    ],
+    [
+     2703,
+     0,
+     "infoDelivery",
+     {
+      "currentTime": 0.61
+     },
+     "",
+     ""
+    ],
+    [
+     2992,
+     0,
+     "infoDelivery",
+     {
+      "currentTime": 0.9
+     },
+     "",
+     ""
+    ],
+    [
+     3273,
+     0,
+     "infoDelivery",
+     {
+      "currentTime": 1.18
+     },
+     "",
+     ""
+    ],
+    [
+     3556,
+     0,
+     "infoDelivery",
+     {
+      "currentTime": 1.46
+     },
+     "",
+     ""
+    ],
+    [
+     3839,
+     0,
+     "infoDelivery",
+     {
+      "currentTime": 1.75
+     },
+     "",
+     ""
+    ]
+   ],
+   "sig": [],
+   "keys": [],
+   "sent": [
+    [
+     1,
+     "loadVideoById",
+     "[{\"videoId\":\"dQw4w9WgXcQ\",\"startSeconds\":0}]"
+    ],
+    [
+     2,
+     "listening",
+     "\"\""
+    ]
+   ],
+   "after": {
+    "fs": null,
+    "active": "BODY",
+    "has": true,
+    "frame": [
+     960,
+     540
+    ],
+    "inner": [
+     1280,
+     775
+    ],
+    "screen": [
+     1600,
+     900
+    ],
+    "inside": {
+     "fs": null,
+     "size": [
+      960,
+      540
+     ],
+     "time": 1.91,
+     "paused": false,
+     "muted": false,
+     "volume": 0.89,
+     "error": null,
+     "inputs": {
+      "pointer": 0,
+      "key": 0,
+      "dbl": 0
+     }
+    }
+   }
+  },
+  "pauseVideo": {
+   "msgs": [
+    [
+     5,
+     0,
+     "infoDelivery",
+     {
+      "playerState": 2,
+      "currentTime": 1.91,
+      "duration": 213.06,
+      "id": "dQw4w9WgXcQ",
+      "live": false,
+      "cpn": "NvQQ"
+     },
+     "",
+     ""
+    ],
+    [
+     5,
+     0,
+     "onStateChange",
+     2,
+     "",
+     ""
+    ],
+    [
+     7,
+     0,
+     "infoDelivery",
+     {
+      "currentTime": 1.91
+     },
+     "",
+     ""
+    ]
+   ],
+   "sig": [],
+   "keys": [],
+   "sent": [
+    [
+     1,
+     "pauseVideo",
+     "[]"
+    ]
+   ],
+   "after": {
+    "fs": null,
+    "active": "BODY",
+    "has": true,
+    "frame": [
+     960,
+     540
+    ],
+    "inner": [
+     1280,
+     775
+    ],
+    "screen": [
+     1600,
+     900
+    ],
+    "inside": {
+     "fs": null,
+     "size": [
+      960,
+      540
+     ],
+     "time": 1.91,
+     "paused": true,
+     "muted": false,
+     "volume": 0.89,
+     "error": null,
+     "inputs": {
+      "pointer": 0,
+      "key": 0,
+      "dbl": 0
+     }
+    }
+   }
+  },
+  "a refused video cued into a paused player": {
+   "msgs": [
+    [
+     5,
+     0,
+     "infoDelivery",
+     {
+      "playerState": 2,
+      "currentTime": 1.91,
+      "duration": 213.06,
+      "muted": false,
+      "volume": 100,
+      "id": "dQw4w9WgXcQ",
+      "live": false,
+      "cpn": "NvQQ"
+     },
+     "",
+     ""
+    ],
+    [
+     5,
+     0,
+     "alreadyInitialized",
+     null,
+     "",
+     ""
+    ],
+    [
+     76,
+     0,
+     "infoDelivery",
+     {
+      "playerState": -1,
+      "currentTime": 0,
+      "duration": 0,
+      "id": "MeJVWBSsPAY",
+      "live": false,
+      "err": "auth",
+      "cpn": "jpfD"
+     },
+     "",
+     ""
+    ],
+    [
+     76,
+     0,
+     "onStateChange",
+     -1,
+     "",
+     ""
+    ],
+    [
+     84,
+     0,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     84,
+     0,
+     "onError",
+     150,
+     "",
+     ""
+    ]
+   ],
+   "sig": [],
+   "keys": [],
+   "sent": [
+    [
+     1,
+     "cueVideoById",
+     "[{\"videoId\":\"MeJVWBSsPAY\",\"startSeconds\":0}]"
+    ],
+    [
+     2,
+     "listening",
+     "\"\""
+    ]
+   ],
+   "after": {
+    "fs": null,
+    "active": "BODY",
+    "has": true,
+    "frame": [
+     960,
+     540
+    ],
+    "inner": [
+     1280,
+     775
+    ],
+    "screen": [
+     1600,
+     900
+    ],
+    "inside": {
+     "fs": null,
+     "size": [
+      960,
+      540
+     ],
+     "time": 0,
+     "paused": true,
+     "muted": false,
+     "volume": 1,
+     "error": "Video unavailable Playback on other websites has been disabled by the video owner Watch on YouTube",
+     "inputs": {
+      "pointer": 0,
+      "key": 0,
+      "dbl": 0
+     }
+    }
+   }
+  },
+  "a good video cued after": {
+   "msgs": [
+    [
+     4,
+     0,
+     "infoDelivery",
+     {
+      "playerState": -1,
+      "currentTime": 0,
+      "duration": 0,
+      "muted": false,
+      "volume": 100,
+      "id": "MeJVWBSsPAY",
+      "live": false,
+      "err": "auth",
+      "cpn": "jpfD"
+     },
+     "",
+     ""
+    ],
+    [
+     4,
+     0,
+     "alreadyInitialized",
+     null,
+     "",
+     ""
+    ],
+    [
+     94,
+     0,
+     "infoDelivery",
+     {
+      "playerState": 5,
+      "currentTime": 0,
+      "duration": 19,
+      "id": "jNQXAC9IVRw",
+      "live": false,
+      "cpn": "dnUh"
+     },
+     "",
+     ""
+    ],
+    [
+     94,
+     0,
+     "onStateChange",
+     5,
+     "",
+     ""
+    ]
+   ],
+   "sig": [],
+   "keys": [],
+   "sent": [
+    [
+     0,
+     "cueVideoById",
+     "[{\"videoId\":\"jNQXAC9IVRw\",\"startSeconds\":0}]"
+    ],
+    [
+     1,
+     "listening",
+     "\"\""
+    ]
+   ],
+   "after": {
+    "fs": null,
+    "active": "BODY",
+    "has": true,
+    "frame": [
+     960,
+     540
+    ],
+    "inner": [
+     1280,
+     775
+    ],
+    "screen": [
+     1600,
+     900
+    ],
+    "inside": {
+     "fs": null,
+     "size": [
+      960,
+      540
+     ],
+     "time": 0,
+     "paused": true,
+     "muted": false,
+     "volume": 1,
+     "error": null,
+     "inputs": {
+      "pointer": 0,
+      "key": 0,
+      "dbl": 0
+     }
+    }
+   }
+  },
+  "a missing video cued into a cued player": {
+   "msgs": [
+    [
+     9,
+     0,
+     "infoDelivery",
+     {
+      "playerState": 5,
+      "currentTime": 0,
+      "duration": 19,
+      "muted": false,
+      "volume": 100,
+      "id": "jNQXAC9IVRw",
+      "live": false,
+      "cpn": "dnUh"
+     },
+     "",
+     ""
+    ],
+    [
+     9,
+     0,
+     "alreadyInitialized",
+     null,
+     "",
+     ""
+    ],
+    [
+     65,
+     0,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     66,
+     0,
+     "onError",
+     150,
+     "",
+     ""
+    ],
+    [
+     66,
+     0,
+     "infoDelivery",
+     {
+      "playerState": -1,
+      "currentTime": 0,
+      "duration": 0,
+      "id": "aaaaaaaaaaa",
+      "live": false,
+      "err": "auth",
+      "cpn": "zAAo"
+     },
+     "",
+     ""
+    ],
+    [
+     66,
+     0,
+     "onStateChange",
+     -1,
+     "",
+     ""
+    ]
+   ],
+   "sig": [],
+   "keys": [],
+   "sent": [
+    [
+     1,
+     "cueVideoById",
+     "[{\"videoId\":\"aaaaaaaaaaa\",\"startSeconds\":0}]"
+    ],
+    [
+     2,
+     "listening",
+     "\"\""
+    ]
+   ],
+   "after": {
+    "fs": null,
+    "active": "BODY",
+    "has": true,
+    "frame": [
+     960,
+     540
+    ],
+    "inner": [
+     1280,
+     775
+    ],
+    "screen": [
+     1600,
+     900
+    ],
+    "inside": {
+     "fs": null,
+     "size": [
+      960,
+      540
+     ],
+     "time": 0,
+     "paused": true,
+     "muted": false,
+     "volume": 1,
+     "error": "This video is unavailable",
+     "inputs": {
+      "pointer": 0,
+      "key": 0,
+      "dbl": 0
+     }
+    }
+   }
+  },
+  "a good video loaded after the missing cue": {
+   "msgs": [
+    [
+     8,
+     0,
+     "infoDelivery",
+     {
+      "playerState": 3,
+      "currentTime": 0,
+      "duration": 0,
+      "muted": false,
+      "volume": 100,
+      "id": "dQw4w9WgXcQ",
+      "live": false,
+      "cpn": "MR08"
+     },
+     "",
+     ""
+    ],
+    [
+     11,
+     0,
+     "infoDelivery",
+     {
+      "playerState": 3,
+      "currentTime": 0,
+      "duration": 0,
+      "id": "dQw4w9WgXcQ",
+      "live": false,
+      "cpn": "MR08"
+     },
+     "",
+     ""
+    ],
+    [
+     11,
+     0,
+     "onStateChange",
+     3,
+     "",
+     ""
+    ],
+    [
+     20,
+     0,
+     "alreadyInitialized",
+     null,
+     "",
+     ""
+    ],
+    [
+     185,
+     0,
+     "apiInfoDelivery",
+     "{…}",
+     "",
+     ""
+    ],
+    [
+     185,
+     0,
+     "apiInfoDelivery",
+     "{…}",
+     "",
+     ""
+    ],
+    [
+     185,
+     0,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     206,
+     0,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     790,
+     0,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     2138,
+     0,
+     "infoDelivery",
+     {
+      "playerState": 1,
+      "currentTime": 0.03,
+      "duration": 213.06,
+      "id": "dQw4w9WgXcQ",
+      "live": false,
+      "cpn": "MR08"
+     },
+     "",
+     ""
+    ],
+    [
+     2138,
+     0,
+     "onStateChange",
+     1,
+     "",
+     ""
+    ],
+    [
+     2140,
+     0,
+     "infoDelivery",
+     {
+      "currentTime": 0.03
+     },
+     "",
+     ""
+    ],
+    [
+     2417,
+     0,
+     "infoDelivery",
+     {
+      "currentTime": 0.31
+     },
+     "",
+     ""
+    ],
+    [
+     2917,
+     0,
+     "infoDelivery",
+     {
+      "currentTime": 0.81
+     },
+     "",
+     ""
+    ],
+    [
+     3204,
+     0,
+     "infoDelivery",
+     {
+      "currentTime": 1.1
+     },
+     "",
+     ""
+    ],
+    [
+     3486,
+     0,
+     "infoDelivery",
+     {
+      "currentTime": 1.38
+     },
+     "",
+     ""
+    ],
+    [
+     3770,
+     0,
+     "infoDelivery",
+     {
+      "currentTime": 1.67
+     },
+     "",
+     ""
+    ]
+   ],
+   "sig": [],
+   "keys": [],
+   "sent": [
+    [
+     1,
+     "loadVideoById",
+     "[{\"videoId\":\"dQw4w9WgXcQ\",\"startSeconds\":0}]"
+    ],
+    [
+     2,
+     "listening",
+     "\"\""
+    ]
+   ],
+   "after": {
+    "fs": null,
+    "active": "BODY",
+    "has": true,
+    "frame": [
+     960,
+     540
+    ],
+    "inner": [
+     1280,
+     775
+    ],
+    "screen": [
+     1600,
+     900
+    ],
+    "inside": {
+     "fs": null,
+     "size": [
+      960,
+      540
+     ],
+     "time": 1.87,
+     "paused": false,
+     "muted": false,
+     "volume": 0.89,
+     "error": null,
+     "inputs": {
+      "pointer": 0,
+      "key": 0,
+      "dbl": 0
+     }
+    }
+   }
+  },
+  "pauseVideo again": {
+   "msgs": [
+    [
+     3,
+     0,
+     "infoDelivery",
+     {
+      "playerState": 2,
+      "currentTime": 1.91,
+      "duration": 213.06,
+      "id": "dQw4w9WgXcQ",
+      "live": false,
+      "cpn": "MR08"
+     },
+     "",
+     ""
+    ],
+    [
+     3,
+     0,
+     "onStateChange",
+     2,
+     "",
+     ""
+    ],
+    [
+     5,
+     0,
+     "infoDelivery",
+     {
+      "currentTime": 1.91
+     },
+     "",
+     ""
+    ]
+   ],
+   "sig": [],
+   "keys": [],
+   "sent": [
+    [
+     1,
+     "pauseVideo",
+     "[]"
+    ]
+   ],
+   "after": {
+    "fs": null,
+    "active": "BODY",
+    "has": true,
+    "frame": [
+     960,
+     540
+    ],
+    "inner": [
+     1280,
+     775
+    ],
+    "screen": [
+     1600,
+     900
+    ],
+    "inside": {
+     "fs": null,
+     "size": [
+      960,
+      540
+     ],
+     "time": 1.91,
+     "paused": true,
+     "muted": false,
+     "volume": 0.89,
+     "error": null,
+     "inputs": {
+      "pointer": 0,
+      "key": 0,
+      "dbl": 0
+     }
+    }
+   }
+  },
+  "a refused video loaded into a paused player": {
+   "msgs": [
+    [
+     12,
+     0,
+     "infoDelivery",
+     {
+      "playerState": 3,
+      "currentTime": 0,
+      "duration": 0,
+      "muted": false,
+      "volume": 100,
+      "id": "MeJVWBSsPAY",
+      "live": false,
+      "cpn": "7Gwy"
+     },
+     "",
+     ""
+    ],
+    [
+     16,
+     0,
+     "infoDelivery",
+     {
+      "playerState": -1,
+      "currentTime": 0,
+      "duration": 0,
+      "id": "MeJVWBSsPAY",
+      "live": false,
+      "cpn": "7Gwy"
+     },
+     "",
+     ""
+    ],
+    [
+     16,
+     0,
+     "onStateChange",
+     -1,
+     "",
+     ""
+    ],
+    [
+     20,
+     0,
+     "alreadyInitialized",
+     null,
+     "",
+     ""
+    ],
+    [
+     27,
+     0,
+     "infoDelivery",
+     {
+      "playerState": 3,
+      "currentTime": 0,
+      "duration": 0,
+      "id": "MeJVWBSsPAY",
+      "live": false,
+      "cpn": "7Gwy"
+     },
+     "",
+     ""
+    ],
+    [
+     27,
+     0,
+     "onStateChange",
+     3,
+     "",
+     ""
+    ],
+    [
+     155,
+     0,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     159,
+     0,
+     "onError",
+     150,
+     "",
+     ""
+    ],
+    [
+     160,
+     0,
+     "infoDelivery",
+     {
+      "playerState": -1,
+      "currentTime": 0,
+      "duration": 210,
+      "id": "MeJVWBSsPAY",
+      "live": false,
+      "err": "auth",
+      "cpn": "7Gwy"
+     },
+     "",
+     ""
+    ],
+    [
+     160,
+     0,
+     "onStateChange",
+     -1,
+     "",
+     ""
+    ],
+    [
+     737,
+     0,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ]
+   ],
+   "sig": [],
+   "keys": [],
+   "sent": [
+    [
+     1,
+     "loadVideoById",
+     "[{\"videoId\":\"MeJVWBSsPAY\",\"startSeconds\":0}]"
+    ],
+    [
+     2,
+     "listening",
+     "\"\""
+    ]
+   ],
+   "after": {
+    "fs": null,
+    "active": "BODY",
+    "has": true,
+    "frame": [
+     960,
+     540
+    ],
+    "inner": [
+     1280,
+     775
+    ],
+    "screen": [
+     1600,
+     900
+    ],
+    "inside": {
+     "fs": null,
+     "size": [
+      960,
+      540
+     ],
+     "time": 0,
+     "paused": true,
+     "muted": false,
+     "volume": 1,
+     "error": "Video unavailable Playback on other websites has been disabled by the video owner Watch on YouTube",
+     "inputs": {
+      "pointer": 0,
+      "key": 0,
+      "dbl": 0
+     }
+    }
+   }
+  },
+  "the zoo loaded from 15 s": {
+   "msgs": [
+    [
+     7,
+     0,
+     "infoDelivery",
+     {
+      "playerState": 3,
+      "currentTime": 0,
+      "duration": 0,
+      "muted": false,
+      "volume": 100,
+      "id": "jNQXAC9IVRw",
+      "live": false,
+      "cpn": "2o81"
+     },
+     "",
+     ""
+    ],
+    [
+     9,
+     0,
+     "infoDelivery",
+     {
+      "playerState": 3,
+      "currentTime": 0,
+      "duration": 0,
+      "id": "jNQXAC9IVRw",
+      "live": false,
+      "cpn": "2o81"
+     },
+     "",
+     ""
+    ],
+    [
+     9,
+     0,
+     "onStateChange",
+     3,
+     "",
+     ""
+    ],
+    [
+     16,
+     0,
+     "alreadyInitialized",
+     null,
+     "",
+     ""
+    ],
+    [
+     186,
+     0,
+     "infoDelivery",
+     {
+      "playerState": -1,
+      "currentTime": 15,
+      "duration": 19,
+      "id": "jNQXAC9IVRw",
+      "live": false,
+      "cpn": "2o81"
+     },
+     "",
+     ""
+    ],
+    [
+     186,
+     0,
+     "onStateChange",
+     -1,
+     "",
+     ""
+    ],
+    [
+     186,
+     0,
+     "apiInfoDelivery",
+     "{…}",
+     "",
+     ""
+    ],
+    [
+     186,
+     0,
+     "apiInfoDelivery",
+     "{…}",
+     "",
+     ""
+    ],
+    [
+     186,
+     0,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     300,
+     0,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     331,
+     0,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     362,
+     0,
+     "infoDelivery",
+     {
+      "currentTime": 15
+     },
+     "",
+     ""
+    ],
+    [
+     363,
+     0,
+     "infoDelivery",
+     {
+      "playerState": 3,
+      "currentTime": 15,
+      "duration": 19.01,
+      "id": "jNQXAC9IVRw",
+      "live": false,
+      "cpn": "2o81"
+     },
+     "",
+     ""
+    ],
+    [
+     363,
+     0,
+     "onStateChange",
+     3,
+     "",
+     ""
+    ]
+   ],
+   "sig": [],
+   "keys": [],
+   "sent": [
+    [
+     1,
+     "loadVideoById",
+     "[{\"videoId\":\"jNQXAC9IVRw\",\"startSeconds\":15}]"
+    ],
+    [
+     2,
+     "listening",
+     "\"\""
+    ]
+   ],
+   "after": {
+    "fs": null,
+    "active": "BODY",
+    "has": true,
+    "frame": [
+     960,
+     540
+    ],
+    "inner": [
+     1280,
+     775
+    ],
+    "screen": [
+     1600,
+     900
+    ],
+    "inside": {
+     "fs": null,
+     "size": [
+      960,
+      540
+     ],
+     "time": 15,
+     "paused": false,
+     "muted": false,
+     "volume": 1,
+     "error": null,
+     "inputs": {
+      "pointer": 0,
+      "key": 0,
+      "dbl": 0
+     }
+    }
+   }
+  },
+  "a refused video loaded into an ended player": {
+   "msgs": [
+    [
+     12,
+     0,
+     "infoDelivery",
+     {
+      "playerState": 3,
+      "currentTime": 0,
+      "duration": 0,
+      "muted": false,
+      "volume": 100,
+      "id": "MeJVWBSsPAY",
+      "live": false,
+      "cpn": "BZMx"
+     },
+     "",
+     ""
+    ],
+    [
+     14,
+     0,
+     "infoDelivery",
+     {
+      "playerState": -1,
+      "currentTime": 0,
+      "duration": 0,
+      "id": "MeJVWBSsPAY",
+      "live": false,
+      "cpn": "BZMx"
+     },
+     "",
+     ""
+    ],
+    [
+     14,
+     0,
+     "onStateChange",
+     -1,
+     "",
+     ""
+    ],
+    [
+     23,
+     0,
+     "alreadyInitialized",
+     null,
+     "",
+     ""
+    ],
+    [
+     24,
+     0,
+     "infoDelivery",
+     {
+      "playerState": 3,
+      "currentTime": 0,
+      "duration": 0,
+      "id": "MeJVWBSsPAY",
+      "live": false,
+      "cpn": "BZMx"
+     },
+     "",
+     ""
+    ],
+    [
+     24,
+     0,
+     "onStateChange",
+     3,
+     "",
+     ""
+    ],
+    [
+     153,
+     0,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     157,
+     0,
+     "onError",
+     150,
+     "",
+     ""
+    ],
+    [
+     159,
+     0,
+     "infoDelivery",
+     {
+      "playerState": -1,
+      "currentTime": 0,
+      "duration": 210,
+      "id": "MeJVWBSsPAY",
+      "live": false,
+      "err": "auth",
+      "cpn": "BZMx"
+     },
+     "",
+     ""
+    ],
+    [
+     159,
+     0,
+     "onStateChange",
+     -1,
+     "",
+     ""
+    ],
+    [
+     549,
+     0,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ]
+   ],
+   "sig": [],
+   "keys": [],
+   "sent": [
+    [
+     1,
+     "loadVideoById",
+     "[{\"videoId\":\"MeJVWBSsPAY\",\"startSeconds\":0}]"
+    ],
+    [
+     3,
+     "listening",
+     "\"\""
+    ]
+   ],
+   "after": {
+    "fs": null,
+    "active": "BODY",
+    "has": true,
+    "frame": [
+     960,
+     540
+    ],
+    "inner": [
+     1280,
+     775
+    ],
+    "screen": [
+     1600,
+     900
+    ],
+    "inside": {
+     "fs": null,
+     "size": [
+      960,
+      540
+     ],
+     "time": 0,
+     "paused": true,
+     "muted": false,
+     "volume": 1,
+     "error": "Video unavailable Playback on other websites has been disabled by the video owner Watch on YouTube",
+     "inputs": {
+      "pointer": 0,
+      "key": 0,
+      "dbl": 0
+     }
+    }
+   }
+  },
+  "a new frame of the zoo, not played": {
+   "msgs": [
+    [
+     388,
+     1,
+     "initialDelivery",
+     {
+      "playerState": 5,
+      "currentTime": 0,
+      "duration": 19,
+      "muted": false,
+      "volume": 100,
+      "id": "jNQXAC9IVRw",
+      "live": false,
+      "cpn": "GHEO"
+     },
+     "",
+     ""
+    ],
+    [
+     388,
+     1,
+     "onReady",
+     null,
+     "",
+     ""
+    ]
+   ],
+   "sig": [],
+   "keys": [],
+   "sent": [
+    [
+     386,
+     "listening",
+     "\"\""
+    ],
+    [
+     386,
+     "addEventListener",
+     "[\"onStateChange\"]"
+    ],
+    [
+     386,
+     "addEventListener",
+     "[\"onError\"]"
+    ],
+    [
+     387,
+     "addEventListener",
+     "[\"onAutoplayBlocked\"]"
+    ]
+   ],
+   "after": {
+    "fs": null,
+    "active": "BODY",
+    "has": true,
+    "frame": [
+     960,
+     540
+    ],
+    "inner": [
+     1280,
+     775
+    ],
+    "screen": [
+     1600,
+     900
+    ],
+    "inside": {
+     "fs": null,
+     "size": [
+      960,
+      540
+     ],
+     "time": 0,
+     "paused": true,
+     "muted": false,
+     "volume": 1,
+     "error": null,
+     "inputs": {
+      "pointer": 0,
+      "key": 0,
+      "dbl": 0
+     }
+    }
+   }
+  },
+  "a refused video loaded into a player that never started": {
+   "msgs": [
+    [
+     12,
+     1,
+     "infoDelivery",
+     {
+      "playerState": 3,
+      "currentTime": 0,
+      "duration": 0,
+      "muted": false,
+      "volume": 100,
+      "id": "MeJVWBSsPAY",
+      "live": false,
+      "cpn": "SXSZ"
+     },
+     "",
+     ""
+    ],
+    [
+     30,
+     1,
+     "alreadyInitialized",
+     null,
+     "",
+     ""
+    ],
+    [
+     31,
+     1,
+     "infoDelivery",
+     {
+      "playerState": -1,
+      "currentTime": 0,
+      "duration": 0,
+      "id": "MeJVWBSsPAY",
+      "live": false,
+      "cpn": "SXSZ"
+     },
+     "",
+     ""
+    ],
+    [
+     32,
+     1,
+     "onStateChange",
+     -1,
+     "",
+     ""
+    ],
+    [
+     32,
+     1,
+     "infoDelivery",
+     {
+      "playerState": 3,
+      "currentTime": 0,
+      "duration": 0,
+      "id": "MeJVWBSsPAY",
+      "live": false,
+      "cpn": "SXSZ"
+     },
+     "",
+     ""
+    ],
+    [
+     38,
+     1,
+     "onStateChange",
+     3,
+     "",
+     ""
+    ],
+    [
+     273,
+     1,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     277,
+     1,
+     "onError",
+     150,
+     "",
+     ""
+    ],
+    [
+     278,
+     1,
+     "infoDelivery",
+     {
+      "playerState": -1,
+      "currentTime": 0,
+      "duration": 210,
+      "id": "MeJVWBSsPAY",
+      "live": false,
+      "err": "auth",
+      "cpn": "SXSZ"
+     },
+     "",
+     ""
+    ],
+    [
+     278,
+     1,
+     "onStateChange",
+     -1,
+     "",
+     ""
+    ],
+    [
+     730,
+     1,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ]
+   ],
+   "sig": [],
+   "keys": [],
+   "sent": [
+    [
+     1,
+     "loadVideoById",
+     "[{\"videoId\":\"MeJVWBSsPAY\",\"startSeconds\":0}]"
+    ],
+    [
+     2,
+     "listening",
+     "\"\""
+    ]
+   ],
+   "after": {
+    "fs": null,
+    "active": "BODY",
+    "has": true,
+    "frame": [
+     960,
+     540
+    ],
+    "inner": [
+     1280,
+     775
+    ],
+    "screen": [
+     1600,
+     900
+    ],
+    "inside": {
+     "fs": null,
+     "size": [
+      960,
+      540
+     ],
+     "time": 0,
+     "paused": true,
+     "muted": false,
+     "volume": 1,
+     "error": "Video unavailable Playback on other websites has been disabled by the video owner Watch on YouTube",
+     "inputs": {
+      "pointer": 0,
+      "key": 0,
+      "dbl": 0
+     }
+    }
+   }
+  },
+  "a new frame of Rick, not played": {
+   "msgs": [
+    [
+     368,
+     2,
+     "initialDelivery",
+     {
+      "playerState": 5,
+      "currentTime": 0,
+      "duration": 214,
+      "muted": false,
+      "volume": 100,
+      "id": "dQw4w9WgXcQ",
+      "live": false,
+      "cpn": "F6Ig"
+     },
+     "",
+     ""
+    ],
+    [
+     368,
+     2,
+     "onReady",
+     null,
+     "",
+     ""
+    ]
+   ],
+   "sig": [],
+   "keys": [],
+   "sent": [
+    [
+     365,
+     "listening",
+     "\"\""
+    ],
+    [
+     365,
+     "addEventListener",
+     "[\"onStateChange\"]"
+    ],
+    [
+     365,
+     "addEventListener",
+     "[\"onError\"]"
+    ],
+    [
+     365,
+     "addEventListener",
+     "[\"onAutoplayBlocked\"]"
+    ]
+   ],
+   "after": {
+    "fs": null,
+    "active": "BODY",
+    "has": true,
+    "frame": [
+     960,
+     540
+    ],
+    "inner": [
+     1280,
+     775
+    ],
+    "screen": [
+     1600,
+     900
+    ],
+    "inside": {
+     "fs": null,
+     "size": [
+      960,
+      540
+     ],
+     "time": 0,
+     "paused": true,
+     "muted": false,
+     "volume": 1,
+     "error": null,
+     "inputs": {
+      "pointer": 0,
+      "key": 0,
+      "dbl": 0
+     }
+    }
+   }
+  },
+  "a refused video cued into a player that never started": {
+   "msgs": [
+    [
+     8,
+     2,
+     "infoDelivery",
+     {
+      "playerState": 5,
+      "currentTime": 0,
+      "duration": 214,
+      "muted": false,
+      "volume": 100,
+      "id": "dQw4w9WgXcQ",
+      "live": false,
+      "cpn": "F6Ig"
+     },
+     "",
+     ""
+    ],
+    [
+     9,
+     2,
+     "alreadyInitialized",
+     null,
+     "",
+     ""
+    ],
+    [
+     153,
+     2,
+     "infoDelivery",
+     {
+      "muted": false,
+      "volume": 100
+     },
+     "",
+     ""
+    ],
+    [
+     153,
+     2,
+     "onError",
+     150,
+     "",
+     ""
+    ],
+    [
+     154,
+     2,
+     "infoDelivery",
+     {
+      "playerState": -1,
+      "currentTime": 0,
+      "duration": 0,
+      "id": "MeJVWBSsPAY",
+      "live": false,
+      "err": "auth",
+      "cpn": "Bnp7"
+     },
+     "",
+     ""
+    ],
+    [
+     154,
+     2,
+     "onStateChange",
+     -1,
+     "",
+     ""
+    ]
+   ],
+   "sig": [],
+   "keys": [],
+   "sent": [
+    [
+     1,
+     "cueVideoById",
+     "[{\"videoId\":\"MeJVWBSsPAY\",\"startSeconds\":0}]"
+    ],
+    [
+     2,
+     "listening",
+     "\"\""
+    ]
+   ],
+   "after": {
+    "fs": null,
+    "active": "BODY",
+    "has": true,
+    "frame": [
+     960,
+     540
+    ],
+    "inner": [
+     1280,
+     775
+    ],
+    "screen": [
+     1600,
+     900
+    ],
+    "inside": {
+     "fs": null,
+     "size": [
+      960,
+      540
+     ],
+     "time": 0,
+     "paused": true,
+     "muted": false,
+     "volume": 1,
+     "error": "Video unavailable Playback on other websites has been disabled by the video owner Watch on YouTube",
+     "inputs": {
+      "pointer": 0,
+      "key": 0,
+      "dbl": 0
+     }
+    }
+   }
+  },
+  "a good video cued after it": {
+   "msgs": [
+    [
+     7,
+     2,
+     "infoDelivery",
+     {
+      "playerState": -1,
+      "currentTime": 0,
+      "duration": 0,
+      "muted": false,
+      "volume": 100,
+      "id": "MeJVWBSsPAY",
+      "live": false,
+      "err": "auth",
+      "cpn": "Bnp7"
+     },
+     "",
+     ""
+    ],
+    [
+     7,
+     2,
+     "alreadyInitialized",
+     null,
+     "",
+     ""
+    ],
+    [
+     164,
+     2,
+     "infoDelivery",
+     {
+      "playerState": 5,
+      "currentTime": 0,
+      "duration": 19,
+      "id": "jNQXAC9IVRw",
+      "live": false,
+      "cpn": "NT43"
+     },
+     "",
+     ""
+    ],
+    [
+     164,
+     2,
+     "onStateChange",
+     5,
+     "",
+     ""
+    ]
+   ],
+   "sig": [],
+   "keys": [],
+   "sent": [
+    [
+     2,
+     "cueVideoById",
+     "[{\"videoId\":\"jNQXAC9IVRw\",\"startSeconds\":0}]"
+    ],
+    [
+     3,
+     "listening",
+     "\"\""
+    ]
+   ],
+   "after": {
+    "fs": null,
+    "active": "BODY",
+    "has": true,
+    "frame": [
+     960,
+     540
+    ],
+    "inner": [
+     1280,
+     775
+    ],
+    "screen": [
+     1600,
+     900
+    ],
+    "inside": {
+     "fs": null,
+     "size": [
+      960,
+      540
+     ],
+     "time": 0,
+     "paused": true,
+     "muted": false,
+     "volume": 1,
+     "error": null,
+     "inputs": {
+      "pointer": 0,
+      "key": 0,
+      "dbl": 0
+     }
+    }
+   }
+  }
+ },
+ "sent": [
+  {
+   "ms": 1097,
+   "data": {
+    "event": "listening",
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 1097,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onStateChange"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 1097,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onError"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 1097,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onAutoplayBlocked"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 6257,
+   "data": {
+    "event": "command",
+    "func": "cueVideoById",
+    "args": [
+     {
+      "videoId": "MeJVWBSsPAY",
+      "startSeconds": 0
+     }
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 6258,
+   "data": {
+    "event": "listening",
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 10271,
+   "data": {
+    "event": "command",
+    "func": "playVideo",
+    "args": [],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 13283,
+   "data": {
+    "event": "command",
+    "func": "loadVideoById",
+    "args": [
+     {
+      "videoId": "dQw4w9WgXcQ",
+      "startSeconds": 0
+     }
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 13284,
+   "data": {
+    "event": "listening",
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 17294,
+   "data": {
+    "event": "command",
+    "func": "pauseVideo",
+    "args": [],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 18804,
+   "data": {
+    "event": "command",
+    "func": "cueVideoById",
+    "args": [
+     {
+      "videoId": "MeJVWBSsPAY",
+      "startSeconds": 0
+     }
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 18805,
+   "data": {
+    "event": "listening",
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 22813,
+   "data": {
+    "event": "command",
+    "func": "cueVideoById",
+    "args": [
+     {
+      "videoId": "jNQXAC9IVRw",
+      "startSeconds": 0
+     }
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 22814,
+   "data": {
+    "event": "listening",
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 25832,
+   "data": {
+    "event": "command",
+    "func": "cueVideoById",
+    "args": [
+     {
+      "videoId": "aaaaaaaaaaa",
+      "startSeconds": 0
+     }
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 25833,
+   "data": {
+    "event": "listening",
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 29845,
+   "data": {
+    "event": "command",
+    "func": "loadVideoById",
+    "args": [
+     {
+      "videoId": "dQw4w9WgXcQ",
+      "startSeconds": 0
+     }
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 29846,
+   "data": {
+    "event": "listening",
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 33860,
+   "data": {
+    "event": "command",
+    "func": "pauseVideo",
+    "args": [],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 35370,
+   "data": {
+    "event": "command",
+    "func": "loadVideoById",
+    "args": [
+     {
+      "videoId": "MeJVWBSsPAY",
+      "startSeconds": 0
+     }
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 35371,
+   "data": {
+    "event": "listening",
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 39385,
+   "data": {
+    "event": "command",
+    "func": "loadVideoById",
+    "args": [
+     {
+      "videoId": "jNQXAC9IVRw",
+      "startSeconds": 15
+     }
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 39386,
+   "data": {
+    "event": "listening",
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 46489,
+   "data": {
+    "event": "command",
+    "func": "loadVideoById",
+    "args": [
+     {
+      "videoId": "MeJVWBSsPAY",
+      "startSeconds": 0
+     }
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 46491,
+   "data": {
+    "event": "listening",
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 50886,
+   "data": {
+    "event": "listening",
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 50886,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onStateChange"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 50886,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onError"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 50887,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onAutoplayBlocked"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 53945,
+   "data": {
+    "event": "command",
+    "func": "loadVideoById",
+    "args": [
+     {
+      "videoId": "MeJVWBSsPAY",
+      "startSeconds": 0
+     }
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 53946,
+   "data": {
+    "event": "listening",
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 58322,
+   "data": {
+    "event": "listening",
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 58322,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onStateChange"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 58322,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onError"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 58322,
+   "data": {
+    "event": "command",
+    "func": "addEventListener",
+    "args": [
+     "onAutoplayBlocked"
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 61389,
+   "data": {
+    "event": "command",
+    "func": "cueVideoById",
+    "args": [
+     {
+      "videoId": "MeJVWBSsPAY",
+      "startSeconds": 0
+     }
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 61390,
+   "data": {
+    "event": "listening",
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 65403,
+   "data": {
+    "event": "command",
+    "func": "cueVideoById",
+    "args": [
+     {
+      "videoId": "jNQXAC9IVRw",
+      "startSeconds": 0
+     }
+    ],
+    "id": 1,
+    "channel": "widget"
+   }
+  },
+  {
+   "ms": 65404,
+   "data": {
+    "event": "listening",
+    "id": 1,
+    "channel": "widget"
+   }
+  }
+ ],
+ "marks": [
+  {
+   "ms": 471,
+   "label": "fresh frame: https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&enablejsapi=1",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 1097,
+   "label": "frame load",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 6256,
+   "label": "a refused video cued into a playing player",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 10271,
+   "label": "playVideo after the refused cue",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 13282,
+   "label": "a good video loaded after the refused cue",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 17293,
+   "label": "pauseVideo",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 18803,
+   "label": "a refused video cued into a paused player",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 22813,
+   "label": "a good video cued after",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 25831,
+   "label": "a missing video cued into a cued player",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 29844,
+   "label": "a good video loaded after the missing cue",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 33859,
+   "label": "pauseVideo again",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 35369,
+   "label": "a refused video loaded into a paused player",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 39384,
+   "label": "the zoo loaded from 15 s",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 46488,
+   "label": "a refused video loaded into an ended player",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 50500,
+   "label": "a new frame of the zoo, not played",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 50502,
+   "label": "fresh frame: https://www.youtube-nocookie.com/embed/jNQXAC9IVRw?enablejsapi=1",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 50886,
+   "label": "frame load",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 53944,
+   "label": "a refused video loaded into a player that never started",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 57957,
+   "label": "a new frame of Rick, not played",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 57958,
+   "label": "fresh frame: https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 58322,
+   "label": "frame load",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 61388,
+   "label": "a refused video cued into a player that never started",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  },
+  {
+   "ms": 65401,
+   "label": "a good video cued after it",
+   "active": "BODY",
+   "has": true,
+   "vis": "visible",
+   "fs": null
+  }
+ ],
+ "sig": [],
+ "keys": [],
+ "messages": [
+  {"ms":1100,"frame":0,"size":3029,"inFrame":false,"fs":null,"data":{"event":"initialDelivery","info":{"apiInterface":["cueVideoById","loadVideoById","cueVideoByUrl","loadVideoByUrl","playVideo","pauseVideo","stopVideo","clearVideo","getVideoBytesLoaded","getVideoBytesTotal","getVideoLoadedFraction","getVideoStartBytes","cuePlaylist","loadPlaylist","nextVideo","previousVideo","playVideoAt","setShuffle","setLoop","getPlaylist","getPlaylistIndex","getPlaylistId","loadModule","unloadModule","setOption","getOption","getOptions","mute","unMute","isMuted","setVolume","getVolume","seekTo","getPlayerMode","getPlayerState","getAvailablePlaybackRates","getPlaybackQuality","setPlaybackQuality","getAvailableQualityLevels","getCurrentTime","getDuration","addEventListener","removeEventListener","getDebugText","getVideoData","addCueRange","removeCueRange","setSize","getApiInterface","destroy","mutedAutoplay","getVideoEmbedCode","getVideoUrl","getMediaReferenceTime","getSize","setFauxFullscreen","setCenterCrop","logImaAdEvent","preloadVideoById","wakeUpControls","showVideoInfo","hideVideoInfo","isVideoInfoVisible","getPlaybackRate","setPlaybackRate","getSphericalProperties","setSphericalProperties"],"videoBytesLoaded":0,"videoBytesTotal":1,"videoLoadedFraction":0,"videoStartBytes":0,"playlist":null,"playlistIndex":-1,"playlistId":null,"option":null,"options":[],"muted":false,"volume":100,"playerMode":{},"playerState":3,"availablePlaybackRates":[0.25,0.5,0.75,1,1.25,1.5,1.75,2],"playbackQuality":"unknown","availableQualityLevels":[],"currentTime":0,"duration":214,"debugText":"{\n  \"debug_videoId\": \"dQw4w9WgXcQ\",\n  \"debug_playbackQuality\": \"unknown\",\n  \"debug_date\": \"Sun Dec 20 2026 21:10:36 GMT+0000 (Coordinated Universal Time)\",\n  \"origin\": \"https://www.youtube-nocookie.com\",\n  \"timestamp\": 1797801036396\n}","videoEmbedCode":"<iframe width=\"960\" height=\"540\" src=\"https://www.youtube.com/embed/dQw4w9WgXcQ\" title=\"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>","videoUrl":"https://www.youtube.com/watch?v=dQw4w9WgXcQ","mediaReferenceTime":0,"size":{"width":960,"height":540},"videoInfoVisible":false,"playbackRate":1,"sphericalProperties":{},"videoData":{"video_id":"dQw4w9WgXcQ","author":"","title":"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"9whWh0YETqQfkMIC","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4J784PLimAMVj3BMCB1LSRjbygEEpfYSRg==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"currentTimeLastUpdated_":1797801036.396},"channel":"widget","id":1}},
+  {"ms":1100,"frame":0,"size":57,"inFrame":false,"fs":null,"data":{"event":"onReady","info":null,"channel":"widget","id":1}},
+  {"ms":1190,"frame":0,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":1245,"frame":0,"size":8823,"inFrame":false,"fs":null,"data":{"event":"apiInfoDelivery","info":{"namespaces":["captions"]},"channel":"widget","id":1}},
+  {"ms":1245,"frame":0,"size":8823,"inFrame":false,"fs":null,"data":{"event":"apiInfoDelivery","info":{"namespaces":["captions"]},"channel":"widget","id":1}},
+  {"ms":1260,"frame":0,"size":212,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playbackQuality":"hd720","availableQualityLevels":["hd2160","hd1440","hd1080","hd720","large","medium","small","tiny","auto"],"preferredQuality":"auto"},"channel":"widget","id":1}},
+  {"ms":1278,"frame":0,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":1721,"frame":0,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":3234,"frame":0,"size":1559,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":1,"currentTime":0.03852,"duration":214,"videoData":{"video_id":"dQw4w9WgXcQ","author":"Rick Astley","title":"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)","isPlayable":true,"errorCode":null,"video_quality":"hd720","video_quality_features":[],"backgroundable":false,"eventId":"TEQoa-bLEs-5sfIPiIzP2AM","cpn":"9whWh0YETqQfkMIC","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":true,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQu2kiEwjmoZXh8uKYAxXPXEwIHQjGEzvKAQSl9hJG","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0.08147901305259996,"playbackQuality":"hd720","availableQualityLevels":["hd2160","hd1440","hd1080","hd720","large","medium","small","tiny","auto"],"currentTimeLastUpdated_":1797801038.53,"playbackRate":1,"mediaReferenceTime":0.03852,"videoUrl":"https://www.youtube.com/watch?v=dQw4w9WgXcQ","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0.03852,"displayedStart":-1,"duration":214,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":3237,"frame":0,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":1,"channel":"widget","id":1}},
+  {"ms":3238,"frame":0,"size":540,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":0.03852,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801038.535,"playbackRate":1,"mediaReferenceTime":0.03852,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0.03852,"displayedStart":-1,"duration":214,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":3512,"frame":0,"size":543,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":0.323208,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801038.808,"playbackRate":1,"mediaReferenceTime":0.323208,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0.323208,"displayedStart":-1,"duration":214,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":3801,"frame":0,"size":540,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":0.61075,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801039.096,"playbackRate":1,"mediaReferenceTime":0.61075,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0.61075,"displayedStart":-1,"duration":214,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":4086,"frame":0,"size":543,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":0.897583,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801039.382,"playbackRate":1,"mediaReferenceTime":0.897583,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0.897583,"displayedStart":-1,"duration":214,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":4371,"frame":0,"size":540,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":1.18127,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801039.667,"playbackRate":1,"mediaReferenceTime":1.18127,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":1.18127,"displayedStart":-1,"duration":214,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":4652,"frame":0,"size":543,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":1.463416,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801039.948,"playbackRate":1,"mediaReferenceTime":1.463416,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":1.463416,"displayedStart":-1,"duration":214,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":4935,"frame":0,"size":543,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":1.745583,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801040.231,"playbackRate":1,"mediaReferenceTime":1.745583,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":1.745583,"displayedStart":-1,"duration":214,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":5217,"frame":0,"size":543,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":2.027895,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801040.513,"playbackRate":1,"mediaReferenceTime":2.027895,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":2.027895,"displayedStart":-1,"duration":214,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":5499,"frame":0,"size":543,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":2.310104,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801040.795,"playbackRate":1,"mediaReferenceTime":2.310104,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":2.310104,"displayedStart":-1,"duration":214,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":5782,"frame":0,"size":543,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":2.592354,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801041.078,"playbackRate":1,"mediaReferenceTime":2.592354,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":2.592354,"displayedStart":-1,"duration":214,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":6064,"frame":0,"size":539,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":2.87452,"videoBytesLoaded":0.09724914461116768,"videoLoadedFraction":0.09724914461116768,"currentTimeLastUpdated_":1797801041.36,"playbackRate":1,"mediaReferenceTime":2.87452,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":2.87452,"displayedStart":-1,"duration":214,"ingestionTime":null,"isAtLiveHead":false,"loaded":20.72,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":6261,"frame":0,"size":3251,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"apiInterface":["cueVideoById","loadVideoById","cueVideoByUrl","loadVideoByUrl","playVideo","pauseVideo","stopVideo","clearVideo","getVideoBytesLoaded","getVideoBytesTotal","getVideoLoadedFraction","getVideoStartBytes","cuePlaylist","loadPlaylist","nextVideo","previousVideo","playVideoAt","setShuffle","setLoop","getPlaylist","getPlaylistIndex","getPlaylistId","loadModule","unloadModule","setOption","getOption","getOptions","mute","unMute","isMuted","setVolume","getVolume","seekTo","getPlayerMode","getPlayerState","getAvailablePlaybackRates","getPlaybackQuality","setPlaybackQuality","getAvailableQualityLevels","getCurrentTime","getDuration","addEventListener","removeEventListener","getDebugText","getVideoData","addCueRange","removeCueRange","setSize","getApiInterface","destroy","mutedAutoplay","getVideoEmbedCode","getVideoUrl","getMediaReferenceTime","getSize","setFauxFullscreen","setCenterCrop","logImaAdEvent","preloadVideoById","wakeUpControls","showVideoInfo","hideVideoInfo","isVideoInfoVisible","getPlaybackRate","setPlaybackRate","getSphericalProperties","setSphericalProperties"],"videoBytesLoaded":0.1154598917680852,"videoBytesTotal":1,"videoLoadedFraction":0.1154598917680852,"videoStartBytes":0,"playlist":null,"playlistIndex":-1,"playlistId":null,"option":null,"options":["captions"],"muted":false,"volume":100,"playerMode":{},"playerState":1,"availablePlaybackRates":[0.25,0.5,0.75,1,1.25,1.5,1.75,2],"playbackQuality":"hd720","availableQualityLevels":["hd2160","hd1440","hd1080","hd720","large","medium","small","tiny","auto"],"currentTime":3.040625,"duration":214,"debugText":"{\n  \"debug_videoId\": \"dQw4w9WgXcQ\",\n  \"debug_playbackQuality\": \"hd720\",\n  \"debug_date\": \"Sun Dec 20 2026 21:10:41 GMT+0000 (Coordinated Universal Time)\",\n  \"origin\": \"https://www.youtube-nocookie.com\",\n  \"timestamp\": 1797801041557\n}","videoEmbedCode":"<iframe width=\"960\" height=\"540\" src=\"https://www.youtube.com/embed/dQw4w9WgXcQ\" title=\"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>","videoUrl":"https://www.youtube.com/watch?t=3&v=dQw4w9WgXcQ","mediaReferenceTime":3.040625,"size":{"width":960,"height":540},"videoInfoVisible":false,"playbackRate":1,"sphericalProperties":{},"videoData":{"video_id":"dQw4w9WgXcQ","author":"Rick Astley","title":"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)","isPlayable":true,"errorCode":null,"video_quality":"hd720","video_quality_features":[],"backgroundable":false,"eventId":"TEQoa-bLEs-5sfIPiIzP2AM","cpn":"9whWh0YETqQfkMIC","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":true,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQu2kiEwjmoZXh8uKYAxXPXEwIHQjGEzvKAQSl9hJG","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"currentTimeLastUpdated_":1797801041.557},"channel":"widget","id":1}},
+  {"ms":6261,"frame":0,"size":68,"inFrame":false,"fs":null,"data":{"event":"alreadyInitialized","info":null,"channel":"widget","id":1}},
+  {"ms":6370,"frame":0,"size":1282,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":2,"currentTime":0,"duration":0,"videoData":{"video_id":"MeJVWBSsPAY","author":"","title":"","isPlayable":false,"errorCode":"auth","backgroundable":false,"cpn":"KGJ4jQKBL72F0_yn","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4J784PLimAMVj3BMCB1LSRjbygEEpfYSRg==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797801041.667,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=MeJVWBSsPAY","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":false,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":6372,"frame":0,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":2,"channel":"widget","id":1}},
+  {"ms":6372,"frame":0,"size":1283,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":-1,"currentTime":0,"duration":0,"videoData":{"video_id":"MeJVWBSsPAY","author":"","title":"","isPlayable":false,"errorCode":"auth","backgroundable":false,"cpn":"KGJ4jQKBL72F0_yn","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4J784PLimAMVj3BMCB1LSRjbygEEpfYSRg==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797801041.668,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=MeJVWBSsPAY","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":false,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":6375,"frame":0,"size":61,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":-1,"channel":"widget","id":1}},
+  {"ms":6377,"frame":0,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":6378,"frame":0,"size":56,"inFrame":false,"fs":null,"data":{"event":"onError","info":150,"channel":"widget","id":1}},
+  {"ms":13297,"frame":0,"size":2888,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"apiInterface":["cueVideoById","loadVideoById","cueVideoByUrl","loadVideoByUrl","playVideo","pauseVideo","stopVideo","clearVideo","getVideoBytesLoaded","getVideoBytesTotal","getVideoLoadedFraction","getVideoStartBytes","cuePlaylist","loadPlaylist","nextVideo","previousVideo","playVideoAt","setShuffle","setLoop","getPlaylist","getPlaylistIndex","getPlaylistId","loadModule","unloadModule","setOption","getOption","getOptions","mute","unMute","isMuted","setVolume","getVolume","seekTo","getPlayerMode","getPlayerState","getAvailablePlaybackRates","getPlaybackQuality","setPlaybackQuality","getAvailableQualityLevels","getCurrentTime","getDuration","addEventListener","removeEventListener","getDebugText","getVideoData","addCueRange","removeCueRange","setSize","getApiInterface","destroy","mutedAutoplay","getVideoEmbedCode","getVideoUrl","getMediaReferenceTime","getSize","setFauxFullscreen","setCenterCrop","logImaAdEvent","preloadVideoById","wakeUpControls","showVideoInfo","hideVideoInfo","isVideoInfoVisible","getPlaybackRate","setPlaybackRate","getSphericalProperties","setSphericalProperties"],"videoBytesLoaded":0,"videoBytesTotal":1,"videoLoadedFraction":0,"videoStartBytes":0,"playlist":null,"playlistIndex":-1,"playlistId":null,"option":null,"options":[],"muted":false,"volume":100,"playerMode":{},"playerState":3,"availablePlaybackRates":[0.25,0.5,0.75,1,1.25,1.5,1.75,2],"playbackQuality":"unknown","availableQualityLevels":[],"currentTime":0,"duration":0,"debugText":"{\n  \"debug_videoId\": \"dQw4w9WgXcQ\",\n  \"debug_playbackQuality\": \"unknown\",\n  \"debug_date\": \"Sun Dec 20 2026 21:10:48 GMT+0000 (Coordinated Universal Time)\",\n  \"origin\": \"https://www.youtube-nocookie.com\",\n  \"timestamp\": 1797801048594\n}","videoEmbedCode":"<iframe width=\"960\" height=\"540\" src=\"https://www.youtube.com/embed/dQw4w9WgXcQ\" title=\"\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>","videoUrl":"https://www.youtube.com/watch?v=dQw4w9WgXcQ","mediaReferenceTime":0,"size":{"width":960,"height":540},"videoInfoVisible":false,"playbackRate":1,"sphericalProperties":{},"videoData":{"video_id":"dQw4w9WgXcQ","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"NvQQHUgRmK5yZ6lB","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4J784PLimAMVj3BMCB1LSRjbygEEpfYSRg==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"currentTimeLastUpdated_":1797801048.594},"channel":"widget","id":1}},
+  {"ms":13301,"frame":0,"size":1278,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":3,"currentTime":0,"duration":0,"videoData":{"video_id":"dQw4w9WgXcQ","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"NvQQHUgRmK5yZ6lB","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4J784PLimAMVj3BMCB1LSRjbygEEpfYSRg==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797801048.598,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=dQw4w9WgXcQ","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":13301,"frame":0,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":3,"channel":"widget","id":1}},
+  {"ms":13312,"frame":0,"size":68,"inFrame":false,"fs":null,"data":{"event":"alreadyInitialized","info":null,"channel":"widget","id":1}},
+  {"ms":13458,"frame":0,"size":8823,"inFrame":false,"fs":null,"data":{"event":"apiInfoDelivery","info":{"namespaces":["captions"]},"channel":"widget","id":1}},
+  {"ms":13458,"frame":0,"size":8823,"inFrame":false,"fs":null,"data":{"event":"apiInfoDelivery","info":{"namespaces":["captions"]},"channel":"widget","id":1}},
+  {"ms":13458,"frame":0,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":13474,"frame":0,"size":212,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playbackQuality":"hd720","availableQualityLevels":["hd2160","hd1440","hd1080","hd720","large","medium","small","tiny","auto"],"preferredQuality":"auto"},"channel":"widget","id":1}},
+  {"ms":13478,"frame":0,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":14162,"frame":0,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":15415,"frame":0,"size":1571,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":1,"currentTime":0.038687,"duration":213.061,"videoData":{"video_id":"dQw4w9WgXcQ","author":"Rick Astley","title":"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)","isPlayable":true,"errorCode":null,"video_quality":"hd720","video_quality_features":[],"backgroundable":false,"eventId":"WEQoa8f_JIahsfIPqZi28Ag","cpn":"NvQQHUgRmK5yZ6lB","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":true,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQu2kiEwjHi4Tn8uKYAxWGUEwIHSmMDY7KAQSl9hJG","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0.08147901305259996,"playbackQuality":"hd720","availableQualityLevels":["hd2160","hd1440","hd1080","hd720","large","medium","small","tiny","auto"],"currentTimeLastUpdated_":1797801050.711,"playbackRate":1,"mediaReferenceTime":0.038687,"videoUrl":"https://www.youtube.com/watch?v=dQw4w9WgXcQ","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0.038687,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":15415,"frame":0,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":1,"channel":"widget","id":1}},
+  {"ms":15417,"frame":0,"size":547,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":0.038687,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801050.714,"playbackRate":1,"mediaReferenceTime":0.038687,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0.038687,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":15697,"frame":0,"size":544,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":0.32325,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801050.993,"playbackRate":1,"mediaReferenceTime":0.32325,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0.32325,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":15985,"frame":0,"size":547,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":0.611145,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801051.281,"playbackRate":1,"mediaReferenceTime":0.611145,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0.611145,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":16274,"frame":0,"size":546,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":0.900541,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801051.57,"playbackRate":1,"mediaReferenceTime":0.900541,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0.900541,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":16555,"frame":0,"size":547,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":1.182729,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801051.852,"playbackRate":1,"mediaReferenceTime":1.182729,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":1.182729,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":16838,"frame":0,"size":547,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":1.464958,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801052.134,"playbackRate":1,"mediaReferenceTime":1.464958,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":1.464958,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":17121,"frame":0,"size":547,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":1.747145,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801052.416,"playbackRate":1,"mediaReferenceTime":1.747145,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":1.747145,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":17298,"frame":0,"size":1572,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":2,"currentTime":1.91277,"duration":213.061,"videoData":{"video_id":"dQw4w9WgXcQ","author":"Rick Astley","title":"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)","isPlayable":true,"errorCode":null,"video_quality":"hd720","video_quality_features":[],"backgroundable":false,"eventId":"WEQoa8f_JIahsfIPqZi28Ag","cpn":"NvQQHUgRmK5yZ6lB","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":true,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQu2kiEwjHi4Tn8uKYAxWGUEwIHSmMDY7KAQSl9hJG","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0.08147901305259996,"playbackQuality":"hd720","availableQualityLevels":["hd2160","hd1440","hd1080","hd720","large","medium","small","tiny","auto"],"currentTimeLastUpdated_":1797801052.593,"playbackRate":1,"mediaReferenceTime":1.91277,"videoUrl":"https://www.youtube.com/watch?t=1&v=dQw4w9WgXcQ","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":1.91277,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":17298,"frame":0,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":2,"channel":"widget","id":1}},
+  {"ms":17300,"frame":0,"size":544,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":1.91277,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801052.596,"playbackRate":1,"mediaReferenceTime":1.91277,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":1.91277,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":18808,"frame":0,"size":3255,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"apiInterface":["cueVideoById","loadVideoById","cueVideoByUrl","loadVideoByUrl","playVideo","pauseVideo","stopVideo","clearVideo","getVideoBytesLoaded","getVideoBytesTotal","getVideoLoadedFraction","getVideoStartBytes","cuePlaylist","loadPlaylist","nextVideo","previousVideo","playVideoAt","setShuffle","setLoop","getPlaylist","getPlaylistIndex","getPlaylistId","loadModule","unloadModule","setOption","getOption","getOptions","mute","unMute","isMuted","setVolume","getVolume","seekTo","getPlayerMode","getPlayerState","getAvailablePlaybackRates","getPlaybackQuality","setPlaybackQuality","getAvailableQualityLevels","getCurrentTime","getDuration","addEventListener","removeEventListener","getDebugText","getVideoData","addCueRange","removeCueRange","setSize","getApiInterface","destroy","mutedAutoplay","getVideoEmbedCode","getVideoUrl","getMediaReferenceTime","getSize","setFauxFullscreen","setCenterCrop","logImaAdEvent","preloadVideoById","wakeUpControls","showVideoInfo","hideVideoInfo","isVideoInfoVisible","getPlaybackRate","setPlaybackRate","getSphericalProperties","setSphericalProperties"],"videoBytesLoaded":0.08147901305259996,"videoBytesTotal":1,"videoLoadedFraction":0.08147901305259996,"videoStartBytes":0,"playlist":null,"playlistIndex":-1,"playlistId":null,"option":null,"options":["captions"],"muted":false,"volume":100,"playerMode":{},"playerState":2,"availablePlaybackRates":[0.25,0.5,0.75,1,1.25,1.5,1.75,2],"playbackQuality":"hd720","availableQualityLevels":["hd2160","hd1440","hd1080","hd720","large","medium","small","tiny","auto"],"currentTime":1.91277,"duration":213.061,"debugText":"{\n  \"debug_videoId\": \"dQw4w9WgXcQ\",\n  \"debug_playbackQuality\": \"hd720\",\n  \"debug_date\": \"Sun Dec 20 2026 21:10:54 GMT+0000 (Coordinated Universal Time)\",\n  \"origin\": \"https://www.youtube-nocookie.com\",\n  \"timestamp\": 1797801054104\n}","videoEmbedCode":"<iframe width=\"960\" height=\"540\" src=\"https://www.youtube.com/embed/dQw4w9WgXcQ\" title=\"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>","videoUrl":"https://www.youtube.com/watch?t=1&v=dQw4w9WgXcQ","mediaReferenceTime":1.91277,"size":{"width":960,"height":540},"videoInfoVisible":false,"playbackRate":1,"sphericalProperties":{},"videoData":{"video_id":"dQw4w9WgXcQ","author":"Rick Astley","title":"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)","isPlayable":true,"errorCode":null,"video_quality":"hd720","video_quality_features":[],"backgroundable":false,"eventId":"WEQoa8f_JIahsfIPqZi28Ag","cpn":"NvQQHUgRmK5yZ6lB","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":true,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQu2kiEwjHi4Tn8uKYAxWGUEwIHSmMDY7KAQSl9hJG","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"currentTimeLastUpdated_":1797801054.104},"channel":"widget","id":1}},
+  {"ms":18808,"frame":0,"size":68,"inFrame":false,"fs":null,"data":{"event":"alreadyInitialized","info":null,"channel":"widget","id":1}},
+  {"ms":18879,"frame":0,"size":1283,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":-1,"currentTime":0,"duration":0,"videoData":{"video_id":"MeJVWBSsPAY","author":"","title":"","isPlayable":false,"errorCode":"auth","backgroundable":false,"cpn":"jpfDkPfEssjREP8j","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4J784PLimAMVj3BMCB1LSRjbygEEpfYSRg==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797801054.175,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=MeJVWBSsPAY","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":false,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":18879,"frame":0,"size":61,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":-1,"channel":"widget","id":1}},
+  {"ms":18887,"frame":0,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":18887,"frame":0,"size":56,"inFrame":false,"fs":null,"data":{"event":"onError","info":150,"channel":"widget","id":1}},
+  {"ms":22817,"frame":0,"size":2892,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"apiInterface":["cueVideoById","loadVideoById","cueVideoByUrl","loadVideoByUrl","playVideo","pauseVideo","stopVideo","clearVideo","getVideoBytesLoaded","getVideoBytesTotal","getVideoLoadedFraction","getVideoStartBytes","cuePlaylist","loadPlaylist","nextVideo","previousVideo","playVideoAt","setShuffle","setLoop","getPlaylist","getPlaylistIndex","getPlaylistId","loadModule","unloadModule","setOption","getOption","getOptions","mute","unMute","isMuted","setVolume","getVolume","seekTo","getPlayerMode","getPlayerState","getAvailablePlaybackRates","getPlaybackQuality","setPlaybackQuality","getAvailableQualityLevels","getCurrentTime","getDuration","addEventListener","removeEventListener","getDebugText","getVideoData","addCueRange","removeCueRange","setSize","getApiInterface","destroy","mutedAutoplay","getVideoEmbedCode","getVideoUrl","getMediaReferenceTime","getSize","setFauxFullscreen","setCenterCrop","logImaAdEvent","preloadVideoById","wakeUpControls","showVideoInfo","hideVideoInfo","isVideoInfoVisible","getPlaybackRate","setPlaybackRate","getSphericalProperties","setSphericalProperties"],"videoBytesLoaded":0,"videoBytesTotal":1,"videoLoadedFraction":0,"videoStartBytes":0,"playlist":null,"playlistIndex":-1,"playlistId":null,"option":null,"options":[],"muted":false,"volume":100,"playerMode":{},"playerState":-1,"availablePlaybackRates":[0.25,0.5,0.75,1,1.25,1.5,1.75,2],"playbackQuality":"unknown","availableQualityLevels":[],"currentTime":0,"duration":0,"debugText":"{\n  \"debug_videoId\": \"MeJVWBSsPAY\",\n  \"debug_playbackQuality\": \"unknown\",\n  \"debug_date\": \"Sun Dec 20 2026 21:10:58 GMT+0000 (Coordinated Universal Time)\",\n  \"origin\": \"https://www.youtube-nocookie.com\",\n  \"timestamp\": 1797801058113\n}","videoEmbedCode":"<iframe width=\"960\" height=\"540\" src=\"https://www.youtube.com/embed/MeJVWBSsPAY\" title=\"\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>","videoUrl":"https://www.youtube.com/watch?v=MeJVWBSsPAY","mediaReferenceTime":0,"size":{"width":960,"height":540},"videoInfoVisible":false,"playbackRate":1,"sphericalProperties":{},"videoData":{"video_id":"MeJVWBSsPAY","author":"","title":"","isPlayable":false,"errorCode":"auth","backgroundable":false,"cpn":"jpfDkPfEssjREP8j","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4J784PLimAMVj3BMCB1LSRjbygEEpfYSRg==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"currentTimeLastUpdated_":1797801058.113},"channel":"widget","id":1}},
+  {"ms":22817,"frame":0,"size":68,"inFrame":false,"fs":null,"data":{"event":"alreadyInitialized","info":null,"channel":"widget","id":1}},
+  {"ms":22907,"frame":0,"size":1294,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":5,"currentTime":0,"duration":19,"videoData":{"video_id":"jNQXAC9IVRw","author":"","title":"Me at the zoo","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"dnUhPb50Br3s6l8J","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4J784PLimAMVj3BMCB1LSRjbygEEpfYSRg==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797801058.204,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=jNQXAC9IVRw","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":19,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":19,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":22907,"frame":0,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":5,"channel":"widget","id":1}},
+  {"ms":25840,"frame":0,"size":2915,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"apiInterface":["cueVideoById","loadVideoById","cueVideoByUrl","loadVideoByUrl","playVideo","pauseVideo","stopVideo","clearVideo","getVideoBytesLoaded","getVideoBytesTotal","getVideoLoadedFraction","getVideoStartBytes","cuePlaylist","loadPlaylist","nextVideo","previousVideo","playVideoAt","setShuffle","setLoop","getPlaylist","getPlaylistIndex","getPlaylistId","loadModule","unloadModule","setOption","getOption","getOptions","mute","unMute","isMuted","setVolume","getVolume","seekTo","getPlayerMode","getPlayerState","getAvailablePlaybackRates","getPlaybackQuality","setPlaybackQuality","getAvailableQualityLevels","getCurrentTime","getDuration","addEventListener","removeEventListener","getDebugText","getVideoData","addCueRange","removeCueRange","setSize","getApiInterface","destroy","mutedAutoplay","getVideoEmbedCode","getVideoUrl","getMediaReferenceTime","getSize","setFauxFullscreen","setCenterCrop","logImaAdEvent","preloadVideoById","wakeUpControls","showVideoInfo","hideVideoInfo","isVideoInfoVisible","getPlaybackRate","setPlaybackRate","getSphericalProperties","setSphericalProperties"],"videoBytesLoaded":0,"videoBytesTotal":1,"videoLoadedFraction":0,"videoStartBytes":0,"playlist":null,"playlistIndex":-1,"playlistId":null,"option":null,"options":[],"muted":false,"volume":100,"playerMode":{},"playerState":5,"availablePlaybackRates":[0.25,0.5,0.75,1,1.25,1.5,1.75,2],"playbackQuality":"unknown","availableQualityLevels":[],"currentTime":0,"duration":19,"debugText":"{\n  \"debug_videoId\": \"jNQXAC9IVRw\",\n  \"debug_playbackQuality\": \"unknown\",\n  \"debug_date\": \"Sun Dec 20 2026 21:11:01 GMT+0000 (Coordinated Universal Time)\",\n  \"origin\": \"https://www.youtube-nocookie.com\",\n  \"timestamp\": 1797801061132\n}","videoEmbedCode":"<iframe width=\"960\" height=\"540\" src=\"https://www.youtube.com/embed/jNQXAC9IVRw\" title=\"Me at the zoo\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>","videoUrl":"https://www.youtube.com/watch?v=jNQXAC9IVRw","mediaReferenceTime":0,"size":{"width":960,"height":540},"videoInfoVisible":false,"playbackRate":1,"sphericalProperties":{},"videoData":{"video_id":"jNQXAC9IVRw","author":"","title":"Me at the zoo","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"dnUhPb50Br3s6l8J","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4J784PLimAMVj3BMCB1LSRjbygEEpfYSRg==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"currentTimeLastUpdated_":1797801061.133},"channel":"widget","id":1}},
+  {"ms":25840,"frame":0,"size":68,"inFrame":false,"fs":null,"data":{"event":"alreadyInitialized","info":null,"channel":"widget","id":1}},
+  {"ms":25896,"frame":0,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":25897,"frame":0,"size":56,"inFrame":false,"fs":null,"data":{"event":"onError","info":150,"channel":"widget","id":1}},
+  {"ms":25897,"frame":0,"size":1283,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":-1,"currentTime":0,"duration":0,"videoData":{"video_id":"aaaaaaaaaaa","author":"","title":"","isPlayable":false,"errorCode":"auth","backgroundable":false,"cpn":"zAAo8qhytXKdqE3h","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4J784PLimAMVj3BMCB1LSRjbygEEpfYSRg==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797801061.193,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=aaaaaaaaaaa","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":false,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":25897,"frame":0,"size":61,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":-1,"channel":"widget","id":1}},
+  {"ms":29852,"frame":0,"size":2888,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"apiInterface":["cueVideoById","loadVideoById","cueVideoByUrl","loadVideoByUrl","playVideo","pauseVideo","stopVideo","clearVideo","getVideoBytesLoaded","getVideoBytesTotal","getVideoLoadedFraction","getVideoStartBytes","cuePlaylist","loadPlaylist","nextVideo","previousVideo","playVideoAt","setShuffle","setLoop","getPlaylist","getPlaylistIndex","getPlaylistId","loadModule","unloadModule","setOption","getOption","getOptions","mute","unMute","isMuted","setVolume","getVolume","seekTo","getPlayerMode","getPlayerState","getAvailablePlaybackRates","getPlaybackQuality","setPlaybackQuality","getAvailableQualityLevels","getCurrentTime","getDuration","addEventListener","removeEventListener","getDebugText","getVideoData","addCueRange","removeCueRange","setSize","getApiInterface","destroy","mutedAutoplay","getVideoEmbedCode","getVideoUrl","getMediaReferenceTime","getSize","setFauxFullscreen","setCenterCrop","logImaAdEvent","preloadVideoById","wakeUpControls","showVideoInfo","hideVideoInfo","isVideoInfoVisible","getPlaybackRate","setPlaybackRate","getSphericalProperties","setSphericalProperties"],"videoBytesLoaded":0,"videoBytesTotal":1,"videoLoadedFraction":0,"videoStartBytes":0,"playlist":null,"playlistIndex":-1,"playlistId":null,"option":null,"options":[],"muted":false,"volume":100,"playerMode":{},"playerState":3,"availablePlaybackRates":[0.25,0.5,0.75,1,1.25,1.5,1.75,2],"playbackQuality":"unknown","availableQualityLevels":[],"currentTime":0,"duration":0,"debugText":"{\n  \"debug_videoId\": \"dQw4w9WgXcQ\",\n  \"debug_playbackQuality\": \"unknown\",\n  \"debug_date\": \"Sun Dec 20 2026 21:11:05 GMT+0000 (Coordinated Universal Time)\",\n  \"origin\": \"https://www.youtube-nocookie.com\",\n  \"timestamp\": 1797801065149\n}","videoEmbedCode":"<iframe width=\"960\" height=\"540\" src=\"https://www.youtube.com/embed/dQw4w9WgXcQ\" title=\"\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>","videoUrl":"https://www.youtube.com/watch?v=dQw4w9WgXcQ","mediaReferenceTime":0,"size":{"width":960,"height":540},"videoInfoVisible":false,"playbackRate":1,"sphericalProperties":{},"videoData":{"video_id":"dQw4w9WgXcQ","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"MR08N2nkwHcIEqd6","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4J784PLimAMVj3BMCB1LSRjbygEEpfYSRg==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"currentTimeLastUpdated_":1797801065.149},"channel":"widget","id":1}},
+  {"ms":29855,"frame":0,"size":1278,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":3,"currentTime":0,"duration":0,"videoData":{"video_id":"dQw4w9WgXcQ","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"MR08N2nkwHcIEqd6","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4J784PLimAMVj3BMCB1LSRjbygEEpfYSRg==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797801065.152,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=dQw4w9WgXcQ","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":29855,"frame":0,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":3,"channel":"widget","id":1}},
+  {"ms":29864,"frame":0,"size":68,"inFrame":false,"fs":null,"data":{"event":"alreadyInitialized","info":null,"channel":"widget","id":1}},
+  {"ms":30029,"frame":0,"size":8823,"inFrame":false,"fs":null,"data":{"event":"apiInfoDelivery","info":{"namespaces":["captions"]},"channel":"widget","id":1}},
+  {"ms":30029,"frame":0,"size":8823,"inFrame":false,"fs":null,"data":{"event":"apiInfoDelivery","info":{"namespaces":["captions"]},"channel":"widget","id":1}},
+  {"ms":30029,"frame":0,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":30044,"frame":0,"size":212,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playbackQuality":"hd720","availableQualityLevels":["hd2160","hd1440","hd1080","hd720","large","medium","small","tiny","auto"],"preferredQuality":"auto"},"channel":"widget","id":1}},
+  {"ms":30050,"frame":0,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":30634,"frame":0,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":31982,"frame":0,"size":1571,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":1,"currentTime":0.031812,"duration":213.061,"videoData":{"video_id":"dQw4w9WgXcQ","author":"Rick Astley","title":"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)","isPlayable":true,"errorCode":null,"video_quality":"hd720","video_quality_features":[],"backgroundable":false,"eventId":"aUQoa6nhCa2dsfIP87yFuAk","cpn":"MR08N2nkwHcIEqd6","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":true,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQu2kiEwjpufbu8uKYAxWtTkwIHXNeAZfKAQSl9hJG","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0.08147901305259996,"playbackQuality":"hd720","availableQualityLevels":["hd2160","hd1440","hd1080","hd720","large","medium","small","tiny","auto"],"currentTimeLastUpdated_":1797801067.277,"playbackRate":1,"mediaReferenceTime":0.031812,"videoUrl":"https://www.youtube.com/watch?v=dQw4w9WgXcQ","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0.031812,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":31982,"frame":0,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":1,"channel":"widget","id":1}},
+  {"ms":31984,"frame":0,"size":547,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":0.031812,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801067.281,"playbackRate":1,"mediaReferenceTime":0.031812,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0.031812,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":32261,"frame":0,"size":547,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":0.314395,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801067.557,"playbackRate":1,"mediaReferenceTime":0.314395,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0.314395,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":32761,"frame":0,"size":547,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":0.814958,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801068.058,"playbackRate":1,"mediaReferenceTime":0.814958,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0.814958,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":33048,"frame":0,"size":538,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":1.101,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801068.344,"playbackRate":1,"mediaReferenceTime":1.101,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":1.101,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":33330,"frame":0,"size":547,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":1.383166,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801068.626,"playbackRate":1,"mediaReferenceTime":1.383166,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":1.383166,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":33614,"frame":0,"size":546,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":1.667187,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801068.91,"playbackRate":1,"mediaReferenceTime":1.667187,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":1.667187,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":33862,"frame":0,"size":1575,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":2,"currentTime":1.913416,"duration":213.061,"videoData":{"video_id":"dQw4w9WgXcQ","author":"Rick Astley","title":"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)","isPlayable":true,"errorCode":null,"video_quality":"hd720","video_quality_features":[],"backgroundable":false,"eventId":"aUQoa6nhCa2dsfIP87yFuAk","cpn":"MR08N2nkwHcIEqd6","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":true,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQu2kiEwjpufbu8uKYAxWtTkwIHXNeAZfKAQSl9hJG","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0.08147901305259996,"playbackQuality":"hd720","availableQualityLevels":["hd2160","hd1440","hd1080","hd720","large","medium","small","tiny","auto"],"currentTimeLastUpdated_":1797801069.159,"playbackRate":1,"mediaReferenceTime":1.913416,"videoUrl":"https://www.youtube.com/watch?t=1&v=dQw4w9WgXcQ","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":1.913416,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":33862,"frame":0,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":2,"channel":"widget","id":1}},
+  {"ms":33864,"frame":0,"size":547,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":1.913416,"videoBytesLoaded":0.08147901305259996,"videoLoadedFraction":0.08147901305259996,"currentTimeLastUpdated_":1797801069.161,"playbackRate":1,"mediaReferenceTime":1.913416,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":1.913416,"displayedStart":-1,"duration":213.061,"ingestionTime":null,"isAtLiveHead":false,"loaded":17.36,"seekableStart":0,"seekableEnd":213.04,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":35381,"frame":0,"size":2888,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"apiInterface":["cueVideoById","loadVideoById","cueVideoByUrl","loadVideoByUrl","playVideo","pauseVideo","stopVideo","clearVideo","getVideoBytesLoaded","getVideoBytesTotal","getVideoLoadedFraction","getVideoStartBytes","cuePlaylist","loadPlaylist","nextVideo","previousVideo","playVideoAt","setShuffle","setLoop","getPlaylist","getPlaylistIndex","getPlaylistId","loadModule","unloadModule","setOption","getOption","getOptions","mute","unMute","isMuted","setVolume","getVolume","seekTo","getPlayerMode","getPlayerState","getAvailablePlaybackRates","getPlaybackQuality","setPlaybackQuality","getAvailableQualityLevels","getCurrentTime","getDuration","addEventListener","removeEventListener","getDebugText","getVideoData","addCueRange","removeCueRange","setSize","getApiInterface","destroy","mutedAutoplay","getVideoEmbedCode","getVideoUrl","getMediaReferenceTime","getSize","setFauxFullscreen","setCenterCrop","logImaAdEvent","preloadVideoById","wakeUpControls","showVideoInfo","hideVideoInfo","isVideoInfoVisible","getPlaybackRate","setPlaybackRate","getSphericalProperties","setSphericalProperties"],"videoBytesLoaded":0,"videoBytesTotal":1,"videoLoadedFraction":0,"videoStartBytes":0,"playlist":null,"playlistIndex":-1,"playlistId":null,"option":null,"options":[],"muted":false,"volume":100,"playerMode":{},"playerState":3,"availablePlaybackRates":[0.25,0.5,0.75,1,1.25,1.5,1.75,2],"playbackQuality":"unknown","availableQualityLevels":[],"currentTime":0,"duration":0,"debugText":"{\n  \"debug_videoId\": \"MeJVWBSsPAY\",\n  \"debug_playbackQuality\": \"unknown\",\n  \"debug_date\": \"Sun Dec 20 2026 21:11:10 GMT+0000 (Coordinated Universal Time)\",\n  \"origin\": \"https://www.youtube-nocookie.com\",\n  \"timestamp\": 1797801070677\n}","videoEmbedCode":"<iframe width=\"960\" height=\"540\" src=\"https://www.youtube.com/embed/MeJVWBSsPAY\" title=\"\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>","videoUrl":"https://www.youtube.com/watch?v=MeJVWBSsPAY","mediaReferenceTime":0,"size":{"width":960,"height":540},"videoInfoVisible":false,"playbackRate":1,"sphericalProperties":{},"videoData":{"video_id":"MeJVWBSsPAY","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"7GwyAyZ2JE59k0yk","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4J784PLimAMVj3BMCB1LSRjbygEEpfYSRg==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"currentTimeLastUpdated_":1797801070.678},"channel":"widget","id":1}},
+  {"ms":35385,"frame":0,"size":1279,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":-1,"currentTime":0,"duration":0,"videoData":{"video_id":"MeJVWBSsPAY","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"7GwyAyZ2JE59k0yk","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4J784PLimAMVj3BMCB1LSRjbygEEpfYSRg==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797801070.681,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=MeJVWBSsPAY","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":35385,"frame":0,"size":61,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":-1,"channel":"widget","id":1}},
+  {"ms":35389,"frame":0,"size":68,"inFrame":false,"fs":null,"data":{"event":"alreadyInitialized","info":null,"channel":"widget","id":1}},
+  {"ms":35396,"frame":0,"size":1278,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":3,"currentTime":0,"duration":0,"videoData":{"video_id":"MeJVWBSsPAY","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"7GwyAyZ2JE59k0yk","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4J784PLimAMVj3BMCB1LSRjbygEEpfYSRg==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797801070.693,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=MeJVWBSsPAY","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":35396,"frame":0,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":3,"channel":"widget","id":1}},
+  {"ms":35524,"frame":0,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":35528,"frame":0,"size":56,"inFrame":false,"fs":null,"data":{"event":"onError","info":150,"channel":"widget","id":1}},
+  {"ms":35529,"frame":0,"size":1329,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":-1,"currentTime":0,"duration":210,"videoData":{"video_id":"MeJVWBSsPAY","author":"Herr Lurik","title":"OOMPH! - Such Mich Find Mich (Lyrics)","isPlayable":true,"errorCode":"auth","backgroundable":false,"cpn":"7GwyAyZ2JE59k0yk","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":true,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQu2kiEwjExsjx8uKYAxUS3C0AHQjUCJjKAQSl9hJG","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797801070.825,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=MeJVWBSsPAY","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":210,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":210,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":35529,"frame":0,"size":61,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":-1,"channel":"widget","id":1}},
+  {"ms":36106,"frame":0,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":39391,"frame":0,"size":2888,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"apiInterface":["cueVideoById","loadVideoById","cueVideoByUrl","loadVideoByUrl","playVideo","pauseVideo","stopVideo","clearVideo","getVideoBytesLoaded","getVideoBytesTotal","getVideoLoadedFraction","getVideoStartBytes","cuePlaylist","loadPlaylist","nextVideo","previousVideo","playVideoAt","setShuffle","setLoop","getPlaylist","getPlaylistIndex","getPlaylistId","loadModule","unloadModule","setOption","getOption","getOptions","mute","unMute","isMuted","setVolume","getVolume","seekTo","getPlayerMode","getPlayerState","getAvailablePlaybackRates","getPlaybackQuality","setPlaybackQuality","getAvailableQualityLevels","getCurrentTime","getDuration","addEventListener","removeEventListener","getDebugText","getVideoData","addCueRange","removeCueRange","setSize","getApiInterface","destroy","mutedAutoplay","getVideoEmbedCode","getVideoUrl","getMediaReferenceTime","getSize","setFauxFullscreen","setCenterCrop","logImaAdEvent","preloadVideoById","wakeUpControls","showVideoInfo","hideVideoInfo","isVideoInfoVisible","getPlaybackRate","setPlaybackRate","getSphericalProperties","setSphericalProperties"],"videoBytesLoaded":0,"videoBytesTotal":1,"videoLoadedFraction":0,"videoStartBytes":0,"playlist":null,"playlistIndex":-1,"playlistId":null,"option":null,"options":[],"muted":false,"volume":100,"playerMode":{},"playerState":3,"availablePlaybackRates":[0.25,0.5,0.75,1,1.25,1.5,1.75,2],"playbackQuality":"unknown","availableQualityLevels":[],"currentTime":0,"duration":0,"debugText":"{\n  \"debug_videoId\": \"jNQXAC9IVRw\",\n  \"debug_playbackQuality\": \"unknown\",\n  \"debug_date\": \"Sun Dec 20 2026 21:11:14 GMT+0000 (Coordinated Universal Time)\",\n  \"origin\": \"https://www.youtube-nocookie.com\",\n  \"timestamp\": 1797801074687\n}","videoEmbedCode":"<iframe width=\"960\" height=\"540\" src=\"https://www.youtube.com/embed/jNQXAC9IVRw\" title=\"\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>","videoUrl":"https://www.youtube.com/watch?v=jNQXAC9IVRw","mediaReferenceTime":0,"size":{"width":960,"height":540},"videoInfoVisible":false,"playbackRate":1,"sphericalProperties":{},"videoData":{"video_id":"jNQXAC9IVRw","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"2o81DRze2_26vW7r","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4J784PLimAMVj3BMCB1LSRjbygEEpfYSRg==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"currentTimeLastUpdated_":1797801074.687},"channel":"widget","id":1}},
+  {"ms":39393,"frame":0,"size":1278,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":3,"currentTime":0,"duration":0,"videoData":{"video_id":"jNQXAC9IVRw","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"2o81DRze2_26vW7r","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4J784PLimAMVj3BMCB1LSRjbygEEpfYSRg==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797801074.689,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=jNQXAC9IVRw","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":39393,"frame":0,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":3,"channel":"widget","id":1}},
+  {"ms":39400,"frame":0,"size":68,"inFrame":false,"fs":null,"data":{"event":"alreadyInitialized","info":null,"channel":"widget","id":1}},
+  {"ms":39570,"frame":0,"size":1362,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":-1,"currentTime":15,"duration":19,"videoData":{"video_id":"jNQXAC9IVRw","author":"jawed","title":"Me at the zoo","isPlayable":true,"errorCode":null,"backgroundable":false,"eventId":"ckQoa5yMK9Out7EPpJOk0AM","cpn":"2o81DRze2_26vW7r","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":true,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQu2kiEwicjb3z8uKYAxVT1y0AHaQJCTrKAQSl9hJG","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":["small","tiny","auto"],"currentTimeLastUpdated_":1797801074.866,"playbackRate":1,"mediaReferenceTime":15,"videoUrl":"https://www.youtube.com/watch?t=15&v=jNQXAC9IVRw","videoContentRect":{"left":120,"top":0,"width":720,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":15,"displayedStart":-1,"duration":19,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":19,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":39570,"frame":0,"size":61,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":-1,"channel":"widget","id":1}},
+  {"ms":39570,"frame":0,"size":8188,"inFrame":false,"fs":null,"data":{"event":"apiInfoDelivery","info":{"namespaces":["captions"]},"channel":"widget","id":1}},
+  {"ms":39570,"frame":0,"size":8188,"inFrame":false,"fs":null,"data":{"event":"apiInfoDelivery","info":{"namespaces":["captions"]},"channel":"widget","id":1}},
+  {"ms":39570,"frame":0,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":39644,"frame":0,"size":160,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playbackQuality":"small","availableQualityLevels":["small","tiny","auto"],"preferredQuality":"auto"},"channel":"widget","id":1}},
+  {"ms":39684,"frame":0,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":39715,"frame":0,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":39746,"frame":0,"size":511,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":15,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797801075.042,"playbackRate":1,"mediaReferenceTime":15,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":15,"displayedStart":-1,"duration":19.013042,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.013042,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":39747,"frame":0,"size":1449,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":3,"currentTime":15,"duration":19.013042,"videoData":{"video_id":"jNQXAC9IVRw","author":"jawed","title":"Me at the zoo","isPlayable":true,"errorCode":null,"video_quality":"small","video_quality_features":[],"backgroundable":false,"eventId":"ckQoa5yMK9Out7EPpJOk0AM","cpn":"2o81DRze2_26vW7r","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":true,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQu2kiEwicjb3z8uKYAxVT1y0AHaQJCTrKAQSl9hJG","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":1,"playbackQuality":"small","availableQualityLevels":["small","tiny","auto"],"currentTimeLastUpdated_":1797801075.042,"playbackRate":1,"mediaReferenceTime":15,"videoUrl":"https://www.youtube.com/watch?t=15&v=jNQXAC9IVRw","videoContentRect":{"left":120,"top":0,"width":720,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":15,"displayedStart":-1,"duration":19.013042,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.013042,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":39747,"frame":0,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":3,"channel":"widget","id":1}},
+  {"ms":39982,"frame":0,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":41281,"frame":0,"size":1470,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":1,"currentTime":15.040708,"duration":19.013042,"videoData":{"video_id":"jNQXAC9IVRw","author":"jawed","title":"Me at the zoo","isPlayable":true,"errorCode":null,"video_quality":"small","video_quality_features":[],"backgroundable":false,"eventId":"ckQoa5yMK9Out7EPpJOk0AM","cpn":"2o81DRze2_26vW7r","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":true,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQu2kiEwicjb3z8uKYAxVT1y0AHaQJCTrKAQSl9hJG","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":1,"playbackQuality":"small","availableQualityLevels":["small","tiny","auto"],"currentTimeLastUpdated_":1797801076.577,"playbackRate":1,"mediaReferenceTime":15.040708,"videoUrl":"https://www.youtube.com/watch?t=15&v=jNQXAC9IVRw","videoContentRect":{"left":120,"top":0,"width":720,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":15.040708,"displayedStart":-1,"duration":19.013042,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.013042,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":41281,"frame":0,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":1,"channel":"widget","id":1}},
+  {"ms":41283,"frame":0,"size":531,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":15.040708,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797801076.58,"playbackRate":1,"mediaReferenceTime":15.040708,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":15.040708,"displayedStart":-1,"duration":19.013042,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.013042,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":41563,"frame":0,"size":532,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":15.324604,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797801076.859,"playbackRate":1,"mediaReferenceTime":15.324604,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":15.324604,"displayedStart":-1,"duration":19.013042,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.013042,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":41852,"frame":0,"size":532,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":15.614208,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797801077.148,"playbackRate":1,"mediaReferenceTime":15.614208,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":15.614208,"displayedStart":-1,"duration":19.013042,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.013042,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":42134,"frame":0,"size":532,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":15.896625,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797801077.431,"playbackRate":1,"mediaReferenceTime":15.896625,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":15.896625,"displayedStart":-1,"duration":19.013042,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.013042,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":42417,"frame":0,"size":532,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":16.179166,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797801077.714,"playbackRate":1,"mediaReferenceTime":16.179166,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":16.179166,"displayedStart":-1,"duration":19.013042,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.013042,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":42705,"frame":0,"size":532,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":16.466854,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797801078.001,"playbackRate":1,"mediaReferenceTime":16.466854,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":16.466854,"displayedStart":-1,"duration":19.013042,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.013042,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":42990,"frame":0,"size":532,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":16.751791,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797801078.286,"playbackRate":1,"mediaReferenceTime":16.751791,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":16.751791,"displayedStart":-1,"duration":19.013042,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.013042,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":43272,"frame":0,"size":532,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":17.034229,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797801078.568,"playbackRate":1,"mediaReferenceTime":17.034229,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":17.034229,"displayedStart":-1,"duration":19.013042,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.013042,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":43559,"frame":0,"size":532,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":17.321062,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797801078.855,"playbackRate":1,"mediaReferenceTime":17.321062,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":17.321062,"displayedStart":-1,"duration":19.013042,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.013042,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":43842,"frame":0,"size":532,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":17.603729,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797801079.139,"playbackRate":1,"mediaReferenceTime":17.603729,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":17.603729,"displayedStart":-1,"duration":19.013042,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.013042,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":44124,"frame":0,"size":532,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":17.886062,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797801079.421,"playbackRate":1,"mediaReferenceTime":17.886062,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":17.886062,"displayedStart":-1,"duration":19.013042,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.013042,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":44406,"frame":0,"size":532,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":18.168375,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797801079.702,"playbackRate":1,"mediaReferenceTime":18.168375,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":18.168375,"displayedStart":-1,"duration":19.013042,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.013042,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":44693,"frame":0,"size":529,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":18.45452,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797801079.989,"playbackRate":1,"mediaReferenceTime":18.45452,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":18.45452,"displayedStart":-1,"duration":19.013042,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.013042,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":44975,"frame":0,"size":529,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":18.73725,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797801080.272,"playbackRate":1,"mediaReferenceTime":18.73725,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":18.73725,"displayedStart":-1,"duration":19.013042,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.013042,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":45257,"frame":0,"size":532,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":18.980062,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797801080.554,"playbackRate":1,"mediaReferenceTime":18.980062,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":18.980062,"displayedStart":-1,"duration":19.013042,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.013042,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":45458,"frame":0,"size":532,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":19.013042,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797801080.754,"playbackRate":1,"mediaReferenceTime":19.013042,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":19.013042,"displayedStart":-1,"duration":19.013042,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.013042,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":45460,"frame":0,"size":1470,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":0,"currentTime":19.013042,"duration":19.013042,"videoData":{"video_id":"jNQXAC9IVRw","author":"jawed","title":"Me at the zoo","isPlayable":true,"errorCode":null,"video_quality":"small","video_quality_features":[],"backgroundable":false,"eventId":"ckQoa5yMK9Out7EPpJOk0AM","cpn":"2o81DRze2_26vW7r","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":true,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQu2kiEwicjb3z8uKYAxVT1y0AHaQJCTrKAQSl9hJG","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":1,"playbackQuality":"small","availableQualityLevels":["small","tiny","auto"],"currentTimeLastUpdated_":1797801080.756,"playbackRate":1,"mediaReferenceTime":19.013042,"videoUrl":"https://www.youtube.com/watch?t=19&v=jNQXAC9IVRw","videoContentRect":{"left":120,"top":0,"width":720,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":19.013042,"displayedStart":-1,"duration":19.013042,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.013042,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":45460,"frame":0,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":0,"channel":"widget","id":1}},
+  {"ms":45466,"frame":0,"size":532,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":19.013042,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797801080.762,"playbackRate":1,"mediaReferenceTime":19.013042,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":19.013042,"displayedStart":-1,"duration":19.013042,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.013042,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":45466,"frame":0,"size":532,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"currentTime":19.013042,"videoBytesLoaded":1,"videoLoadedFraction":1,"currentTimeLastUpdated_":1797801080.762,"playbackRate":1,"mediaReferenceTime":19.013042,"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":19.013042,"displayedStart":-1,"duration":19.013042,"ingestionTime":null,"isAtLiveHead":false,"loaded":19.013042,"seekableStart":0,"seekableEnd":18.933333333333334,"offset":0,"viewerLivestreamJoinMediaTime":0}},"channel":"widget","id":1}},
+  {"ms":46500,"frame":0,"size":2888,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"apiInterface":["cueVideoById","loadVideoById","cueVideoByUrl","loadVideoByUrl","playVideo","pauseVideo","stopVideo","clearVideo","getVideoBytesLoaded","getVideoBytesTotal","getVideoLoadedFraction","getVideoStartBytes","cuePlaylist","loadPlaylist","nextVideo","previousVideo","playVideoAt","setShuffle","setLoop","getPlaylist","getPlaylistIndex","getPlaylistId","loadModule","unloadModule","setOption","getOption","getOptions","mute","unMute","isMuted","setVolume","getVolume","seekTo","getPlayerMode","getPlayerState","getAvailablePlaybackRates","getPlaybackQuality","setPlaybackQuality","getAvailableQualityLevels","getCurrentTime","getDuration","addEventListener","removeEventListener","getDebugText","getVideoData","addCueRange","removeCueRange","setSize","getApiInterface","destroy","mutedAutoplay","getVideoEmbedCode","getVideoUrl","getMediaReferenceTime","getSize","setFauxFullscreen","setCenterCrop","logImaAdEvent","preloadVideoById","wakeUpControls","showVideoInfo","hideVideoInfo","isVideoInfoVisible","getPlaybackRate","setPlaybackRate","getSphericalProperties","setSphericalProperties"],"videoBytesLoaded":0,"videoBytesTotal":1,"videoLoadedFraction":0,"videoStartBytes":0,"playlist":null,"playlistIndex":-1,"playlistId":null,"option":null,"options":[],"muted":false,"volume":100,"playerMode":{},"playerState":3,"availablePlaybackRates":[0.25,0.5,0.75,1,1.25,1.5,1.75,2],"playbackQuality":"unknown","availableQualityLevels":[],"currentTime":0,"duration":0,"debugText":"{\n  \"debug_videoId\": \"MeJVWBSsPAY\",\n  \"debug_playbackQuality\": \"unknown\",\n  \"debug_date\": \"Sun Dec 20 2026 21:11:21 GMT+0000 (Coordinated Universal Time)\",\n  \"origin\": \"https://www.youtube-nocookie.com\",\n  \"timestamp\": 1797801081796\n}","videoEmbedCode":"<iframe width=\"960\" height=\"540\" src=\"https://www.youtube.com/embed/MeJVWBSsPAY\" title=\"\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>","videoUrl":"https://www.youtube.com/watch?v=MeJVWBSsPAY","mediaReferenceTime":0,"size":{"width":960,"height":540},"videoInfoVisible":false,"playbackRate":1,"sphericalProperties":{},"videoData":{"video_id":"MeJVWBSsPAY","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"BZMxSmqg6iKSUXgH","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4J784PLimAMVj3BMCB1LSRjbygEEpfYSRg==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"currentTimeLastUpdated_":1797801081.797},"channel":"widget","id":1}},
+  {"ms":46502,"frame":0,"size":1279,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":-1,"currentTime":0,"duration":0,"videoData":{"video_id":"MeJVWBSsPAY","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"BZMxSmqg6iKSUXgH","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4J784PLimAMVj3BMCB1LSRjbygEEpfYSRg==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797801081.798,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=MeJVWBSsPAY","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":46502,"frame":0,"size":61,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":-1,"channel":"widget","id":1}},
+  {"ms":46511,"frame":0,"size":68,"inFrame":false,"fs":null,"data":{"event":"alreadyInitialized","info":null,"channel":"widget","id":1}},
+  {"ms":46512,"frame":0,"size":1278,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":3,"currentTime":0,"duration":0,"videoData":{"video_id":"MeJVWBSsPAY","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"BZMxSmqg6iKSUXgH","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMI4J784PLimAMVj3BMCB1LSRjbygEEpfYSRg==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797801081.808,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=MeJVWBSsPAY","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":46512,"frame":0,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":3,"channel":"widget","id":1}},
+  {"ms":46641,"frame":0,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":46645,"frame":0,"size":56,"inFrame":false,"fs":null,"data":{"event":"onError","info":150,"channel":"widget","id":1}},
+  {"ms":46647,"frame":0,"size":1329,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":-1,"currentTime":0,"duration":210,"videoData":{"video_id":"MeJVWBSsPAY","author":"Herr Lurik","title":"OOMPH! - Such Mich Find Mich (Lyrics)","isPlayable":true,"errorCode":"auth","backgroundable":false,"cpn":"BZMxSmqg6iKSUXgH","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":true,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQu2kiEwjai-_28uKYAxUaSEwIHeTREs_KAQSl9hJG","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797801081.943,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=MeJVWBSsPAY","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":210,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":210,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":46647,"frame":0,"size":61,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":-1,"channel":"widget","id":1}},
+  {"ms":47037,"frame":0,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":50888,"frame":1,"size":2918,"inFrame":false,"fs":null,"data":{"event":"initialDelivery","info":{"apiInterface":["cueVideoById","loadVideoById","cueVideoByUrl","loadVideoByUrl","playVideo","pauseVideo","stopVideo","clearVideo","getVideoBytesLoaded","getVideoBytesTotal","getVideoLoadedFraction","getVideoStartBytes","cuePlaylist","loadPlaylist","nextVideo","previousVideo","playVideoAt","setShuffle","setLoop","getPlaylist","getPlaylistIndex","getPlaylistId","loadModule","unloadModule","setOption","getOption","getOptions","mute","unMute","isMuted","setVolume","getVolume","seekTo","getPlayerMode","getPlayerState","getAvailablePlaybackRates","getPlaybackQuality","setPlaybackQuality","getAvailableQualityLevels","getCurrentTime","getDuration","addEventListener","removeEventListener","getDebugText","getVideoData","addCueRange","removeCueRange","setSize","getApiInterface","destroy","mutedAutoplay","getVideoEmbedCode","getVideoUrl","getMediaReferenceTime","getSize","setFauxFullscreen","setCenterCrop","logImaAdEvent","preloadVideoById","wakeUpControls","showVideoInfo","hideVideoInfo","isVideoInfoVisible","getPlaybackRate","setPlaybackRate","getSphericalProperties","setSphericalProperties"],"videoBytesLoaded":0,"videoBytesTotal":1,"videoLoadedFraction":0,"videoStartBytes":0,"playlist":null,"playlistIndex":-1,"playlistId":null,"option":null,"options":[],"muted":false,"volume":100,"playerMode":{},"playerState":5,"availablePlaybackRates":[0.25,0.5,0.75,1,1.25,1.5,1.75,2],"playbackQuality":"unknown","availableQualityLevels":[],"currentTime":0,"duration":19,"debugText":"{\n  \"debug_videoId\": \"jNQXAC9IVRw\",\n  \"debug_playbackQuality\": \"unknown\",\n  \"debug_date\": \"Sun Dec 20 2026 21:11:26 GMT+0000 (Coordinated Universal Time)\",\n  \"origin\": \"https://www.youtube-nocookie.com\",\n  \"timestamp\": 1797801086185\n}","videoEmbedCode":"<iframe width=\"960\" height=\"540\" src=\"https://www.youtube.com/embed/jNQXAC9IVRw\" title=\"Me at the zoo\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>","videoUrl":"https://www.youtube.com/watch?v=jNQXAC9IVRw","mediaReferenceTime":0,"size":{"width":960,"height":540},"videoInfoVisible":false,"playbackRate":1,"sphericalProperties":{},"videoData":{"video_id":"jNQXAC9IVRw","author":"","title":"Me at the zoo","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"GHEOZNOPxWrG9Br1","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMIxejk-PLimAMV0tEtAB2ZICIyygEEaLo7jw==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"currentTimeLastUpdated_":1797801086.185},"channel":"widget","id":1}},
+  {"ms":50888,"frame":1,"size":57,"inFrame":false,"fs":null,"data":{"event":"onReady","info":null,"channel":"widget","id":1}},
+  {"ms":53956,"frame":1,"size":2888,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"apiInterface":["cueVideoById","loadVideoById","cueVideoByUrl","loadVideoByUrl","playVideo","pauseVideo","stopVideo","clearVideo","getVideoBytesLoaded","getVideoBytesTotal","getVideoLoadedFraction","getVideoStartBytes","cuePlaylist","loadPlaylist","nextVideo","previousVideo","playVideoAt","setShuffle","setLoop","getPlaylist","getPlaylistIndex","getPlaylistId","loadModule","unloadModule","setOption","getOption","getOptions","mute","unMute","isMuted","setVolume","getVolume","seekTo","getPlayerMode","getPlayerState","getAvailablePlaybackRates","getPlaybackQuality","setPlaybackQuality","getAvailableQualityLevels","getCurrentTime","getDuration","addEventListener","removeEventListener","getDebugText","getVideoData","addCueRange","removeCueRange","setSize","getApiInterface","destroy","mutedAutoplay","getVideoEmbedCode","getVideoUrl","getMediaReferenceTime","getSize","setFauxFullscreen","setCenterCrop","logImaAdEvent","preloadVideoById","wakeUpControls","showVideoInfo","hideVideoInfo","isVideoInfoVisible","getPlaybackRate","setPlaybackRate","getSphericalProperties","setSphericalProperties"],"videoBytesLoaded":0,"videoBytesTotal":1,"videoLoadedFraction":0,"videoStartBytes":0,"playlist":null,"playlistIndex":-1,"playlistId":null,"option":null,"options":[],"muted":false,"volume":100,"playerMode":{},"playerState":3,"availablePlaybackRates":[0.25,0.5,0.75,1,1.25,1.5,1.75,2],"playbackQuality":"unknown","availableQualityLevels":[],"currentTime":0,"duration":0,"debugText":"{\n  \"debug_videoId\": \"MeJVWBSsPAY\",\n  \"debug_playbackQuality\": \"unknown\",\n  \"debug_date\": \"Sun Dec 20 2026 21:11:29 GMT+0000 (Coordinated Universal Time)\",\n  \"origin\": \"https://www.youtube-nocookie.com\",\n  \"timestamp\": 1797801089252\n}","videoEmbedCode":"<iframe width=\"960\" height=\"540\" src=\"https://www.youtube.com/embed/MeJVWBSsPAY\" title=\"\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>","videoUrl":"https://www.youtube.com/watch?v=MeJVWBSsPAY","mediaReferenceTime":0,"size":{"width":960,"height":540},"videoInfoVisible":false,"playbackRate":1,"sphericalProperties":{},"videoData":{"video_id":"MeJVWBSsPAY","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"SXSZsex5Q67iIjrj","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMIxejk-PLimAMV0tEtAB2ZICIyygEEaLo7jw==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"currentTimeLastUpdated_":1797801089.253},"channel":"widget","id":1}},
+  {"ms":53974,"frame":1,"size":68,"inFrame":false,"fs":null,"data":{"event":"alreadyInitialized","info":null,"channel":"widget","id":1}},
+  {"ms":53975,"frame":1,"size":1279,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":-1,"currentTime":0,"duration":0,"videoData":{"video_id":"MeJVWBSsPAY","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"SXSZsex5Q67iIjrj","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMIxejk-PLimAMV0tEtAB2ZICIyygEEaLo7jw==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797801089.271,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=MeJVWBSsPAY","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":53976,"frame":1,"size":61,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":-1,"channel":"widget","id":1}},
+  {"ms":53976,"frame":1,"size":1278,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":3,"currentTime":0,"duration":0,"videoData":{"video_id":"MeJVWBSsPAY","author":"","title":"","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"SXSZsex5Q67iIjrj","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMIxejk-PLimAMV0tEtAB2ZICIyygEEaLo7jw==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797801089.272,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=MeJVWBSsPAY","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":53982,"frame":1,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":3,"channel":"widget","id":1}},
+  {"ms":54217,"frame":1,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":54221,"frame":1,"size":56,"inFrame":false,"fs":null,"data":{"event":"onError","info":150,"channel":"widget","id":1}},
+  {"ms":54222,"frame":1,"size":1329,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":-1,"currentTime":0,"duration":210,"videoData":{"video_id":"MeJVWBSsPAY","author":"Herr Lurik","title":"OOMPH! - Such Mich Find Mich (Lyrics)","isPlayable":true,"errorCode":"auth","backgroundable":false,"cpn":"SXSZsex5Q67iIjrj","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":true,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQu2kiEwjDzL368uKYAxUL2y0AHRzqCZ_KAQRoujuP","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797801089.518,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=MeJVWBSsPAY","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":210,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":210,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":54222,"frame":1,"size":61,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":-1,"channel":"widget","id":1}},
+  {"ms":54674,"frame":1,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":58325,"frame":2,"size":3029,"inFrame":false,"fs":null,"data":{"event":"initialDelivery","info":{"apiInterface":["cueVideoById","loadVideoById","cueVideoByUrl","loadVideoByUrl","playVideo","pauseVideo","stopVideo","clearVideo","getVideoBytesLoaded","getVideoBytesTotal","getVideoLoadedFraction","getVideoStartBytes","cuePlaylist","loadPlaylist","nextVideo","previousVideo","playVideoAt","setShuffle","setLoop","getPlaylist","getPlaylistIndex","getPlaylistId","loadModule","unloadModule","setOption","getOption","getOptions","mute","unMute","isMuted","setVolume","getVolume","seekTo","getPlayerMode","getPlayerState","getAvailablePlaybackRates","getPlaybackQuality","setPlaybackQuality","getAvailableQualityLevels","getCurrentTime","getDuration","addEventListener","removeEventListener","getDebugText","getVideoData","addCueRange","removeCueRange","setSize","getApiInterface","destroy","mutedAutoplay","getVideoEmbedCode","getVideoUrl","getMediaReferenceTime","getSize","setFauxFullscreen","setCenterCrop","logImaAdEvent","preloadVideoById","wakeUpControls","showVideoInfo","hideVideoInfo","isVideoInfoVisible","getPlaybackRate","setPlaybackRate","getSphericalProperties","setSphericalProperties"],"videoBytesLoaded":0,"videoBytesTotal":1,"videoLoadedFraction":0,"videoStartBytes":0,"playlist":null,"playlistIndex":-1,"playlistId":null,"option":null,"options":[],"muted":false,"volume":100,"playerMode":{},"playerState":5,"availablePlaybackRates":[0.25,0.5,0.75,1,1.25,1.5,1.75,2],"playbackQuality":"unknown","availableQualityLevels":[],"currentTime":0,"duration":214,"debugText":"{\n  \"debug_videoId\": \"dQw4w9WgXcQ\",\n  \"debug_playbackQuality\": \"unknown\",\n  \"debug_date\": \"Sun Dec 20 2026 21:11:33 GMT+0000 (Coordinated Universal Time)\",\n  \"origin\": \"https://www.youtube-nocookie.com\",\n  \"timestamp\": 1797801093621\n}","videoEmbedCode":"<iframe width=\"960\" height=\"540\" src=\"https://www.youtube.com/embed/dQw4w9WgXcQ\" title=\"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>","videoUrl":"https://www.youtube.com/watch?v=dQw4w9WgXcQ","mediaReferenceTime":0,"size":{"width":960,"height":540},"videoInfoVisible":false,"playbackRate":1,"sphericalProperties":{},"videoData":{"video_id":"dQw4w9WgXcQ","author":"","title":"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"F6IgYQO5S9xKPXS6","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMIgrar_PLimAMVOl9MCB2QyS8xygEEZG6dUA==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"currentTimeLastUpdated_":1797801093.621},"channel":"widget","id":1}},
+  {"ms":58325,"frame":2,"size":57,"inFrame":false,"fs":null,"data":{"event":"onReady","info":null,"channel":"widget","id":1}},
+  {"ms":61396,"frame":2,"size":3026,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"apiInterface":["cueVideoById","loadVideoById","cueVideoByUrl","loadVideoByUrl","playVideo","pauseVideo","stopVideo","clearVideo","getVideoBytesLoaded","getVideoBytesTotal","getVideoLoadedFraction","getVideoStartBytes","cuePlaylist","loadPlaylist","nextVideo","previousVideo","playVideoAt","setShuffle","setLoop","getPlaylist","getPlaylistIndex","getPlaylistId","loadModule","unloadModule","setOption","getOption","getOptions","mute","unMute","isMuted","setVolume","getVolume","seekTo","getPlayerMode","getPlayerState","getAvailablePlaybackRates","getPlaybackQuality","setPlaybackQuality","getAvailableQualityLevels","getCurrentTime","getDuration","addEventListener","removeEventListener","getDebugText","getVideoData","addCueRange","removeCueRange","setSize","getApiInterface","destroy","mutedAutoplay","getVideoEmbedCode","getVideoUrl","getMediaReferenceTime","getSize","setFauxFullscreen","setCenterCrop","logImaAdEvent","preloadVideoById","wakeUpControls","showVideoInfo","hideVideoInfo","isVideoInfoVisible","getPlaybackRate","setPlaybackRate","getSphericalProperties","setSphericalProperties"],"videoBytesLoaded":0,"videoBytesTotal":1,"videoLoadedFraction":0,"videoStartBytes":0,"playlist":null,"playlistIndex":-1,"playlistId":null,"option":null,"options":[],"muted":false,"volume":100,"playerMode":{},"playerState":5,"availablePlaybackRates":[0.25,0.5,0.75,1,1.25,1.5,1.75,2],"playbackQuality":"unknown","availableQualityLevels":[],"currentTime":0,"duration":214,"debugText":"{\n  \"debug_videoId\": \"dQw4w9WgXcQ\",\n  \"debug_playbackQuality\": \"unknown\",\n  \"debug_date\": \"Sun Dec 20 2026 21:11:36 GMT+0000 (Coordinated Universal Time)\",\n  \"origin\": \"https://www.youtube-nocookie.com\",\n  \"timestamp\": 1797801096691\n}","videoEmbedCode":"<iframe width=\"960\" height=\"540\" src=\"https://www.youtube.com/embed/dQw4w9WgXcQ\" title=\"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>","videoUrl":"https://www.youtube.com/watch?v=dQw4w9WgXcQ","mediaReferenceTime":0,"size":{"width":960,"height":540},"videoInfoVisible":false,"playbackRate":1,"sphericalProperties":{},"videoData":{"video_id":"dQw4w9WgXcQ","author":"","title":"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"F6IgYQO5S9xKPXS6","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMIgrar_PLimAMVOl9MCB2QyS8xygEEZG6dUA==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"currentTimeLastUpdated_":1797801096.692},"channel":"widget","id":1}},
+  {"ms":61397,"frame":2,"size":68,"inFrame":false,"fs":null,"data":{"event":"alreadyInitialized","info":null,"channel":"widget","id":1}},
+  {"ms":61541,"frame":2,"size":86,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"muted":false,"volume":100},"channel":"widget","id":1}},
+  {"ms":61541,"frame":2,"size":56,"inFrame":false,"fs":null,"data":{"event":"onError","info":150,"channel":"widget","id":1}},
+  {"ms":61542,"frame":2,"size":1283,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":-1,"currentTime":0,"duration":0,"videoData":{"video_id":"MeJVWBSsPAY","author":"","title":"","isPlayable":false,"errorCode":"auth","backgroundable":false,"cpn":"Bnp7ynYDj04Lb6U1","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMIgrar_PLimAMVOl9MCB2QyS8xygEEZG6dUA==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797801096.839,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=MeJVWBSsPAY","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":false,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":0,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":0,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":61542,"frame":2,"size":61,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":-1,"channel":"widget","id":1}},
+  {"ms":65408,"frame":2,"size":2892,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"apiInterface":["cueVideoById","loadVideoById","cueVideoByUrl","loadVideoByUrl","playVideo","pauseVideo","stopVideo","clearVideo","getVideoBytesLoaded","getVideoBytesTotal","getVideoLoadedFraction","getVideoStartBytes","cuePlaylist","loadPlaylist","nextVideo","previousVideo","playVideoAt","setShuffle","setLoop","getPlaylist","getPlaylistIndex","getPlaylistId","loadModule","unloadModule","setOption","getOption","getOptions","mute","unMute","isMuted","setVolume","getVolume","seekTo","getPlayerMode","getPlayerState","getAvailablePlaybackRates","getPlaybackQuality","setPlaybackQuality","getAvailableQualityLevels","getCurrentTime","getDuration","addEventListener","removeEventListener","getDebugText","getVideoData","addCueRange","removeCueRange","setSize","getApiInterface","destroy","mutedAutoplay","getVideoEmbedCode","getVideoUrl","getMediaReferenceTime","getSize","setFauxFullscreen","setCenterCrop","logImaAdEvent","preloadVideoById","wakeUpControls","showVideoInfo","hideVideoInfo","isVideoInfoVisible","getPlaybackRate","setPlaybackRate","getSphericalProperties","setSphericalProperties"],"videoBytesLoaded":0,"videoBytesTotal":1,"videoLoadedFraction":0,"videoStartBytes":0,"playlist":null,"playlistIndex":-1,"playlistId":null,"option":null,"options":[],"muted":false,"volume":100,"playerMode":{},"playerState":-1,"availablePlaybackRates":[0.25,0.5,0.75,1,1.25,1.5,1.75,2],"playbackQuality":"unknown","availableQualityLevels":[],"currentTime":0,"duration":0,"debugText":"{\n  \"debug_videoId\": \"MeJVWBSsPAY\",\n  \"debug_playbackQuality\": \"unknown\",\n  \"debug_date\": \"Sun Dec 20 2026 21:11:40 GMT+0000 (Coordinated Universal Time)\",\n  \"origin\": \"https://www.youtube-nocookie.com\",\n  \"timestamp\": 1797801100704\n}","videoEmbedCode":"<iframe width=\"960\" height=\"540\" src=\"https://www.youtube.com/embed/MeJVWBSsPAY\" title=\"\" frameborder=\"0\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe>","videoUrl":"https://www.youtube.com/watch?v=MeJVWBSsPAY","mediaReferenceTime":0,"size":{"width":960,"height":540},"videoInfoVisible":false,"playbackRate":1,"sphericalProperties":{},"videoData":{"video_id":"MeJVWBSsPAY","author":"","title":"","isPlayable":false,"errorCode":"auth","backgroundable":false,"cpn":"Bnp7ynYDj04Lb6U1","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMIgrar_PLimAMVOl9MCB2QyS8xygEEZG6dUA==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"currentTimeLastUpdated_":1797801100.705},"channel":"widget","id":1}},
+  {"ms":65408,"frame":2,"size":68,"inFrame":false,"fs":null,"data":{"event":"alreadyInitialized","info":null,"channel":"widget","id":1}},
+  {"ms":65565,"frame":2,"size":1294,"inFrame":false,"fs":null,"data":{"event":"infoDelivery","info":{"playerState":5,"currentTime":0,"duration":19,"videoData":{"video_id":"jNQXAC9IVRw","author":"","title":"Me at the zoo","isPlayable":true,"errorCode":null,"backgroundable":false,"cpn":"NT43g6Ge8vxxKxAL","isLive":false,"isWindowedLive":false,"isManifestless":false,"allowLiveDvr":false,"isListed":false,"isMultiChannelAudio":false,"hasProgressBarBoundaries":false,"isPremiere":false,"itct":"CAAQru4BIhMIgrar_PLimAMVOl9MCB2QyS8xygEEZG6dUA==","playerResponseCpn":"","progressBarStartPositionUtcTimeMillis":null,"progressBarEndPositionUtcTimeMillis":null,"paidContentOverlayDurationMs":0,"isSeekable":null},"videoStartBytes":0,"videoBytesTotal":1,"videoLoadedFraction":0,"playbackQuality":"unknown","availableQualityLevels":[],"currentTimeLastUpdated_":1797801100.861,"playbackRate":1,"mediaReferenceTime":0,"videoUrl":"https://www.youtube.com/watch?v=jNQXAC9IVRw","videoContentRect":{"left":0,"top":0,"width":960,"height":540},"progressState":{"airingStart":0,"airingEnd":0,"allowSeeking":true,"clipEnd":null,"clipStart":0,"current":0,"displayedStart":-1,"duration":19,"ingestionTime":null,"isAtLiveHead":false,"loaded":0,"seekableStart":0,"seekableEnd":19,"offset":0,"viewerLivestreamJoinMediaTime":0},"playlist":null,"playlistIndex":-1},"channel":"widget","id":1}},
+  {"ms":65565,"frame":2,"size":60,"inFrame":false,"fs":null,"data":{"event":"onStateChange","info":5,"channel":"widget","id":1}}
+ ]
+}

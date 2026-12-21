@@ -27,7 +27,7 @@ function message(m, { sound }) {
         if (sound) for (const k of ['muted', 'volume']) if (k in d.info) info[k] = d.info[k];
         if (d.info.videoData && typeof d.info.videoData === 'object') {
             info.videoData = {};
-            for (const k of ['video_id', 'isLive']) if (k in d.info.videoData) info.videoData[k] = d.info.videoData[k];
+            for (const k of ['video_id', 'isLive', 'errorCode']) if (k in d.info.videoData) info.videoData[k] = d.info.videoData[k];
         }
         if (!Object.keys(info).length) return null;
         data = { event: d.event, info, channel: d.channel, id: d.id };
@@ -85,7 +85,7 @@ each(['chromium', 'firefox', 'webview'], 'turn-paused', (b) => ({ source: `turn-
 each(['chromium', 'firefox', 'webview'], 'turn-ended', (b) => ({ source: `turn-ended-${b}`, name: `turn-ended-${b}`, video: 'jNQXAC9IVRw',
     note: 'one frame: the zoo from 13 s to its end, then Rick loaded 2 s after it' }));
 each(['chromium', 'firefox', 'webview'], 'turn-same', (b) => ({ source: `turn-same-${b}`, name: `turn-same-${b}`, video: 'jNQXAC9IVRw',
-    note: 'one frame, the zoo loaded into its own player: mid-play, 1.5 s after its end, and as it ends; then its ended player sought to 0 and played, as the room does today for the same video queued again' }));
+    note: 'one frame, the zoo loaded into its own player: mid-play, 1.5 s after its end, and as it ends; then its ended player sought to 0 and played, as the room does for the same video queued again' }));
 each(['chromium', 'firefox', 'webview'], 'turn-refused', (b) => ({ source: `turn-refused-${b}`, name: `turn-refused-${b}`, video: 'dQw4w9WgXcQ',
     note: "one frame: a video its owner refuses loaded as Rick plays, then the zoo, then an ID no video has, then Rick; then a new frame of the refused video, and the zoo loaded into it" }));
 each(['chromium', 'firefox', 'webview'], 'turn-live', (b) => ({ source: `turn-live-${b}`, name: `turn-live-${b}`, video: from(`turn-live-${b}`).results.live,
@@ -106,7 +106,33 @@ each(['chromium', 'firefox', 'webview'], 'turn-cross', (b) => {
         note: `one frame, the zoo loaded from 15 s and the next video loaded within milliseconds of its end, Rick ten times and the zoo itself four: of the fourteen trials, the first, the tenth${crossed.length
             ? `, and those where the end's reports reached the page after it posted the load (${crossed.map(label).join('; ')})` : "; in none did the end's reports reach the page after it posted the load"}` };
 });
+// The error's crossing: the first trial, the trials where the refused
+// video's error reached the page after the next video's first name, and
+// the last, where it came before the load.
+each(['chromium', 'firefox', 'webview'], 'turn-errcross', (b) => {
+    const fx = from(`turn-errcross-${b}`);
+    const trials = fx.marks.filter((m) => m.label.includes('then the zoo'));
+    const loads = fx.sent.filter((s) => s.data.func === 'loadVideoById');
+    const crossed = trials.map((t, i) => {
+        const next = loads.find((l) => l.ms > t.ms && l.data.args[0].videoId === 'jNQXAC9IVRw');
+        const end = trials[i + 1]?.ms ?? Infinity;
+        const after = fx.messages.filter((m) => m.frame !== -1 && m.ms >= next.ms && m.ms < end);
+        const named = after.findIndex((m) => m.data?.info?.videoData?.video_id === 'jNQXAC9IVRw');
+        return named >= 0 && after.slice(named).some((m) => m.data?.event === 'onError') ? i : -1;
+    }).filter((i) => i >= 0);
+    const keep = [...new Set([0, ...crossed, trials.length - 1])].sort((x, y) => x - y);
+    return { source: `turn-errcross-${b}`, name: `turn-errcross-${b}`, video: 'dQw4w9WgXcQ',
+        spans: [[null, trials[0].ms], ...keep.map((i) => [trials[i].ms, trials[i + 1] ? trials[i + 1].ms : null])],
+        note: `one frame, Rick playing: a video its owner refuses loaded, and the zoo loaded 0 to 300 ms after it, twelve times, then an ID no video has, four times, Rick loaded again between: of the sixteen trials, the first, the last${crossed.length
+            ? `, and those where the refused video's error reached the page after the zoo's first name (${crossed.map((i) => trials[i].label).join('; ')})` : "; in none did the refused video's error reach the page after the zoo's first name"}` };
+});
+each(['chromium', 'firefox', 'webview'], 'turn-errcue', (b) => ({ source: `turn-errcue-${b}`, name: `turn-errcue-${b}`, video: 'dQw4w9WgXcQ',
+    note: "one frame: a video its owner refuses cued by cueVideoById as Rick plays, then played; Rick loaded and paused, and the refused video cued again; the zoo cued, then an ID no video has; Rick loaded and paused, and the refused video loaded; the zoo loaded from 15 s to its end, and the refused video loaded; a new frame of the zoo that never plays, and the refused video loaded into it; a new frame of Rick that never plays, the refused video cued into it, then the zoo" }));
+each(['chromium', 'firefox', 'webview'], 'turn-cuename', (b) => ({ source: `turn-cuename-${b}`, name: `turn-cuename-${b}`, video: 'dQw4w9WgXcQ',
+    spans: [[null, 'the zoo cued into a playing player, played at its first name (2)'],
+        ['the zoo cued into a paused player, played at its first name (0)', 'the zoo cued into a paused player, played at its first name (2)']],
+    note: "one frame: the zoo cued by cueVideoById as Rick plays, and as Rick stands paused, with playVideo posted as the first report naming the zoo came, the cue's 5 still to come, Rick loaded again between: of six trials each, the first two" }));
 each(['chromium', 'firefox', 'webview'], 'fork', (b) => ({ source: `fork-${b}`, name: `turn-fullscreen-${b}`, video: 'dQw4w9WgXcQ',
-    note: "one frame in fullscreen, each message with whether the frame held the page's focus (inFrame) and was fullscreen as it came: fullscreen by YouTube's button, then the zoo loaded, the demo cued and played, the zoo loaded from 13 s to its end, Rick loaded after it, and a new frame, as the room makes today, which leaves fullscreen; then fullscreen by the page's own request, with loads and a click on the video" }));
+    note: "one frame in fullscreen, each message with whether the frame held the page's focus (inFrame) and was fullscreen as it came: fullscreen by YouTube's button, then the zoo loaded, the demo cued and played, the zoo loaded from 13 s to its end, Rick loaded after it, and a new frame, which leaves fullscreen; then fullscreen by the page's own request, with loads and a click on the video" }));
 each(['chromium', 'firefox'], 'room-alice', (b) => ({ source: `room-alice-${b}`, name: `turn-room-${b}`, video: 'jNQXAC9IVRw',
     note: "the page itself with the spike's room.patch, alice's, her player fullscreen by YouTube's button: the zoo to its end, Rick, next to the demo mid-play, her clicks on the video pausing and playing the room, next to the zoo while paused, a play, and the last end; rooms are the den's rooms as the page took them, sends what it sent the den and ticks when its rules ticked, each by its ms, which counts from t0, a performance.now() reading as a room's at is" }));
