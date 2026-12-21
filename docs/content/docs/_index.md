@@ -2,8 +2,8 @@
 title: Documentation
 ---
 
-Dens is chat for your friends or community: text channels, DMs, voice and
-screen share. Each community is a **den**, and it runs on a computer one of you
+Dens is chat for a group of friends, joined by invite: text channels, DMs, voice and
+screen share. Each group has its own **den**, and it runs on a computer one of you
 owns instead of a company's servers. Everyone in it runs Dens on their own
 computer too, and opens it in their browser.
 

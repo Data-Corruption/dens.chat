@@ -18,7 +18,7 @@ touch with, share some other way to reach each other, or host your own den.
 
 ## Joining
 
-A **den** is one community: its channels, its members and their DMs, on a
+A **den** is one group's place: its channels, its calls, its members and their DMs, on a
 computer run by one of them. You need an **invite** from someone there, a long
 code starting with `dens1:`.
 
@@ -43,7 +43,9 @@ for each den you're in. On a phone it shows beside the channel list.
 - **A tile** takes you to its den, at the channel you last had open there. A
   number on it counts your mentions in the den's channels, a dot means unread
   messages, and a speaker shows how many people are in its calls. Hover over
-  it to see who they are.
+  it to see who they are. **Call count on den icons**, under **Settings** →
+  **Appearance** → **Calls**, takes the speaker off, and hovering still says
+  who's in a call.
 - **A den's icon** is its owner's to set. Until they do, the tile shows the
   first letters of the den's name. A den picks its own name and icon, and one
   den can copy another's: when you need to be sure which den a tile is, hover
@@ -52,7 +54,9 @@ for each den you're in. On a phone it shows beside the channel list.
   read**, **Manage** and **Add device**.
 - **Direct messages**, at the top of the rail, holds your DMs from every den
   in one list (see [Direct messages](#direct-messages)). Its number counts the
-  messages waiting in them.
+  messages waiting in them. **Direct messages button**, under **Settings** →
+  **Appearance** → **Messages**, gives it Dens's colors or two of your own,
+  and a message icon in place of the D, on this device.
 - **The +** at the foot of the rail adds another den.
 
 Dens opens where you last were: a den, or your direct messages.
@@ -283,12 +287,21 @@ soundboard work as you'd expect. What's different:
 - **Calls** open in the middle of the page as you join: everyone in the
   call, lit as they talk, the screens you watch, and the call's buttons.
   Open any channel and the call goes on, its buttons under the channel list.
+  A screen you're watching follows you there in a small window. **Minimize**,
+  beside its ✕, tucks the window into a tab by the call's buttons: the share
+  plays on, heard and not seen, until you click the tab. With watch together
+  in the window, minimizing takes you out of it until you bring the window
+  back, since YouTube doesn't allow a player you can't see.
   The button at the top right of the call moves it to a window of its own,
   to put on another monitor; close the window to bring the call back. That
   window has no menus: share your screen, turn someone up, play a sound or
-  open **Voice** settings from the main window. While you watch a screen or
-  the room, the arrow beside it hides everyone's tiles, and shows them
-  again.
+  open **Voice** settings from the main window; it opens where you last had
+  it, at the size it had. While you watch a screen or the room, **Members**
+  at the bottom left hides everyone's tiles, and shows them again. A screen
+  share you muted stays muted the next time you watch that person, and if a
+  share you're watching ends and they start another within five minutes, you
+  watch it without clicking again. While you read a DM or another den, the
+  call's box says who is talking.
   **Away** mutes you and shows everyone who can see the call that you're
   away, until you unmute or push to talk. Calls are end-to-end encrypted:
   the lock among the call's buttons lists who's in the call, to compare
@@ -296,10 +309,12 @@ soundboard work as you'd expect. What's different:
   its channel, counted from the first person in to the last one out, and
   turns to a rainbow once it beats the channel's longest call; staff reset
   that in the channel's settings. Turn the timer off under **Settings** →
-  **Appearance** → **Calls**. Everyone in a call hears the soundboard, and
+  **Appearance** → **Calls**, or keep it and turn off its **Effects** there,
+  the rainbow and the fireworks. Everyone in a call hears the soundboard, and
   one sound plays at a time. Turn anyone up to 200% from their **⋯** in the
   call, or **Mute** them just for you; past 100% a loud voice may crackle.
-  **Unmute** brings back the volume they had. **Settings** → **Voice** holds
+  **Unmute** brings back the volume they had. Someone you muted shows a
+  crossed-out speaker beside their name, in this call and the next. **Settings** → **Voice** holds
   push to talk's **Release delay**, a **Toggle deafen** shortcut, and **Show
   who's talking while deafened**, off until you turn it on. **Settings** →
   **Screen share** sets a share's resolution, frame rate and sound.
@@ -326,7 +341,8 @@ soundboard work as you'd expect. What's different:
   link to add a video, or press **#** to add a text channel's YouTube links
   from the past day or week. Play, pause and seek in YouTube's player, by
   its buttons, its keys or a click on the video, and everyone follows; the
-  next button skips to the next video. What the player does by itself, as
+  next button skips to the next video. A video you watch full screen stays
+  full screen as the next one starts. What the player does by itself, as
   an ad, stays with your player, and **Catch up** brings it back. Under the
   queue, **More** holds how closely Dens keeps your player with the room,
   within 3 seconds, or 2 or 10, and for staff **Staff only**, with which
@@ -339,9 +355,18 @@ soundboard work as you'd expect. What's different:
   channel list and of your direct messages, finds any channel, DM or den
   you're in by a few letters, what's unread first. **Alt+↑** and **Alt+↓** go
   to the channel or DM above or below, and
-  **Esc** marks the one open read and jumps to its newest message.
-  **Ctrl+/** lists every shortcut. A shortcut you set under **Settings** →
+  **Esc** marks the one open read and jumps to its newest message, as
+  **End** does in an empty message box, and **Page Up** and **Page Down**
+  scroll the chat while you type. Typing with nothing selected goes to the
+  message box. **Ctrl+/** lists every shortcut. A shortcut you set under **Settings** →
   **Voice** wins over these.
+- **Finding your place**: a channel with unread messages opens at its
+  newest, with a bar across the top that says how many are new and since
+  when; click it to go to where they start. Come back to a channel or a DM
+  and you're where you left it, with **Jump to present** at the bottom, until
+  you close or reload Dens; a conversation that runs through two dens opens
+  at its newest. After a reply's quote takes you to the message it
+  answers, **Back to where you were** takes you back.
 - **Mark as read** is in a channel's or a DM's **⋯**, or a long press on a
   phone, and **Mark all as read**, for the whole den, in the den's name's
   menu.
@@ -405,13 +430,16 @@ soundboard work as you'd expect. What's different:
   only shows it there; **Use** puts it on.
 - **Compact messages**, a line each, is under **Settings** → **Appearance**
   → **Messages**. On a computer, the sizes of photos and videos, YouTube
-  players and Steam cards are there too, up to **Largest**.
+  players and Steam cards are there too, nine widths from 320 to 1,280
+  pixels, with **Steam card picture**, which puts a game's picture above its
+  details or, from **Medium** up, beside them.
 - **Animations**, under **Settings** → **Appearance** → **Messages**:
   animated pictures, emoji and GIFs in messages play always, or only while
   your pointer is over them.
 - **Themes**: **Settings** → **Appearance** has a few dozen. **Customize**
   copies one into your own, and **New theme** copies the one you're wearing:
-  then change its colors, corners, border, depth and noise. Changes wait for
+  then change its colors, corners and border, and give its buttons a raised
+  look or a grain. Changes wait for
   **Save**. **Copy code** turns yours into a block of text to send someone,
   who adds it with **Paste a code**. A theme from
   [daisyUI's theme generator](https://daisyui.com/theme-generator/) pastes in
@@ -483,6 +511,11 @@ and the keys. What's different:
   can jump there, while forwards from a DM or notes carry no link and nobody
   sees the original author or den address. Its files count toward your space
   there; nobody edits a forward, and polls don't forward.
+- **Photos and videos** go as smaller copies unless you choose otherwise:
+  each one's chip in the message box has **Send full size**, where the den
+  takes it, and **Compare**, which shows the two side by side.
+- **On a phone**, opening a chat leaves the keyboard down until you tap the
+  message box; **Reply** brings it up.
 - **Sharing from another app**, on Android: share to Dens as you would to
   any app, and Dens asks where it goes, a channel, a DM or your notes. The
   text and files wait in that place's message box until you press **Send**.

@@ -21,7 +21,7 @@ What crosses the wire between a client and a den, its routes, fields, codes, lim
 
 ## Overview
 
-Dens is a self-hosted chat app with text, voice and screen share, for Linux and Windows, with a Flatpak for the Linux distributions the installer refuses and an app for Android, built so small communities can talk without a platform mining or owning their conversations. One install hosts at most one den (community). Every install is also a client: a local Go service that serves the chat UI to the user's own browser on localhost.
+Dens is a self-hosted chat app with text, voice and screen share, for Linux and Windows, with a Flatpak for the Linux distributions the installer refuses and an app for Android, built so a group of friends can talk without a platform mining or owning their conversations. One install hosts at most one den (one group's place). Every install is also a client: a local Go service that serves the chat UI to the user's own browser on localhost.
 
 ### Goals
 

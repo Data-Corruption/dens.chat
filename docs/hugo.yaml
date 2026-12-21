@@ -1,7 +1,7 @@
 baseURL: https://dens.chat/
 title: Dens
 description: >-
-  Self-hosted chat for small communities: text, voice and screen share on a machine you control.
+  Self-hosted chat for friends, by invite: text, voice and screen share on a machine you control.
 
 enableRobotsTXT: true
 publishDir: out
@@ -52,7 +52,7 @@ menu:
 
 params:
   description: >-
-    Self-hosted chat for small communities: text, voice and screen share on a machine you control.
+    Self-hosted chat for friends, by invite: text, voice and screen share on a machine you control.
   navbar:
     displayTitle: true
     displayLogo: false

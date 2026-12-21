@@ -1,5 +1,57 @@
 # Changelog
 
+## [v1.23.0] - 2026-12-21
+
+Polish #1
+
+- A channel or DM opens where you left it.
+- Minimize a screen share's window and keep hearing it.
+- A YouTube video you watch full screen in a call's room stays full screen when the next one starts.
+- More sizes for photos, videos, YouTube players and Steam cards.
+- Start typing and it goes to the message box, without clicking it first.
+
+### Added
+
+- A channel with unread messages opens with a bar across its top, such as **30 new since 6:40 PM**. Click it to go to where they start.
+- When you come back to a channel or a DM, you're where you left it, and **Jump to present** takes you to the newest. This lasts until you close or reload Dens. A conversation with someone you linked across two dens, and notes kept in more than one den, open at the newest as before.
+- After you click a reply's quote to see the message it answers, **Back to where you were** takes you back.
+- **Page Up** and **Page Down** scroll the chat while you're typing, and **End** in an empty message box goes to the newest message.
+- The floating window that plays a screen share has a **Minimize** button beside its ✕. The share keeps playing, heard and not seen, and a small tab beside the call's buttons brings the window back. Minimizing a window with watch together in it takes you out of it until you bring the window back, since YouTube doesn't allow a player that plays out of sight. Dens says so the first time.
+- While you're in a call and reading somewhere else, a DM or another den, the call's box says who is talking. On a phone the bar at the top says it too.
+- When someone you muted for yourself is in a call, a crossed-out speaker shows beside their name, so you can tell it's your mute and not their microphone.
+- Sizes for photos and videos, YouTube players and Steam cards have nine steps where they had four, each showing its width in pixels. Small, Medium, Large and Largest are where they were.
+- **Steam card picture**, in **Settings** → **Appearance** → **Messages**: a game's picture above its details or beside them, at any size from Medium up. Cards you had at Medium stay side by side.
+- **Direct messages button**, in **Settings** → **Appearance** → **Messages**: give it Dens's colors or two of your own, and a message icon in place of the D. It's kept on this device.
+- **Call count on den icons**, in **Settings** → **Appearance** → **Calls**: turn it off to drop the green count from a den's icon. Hovering over the den icon still says who is in a call.
+- **Effects**, in **Settings** → **Appearance** → **Calls**, under **Call timer**: turn it off and a call that passes its channel's longest keeps counting, with no rainbow and no fireworks.
+
+### Changed
+
+- In a call's room, a YouTube video you watch full screen stays full screen when the next video in the queue starts. Before, every new video dropped you out of it.
+- Typing with nothing selected goes to the message box, so after editing a message, closing a photo or clicking in the chat you can keep typing.
+- In the Android app, and in a phone's browser, opening a chat no longer brings up the keyboard. Tap the message box when you want to type. Replying still brings it up.
+- Opening a dialog puts the keyboard in it: **Tab** stays inside, and **Esc** closes it and puts you back where you were.
+- A short conversation sits just above the message box. It used to start at the top of the page.
+- A screen share you muted stays muted the next time you watch that person's share. Its volume was already kept.
+- If someone's screen share ends while you're watching and they start another within five minutes, you watch it again without clicking.
+- **Members**, which hides and shows everyone's tiles under a screen share or the room, moved from the top of the call to the bottom left, and Dens remembers your choice.
+- The call's window opens where you last had it, at the size it had.
+- In the call's box in the channel list, the lock sits between **Deafen** and **Leave**, so a click that misses Deafen doesn't hang up.
+- While a photo or video is attached, **Send full size** and **Compare** stay on it. Before, the offer to send full size went away as soon as the smaller copy was made.
+- On a phone, as you swipe between the channel list, the chat and the members, the chat stops being dimmed once it's more than halfway in. It used to stay dimmed until the slide ended.
+- On a phone, with your system set to reduce motion, tapping a channel switches to it at once.
+- Times and other small grey text are darker, so they read on light themes.
+- On themes where links are close to the text's color, such as Cupcake, links are underlined.
+- Plainer words in **Settings** → **Appearance**: in the theme editor, **Depth**, **Noise** and **Dark** are **Raised buttons**, **Grain on buttons** and **Dark scroll bars**, and several switches lost a tooltip their label already covered.
+
+### Fixed
+
+- Your own message could make the chat jump as it sent: it showed first with your name and picture, then shrank to a line. It takes its place once now. Noticeable when the den was more than a moment away. Since v1.0.0.
+- **Esc** didn't close some dialogs: **Add a den**, the call's lock, a channel's or a group's settings, an event's form, the picture crop and the offer to sign a new device in to your other dens. Since each was added.
+- With a dialog open, **Tab** moved through the page behind it. Since v1.0.0.
+- In the Flatpak, if your keyring opened Dens while you were typing your local password on the Unlock screen, the rest of what you typed went into the message box, where Enter would have sent it. It goes nowhere now, and the box waits for a click or **Esc**. Since v1.2.0.
+- In Chromium-based browsers, hovering over the call's timer at the top right of a call could make scroll bars flash along the window's edges. Since v1.15.0.
+
 ## [v1.22.1] - 2026-12-17
 
 ### Fixed
