@@ -159,7 +159,7 @@ test("the frame's messages are read only from its window, at YouTube's origin, a
     // page doesn't read in it.
     for (const m of refusedChromium.messages) assert.notEqual(readMessage(event(m.data, frame), frame, refusedChromium.video), null, m.data.event);
     assert.deepEqual(readMessage(event(refusedChromium.messages[0].data, frame), frame, refusedChromium.video),
-        { first: true, time: 0, length: 0, state: -1, matched: true, live: false });
+        { first: true, time: 0, length: 0, state: -1, matched: true, live: false, errored: true });
     assert.deepEqual(readMessage(event({ event: 'onError', info: 150 }, frame), frame, id), { error: 150 });
     assert.deepEqual(readMessage(event({ event: 'onStateChange', info: 3 }, frame), frame, id), { state: 3 });
     assert.deepEqual(readMessage(event({ event: 'onAutoplayBlocked', info: null }, frame), frame, id), { blocked: true });
@@ -206,6 +206,24 @@ test("the frame's messages are read only from its window, at YouTube's origin, a
     assert.notEqual(readMessage({ origin: YOUTUBE, source: frame, data: padded(MAX_MESSAGE - fits) }, frame, id), null);
     assert.equal(readMessage({ origin: YOUTUBE, source: frame, data: padded(MAX_MESSAGE - fits + 1) }, frame, id), null);
     assert.ok(MAX_MESSAGE > 13459 * 2, "twice the player's largest message, its captions' list");
+});
+
+test("a delivery's errorCode says whether the video it names has an error: a string that isn't empty says it has, null or an empty one that it hasn't, and none or any other kind says neither, the rest of the delivery read as it is", () => {
+    const frame = {};
+    const id = 'MeJVWBSsPAY';
+    const info = (videoData) => event({ event: 'infoDelivery', info: { playerState: -1, videoData: { video_id: id, ...videoData } }, channel: 'widget', id: 1 }, frame);
+    assert.deepEqual(readMessage(info({ errorCode: 'auth' }), frame, id), { state: -1, matched: true, errored: true });
+    assert.deepEqual(readMessage(info({ errorCode: 'ump.spsrejectfailure' }), frame, 'dQw4w9WgXcQ'), { state: -1, other: true, errored: true });
+    for (const clean of [{ errorCode: null }, { errorCode: '' }]) {
+        assert.deepEqual(readMessage(info(clean), frame, id), { state: -1, matched: true, clean: true }, JSON.stringify(clean));
+    }
+    for (const neither of [{}, ...[150, 0, true, false, {}, { code: 'auth' }, [], ['auth']].map((errorCode) => ({ errorCode }))]) {
+        assert.deepEqual(readMessage(info(neither), frame, id), { state: -1, matched: true }, JSON.stringify(neither));
+    }
+    // A refusal's own deliveries, as they came.
+    const named = refusedChromium.messages[0].data;
+    assert.equal(named.info.videoData.errorCode, 'auth');
+    assert.equal(readMessage(event(named, frame), frame, refusedChromium.video).errored, true);
 });
 
 test("the page's own pauses, plays and seeks are told as their echoes, in Chromium and Firefox, Firefox's late play among them", () => {
@@ -543,7 +561,7 @@ test("within the tolerance nothing is sought, at each of its steps; and a frame'
     assert.equal(p.posted.length, 1);
 });
 
-test("only the room's change commands the player: play, pause, and a seek past the tolerance; the same counter moves nothing, and a new first video makes the frame again", () => {
+test("only the room's change commands the player: play, pause, and a seek past the tolerance; the same counter moves nothing, and a new first video turns the frame to it", () => {
     const tol = 3;
     const id = 'dQw4w9WgXcQ';
     const base = playing(id, { playing: false, position_ms: 30000 });
@@ -578,12 +596,13 @@ test("only the room's change commands the player: play, pause, and a seek past t
     [s, fx] = step(s, { t: 'room', room: { ...base, counter: 9, playing: true, position_ms: 120000, at: 6000 } }, 6000, tol);
     assert.deepEqual(cmds(fx), [['seekTo', 120, true], ['playVideo']]);
 
-    // A new first video makes the frame again, at its start.
+    // A new first video turns the frame to it, at its start: loaded where
+    // the room plays, the frame kept, and what the player said forgotten.
     const next = { ...base, counter: 10, playing: true, position_ms: 0, at: 7000, queue: [{ id: '10', video: 'jNQXAC9IVRw', by: '1' }] };
     [s, fx] = step(s, { t: 'room', room: next }, 7000, tol);
-    assert.deepEqual(fx, []);
-    assert.deepEqual(s.frame, { key: 2, id: 'jNQXAC9IVRw', start: 0, play: true, counter: 10 });
-    assert.deepEqual([s.answered, s.length, s.state], [false, 0, null]);
+    assert.deepEqual(cmds(fx), [['loadVideoById', { videoId: 'jNQXAC9IVRw', startSeconds: 0 }]]);
+    assert.deepEqual(s.frame, { key: 1, id: 'jNQXAC9IVRw', start: 0, play: true, counter: 10 });
+    assert.deepEqual([s.answered, s.length, s.state, s.turn], [true, 0, null, { at: 7000 }]);
     // An empty room has no frame.
     [s] = step(s, { t: 'room', room: { ...next, counter: 11, playing: false, queue: [] } }, 8000, tol);
     assert.equal(s.frame, null);
@@ -605,7 +624,7 @@ test("only the room's change commands the player: play, pause, and a seek past t
     assert.deepEqual(s.frame, { key: 2, id, start: 100, play: false, counter: 5 });
 });
 
-test("Dens's bar and the stage's keys send the room's play, pause, seek and next with the counter, and no seek within a second of the room", () => {
+test("Dens's bar and the stage's keys send the room's play, pause, seek and next with the counter, and no seek within a second of the room; a seek with no length yet is held within the den's bound", () => {
     const tol = 3;
     const id = 'dQw4w9WgXcQ';
     let [s] = step(following(), { t: 'room', room: playing(id, { position_ms: 60000, at: 0 }) }, 0, tol);
@@ -626,9 +645,11 @@ test("Dens's bar and the stage's keys send the room's play, pause, seek and next
     for (const ms of [NaN, Infinity, undefined]) assert.deepEqual(sent({ t: 'seek', ms }), []);
     // Nothing the bar sends moves the player: the den's answer does.
     assert.deepEqual(step(s, { t: 'play' }, 1000, tol)[1].filter((e) => e.post), []);
-    // With no length yet, no seek.
+    // With no length yet, as after a turn until the next video plays, the
+    // seek goes, held within the den's bound.
     [s] = step(following(), { t: 'room', room: playing(id) }, 0, tol);
-    assert.deepEqual(sent({ t: 'seek', ms: 64000 }), []);
+    assert.deepEqual(sent({ t: 'seek', ms: 64000 }), [{ t: 'watch.seek', body: { counter: 4, position_ms: 64000 } }]);
+    assert.deepEqual(sent({ t: 'seek', ms: 1e12 }), [{ t: 'watch.seek', body: { counter: 4, position_ms: 1e10 } }]);
     assert.deepEqual(sent({ t: 'play' }), [{ t: 'watch.play', body: { counter: 4, playing: false } }]);
 });
 

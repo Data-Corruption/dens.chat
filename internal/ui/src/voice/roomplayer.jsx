@@ -9,11 +9,26 @@
 // https://www.youtube-nocookie.com, its source that frame's window, and its
 // data a JSON string of at most 32 KB. From one it reads a time and a
 // length, finite, 0 to 10¹⁰ s; a state, one of the player's six; an error's
-// code; an autoplay refused; whether the video is live; and the video's ID,
-// compared with the room's first alone. It keeps nothing of them but the
-// length, which an end is judged by, and sends the den, of what reports
-// say, an end, a refusal, and the member's act: a play, a pause or a time,
-// only while the frame holds the focus the member's click or tap gave it.
+// code; an autoplay refused; whether the video is live; the video's ID,
+// compared with the room's first alone; and whether the player says the
+// video it names has an error, by a code that's a string, or has none, by
+// null or an empty one, anything else saying neither. It keeps nothing of
+// them but the length, which an end is judged by, and sends the den, of
+// what reports say, an end, a refusal, and the member's act: a play, a
+// pause or a time, only while the frame holds the focus the member's click
+// or tap gave it. A frame made for its video counts an error alone; one the
+// page has turned counts an error once the player has also named the
+// room's video as having one, with no name of it as having none between,
+// nor, for a refusal, a report of it playing, since the error can be the
+// last video's. While it turns, a refusal is kept for the report that
+// names the next video, and any other error goes.
+//
+// What the page tells the frame: its address once, as it's made, kept by
+// its key; the handshake, listening and the events it asks for, until the
+// player answers; then by command a play, a pause or a seek, and the
+// room's next video to load, or to cue where the room is paused, by an ID
+// and a start in whole seconds checked as an address's are. So one frame
+// plays the queue, and YouTube's own fullscreen stays from video to video.
 //
 // The focus: the page takes it back to the stage once an act has gone, and
 // HOLD after a click that made none, so each click is its own sign, and
@@ -172,7 +187,10 @@ function Player({ room, den, where, now, controls = {} }) {
     }, []);
 
     const s = me.s;
-    const src = s.frame && embedURL({ id: s.frame.id, start: s.frame.start }, { api: true, play: s.frame.play });
+    // The address is the frame's making's: a turned frame's would load it
+    // again, out of fullscreen.
+    if (s.frame && me.made?.key !== s.frame.key) me.made = { key: s.frame.key, src: embedURL({ id: s.frame.id, start: s.frame.start }, { api: true, play: s.frame.play }) };
+    const src = s.frame && me.made.src;
     const fails = s.refused || s.failed;
     return (
         <div class="absolute inset-0 flex flex-col bg-black text-white">
@@ -182,7 +200,7 @@ function Player({ room, den, where, now, controls = {} }) {
                         {s.refused ? "YouTube won't play this video here." : "YouTube's player stopped."}
                         <button type="button" class="btn btn-sm" data-room-retry onClick={() => run({ t: 'retry' })}>Try again</button>
                     </Line>
-                ) : <YouTubeFrame key={s.frame.key} src={src} frameRef={frameRef} onLoad={handshake} data-room-frame="" />}
+                ) : <YouTubeFrame key={s.frame.key} src={src} frameRef={frameRef} onLoad={handshake} data-room-frame={s.frame.key} />}
             </div>
             {(src || controls.queue) && <Bar room={room} s={s} where={where} may={mayChange(room, den)} run={run} now={src ? now : null} controls={controls} />}
         </div>
@@ -249,12 +267,13 @@ function Bar({ room, s, where, may, run, now, controls }) {
 // standing says the member's step, for Dens's bar: behind or out of step,
 // with Catch up, but while an act of theirs settles or its den's answer is
 // on its way; a play to press, where the page can't start the player, on
-// the video or Watch, whose click lets the page start it; a live video; or
-// nothing.
+// the video or Watch, whose click lets the page start it: an autoplay
+// refused, or the call's window until the frame has played there, its
+// loads then playing by themselves; a live video; or nothing.
 function standing(s, room, where) {
     if (s.behind) return { mark: 'behind', text: 'Behind the room' };
     if (s.own && !s.act && performance.now() - s.actedAt > GRACE) return { mark: 'behind', text: 'Out of step with the room' };
-    if (!s.started && room.playing && (s.blocked || where === 'window')) return { mark: 'press', text: 'Press play on the video, or Watch' };
+    if (room.playing && ((s.blocked && !s.started) || (where === 'window' && !s.played))) return { mark: 'press', text: 'Press play on the video, or Watch' };
     if (s.live) return { mark: 'live', text: 'Live' };
     return { mark: '', text: '' };
 }

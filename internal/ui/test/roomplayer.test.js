@@ -3,8 +3,10 @@
 // player answers, its messages heard on the page's own window from the
 // frame alone, the member's act in the frame sent once it settles, the
 // focus taken back, the stage's keys and Dens's bar sending their frames
-// through the call, and the member's step, with nothing over the frame. A call is joined through voice.js, with
-// stand-ins for the browser, the service and the den, as away.test.js has.
+// through the call, the member's step, with nothing over the frame, and
+// the frame turned to the next video by a command, its element and its
+// address kept. A call is joined through voice.js, with stand-ins for the
+// browser, the service and the den, as away.test.js has.
 
 import './dom.js';
 import assert from 'node:assert/strict';
@@ -279,8 +281,9 @@ test("the player's frame is made from the room, says listening after its load an
     await wait(5);
     assert.ok(find('data-room-next'));
 
-    // A refusal from another window draws nothing.
+    // A refusal from another window, both its halves, draws nothing.
     tell({ event: 'onError', info: 150 }, { source: {} });
+    tell(info({ playerState: -1, currentTime: 0, duration: 0, videoData: { video_id: ID, errorCode: 'auth' } }), { source: {} });
     await wait(5);
     assert.equal(find('data-room-failed'), null);
 });
@@ -432,7 +435,8 @@ test("the member's step: their own way with Catch up, YouTube's refusal in the f
     assert.ok(win.posted.slice(posted).some((p) => p.data.func === 'playVideo'));
     assert.deepEqual(roomSent().filter((m) => m.t !== 'watch.play' && m.t !== 'watch.seek' && m.t !== 'watch.next'), []);
 
-    // YouTube's refusal is said, and Try again makes the frame again.
+    // YouTube's refusal is said, the frame never turned, and Try again
+    // makes the frame again.
     let from = sent.length;
     tell({ event: 'onError', info: 150 });
     await wait(5);
@@ -490,4 +494,97 @@ test('One at a time: the playing room claims its turn, and another player starte
     assert.match(find('data-room-step').textContent, /Out of step/);
     releasePlay(other);
     setOneAtATime(false);
+});
+
+test("a new first video turns the frame: the same iframe, its address unchanged, the load posted to it, its mark the frame's key; a frame made again has a new key and a new address", async () => {
+    const ZOO = 'jNQXAC9IVRw';
+    mount(null, root);
+    const frame = await start(room({ counter: 40 }));
+    frame.dispatch('load');
+    tell({ event: 'initialDelivery', info: { playerState: 1, currentTime: 30, duration: 213.061, videoData: { video_id: ID, isLive: false, errorCode: null } } });
+    await wait(5);
+    const src = frame.attributes.src;
+    assert.equal(frame.attributes['data-room-frame'], '1');
+    const posted = frame.contentWindow.posted.length;
+
+    say(room({ counter: 41, position_ms: 0, queue: [{ id: '10', video: ZOO, by: '7' }] }));
+    await wait();
+    assert.equal(frameOf(), frame);
+    assert.equal(frame.attributes.src, src);
+    assert.equal(frame.attributes['data-room-frame'], '1');
+    assert.equal(find('data-room-stage').attributes['data-room-stage'], ZOO);
+    assert.deepEqual(frame.contentWindow.posted.slice(posted), [
+        { data: { event: 'command', func: 'loadVideoById', args: [{ videoId: ZOO, startSeconds: 0 }], id: 1, channel: 'widget' }, origin: YOUTUBE },
+    ]);
+    // The player names the zoo and plays it, in the same frame.
+    tell(info({ playerState: 3, currentTime: 0, duration: 0, videoData: { video_id: ZOO, isLive: false, errorCode: null } }));
+    tell(info({ playerState: 1, currentTime: 0.02, duration: 19.021, videoData: { video_id: ZOO, isLive: false, errorCode: null } }));
+    await wait(5);
+    assert.equal(frameOf(), frame);
+    assert.deepEqual(roomSent().filter((m) => m.d.room.counter === 41), []);
+
+    // A suggestion clicked in it, another video: the frame made again where
+    // the room stands, by a new address.
+    tell(info({ playerState: 1, currentTime: 0, duration: 1343.661, videoData: { video_id: 'M7lc1UVf-VE', isLive: false, errorCode: null } }));
+    await wait(5);
+    const again = frameOf();
+    assert.notEqual(again, frame);
+    assert.equal(again.attributes['data-room-frame'], '2');
+    assert.notEqual(again.attributes.src, src);
+    assert.match(again.attributes.src, new RegExp(`/embed/${ZOO}\\?autoplay=1&enablejsapi=1`));
+});
+
+// named is a delivery naming video, as the player sends one with a state.
+const named = (video, playerState, more = {}) => info({ playerState, currentTime: 0, duration: 0, videoData: { video_id: video, isLive: false, errorCode: null }, ...more });
+
+test("in the call's window, a frame that has played asks for no press as it's turned and its next video loads; one that never played still does", async () => {
+    const ZOO = 'jNQXAC9IVRw';
+    mount(null, root);
+    const frame = await start(room({ counter: 50 }), 'window');
+    frame.dispatch('load');
+    tell({ event: 'initialDelivery', info: { playerState: 5, currentTime: 30, duration: 213, videoData: { video_id: ID, isLive: false, errorCode: null } } });
+    await wait(5);
+    assert.equal(find('data-room-step').attributes['data-room-step'], 'press', 'before the member pressed play there');
+    // The member pressed play in the window's frame.
+    tell(named(ID, 3, { currentTime: 30, duration: 213.061 }));
+    tell(named(ID, 1, { currentTime: 30.1, duration: 213.061 }));
+    await wait(5);
+    assert.equal(find('data-room-step').attributes['data-room-step'], '');
+
+    say(room({ counter: 51, position_ms: 0, queue: [{ id: '11', video: ZOO, by: '7' }] }));
+    await wait();
+    assert.equal(frameOf(), frame);
+    assert.deepEqual([find('data-room-step').attributes['data-room-step'], find('data-room-watch')], ['', null], 'turning');
+    tell(named(ZOO, 3));
+    tell(named(ZOO, 2));
+    tell(named(ZOO, -1));
+    tell(named(ZOO, 3));
+    await wait(5);
+    assert.deepEqual([find('data-room-step').attributes['data-room-step'], find('data-room-watch')], ['', null], 'loading');
+    // A suggestion clicked in it: the frame made again, which hasn't played.
+    tell(named('M7lc1UVf-VE', 1, { duration: 1343.661 }));
+    await wait(5);
+    assert.notEqual(frameOf(), frame);
+    assert.equal(find('data-room-step').attributes['data-room-step'], 'press', 'made again');
+});
+
+test("the stage's seek keys go after a turn, before the next video's length is known", async () => {
+    const ZOO = 'jNQXAC9IVRw';
+    mount(null, root);
+    const frame = await start(room({ counter: 60 }));
+    frame.dispatch('load');
+    tell({ event: 'initialDelivery', info: { playerState: 1, currentTime: 30, duration: 213.061, videoData: { video_id: ID, isLive: false, errorCode: null } } });
+    await wait(5);
+    say(room({ counter: 61, position_ms: 0, queue: [{ id: '12', video: ZOO, by: '7' }] }));
+    await wait();
+    tell(named(ZOO, 3));
+    tell(named(ZOO, 2));
+    tell(named(ZOO, -1));
+    tell(named(ZOO, 3));
+    await wait(5);
+    const from = sent.length;
+    key('ArrowRight');
+    key('l');
+    assert.deepEqual(sent.slice(from).map((m) => m.t), ['watch.seek', 'watch.seek']);
+    assert.ok(Math.abs(sent[from].d.room.position_ms - 5000) < 1000, `${sent[from].d.room.position_ms}`);
 });

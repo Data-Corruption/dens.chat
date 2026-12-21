@@ -18,16 +18,12 @@ import { onYouTubePlayers, youTubePlayers } from './links.js';
 import { videosIn } from './markdown.jsx';
 import { claimPlay, isPlaying, onPlayChange, releasePlay } from './playback.js';
 import { PLAYERS, playerBox, useShownWidth } from '../appearance/sizes.js';
+import { videoID } from './videoid.js';
+
+export { videoID };
 
 export const SANDBOX = 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox';
 export const ALLOW = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-
-const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
-
-// videoID says whether s is a YouTube video's ID, as the den checks one.
-export function videoID(s) {
-    return typeof s === 'string' && VIDEO_ID.test(s);
-}
 
 // embedURL is the address of YouTube's player for a video, or null for an
 // ID that isn't one. A message's plays at once, since the member clicked to
