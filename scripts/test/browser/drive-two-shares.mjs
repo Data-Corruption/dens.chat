@@ -8,7 +8,7 @@
 import { spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import fs from 'node:fs';
-import { ALICE, BOB, CAROL, HOME, backFromPane, checks, launch, pair, tileMenu, waitFor } from './browsers.mjs';
+import { ALICE, BOB, CAROL, HOME, backFromPane, checks, launch, lengthTip, pair, tileMenu, waitFor } from './browsers.mjs';
 
 const { DEN: den, LOUNGE: lounge } = process.env;
 const PRELOAD = `() => {
@@ -82,6 +82,11 @@ try {
     report(staged.cols.startsWith('repeat(2') && staged.side && staged.tiles === 3 && staged.under && !staged.player,
         `two shares stand side by side on the pane's stage, the members' tiles under it, the player showing nothing: ${JSON.stringify(staged)}`);
     await B.b.shot(`${HOME}/shot-two-shares-stage.png`);
+    // The call's length in the pane's header, with shares on the stage:
+    // its tip stands inside the pane, and nothing gains scroll bars.
+    const tip = await lengthTip(B.b);
+    report(tip.open === true && tip.inside && tip.flashed.length === 0 && tip.after.length === 0,
+        `over a stage, the length's tip in the pane's header opens inside the pane (${tip.inside}), and nothing gains scroll bars under the pointer: ${JSON.stringify(tip.flashed)} at any frame, ${JSON.stringify(tip.after)} once it stands (${tip.open})`);
     const menu = await tileMenu(B.b, 'Alice');
     report(menu.within && menu.reached, `a tile's menu, from the row under the stage, shows its volume within the window, in reach: ${JSON.stringify(menu)}`);
     // Back to the text channel: the call goes on, and the player takes the

@@ -3,7 +3,8 @@
 // gives as started_at; a moving rainbow while it's longer than its
 // channel's record as it began, record_ms, and fireworks as it passes it.
 // Appearance's Call timer, on until the member turns it off, hides all of
-// it; the browser keeps the choice, as it keeps Density.
+// it, and its Effects, on likewise, the rainbow and the fireworks alone;
+// the browser keeps each choice, as it keeps Density.
 
 import { useEffect, useState } from 'preact/hooks';
 
@@ -45,6 +46,45 @@ export function useCallTimer() {
         update();
         listeners.add(update);
         return () => listeners.delete(update);
+    }, []);
+    return on;
+}
+
+const EFFECTS = 'DENS_CALL_FIREWORKS';
+const effectsListeners = new Set();
+let effectsChosen = null;
+
+/** callEffects says whether a call past its channel's longest shows the
+    rainbow and the fireworks: off, its length shows plain */
+export function callEffects() {
+    let stored = effectsChosen;
+    try {
+        stored = localStorage.getItem(EFFECTS) ?? effectsChosen;
+    } catch {
+        // Storage can be unavailable (private windows).
+    }
+    return stored !== OFF;
+}
+
+export function setCallEffects(on) {
+    effectsChosen = on ? '' : OFF;
+    try {
+        if (on) localStorage.removeItem(EFFECTS);
+        else localStorage.setItem(EFFECTS, OFF);
+    } catch {
+        // As above.
+    }
+    effectsListeners.forEach((fn) => fn());
+}
+
+/** useCallEffects is that choice, kept current */
+export function useCallEffects() {
+    const [on, setOn] = useState(callEffects);
+    useEffect(() => {
+        const update = () => setOn(callEffects());
+        update();
+        effectsListeners.add(update);
+        return () => effectsListeners.delete(update);
     }, []);
     return on;
 }

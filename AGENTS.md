@@ -5,11 +5,11 @@ anything, and read the design docs before changing anything they cover.
 
 ## What this is
 
-Dens is self-hosted chat for small communities: text, DMs, voice and screen
+Dens is self-hosted chat for a group of friends: text, DMs, voice and screen
 share. One Go binary runs as a system-level service under its own account. It
 always acts as a client, serving the chat UI to the desktop user's browser on
 loopback, at `http://localhost:<port>`, and holding their keys, and it can
-also host one den (a community). Linux (systemd) and Windows 11 (SCM) are supported for both roles.
+also host one den (one group's place). Linux (systemd) and Windows 11 (SCM) are supported for both roles.
 The binary's elevated maintenance commands own install, update, restore and
 uninstall; the installer scripts only download, verify and hand off to them.
 On the distributions the installer refuses, a Flatpak runs the same binary as

@@ -10,7 +10,11 @@
 // call's window waits for a click there and plays after Watch. With Staff
 // only on, bob watches, his pause is his own, and Catch up brings him
 // back; alice's next on the paused room cues the next video in the frame
-// each has, and her play plays it for both. Every frame is read for
+// each has, and her play plays it for both. Reading a text channel, bob
+// minimizes the floating player with the room in it: a line says it takes
+// him out of the room, Cancel leaves it, and Minimize leaves none of
+// YouTube's frames in his page and no mark of him watching on alice's;
+// the tab opens the room again where it stands. Every frame is read for
 // YouTube's errors in its text, Error 153
 // among them, which .ytp-error misses.
 // YouTube is on the internet, so this check needs it, and plays videos
@@ -18,7 +22,7 @@
 //
 //   run.sh watch chromium|firefox chromium|firefox   (alice's, then bob's)
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ALICE, BOB, checks, launch, pair, waitFor } from './browsers.mjs';
+import { ALICE, BOB, backFromPane, checks, launch, lengthTip, pair, waitFor } from './browsers.mjs';
 
 const [, , aName, bName] = process.argv;
 const { DEN: den, GENERAL: general } = process.env;
@@ -172,6 +176,11 @@ try {
     report(!(await B.b.eval(`!!${q('[data-room-panel]')}`)), "bob's room, playing, opens on the video, its panel hidden");
     await playing(B, RICK, 2, "bob's room opened as it plays");
     await shot(B, 'playing');
+    // The call's length in the pane's header, the room on the stage: its
+    // tip stands inside the pane, and nothing gains scroll bars.
+    const tip = await lengthTip(B.b);
+    report(tip.open === true && tip.inside && tip.flashed.length === 0 && tip.after.length === 0,
+        `over the room's stage, the length's tip in the pane's header opens inside the pane (${tip.inside}), and nothing gains scroll bars under the pointer: ${JSON.stringify(tip.flashed)} at any frame, ${JSON.stringify(tip.after)} once it stands (${tip.open})`);
     await sleep(6000);
     await together(RICK, 'after a play');
 
@@ -321,6 +330,65 @@ try {
     await playing(A, ZOO, 0.5, 'the cued video');
     await playing(B, ZOO, 0.5, 'the cued video');
     await together(ZOO, 'the cued video');
+
+    // Bob reads a text channel, the room in the floating player. Minimize
+    // says first that it takes him out of the room, and Cancel leaves all
+    // as it was; Minimize, with Don't show again, closes the room for him:
+    // none of YouTube's frames left in his page, alice's page no longer
+    // marking him a viewer, and a tab by the call's block, which opens the
+    // room again where it stands, the player shown. The next Minimize asks
+    // nothing.
+    // Over a video long enough for it: the zoo ends in 19 seconds.
+    await panel(A);
+    if (await A.b.eval(`!!${q('[data-room-from][aria-pressed="true"]')}`)) await press(A, '[data-room-from]');
+    await set(A, '[data-room-link]', `https://www.youtube.com/watch?v=${RICK}`);
+    await press(A, '[data-room-add]');
+    await waitFor(() => A.b.eval(`document.querySelectorAll('[data-room-entry]').length >= 1`), 'the longer video queued', 10000).catch(() => {});
+    report(await press(A, '[data-room-next]') === 'clicked', 'alice skips to a longer video');
+    await playing(A, RICK, 0.5, 'the longer video');
+    await playing(B, RICK, 0.5, 'the longer video');
+    await backFromPane(B.b, 'bob');
+    const FLOAT = `document.querySelector('section[aria-label="Watch together"]')`;
+    const floating = (shown) => B.b.eval(`(() => { const p = ${FLOAT}; const tab = ${q('[data-player-tab]')};
+        return JSON.stringify({ player: !!p && p.getClientRects().length > 0, minimized: !!p && p.hasAttribute('data-minimized'), frames: document.querySelectorAll('[data-room-frame]').length,
+            tab: !!tab && tab.getClientRects().length > 0, line: !!${q('[data-minimize-room]')} }); })()`).then(JSON.parse);
+    const bobWatches = () => A.b.eval(`[...document.querySelectorAll('[data-call-pane] [data-call-tile]')].find((t) => t.textContent.includes('Bob'))?.querySelector('[data-watching]') ? 1 : 0`);
+    // The player's frame is a new one, made for its place: the stage's
+    // goes first, which a driver asking it something would wait on.
+    await waitFor(async () => { const f = await floating(); return f.player && f.frames === 1 && await B.b.eval(`!!${FLOAT}.querySelector('[data-room-frame]')`); }, "bob's room in the floating player", 15000);
+    await sleep(2000);
+    await playing(B, RICK, 0.5, "the room in bob's floating player");
+    const viewer = await waitFor(async () => (await bobWatches()) === 1, 'alice sees bob watching', 10000).catch(() => false);
+    report(await press(B, '[data-player-minimize]') === 'clicked', 'bob presses Minimize on the player');
+    const line = await waitFor(() => B.b.eval(`${q('[data-minimize-room]')}?.innerText.replace(/\\s+/g, ' ') || ''`), 'the line on minimizing', 5000).catch(() => '');
+    const during = await floating();
+    report(/YouTube can't play while hidden/.test(line) && /Don't show again/.test(line) && during.player && during.frames === 1,
+        `a line says first that minimizing takes him out of watch together, the player still there: ${JSON.stringify(line)}, ${JSON.stringify(during)}`);
+    const inLine = (label) => B.b.eval(`(() => { const b = [...${q('[data-minimize-room]')}.querySelectorAll('button')].find((x) => x.textContent.trim() === ${JSON.stringify(label)}); if (!b) return 'missing'; b.click(); return 'clicked'; })()`, true);
+    await inLine('Cancel');
+    const cancelled = await waitFor(async () => { const f = await floating(); return !f.line && f; }, 'the line closed', 5000).catch(floating);
+    report(cancelled.player && !cancelled.minimized && cancelled.frames === 1 && !cancelled.tab && (await B.b.eval(`localStorage.getItem('DENS_MINIMIZE_NOTE')`)) === null,
+        `Cancel leaves the player and the room as they were: ${JSON.stringify(cancelled)}`);
+    await press(B, '[data-player-minimize]');
+    await waitFor(() => B.b.eval(`!!${q('#minimize-quiet')}`), 'the line again', 5000);
+    await B.b.eval(`${q('#minimize-quiet')}.click(), true`);
+    await inLine('Minimize');
+    const gone = await waitFor(async () => { const f = await floating(); return f.minimized && f.tab && f; }, 'the player minimized', 5000).catch(floating);
+    const out = await waitFor(async () => (await bobWatches()) === 0, 'alice sees bob gone from the room', 10000).then(() => true, () => false);
+    const quiet = await B.b.eval(`localStorage.getItem('DENS_MINIMIZE_NOTE')`);
+    report(viewer === true && gone.minimized && !gone.player && gone.frames === 0 && gone.tab && out && quiet === 'off',
+        `Minimize takes the player out of sight with no frame of YouTube's left in bob's page (${JSON.stringify(gone)}), takes him out of the room on alice's page (${viewer} to ${out ? 'gone' : 'still there'}), and keeps Don't show again (${quiet})`);
+    await sleep(3000);
+    report(await press(B, '[data-player-tab]') === 'clicked', 'bob clicks the tab');
+    const shown = await waitFor(async () => { const f = await floating(); return f.player && !f.minimized && f.frames === 1 && !f.tab && f; }, 'the player back', 10000).catch(floating);
+    report(shown.player && !shown.minimized && shown.frames === 1 && !shown.tab, `the tab brings the player back, the room open again: ${JSON.stringify(shown)}`);
+    await sleep(2000);
+    await playing(B, RICK, 3, 'the room where it stands, after the tab');
+    await together(RICK, 'back from the tab');
+    const again = await waitFor(async () => (await bobWatches()) === 1, 'alice sees bob watching again', 10000).then(() => true, () => false);
+    await press(B, '[data-player-minimize]');
+    const atOnce = await waitFor(async () => { const f = await floating(); return f.minimized && f; }, 'minimized at once', 5000).catch(floating);
+    report(again && atOnce.minimized && !atOnce.line && atOnce.frames === 0 && atOnce.tab, `bob is a viewer again (${again}), and the next Minimize asks nothing: ${JSON.stringify(atOnce)}`);
 } catch (e) {
     c.fail(e);
     for (const s of [A, B]) {

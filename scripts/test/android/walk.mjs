@@ -882,6 +882,22 @@ try {
             adb('shell', 'input', 'swipe', String(ax), String(ay), String(bx), String(ay), '250');
             await sleep(900);
         },
+        // A finger's swipe, let go in motion.
+        lifts: true,
+        // A drag past halfway to the next pane, the finger left down and
+        // at rest, and its lift.
+        async half(dir) {
+            const [x1, x2] = dir === 'right' ? [70, 270] : [330, 130];
+            const [ax, ay] = toScreen(x1, 24);
+            const moves = [1, 2, 3, 4].map((i) => `input motionevent MOVE ${toScreen(x1 + ((x2 - x1) * i) / 4, 24)[0]} ${ay}`);
+            adb('shell', `input motionevent DOWN ${ax} ${ay}; ${moves.join('; ')}`);
+            finger = toScreen(x2, 24);
+            await sleep(300);
+        },
+        async lift() {
+            adb('shell', `input motionevent UP ${finger[0]} ${finger[1]}`);
+            await sleep(900);
+        },
         async tap(x) {
             // Only what's off screen scrolls into view: scrolling what's
             // shown can move the row of panes.

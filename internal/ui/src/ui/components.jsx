@@ -472,8 +472,9 @@ export function PreviewFrame({ children }) {
 
 // Toggle is a setting that's on or off, one size wherever it shows:
 // its switch, its label beside it, a line on what it does if it
-// needs one, and a tip for the rest.
-export function Toggle({ id, label, hint, tip, checked, disabled, onChange, ...rest }) {
+// needs one, and a tip for the rest. What it holds are the settings that
+// are part of it, set in under its label.
+export function Toggle({ id, label, hint, tip, checked, disabled, onChange, children, ...rest }) {
     return (
         <div class="flex items-start gap-3">
             <input id={id} type="checkbox" class="toggle mt-0.5 shrink-0" checked={checked} disabled={disabled}
@@ -482,6 +483,7 @@ export function Toggle({ id, label, hint, tip, checked, disabled, onChange, ...r
                 <label for={id} class={disabled ? '' : 'cursor-pointer'}>{label}</label>
                 {tip && <> <Tip id={`${id}-tip`}>{tip}</Tip></>}
                 {hint && <p class="text-sm text-base-content/70">{hint}</p>}
+                {children && <div class="mt-3 flex flex-col gap-3" data-part-of={id}>{children}</div>}
             </div>
         </div>
     );

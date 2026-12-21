@@ -4,18 +4,21 @@
 // built-in theme into the member's own; a theme's edits wait for Save, and
 // leaving with them unsaved asks first; Messages' sizes, each a slider of
 // nine widths, a Steam card's layout and the DMs slot's look, and Calls'
-// switches, each kept as it's chosen and shown beside it; and on a phone,
-// each column is a tab along the foot.
+// switches, each kept as it's chosen and shown beside it; the words of
+// each switch and tip; and on a phone, each column is a tab along the
+// foot.
 
 import './dom.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { h, render as mount } from 'preact';
 import { AppearancePage } from '../src/appearance/appearance.jsx';
+import { removeBackground, setBackground } from '../src/appearance/background.js';
 import { SIGN_D, SLOT_FROM, SLOT_THEME, SLOT_TO, setSlot, setTileCalls, slot, tileCalls } from '../src/appearance/rail.js';
 import { ABOVE, MEDIA, PLAYERS, STEAM, setSteamLayout, setWidth, steamLayout, width } from '../src/appearance/sizes.js';
 import { builtInTheme, forgetTheme, keepTheme, ownChoice, ownThemes, setTheme, themeChoice } from '../src/appearance/theme.js';
 import { FIELDS, cleanTheme, variables } from '../src/appearance/themes.js';
+import { callEffects, callTimer, setCallEffects, setCallTimer } from '../src/voice/calltimer.js';
 
 // What DaisyUI's stylesheet gives a box wearing each theme, as its
 // computed style reads: Light, Dark and Dracula.
@@ -34,10 +37,12 @@ const STYLES = {
 };
 
 // The window is wide and has a mouse, as the page's three columns want,
-// unless phone says it's a phone's.
+// unless phone says it's a phone's, or touch that its pointer is a finger.
 let phone = false;
+let touch = false;
 globalThis.window = {
-    matchMedia: (q) => ({ matches: !phone && q.includes('min-width'), addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {},
+    matchMedia: (q) => ({ matches: q.includes('coarse') ? touch : !phone && q.includes('min-width'), addEventListener() {}, removeEventListener() {} }),
+    addEventListener() {}, removeEventListener() {},
     history: { state: null, pushState() {}, replaceState() {}, go() {} }, location: { protocol: 'http:', host: 'localhost', pathname: '/', href: 'http://localhost/' },
 };
 document.documentElement = document.createElement('html');
@@ -273,26 +278,118 @@ test("Messages offers each size on a slider of nine widths, which says the one c
     }
 });
 
-test('Calls holds the switch for calls on den tiles, on until turned off', async () => {
-    const page = open();
+// A switch, by its id: its label's words, and its tip's, or '' for none.
+const toggle = (page, id) => one(page.root, (n) => n.localName === 'input' && n.attributes.id === id);
+const labelOf = (page, id) => one(page.root, (n) => n.localName === 'label' && n.attributes.for === id)?.textContent;
+const tipOf = (page, id) => one(page.root, (n) => n.attributes.role === 'tooltip' && n.attributes.id === id)?.textContent.trim() ?? '';
+// The middle column's pane open, and the switches it shows, each by its
+// id, starred where it's on.
+const tabpanel = (page) => one(page.root, (n) => n.attributes.role === 'tabpanel');
+const switches = (page) => all(tabpanel(page), (n) => n.localName === 'input' && n.attributes.type === 'checkbox')
+    .map((n) => n.attributes.id + ('checked' in n.attributes ? '*' : ''));
+async function flip(page, id, on) {
+    toggle(page, id).dispatch('change', { currentTarget: { checked: on } });
+    await settle();
+}
+
+test('Calls holds Call timer, its Effects set in under it while the timer is on, with the one tip, and Call count on den icons, each on until turned off', async () => {
+    let page = open();
     try {
         await pane(page, 'calls');
-        const toggle = () => one(page.root, (n) => n.attributes.id === 'tile-calls');
-        const label = () => one(page.root, (n) => n.localName === 'label' && n.attributes.for === 'tile-calls');
-        assert.equal(label().textContent, 'Calls on den tiles');
-        assert.equal(toggle().attributes.type, 'checkbox');
-        assert.equal('checked' in toggle().attributes, true);
-        assert.ok(one(page.root, (n) => n.attributes.id === 'call-timer'), "beside the call timer's");
-        toggle().dispatch('change', { currentTarget: { checked: false } });
-        await settle();
+        assert.deepEqual(switches(page), ['call-timer*', 'call-effects*', 'tile-calls*'], 'the three, on, Call count on den icons last');
+        assert.deepEqual(['call-timer', 'call-effects', 'tile-calls'].map((id) => labelOf(page, id)), ['Call timer', 'Effects', 'Call count on den icons']);
+        const tips = all(tabpanel(page), (n) => n.attributes.role === 'tooltip');
+        assert.deepEqual(tips.map((n) => [n.attributes.id, n.textContent.trim()]), [['call-effects-tip', "Fireworks when a call passes its channel's longest, then a rainbow."]],
+            'one tip in the pane, which says what the effects are');
+        const part = one(tabpanel(page), (n) => n.attributes['data-part-of'] === 'call-timer');
+        assert.ok(part && one(part, (n) => n.attributes.id === 'call-effects'), "set in under Call timer's label, as part of it");
+        assert.equal(one(part, (n) => n.attributes.id === 'tile-calls'), undefined, 'and nothing else is');
+
+        await flip(page, 'call-effects', false);
+        assert.deepEqual([callEffects(), callTimer()], [false, true], 'the effects off, the timer still on');
+        assert.deepEqual(switches(page), ['call-timer*', 'call-effects', 'tile-calls*']);
+        await flip(page, 'call-timer', false);
+        assert.deepEqual(switches(page), ['call-timer', 'tile-calls*'], 'with the timer off, its effects have no switch');
+        assert.equal(callEffects(), false, 'and keep their choice');
+        await flip(page, 'call-timer', true);
+        assert.deepEqual(switches(page), ['call-timer*', 'call-effects', 'tile-calls*'], 'the timer on again shows the choice kept');
+        page.close();
+        page = open();
+        await pane(page, 'calls');
+        assert.deepEqual(switches(page), ['call-timer*', 'call-effects', 'tile-calls*'], 'as the pane opens again');
+        await flip(page, 'call-effects', true);
+        assert.equal(callEffects(), true);
+
+        await flip(page, 'tile-calls', false);
         assert.equal(tileCalls(), false);
-        assert.equal('checked' in toggle().attributes, false);
-        toggle().dispatch('change', { currentTarget: { checked: true } });
-        await settle();
+        assert.deepEqual(switches(page), ['call-timer*', 'call-effects*', 'tile-calls']);
+        await flip(page, 'tile-calls', true);
         assert.equal(tileCalls(), true);
     } finally {
         page.close();
+        setCallTimer(true);
+        setCallEffects(true);
         setTileCalls(true);
+    }
+});
+
+test("a theme's options say what each changes, with no tip", async () => {
+    const id = keepTheme({ ...builtInTheme('dracula'), name: 'Mine' });
+    setTheme(ownChoice(id));
+    const page = open();
+    try {
+        await settle();
+        const ids = ['theme-depth', 'theme-noise', 'theme-dark'];
+        assert.deepEqual(ids.map((i) => [labelOf(page, i), !!toggle(page, i)]), [['Raised buttons', true], ['Grain on buttons', true], ['Dark scroll bars', true]]);
+        const options = one(page.root, (n) => n.attributes.role === 'group' && n.attributes['aria-label'] === 'Options');
+        assert.deepEqual(all(options, (n) => n.attributes.role === 'tooltip'), [], 'none has a tip');
+        // Each still changes what it did.
+        await flip(page, 'theme-noise', true);
+        assert.equal(page.read().previewStyle['--noise'], '1');
+    } finally {
+        page.close();
+        forgetTheme(id);
+        setTheme('system');
+    }
+});
+
+test("Messages' tips are a line each, in a member's words, and File names on hover has none", async () => {
+    // A background, as the service would name it, so Hover shows.
+    const fetched = globalThis.fetch;
+    let background = { version: 3, dim: 70, hover: 100 };
+    globalThis.fetch = async () => ({
+        ok: true, status: 200, headers: { get: () => null }, json: async () => ({ background }), text: async () => JSON.stringify({ background }),
+    });
+    await setBackground({ type: 'image/png', size: 1 });
+    let page = open();
+    try {
+        await pane(page, 'messages');
+        const tips = () => Object.fromEntries(['steam-layout', 'name-styles', 'animations', 'verified-marks', 'staff-marks', 'chat-background', 'background-hover']
+            .map((name) => [name, tipOf(page, `${name}-tip`)]));
+        assert.deepEqual(tips(), {
+            'steam-layout': 'Beside needs a card size of Medium or larger.',
+            'name-styles': 'The colors and fonts members give their names.',
+            animations: 'Animated pictures and emoji. Hover plays them under your pointer and in profiles you open.',
+            'verified-marks': "A check mark beside people you've compared codes with.",
+            'staff-marks': 'A crown for the owner and a shield for staff.',
+            'chat-background': 'Only you see it.',
+            'background-hover': 'How much a hovered message hides the picture.',
+        });
+        assert.deepEqual([labelOf(page, 'file-names'), tipOf(page, 'file-names-tip')], ['File names on hover', ''], 'File names on hover, with no tip');
+        assert.deepEqual(all(toggle(page, 'file-names').parentNode, (n) => n.attributes.role === 'tooltip'), []);
+
+        page.close();
+        touch = true;
+        page = open();
+        await pane(page, 'messages');
+        assert.equal(tipOf(page, 'animations-tip'), 'Animated pictures and emoji. Hover plays them only in profiles you open.', 'on a touch screen, which has no pointer to hover');
+        assert.equal(toggle(page, 'file-names'), undefined);
+    } finally {
+        page.close();
+        touch = false;
+        background = null;
+        await removeBackground();
+        globalThis.fetch = fetched;
     }
 });
 

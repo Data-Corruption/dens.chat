@@ -8,7 +8,9 @@
 // pixels, and on a touch screen on a list's row under 44 or a control only
 // a hover shows. Then, as a member would, getting around:
 // swipes between the panes, by touch drags or a touchpad's sideways
-// scroll, taps, and the browser's Back, through the settings, the
+// scroll, a finger's swipe in Chromium never going against itself after
+// its lift, and the channel dimmed or undimmed as a
+// drag passes halfway, taps, and the browser's Back, through the settings, the
 // members, the channel, the den's list and the DMs list, the switcher
 // from the magnifier atop the list, a member's long press on a channel's
 // row for its menu, its levels set from it, and Do not disturb from the
@@ -122,6 +124,23 @@ function driver(mode, b, h) {
                     await b.cdp('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from + ((to - from) * i) / 10, y }] });
                     await sleep(16);
                 }
+                await b.cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+                await settle();
+            },
+            // A finger's swipe, let go in motion.
+            lifts: true,
+            // A drag past halfway to the next pane, the finger left down
+            // and at rest, and its lift.
+            async half(dir) {
+                const [from, to] = dir === 'right' ? [60, 260] : [330, 130];
+                await b.cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from, y }] });
+                for (let i = 1; i <= 10; i++) {
+                    await b.cdp('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from + ((to - from) * i) / 10, y }] });
+                    await sleep(16);
+                }
+                await sleep(300);
+            },
+            async lift() {
                 await b.cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
                 await settle();
             },

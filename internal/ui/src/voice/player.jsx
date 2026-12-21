@@ -8,18 +8,24 @@
 // or in its window, its stage plays the shares, with the player's own
 // tiles, and the player shows nothing. The room to watch YouTube together,
 // while it's open, plays in the player too, as the member reads elsewhere,
-// and fills it from its bar.
+// and fills it from its bar. Minimized, the floating player is out of
+// sight, its shares playing on, until the call's block's tab brings it
+// back; with the room in it, minimizing closes the room for the member.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Button } from '../ui/components.jsx';
+import { Actions, Button } from '../ui/components.jsx';
 import { FullIcon, SoundIcon } from '../chat/files.jsx';
+import { Dialog } from '../manage.jsx';
 import { holdLayout, useNarrow } from '../core/nav.js';
+import {
+    callBlocks, forgetRoom, minimizeNote, minimizePlayer, minimizedNow, restorePlayer, setMinimizeNote, useCallBlocks, useMinimizedPlayer,
+} from './minimize.js';
 import { clampBox, defaultBox, dockedShown, nextShown, readPlayer, resizeBox, tileLayout } from './player.js';
 import { useCallWindow } from './popout.js';
 import { closePlayer, setPreview, setShareVolume, speakerID, toggleShareMute, unwatchShare } from './voice.js';
 import { useCall } from './voice.jsx';
 import { usePaneShown } from './pane.js';
-import { RoomCell, openRoom, roomPlace, useRoomView } from './roomview.jsx';
+import { RoomCell, callKey, openRoom, roomPlace, useRoomView } from './roomview.jsx';
 
 const PLAYER = 'DENS_PLAYER';
 // The bar's height, which the shares' room leaves out.
@@ -72,9 +78,13 @@ export function FloatingPlayer({ call, watched, share, room, den }) {
     const pane = usePaneShown();
     const callWindow = useCallWindow();
     const { open } = useRoomView(call);
+    const min = useMinimizedPlayer();
+    const blocks = useCallBlocks();
+    const floats = !narrow && !pane && !callWindow;
     const roomHere = roomPlace({ open: open && !!den?.watch, win: !!callWindow, pane, narrow }) === 'float';
     const [box, setBox] = useState(keptBox);
     const [focus, setFocus] = useState('');
+    const [asking, setAsking] = useState(false);
     const drag = useRef(null);
     useEffect(() => {
         const fit = () => setBox((b) => clampBox(b, viewport()));
@@ -83,7 +93,26 @@ export function FloatingPlayer({ call, watched, share, room, den }) {
     }, []);
     const tiles = tilesOf(watched, share);
     const own = tiles.filter((w) => w.self);
-    if (narrow || pane || callWindow || (!tiles.length && !roomHere)) return null;
+    // Minimized holds while there's something to come back to, as the
+    // pane, the call's window or the phone layout take the shares a while,
+    // and ends for good, so a share watched later shows. An open room is
+    // never in a minimized player, however it opened. It holds only while
+    // a call's block is drawn to hold its tab, whose count is read again
+    // here, since a block drawn with the player counts only after it; with
+    // none, the player has no Minimize either.
+    const held = minimizedNow(min, callKey(call), { held: tiles.length, roomOpen: open, rooms: !!den?.watch });
+    const minimized = held && blocks > 0;
+    useEffect(() => {
+        if (min && (!held || callBlocks() === 0)) restorePlayer();
+    }, [min, held, blocks]);
+    // A den that stops keeping rooms leaves none for the tab to open again.
+    useEffect(() => {
+        if (min?.room && den && !den.watch) forgetRoom();
+    }, [min, den?.watch]);
+    useEffect(() => {
+        if (!floats || !roomHere) setAsking(false);
+    }, [floats, roomHere]);
+    if (!floats || (!tiles.length && !roomHere && !minimized)) return null;
     // A click on a share fills the player with it; the room fills it from
     // its bar, since its player takes clicks as YouTube's.
     const filling = roomHere && tiles.length > 0;
@@ -130,38 +159,88 @@ export function FloatingPlayer({ call, watched, share, room, den }) {
         closePlayer();
         if (roomHere) openRoom(call, false);
     };
+    // Minimizing keeps every share playing, out of sight. YouTube's player
+    // may not play out of sight, so the room closes for the member first,
+    // for the tab to open again, which a line says until they say not to.
+    function minimize(quiet) {
+        if (quiet) setMinimizeNote(false);
+        if (roomHere) openRoom(call, false);
+        minimizePlayer(callKey(call), roomHere);
+        setAsking(false);
+    }
+    const askMinimize = () => (roomHere && minimizeNote() ? setAsking(true) : minimize(false));
     return (
-        <section aria-label={tiles.length ? 'Screen shares' : 'Watch together'} class="fixed z-40 rounded-box border border-base-300 bg-base-100 shadow-xl"
-            style={{ left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` }}>
-            {/* The corners round off what's inside, but not the handles,
-                which sit over them. */}
-            <div class="flex h-full flex-col overflow-hidden rounded-box">
-                <div class="flex shrink-0 cursor-move touch-none select-none items-center gap-2 border-b border-base-300 bg-bar pl-3 pr-1"
-                    style={{ height: `${BAR}px` }} onPointerDown={(e) => start(e, '')} {...handlers}>
-                    <span class="min-w-0 flex-1 truncate text-sm font-medium">{title}</span>
-                    {hidden > 0 && <span class="shrink-0 text-xs text-base-content/60">{hidden} more out of sight</span>}
-                    <button type="button" class="btn btn-ghost btn-xs btn-square" title="Close the player"
-                        aria-label={roomHere ? 'Close the player: close the room, stop watching every share, and hide your own'
-                            : 'Close the player: stop watching every share, and hide your own'}
-                        onPointerDown={(e) => e.stopPropagation()} onClick={close}>✕</button>
+        <>
+            <section aria-label={tiles.length ? 'Screen shares' : 'Watch together'} data-minimized={minimized || undefined}
+                class={`fixed z-40 rounded-box border border-base-300 bg-base-100 shadow-xl ${minimized ? 'hidden' : ''}`}
+                style={{ left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` }}>
+                {/* The corners round off what's inside, but not the handles,
+                    which sit over them. */}
+                <div class="flex h-full flex-col overflow-hidden rounded-box">
+                    <div class="flex shrink-0 cursor-move touch-none select-none items-center gap-2 border-b border-base-300 bg-bar pl-3 pr-1"
+                        style={{ height: `${BAR}px` }} onPointerDown={(e) => start(e, '')} {...handlers}>
+                        <span class="min-w-0 flex-1 truncate text-sm font-medium">{title}</span>
+                        {hidden > 0 && <span class="shrink-0 text-xs text-base-content/60">{hidden} more out of sight</span>}
+                        {blocks > 0 && (
+                            <button type="button" class="btn btn-ghost btn-xs btn-square" title="Minimize" aria-label="Minimize" data-player-minimize
+                                onPointerDown={(e) => e.stopPropagation()} onClick={askMinimize}>
+                                <MinimizeIcon />
+                            </button>
+                        )}
+                        <button type="button" class="btn btn-ghost btn-xs btn-square" title="Close the player"
+                            aria-label={roomHere ? 'Close the player: close the room, stop watching every share, and hide your own'
+                                : 'Close the player: stop watching every share, and hide your own'}
+                            onPointerDown={(e) => e.stopPropagation()} onClick={close}>✕</button>
+                    </div>
+                    <div class="grid min-h-0 flex-1 gap-px bg-base-300"
+                        style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>
+                        {roomHere && (
+                            <RoomCell room={room} den={den} where="float" hidden={!roomShown} filled={focused === ROOM}
+                                controls={{ fill: tiles.length ? { on: focused === ROOM, toggle: () => setFocus(focused === ROOM ? '' : ROOM) } : null }} />
+                        )}
+                        {tiles.map((w) => (
+                            <Tile key={w.member} w={w} deafened={!!call?.deafened} hidden={!!focused && w.member !== focused} many={tiles.length + (roomHere ? 1 : 0) > 1}
+                                focused={w.member === focused} onFocus={() => setFocus(w.member === focused ? '' : w.member)} />
+                        ))}
+                    </div>
                 </div>
-                <div class="grid min-h-0 flex-1 gap-px bg-base-300"
-                    style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>
-                    {roomHere && (
-                        <RoomCell room={room} den={den} where="float" hidden={!roomShown} filled={focused === ROOM}
-                            controls={{ fill: tiles.length ? { on: focused === ROOM, toggle: () => setFocus(focused === ROOM ? '' : ROOM) } : null }} />
-                    )}
-                    {tiles.map((w) => (
-                        <Tile key={w.member} w={w} deafened={!!call?.deafened} hidden={!!focused && w.member !== focused} many={tiles.length + (roomHere ? 1 : 0) > 1}
-                            focused={w.member === focused} onFocus={() => setFocus(w.member === focused ? '' : w.member)} />
-                    ))}
-                </div>
-            </div>
-            {['nw', 'ne', 'sw', 'se'].map((corner) => (
-                <span key={corner} aria-hidden="true" onPointerDown={(e) => start(e, corner)} {...handlers}
-                    class={`absolute z-10 h-3.5 w-3.5 touch-none ${corner.includes('n') ? '-top-px' : '-bottom-px'} ${corner.includes('w') ? '-left-px' : '-right-px'} ${corner === 'nw' || corner === 'se' ? 'cursor-nwse-resize' : 'cursor-nesw-resize'}`} />
-            ))}
-        </section>
+                {['nw', 'ne', 'sw', 'se'].map((corner) => (
+                    <span key={corner} aria-hidden="true" onPointerDown={(e) => start(e, corner)} {...handlers}
+                        class={`absolute z-10 h-3.5 w-3.5 touch-none ${corner.includes('n') ? '-top-px' : '-bottom-px'} ${corner.includes('w') ? '-left-px' : '-right-px'} ${corner === 'nw' || corner === 'se' ? 'cursor-nwse-resize' : 'cursor-nesw-resize'}`} />
+                ))}
+            </section>
+            {asking && roomHere && <MinimizeRoom onMinimize={minimize} onClose={() => setAsking(false)} />}
+        </>
+    );
+}
+
+// MinimizeRoom says, before the player minimizes with the room in it,
+// that the member leaves the room until they bring it back, with Don't
+// show again.
+function MinimizeRoom({ onMinimize, onClose }) {
+    const [quiet, setQuiet] = useState(false);
+    return (
+        <Dialog title="Minimize watch together?" onClose={onClose} data-minimize-room="">
+            <p class="text-sm">YouTube can't play while hidden, so you'll leave watch together until you open this window again.</p>
+            <label class="label cursor-pointer justify-start gap-2 whitespace-normal">
+                <input id="minimize-quiet" type="checkbox" class="checkbox checkbox-sm" checked={quiet} onChange={(e) => setQuiet(e.currentTarget.checked)} />
+                <span class="text-sm text-base-content">Don't show again</span>
+            </label>
+            <Actions>
+                <Button kind="primary" onClick={() => onMinimize(quiet)}>Minimize</Button>
+                <Button kind="quiet" onClick={onClose}>Cancel</Button>
+            </Actions>
+        </Dialog>
+    );
+}
+
+// MinimizeIcon is a window's minimize: a line across the button's middle,
+// level with the ✕ beside it.
+function MinimizeIcon() {
+    return (
+        <svg viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <path d="M3.5 8h9" />
+        </svg>
     );
 }
 

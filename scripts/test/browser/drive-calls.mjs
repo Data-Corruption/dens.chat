@@ -14,7 +14,9 @@
 // packets and hears nothing. A short call of alice's alone sets
 // the channel's record, and the call after it shows its length on both
 // pages a second apart, in the rainbow past the record, with fireworks as
-// it passes, and none of it for bob once he turns Call timer off. The
+// it passes, its tip in the pane's header opening inside the pane with
+// no scroll bars on the window at any frame, and none of it for bob once
+// he turns Call timer off. The
 // click that joins opens the call's pane: a tile for each member, ringing
 // as they talk, and the controls along its foot; Away, from the pane's
 // foot and from the block, shows on both pages; and Back from the pane
@@ -24,7 +26,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import fs from 'node:fs';
-import { HOME, backFromPane, checks, launch, lib, openAppearance, openDMs, paired, tileMenu, tileTip, token, waitFor } from './browsers.mjs';
+import { HOME, backFromPane, checks, launch, lengthTip, lib, openAppearance, openDMs, paired, tileMenu, tileTip, token, waitFor } from './browsers.mjs';
 
 const PRELOAD = `() => {
     const Orig = window.RTCPeerConnection;
@@ -263,6 +265,15 @@ try {
     report(beaten === true && apart && b1.beating && !!record && seconds(record[1]) >= 5 && seconds(record[1]) <= seconds(a1.text) && b1.tip === a1.tip &&
         fireworks.every((n) => n >= 1),
         `both pages show the call's length a second apart at most, in the rainbow past its record, with fireworks as it passed: alice ${JSON.stringify(a1)} then ${a2?.text}, bob ${JSON.stringify(b1)}, fireworks ${fireworks} (${beaten})`);
+    // The length in the call's pane's header, at the pane's top right:
+    // its tip opens inside the pane, and nothing gains scroll bars under
+    // the pointer, at any frame.
+    for (const s of sides) {
+        const tip = await lengthTip(s.b, 5);
+        await s.b.shot(`${HOME}/shot-calls-${s.browser}-pane-timer.png`).catch((e) => console.log('shot', e.message));
+        report(tip.open === true && tip.inside && tip.flashed.length === 0 && tip.after.length === 0,
+            `${s.browser}: the length's tip in the call's pane's header opens inside the pane (${tip.inside}), five times over, and nothing gains scroll bars under the pointer: ${JSON.stringify(tip.flashed)} at any frame, ${JSON.stringify(tip.after)} once it stands (${tip.open})`);
+    }
     const TIMER_SETTINGS = `document.querySelector('[role=dialog][aria-label="Settings"]')`;
     const flipTimer = async () => {
         await openAppearance(B.b, 'Calls');
@@ -281,6 +292,35 @@ try {
     const shownAgain = await waitFor(async () => (await length(B))?.beating, `${B.browser}'s timer back`, 3000).catch((e) => e.message);
     report(wasOn && hidden === true && kept === 'off' && stillShown && wasOff && shownAgain === true,
         `${B.browser}'s Call timer, on to start, turned off hides the call's length (${hidden}, kept ${kept}) while alice's shows it (${stillShown}), and turned on shows it again (${shownAgain})`);
+
+    // The timer's Effects, set in under Call timer while that's on, with
+    // the pane's one tip: off for bob, his call's length shows plain past
+    // the record while alice's keeps the rainbow, and on again brings his
+    // back.
+    const flipEffects = async () => {
+        await openAppearance(B.b, 'Calls');
+        await waitFor(() => B.b.eval(`!!document.getElementById('call-effects')`), `${B.browser} Effects`);
+        const state = JSON.parse(await B.b.eval(`(() => { const t = document.getElementById('call-effects'); const label = document.querySelector('label[for=call-effects]')?.innerText.trim() || '';
+            const pane = t.closest('[role=tabpanel]') || t.parentElement.parentElement;
+            const ids = [...pane.querySelectorAll('input[type=checkbox]')].map((i) => i.id);
+            const left = (id) => Math.round(document.getElementById(id).getBoundingClientRect().left);
+            const under = Math.round(document.querySelector('label[for=call-timer]').getBoundingClientRect().left);
+            return JSON.stringify({ was: t.checked, label, ids, tips: [...pane.querySelectorAll('[role=tooltip]')].map((n) => n.id),
+                part: !!t.closest('[data-part-of=call-timer]'), lefts: [left('call-timer'), left('call-effects'), left('tile-calls')], under }); })()`));
+        await B.b.eval(`document.getElementById('call-effects').click(), true`);
+        await B.b.eval(`${TIMER_SETTINGS}.querySelector('button[aria-label=Close]').click(), true`);
+        await waitFor(() => B.b.eval(`!${TIMER_SETTINGS}`), `${B.browser} settings closed`, 3000);
+        return state;
+    };
+    const fx = await flipEffects();
+    const fxPlain = await waitFor(async () => { const l = await length(B); return l && !l.beating && l; }, `${B.browser}'s length plain`, 3000).catch((e) => e.message);
+    const keptFx = await B.b.eval(`localStorage.getItem('DENS_CALL_FIREWORKS')`);
+    const fxRainbow = (await length(A))?.beating === true;
+    const fxOff = await flipEffects();
+    const fxBack = await waitFor(async () => (await length(B))?.beating, `${B.browser}'s rainbow back`, 3000).catch((e) => e.message);
+    report(fx.was && fx.label === 'Effects' && fx.ids.join() === 'call-timer,call-effects,tile-calls' && fx.tips.join() === 'call-effects-tip' && fx.part
+        && fx.lefts[1] === fx.under && fx.lefts[0] === fx.lefts[2] && fx.lefts[1] > fx.lefts[0] && fxPlain?.text && keptFx === 'off' && fxRainbow && !fxOff.was && fxBack === true,
+        `${B.browser}'s Effects, set in under Call timer's label as part of it, with the pane's one tip (${JSON.stringify(fx)}), turned off shows the call's length plain past its record (${JSON.stringify(fxPlain)}, kept ${keptFx}) while alice's keeps the rainbow (${fxRainbow}), and on again brings it back (${fxBack})`);
 
     // Sealed: each page seals its voice and opens the other
     // member's, so the rings above came from frames each page opened, as
@@ -376,8 +416,10 @@ try {
         `${B.browser} denied Alice's keys receives her packets ${deniedFlow.before}->${deniedFlow.after}, rang for her ${rang}; given them again, hears her ${heardAgain} (${denied}, ${given})`);
     // Its notes count each track's frames, and why it dropped those it
     // dropped.
-    const notes = await logOf(B);
-    const counted = [...notes.matchAll(/voice frames sealed (\d+), opened (\d+)(?:, \d+ empty)?, dropped (\d+)(?: \(([^)]*)\))?/g)].map((m) => [...m.slice(1, 4).map(Number), m[4] || '']);
+    // A track's note comes as its count next goes out, a few seconds
+    // after the frames it counts.
+    const count = async () => [...(await logOf(B)).matchAll(/voice frames sealed (\d+), opened (\d+)(?:, \d+ empty)?, dropped (\d+)(?: \(([^)]*)\))?/g)].map((m) => [...m.slice(1, 4).map(Number), m[4] || '']);
+    const counted = await waitFor(async () => { const c = await count(); return /\d+ under a key it lacks/.test(c.at(-1)?.[3] || '') && c; }, `${B.browser}'s note of the denied frames`, 20000).catch(count);
     const last = counted.at(-1);
     report(last && last[0] > 0 && last[1] > 0 && last[2] > 0 && /\d+ under a key it lacks/.test(last[3]),
         `${B.browser}'s notes count its voice frames, the denied ones dropped under a key it lacks: ${JSON.stringify(last)}`);
@@ -877,11 +919,11 @@ try {
     report(said === 200 && !!marks && marks.within && marks.apart && marks.corners,
         `${A.browser} tile's count and its call's pill keep within its top and bottom, apart, the pill at its left and the count at its right (sent ${said}): ${JSON.stringify(marks)}`);
 
-    // Calls on den tiles, off in Appearance's Calls: the pill goes, and the
+    // Call count on den icons, off in Appearance's Calls: the pill goes, and the
     // tile's tip still names who is in the call; on again, it's back.
     const TC_PILL = `document.querySelector(${JSON.stringify(`[data-rail-den="${den}"] [data-rail-call]`)})`;
     await openAppearance(A.b, 'Calls');
-    await waitFor(() => A.b.eval(`!!document.getElementById('tile-calls')`), 'the switch for calls on den tiles');
+    await waitFor(() => A.b.eval(`!!document.getElementById('tile-calls')`), 'the switch for the call count on den icons');
     const tcWas = await A.b.eval(`document.getElementById('tile-calls').checked`);
     await A.b.eval(`document.getElementById('tile-calls').click(), true`);
     await sleep(300);
@@ -899,7 +941,7 @@ try {
     await waitFor(async () => !(await A.b.eval(`!!document.querySelector('[role=dialog][aria-label="Settings"]')`)), 'the settings closed again');
     const tcBack = await A.b.eval(`!!${TC_PILL}`);
     report(tcWas === true && tcOff === 'off' && tcGone && /Lounge/.test(JSON.stringify(tcTip)) && tcOn === null && tcBack,
-        `with Calls on den tiles off (${tcWas} to ${tcOff}) the tile has no pill (${tcGone}) and its tip still names the call (${JSON.stringify(tcTip).slice(0, 160)}); on again (${tcOn}), the pill is back (${tcBack})`);
+        `with Call count on den icons off (${tcWas} to ${tcOff}) the tile has no pill (${tcGone}) and its tip still names the call (${JSON.stringify(tcTip).slice(0, 160)}); on again (${tcOn}), the pill is back (${tcBack})`);
 
     // Every theme, with its colors, in Appearance's list: System,
     // Light and Dark first; a theme chosen shows in the editor, Use wears

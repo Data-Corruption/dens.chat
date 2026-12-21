@@ -15,12 +15,16 @@
 #                               volume with the mouse, their menu staying put; and a member at 200%,
 #                               measured twice as loud as their stream; and the call's length on
 #                               both pages a second apart, in the rainbow past a short record with
-#                               fireworks, and none of it with the timer off
+#                               fireworks, its tip in the pane's header inside the pane with nothing
+#                               scrolling under the pointer, and none of it with the timer off
 #   youtube BROWSER BROWSER     YouTube's players, and a cover's title and channel as links,
 #                               and a Short's cover and player portrait
-#   share                       screen shares, Chromium and Firefox; a share turned down,
-#                               muted, unmuted and watched again, playing where it was
-#   two-shares                  two shares on the call's pane's stage, then in a player, one the probe's
+#   share                       screen shares, Chromium and Firefox; the player minimized to a tab by
+#                               the call's block, its share playing on out of sight, through the
+#                               call's pane and back, and brought back where it was; a share turned
+#                               down, muted, unmuted and watched again, playing where it was
+#   two-shares                  two shares on the call's pane's stage, the length's tip in its header
+#                               gaining the window no scroll bars, then in a player, one the probe's
 #   retention                   retention, Chromium and Firefox
 #   files                       managing files, Chromium and Firefox, and a photo
 #                               sent as a spoiler in a channel and a DM, covered until clicked; a
@@ -144,7 +148,9 @@
 #                               with a mouse (MODE chromium, firefox or firefox-mouse; all three unless
 #                               given), failing on anything past the right edge, a control under 24
 #                               pixels, and with a finger a list's row under 44 or a control only a hover
-#                               shows; getting around the panes by swipes, taps and Back, the switcher
+#                               shows; getting around the panes by swipes, a finger's never against
+#                               itself after its lift in Chromium and the channel dimmed or undimmed as
+#                               it passes halfway, taps and Back, the switcher
 #                               from its button, and a member's channel menu by a long press; touch, a
 #                               long press, a sheet's swipe down, Forward as a sheet, three lines sent
 #                               and a tip's tap;
@@ -325,8 +331,11 @@
 #                               focus back, and a late join; a channel's day of links added; next
 #                               with a player full screen, which stays so in the frame it has; an end
 #                               emptying the queue; the call's window waiting for Watch; Staff only
-#                               leaving a member watching, their pause their own; and a paused
-#                               room's next video cued in the same frame, playing on the room's play
+#                               leaving a member watching, their pause their own; a paused
+#                               room's next video cued in the same frame, playing on the room's play;
+#                               and the room in the floating player minimized, which says first that
+#                               it takes the member out of the room, leaves no frame of YouTube's in
+#                               the page, and comes back from its tab with the room where it stands
 #   appsound BROWSER            an app's sound in BROWSER's share, picked in the share's row among the
 #                               apps playing, each a tone under a name of its own: one app alone at a
 #                               Chromium and a Firefox watcher, sealed, on its two sides, the others

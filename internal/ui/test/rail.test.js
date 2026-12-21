@@ -424,7 +424,7 @@ test("the DMs slot draws the mark's D alone, in the rail's head, its rings insid
     assert.deepEqual([...new Set([...tiles(), add()].map(off))], ['focus-visible:outline-offset-4']);
 });
 
-test('with calls on den tiles off a tile shows no count of its calls, and its label and its tip still say them', async () => {
+test('with Call count on den icons off a tile shows no count of its calls, and its label and its tip still say them', async () => {
     draw({ dms: false });
     await settle();
     assert.match(part('a', 'data-rail-call').textContent, /^2$/, 'on until the member turns it off');

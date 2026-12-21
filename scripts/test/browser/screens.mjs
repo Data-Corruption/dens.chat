@@ -1470,6 +1470,12 @@ const PANE = `(() => {
 // and back, to the members and back; opens random from the list; closes
 // the settings with Back; taps the channel at the list's edge; and from
 // the members goes back to the channel, the den's list and the DMs list.
+// Where d.lifts says the driver's swipe is a finger's, let go in motion,
+// the first one's slide after the lift is the browser's own: the row never
+// goes against the swipe, and stays on its pane once there; and where
+// the driver holds a finger down, d.half(dir) drags the row past halfway
+// to the next pane and d.lift() lets go: the channel's dim goes by the
+// pane the row is nearest before the history has it.
 export async function gettingAround(h, ctx, d, report) {
     const { den, general, random } = ctx;
     const at = () => h.ev(PANE);
@@ -1496,11 +1502,50 @@ export async function gettingAround(h, ctx, d, report) {
     }
     await h.wait(COMPOSER, 'the composer');
     await settles({ pane: 'chan', path: `/den/${den}/${general}` }, d.fromHome ? 'a channel tapped in the list opens' : 'a page opened at a channel shows it');
+    // What the row does once a finger lifts, by the events' own times.
+    await h.ev(`(() => { const row = document.querySelector('[data-pane=chan]').parentElement; const log = (window.__swipe = []);
+        for (const k of ['touchend', 'scroll']) row.addEventListener(k, (e) => log.push([k, e.timeStamp, row.scrollLeft]), { passive: true, capture: true });
+        return true; })()`);
     await d.swipe('right');
     await settles({ pane: 'list', path: `/den/${den}` }, 'a swipe right goes to the list, a level up');
+    if (d.lifts) {
+        // What the row did from the lift to well past its rest: each
+        // scroll that took it against the swipe by over half a pixel, and
+        // how far it went from its pane again once within a pixel of it.
+        await sleep(700);
+        const rest = await h.ev(`(() => { const log = window.__swipe; const lift = log.findLast((e) => e[0] === 'touchend'); if (!lift) return null;
+            const end = document.querySelector('[data-pane=chan]').parentElement.scrollLeft;
+            const after = log.filter((e) => e[0] === 'scroll' && e[1] > lift[1]);
+            let back = 0;
+            let prev = lift[2];
+            for (const e of after) { if ((e[2] - prev) * (end - lift[2]) < -0.5) back++; prev = e[2]; }
+            const there = after.findIndex((e) => Math.abs(e[2] - end) <= 1);
+            const away = there < 0 ? null : after.slice(there).reduce((m, e) => Math.max(m, Math.abs(e[2] - end)), 0);
+            return { from: Math.round(Math.abs(lift[2] - end)), scrolls: after.length, back, away: away === null ? null : Math.round(away * 10) / 10,
+                ms: after.length ? Math.round(after[after.length - 1][1] - lift[1]) : 0 }; })()`);
+        report(!!rest && rest.from > 20 && rest.scrolls > 3 && rest.back === 0 && rest.away !== null && rest.away <= 1,
+            `${d.name}: a finger's swipe, let go in motion ${rest?.from} pixels from the list, slides there by the browser alone, never against the swipe and on the list to stay: ${JSON.stringify(rest)}`);
+    }
     await h.snap('around-list');
     await d.swipe('left');
     await settles({ pane: 'chan', path: `/den/${den}/${general}` }, 'a swipe left goes back to the channel');
+    if (d.half) {
+        // The channel's dim goes by the pane the row is nearest, the
+        // finger still down; each pane takes taps as the history has it.
+        const AHEAD = `(() => { const p = (n) => document.querySelector('[data-pane=' + n + ']'); return { list: !p('list').inert, chan: !p('chan').inert, dim: !!document.querySelector('[data-pane-dim]'), path: location.pathname }; })()`;
+        await d.half('right');
+        const out = await waitFor(async () => { const s = await h.ev(AHEAD); return s.dim && s; }, 'the channel dimmed', 3000).catch(() => h.ev(AHEAD));
+        report(out.dim && out.chan && !out.list && out.path === `/den/${den}/${general}`,
+            `${d.name}: dragged past halfway to the list, the finger still down, the channel dims, the history and the taps still the channel's: ${JSON.stringify(out)}`);
+        await d.lift();
+        await settles({ pane: 'list', path: `/den/${den}` }, 'and let go there, the row rests on the list');
+        await d.half('left');
+        const back = await waitFor(async () => { const s = await h.ev(AHEAD); return !s.dim && s; }, 'the channel undimmed', 3000).catch(() => h.ev(AHEAD));
+        report(!back.dim && back.list && !back.chan && back.path === `/den/${den}`,
+            `${d.name}: dragged past halfway to the channel, it undims before the row rests, the history and the taps still the list's: ${JSON.stringify(back)}`);
+        await d.lift();
+        await settles({ pane: 'chan', path: `/den/${den}/${general}` }, 'and let go there, the row rests on the channel');
+    }
     await d.swipe('left');
     await settles({ pane: 'side', path: `/den/${den}/${general}` }, 'another goes to the members');
     await h.snap('around-members');

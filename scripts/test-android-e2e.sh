@@ -47,7 +47,9 @@
 #
 # At 390 CSS pixels, by Android's own taps and swipes, the member
 # gets around the phone layout's panes, from the rail to a channel, the list
-# and the members, and Back walks up them to the DMs list, closing the
+# and the members, a swipe let go in motion never going against itself
+# after the lift, and the channel dimmed or undimmed as a finger drags past halfway,
+# and Back walks up them to the DMs list, closing the
 # settings on the way, and out of the app. By touch, a long press opens a
 # message's actions in a sheet, which a swipe down closes, and Back too; the
 # keyboard comes up, shown beside the emulator's own, leaving the composer
@@ -831,7 +833,7 @@ waitfor 30 "the page" check paired
 printf '{"den":"%s","general":"%s","random":"%s","dm":"%s"}\n' "$den_id" "$general" "$random" "$dm" |
   incus exec "$CONTAINER" -- sh -c 'cat > /root/walk-ctx.json'
 walk around || fail "getting around the phone layout"
-ok "from the rail, by Android's own taps and swipes, the member got to a channel, the list and the members and back, and Back closed the settings, went up to the DMs list, and left the app"
+ok "from the rail, by Android's own taps and swipes, the member got to a channel, the list and the members and back, a swipe never against itself after its lift and the channel's dim following a drag past halfway, and Back closed the settings, went up to the DMs list, and left the app"
 # The emulator has a keyboard of its own, which keeps Android's from
 # showing unless told to.
 adb shell settings put secure show_ime_with_hard_keyboard 1

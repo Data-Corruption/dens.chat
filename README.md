@@ -1,6 +1,6 @@
 # Dens
 
-Self-hosted chat app with text, voice and screen share for your friends or a small community.  
+Self-hosted chat app with text, voice and screen share for a group of friends, joined by invite.  
 It runs on your own computer, or a friend's, instead of a company's servers.
 
 - **Get started:**

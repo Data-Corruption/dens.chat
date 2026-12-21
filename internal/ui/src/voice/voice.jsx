@@ -7,7 +7,8 @@
 // layout, the call's line names who is talking. The call's block has a
 // row for sharing the member's screen, which picks an app whose sound
 // goes with it where the helper reads one, and the list marks who shares,
-// which a click watches. The phone layout shows the call in a
+// which a click watches; a tab out of the block brings back the floating
+// player the member minimized. The phone layout shows the call in a
 // bar across the top of the channel's pane, and a touch screen holds the
 // microphone on the call's button, by the thumb. The block, the bar and
 // the box open the den's soundboard, and the channel's row in the list
@@ -15,7 +16,7 @@
 // each member verified, and one whose keys changed. The call's
 // button presses for a call another of the member's devices holds.
 
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../core/api.js';
 import { HoverRow } from '../appearance/animations.js';
 import { Avatar } from '../ui/avatar.jsx';
@@ -29,6 +30,10 @@ import { RoleMark, isStaff, rank } from '../people.jsx';
 import { canShare } from '../core/platform.js';
 import { VerifiedMark } from '../private/private.jsx';
 import { onRelay } from './relay.js';
+import { minimizedIn, minimizedPlayer, restorePlayer, useCallBlock, useMinimizedPlayer } from './minimize.js';
+import { usePaneShown } from './pane.js';
+import { useCallWindow } from './popout.js';
+import { RoomWire, callKey, openRoom } from './roomview.jsx';
 import { openSettings } from '../ui/dialogs.js';
 import { usePopup } from '../ui/popup.js';
 import { ownBrowser, shareBlocked, watchersOf } from './share.js';
@@ -179,10 +184,16 @@ export function notices(call, notice, denID, staffMuted, shareNotice, holds) {
 // CallBlock holds the page's call in the list pane's foot, above the
 // member's panel and in the message box's shade: its notices, then, while
 // the member shares their screen, the share's row, then its controls in a
-// row. On the phone layout it keeps clear of the call's button in the
-// screen's corner, as roomy says.
+// row, with the tab that brings back a minimized player. On the phone
+// layout it keeps clear of the call's button in the screen's corner, as
+// roomy says.
 export function CallBlock({ denID, roomy }) {
-    const { call, notice, share, shareNotice, den, sounding, board, speaking } = useCall();
+    return <CallBlockOf denID={denID} roomy={roomy} {...useCall()} />;
+}
+
+// CallBlockOf is CallBlock, for the call's snapshot.
+export function CallBlockOf({ denID, roomy, call, notice, share, shareNotice, den, sounding, board, speaking }) {
+    useCallBlock();
     const holds = useHoldsButton();
     // A staff mute is the call's den's to say, which the block does
     // wherever it shows: under another den's list or the DMs list, the
@@ -191,12 +202,43 @@ export function CallBlock({ denID, roomy }) {
     const lines = notices(call, notice, call?.den, !!mine?.staff_muted, shareNotice, holds);
     if (!call && !lines.length) return null;
     return (
-        <div class={`flex flex-col gap-1 border-t border-base-300 bg-bar py-1.5 pl-2 ${roomy && call ? 'pr-10' : 'pr-2'}`}>
+        <div class={`relative flex flex-col gap-1 border-t border-base-300 bg-bar py-1.5 pl-2 ${roomy && call ? 'pr-10' : 'pr-2'}`}>
             {lines.length > 0 && <div class="flex flex-col gap-1 px-1.5 py-0.5 text-xs">{lines}</div>}
             {call && <StatusLine denID={denID} call={call} den={den} speaking={speaking} />}
             {call && share && <ShareRow call={call} share={share} den={den} />}
             {call && <CallControls denID={denID} call={call} share={share} den={den} sounding={sounding} board={board} />}
+            {call && <PlayerTab call={call} />}
         </div>
+    );
+}
+
+// showPlayer brings back the floating player the member minimized in the
+// page's call, as the tab does and any click that asks to see something in
+// it: a share to watch, or their own screen. The room it was minimized
+// with opens again where the room then stands.
+export function showPlayer(call, wire) {
+    const min = minimizedPlayer();
+    if (!minimizedIn(min, callKey(call))) return;
+    if (min.room) openRoom(call, true, wire, { panel: false });
+    restorePlayer();
+}
+
+// PlayerTab brings back the floating player the member minimized: a small
+// tab out of the block's right edge, level with its row of buttons, in the
+// gap beside the list, over the channel's pane and under the player. It
+// shows while the player would otherwise float.
+export function PlayerTab({ call }) {
+    const narrow = useNarrow();
+    const pane = usePaneShown();
+    const callWindow = useCallWindow();
+    const wire = useContext(RoomWire);
+    const min = useMinimizedPlayer();
+    if (narrow || pane || callWindow || !minimizedIn(min, callKey(call))) return null;
+    return (
+        <button type="button" class="absolute bottom-1 left-full z-20 flex h-9 w-6 items-center justify-center rounded-r-lg border-y border-r border-base-300 bg-bar text-base-content/70 hover:text-base-content"
+            title="Show player" aria-label="Show player" data-player-tab onClick={() => showPlayer(call, wire)}>
+            <ScreenIcon size="h-3.5 w-3.5" />
+        </button>
     );
 }
 
@@ -415,6 +457,7 @@ function HeldButton({ role, muted, talking, bottom, name, onPress, onRelease }) 
 // a button that shows their own screen in the player or hides it, and a
 // button to stop. down opens the app's menu down, from a screen's box.
 export function ShareRow({ call, share, den, down = false }) {
+    const wire = useContext(RoomWire);
     if (share.status !== 'live') {
         return (
             <div class="flex h-8 items-center gap-2 px-3 text-sm text-base-content/70" role="status">
@@ -451,7 +494,10 @@ export function ShareRow({ call, share, den, down = false }) {
             <button type="button" class={`btn btn-ghost btn-xs btn-square shrink-0 ${share.preview ? 'text-success' : ''}`} aria-pressed={share.preview}
                 title={share.preview ? 'Hide your screen from the player' : 'Show your screen in the player'}
                 aria-label={share.preview ? 'Hide your screen from the player' : 'Show your screen in the player'}
-                onClick={() => setPreview(!share.preview)}>
+                onClick={() => {
+                    if (!share.preview) showPlayer(call, wire);
+                    setPreview(!share.preview);
+                }}>
                 <PreviewIcon />
             </button>
             <Button kind="danger" size="xs" class="shrink-0" onClick={stopShare}>Stop</Button>
@@ -692,8 +738,11 @@ function AwayKey({ call }) {
 // call it watches the share, or stops watching it; elsewhere it joins the
 // call and watches. The member's own mark shows their screen in the
 // player, or hides it, while this page shares it; previewing says whether
-// it shows.
-function LiveMark({ denID, call, member, name, mine, inCall, label, watching, members, previewing }) {
+// it shows. Asked to show something in the player, it brings back a
+// player the member minimized; since is when the page's call began.
+function LiveMark({ denID, call, member, name, mine, inCall, label, watching, members, previewing, since }) {
+    const wire = useContext(RoomWire);
+    const shown = () => showPlayer({ den: denID, channel: call.channel_id, since }, wire);
     const viewers = watchersOf(call, member.id).map((id) => members.get(id)?.display_name || 'Someone');
     const seen = viewers.length ? ` Watching: ${viewers.join(', ')}.` : '';
     const style = `badge badge-xs shrink-0 font-semibold ${watching || (mine && previewing) ? 'badge-error' : 'badge-error badge-outline'}`;
@@ -710,7 +759,10 @@ function LiveMark({ denID, call, member, name, mine, inCall, label, watching, me
         const what = previewing ? 'Hide your screen from the player' : 'Show your screen in the player';
         return (
             <button type="button" class={mark} title={`You're sharing your screen. ${what}.${seen}`} aria-label={what}
-                aria-pressed={previewing} onClick={() => setPreview(!previewing)}>
+                aria-pressed={previewing} onClick={() => {
+                    if (!previewing) shown();
+                    setPreview(!previewing);
+                }}>
                 <span class={style}>LIVE</span>
             </button>
         );
@@ -719,7 +771,10 @@ function LiveMark({ denID, call, member, name, mine, inCall, label, watching, me
     function act() {
         if (!inCall) openCall(denID, call.channel_id, label, { id: member.id, name });
         else if (watching) unwatchShare(member.id);
-        else watchShare(member.id, name);
+        else {
+            shown();
+            watchShare(member.id, name);
+        }
     }
     return (
         <button type="button" class={mark} title={`${what}.${seen}`} aria-label={what} aria-pressed={inCall ? watching : undefined}
@@ -784,9 +839,9 @@ export function HeadphonesIcon({ off, size = 'h-4 w-4' }) {
 
 // ScreenIcon is a monitor, with an arrow going out of it while on: the
 // member is sharing.
-export function ScreenIcon({ on }) {
+export function ScreenIcon({ on, size = 'h-[18px] w-[18px]' }) {
     return (
-        <svg class="h-[18px] w-[18px] shrink-0" {...ICON}>
+        <svg class={`${size} shrink-0`} {...ICON}>
             <rect x="1.5" y="2.5" width="13" height="8.5" rx="1" />
             <path d="M5.5 14h5M8 11v3" />
             {on && <path d="M8 8.5V5M6.25 6.5L8 4.75l1.75 1.75" />}
@@ -1055,7 +1110,7 @@ export function CallMembers({ denID, call, members, me, speaking, sounding, deaf
                                 mutedHere={volumeIn(volumes || {}, denID, m.id) === 0} />
                             {m.sharing && (
                                 <LiveMark denID={denID} call={call} member={m} name={name} mine={m.id === me?.id} inCall={inCall} label={label}
-                                    watching={!!watched?.has(m.id)} members={members} previewing={previewing} />
+                                    watching={!!watched?.has(m.id)} members={members} previewing={previewing} since={since} />
                             )}
                             {/* The member's own row keeps the ⋯'s room, so its marks
                                 line up with the others'. */}

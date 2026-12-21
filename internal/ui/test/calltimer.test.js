@@ -1,12 +1,13 @@
 // The call timer: a call's length as it shows on its channel's row,
 // the rainbow while it beats the channel's record, the fireworks once as
-// it passes it, and Appearance's Call timer, which hides it all.
+// it passes it, Appearance's Call timer, which hides it all, and its
+// Effects, which leaves the length plain.
 
 import './dom.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { h, render as mount } from 'preact';
-import { beating, callLength, callTimer, crossed, setCallTimer } from '../src/voice/calltimer.js';
+import { beating, callLength, callTimer, crossed, setCallEffects, setCallTimer } from '../src/voice/calltimer.js';
 import { CallLength } from '../src/voice/calltimer.jsx';
 
 const kept = new Map();
@@ -98,6 +99,35 @@ async function rows([a, b, c, d]) {
     assert.ok(find(b, marked('data-call-length')), 'back once it is on');
     assert.equal(kept.has('DENS_CALL_TIMER'), false);
 }
+
+test("with the timer's Effects off, a call past its record shows its length plain, its tip as it was, and on again, the rainbow", async () => {
+    kept.clear();
+    const now = Date.now();
+    const crossing = { channel_id: '46', started_at: now - 9_900, record_ms: 10_000, members: [{ id: '1' }] };
+    const past = { channel_id: '47', started_at: now - 20_000, record_ms: 10_000, members: [{ id: '1' }] };
+    const roots = [crossing, past].map(() => document.createElement('div'));
+    setCallEffects(false);
+    try {
+        [crossing, past].forEach((call, i) => mount(h(CallLength, { call }), roots[i]));
+        await wait(600);
+        const [a, b] = roots;
+        for (const [root, text] of [[a, '0:10'], [b, '0:20']]) {
+            const length = find(root, marked('data-call-length'));
+            assert.equal(length?.textContent.trim(), text, 'the length shows');
+            assert.doesNotMatch(length.attributes.class, /call-rainbow/, 'no rainbow');
+            assert.equal(find(root, marked('data-beating')), null);
+            assert.match(root.textContent, /Longest call: 0:10/, 'the tip names the record');
+        }
+        assert.equal(find(a, marked('data-fireworks')), null, 'no fireworks as it passes');
+        setCallEffects(true);
+        await wait(10);
+        assert.ok(find(b, marked('data-beating')), 'the rainbow, once it is on');
+        assert.match(find(b, marked('data-call-length')).attributes.class, /call-rainbow/);
+    } finally {
+        setCallEffects(true);
+        for (const root of roots) mount(null, root);
+    }
+});
 
 test('a record reset as the fireworks play takes them off, and the rainbow with them', async () => {
     kept.clear();
