@@ -192,6 +192,8 @@ type conn struct {
 	// linkDropped says the den holds no link of this device's from before
 	// the service started.
 	linkDropped bool
+	// linkOpenMu holds one change of this device's link at the den at a time.
+	linkOpenMu sync.Mutex
 
 	// Only the run goroutine touches these, and sentMembers, the cursor
 	// this socket's upgrade named.

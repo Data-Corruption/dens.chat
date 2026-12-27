@@ -11,6 +11,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/Data-Corruption/dens.chat/internal/denclient"
 	"github.com/Data-Corruption/dens.chat/internal/denproto"
@@ -119,6 +120,11 @@ func TestACodeSignsADeviceInEverywhere(t *testing.T) {
 	if err := p.bob.AllowLink(context.Background(), link.ID); err == nil {
 		t.Error("allowed twice")
 	}
+	// Done closes the dialog, and undoes nothing.
+	p.bob.CloseLink(context.Background(), link.ID)
+	if n := len(devicesAt(t, p.bob, p.den1)); n != 2 || len(p.bob.Carries()) != 1 || statusAt(p.laptop, p.den1).State != denclient.StateConnected {
+		t.Errorf("closing what was allowed left %d devices and %d carries", n, len(p.bob.Carries()))
+	}
 }
 
 // A device signed in by someone's code holds their seal for their dens. A
@@ -154,6 +160,39 @@ func TestASealHandedOverIsntTheNextJoins(t *testing.T) {
 	if own, err := p.laptop.ShowSeal(p.den2); err != nil || own == handed {
 		t.Fatalf("a den joined later starts with the seal handed over: %v", err)
 	}
+}
+
+// A device signed out of a den it joined by itself holds its own seal
+// there. Someone's code for that den brings their seal, which its install
+// starts no other den with.
+func TestAStrangersCodeReplacesNoInstallSeal(t *testing.T) {
+	parallel(t)
+	p := newCarryPair(t)
+	ctx := context.Background()
+	invite, _, err := p.carol.CreateInvite(ctx, p.den2, denproto.InviteCreateRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.laptop.Join(ctx, invite, denclient.JoinRequest{Username: "dave", DisplayName: "Dave", Password: "correct horse"}); err != nil {
+		t.Fatal(err)
+	}
+	soon(t, "the den joined", func() bool { return statusAt(p.laptop, p.den2).State == denclient.StateConnected })
+	if installSealOf(t, p.laptopStore) == "" {
+		t.Fatal("joining made the install no seal")
+	}
+	if err := p.laptop.RevokeDevice(ctx, p.den2, ownKeyAt(t, p.laptop, p.den2)); err != nil {
+		t.Fatal(err)
+	}
+	signedOut(t, p.laptop, p.den2)
+	in, err := readCode(p.laptop, p.den2, showCode(t, p.bob, p.den2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.bob.AllowLink(ctx, linkAt(t, p.bob, denclient.LinkAsking).ID); err != nil {
+		t.Fatal(err)
+	}
+	signInEnds(t, p.laptop, in.ID, denclient.SignInDone)
+	soon(t, "the install to let go of its seal", func() bool { return installSealOf(t, p.laptopStore) == "" })
 }
 
 func ownKeyAt(t *testing.T, m *denclient.Manager, den string) string {
@@ -257,7 +296,7 @@ func TestADenThatNeverEndsACode(t *testing.T) {
 func TestARestartEndsACode(t *testing.T) {
 	parallel(t)
 	p := newCarryPair(t)
-	_, in := p.toAsking(t)
+	link, in := p.toAsking(t)
 	p.restartBob(t)
 	p.connected(t, p.bob)
 	signInEnds(t, p.laptop, in.ID, denclient.SignInCancelled)
@@ -265,6 +304,10 @@ func TestARestartEndsACode(t *testing.T) {
 		t.Error("the code outlived a restart")
 	}
 	p.nobodyIn(t)
+	// A page open since before takes a new code for none it closed then.
+	if code := showCode(t, p.bob, p.den1); code.ID == link.ID {
+		t.Errorf("the first code after a restart goes by the last one's ID, %s", code.ID)
+	}
 }
 
 // Where the den's answer to Allow is lost, the device hears that the new
@@ -355,10 +398,14 @@ func (b *between) front(t *testing.T) func(w http.ResponseWriter, r *http.Reques
 // new device, or no proof, the member is never asked and nobody's let in.
 func TestADenBetweenTheDevicesIsNeverAllowed(t *testing.T) {
 	parallel(t)
-	guess := func(b *between, _ denproto.Bytes) denproto.Bytes {
-		key, _ := denproto.LinkKey(b.oldKey, denproto.Random(denproto.LinkSecretSize))
-		confirm, _ := denproto.LinkConfirm(key, "Galaxy S24")
-		return confirm
+	// Right but for the secret: its exchange with the old device, and the
+	// new one's name.
+	guess := func(label string) func(*between, denproto.Bytes) denproto.Bytes {
+		return func(b *between, _ denproto.Bytes) denproto.Bytes {
+			key, _ := denproto.LinkKey(b.oldKey, denproto.Random(denproto.LinkSecretSize))
+			confirm, _ := denproto.LinkConfirm(key, label)
+			return confirm
+		}
 	}
 	pass := func(_ *between, theirs denproto.Bytes) denproto.Bytes { return theirs }
 	for name, lie := range map[string]func(p *carryPair) func(http.ResponseWriter, *http.Request, http.Handler){
@@ -368,7 +415,7 @@ func TestADenBetweenTheDevicesIsNeverAllowed(t *testing.T) {
 		},
 		"both exchanges its own, the secret guessed": func(p *carryPair) func(http.ResponseWriter, *http.Request, http.Handler) {
 			id, _ := denproto.ParseBytes(p.den1, denproto.IDSize)
-			return (&between{context: id, confirm: guess}).front(t)
+			return (&between{context: id, confirm: guess(p.laptop.Label())}).front(t)
 		},
 		"another name": func(*carryPair) func(http.ResponseWriter, *http.Request, http.Handler) {
 			return func(w http.ResponseWriter, r *http.Request, den http.Handler) {
@@ -419,7 +466,8 @@ func TestADenBetweenTheDevicesIsNeverAllowed(t *testing.T) {
 }
 
 // The new device takes no seal from a den that lets it in by itself: one
-// the den made up opens under the exchange's key alone.
+// the den made up is sealed under its exchange's key and a guess at the
+// secret.
 func TestADenCantHandOverASealOfItsOwn(t *testing.T) {
 	parallel(t)
 	p := newCarryPair(t)
@@ -438,7 +486,8 @@ func TestADenCantHandOverASealOfItsOwn(t *testing.T) {
 			return
 		}
 		seal := denproto.NewSeal()
-		handover, _ := denproto.SealHandover(key, b.context, seal)
+		guessed, _ := denproto.LinkKey(key, denproto.Random(denproto.LinkSecretSize))
+		handover, _ := denproto.SealHandover(guessed, b.context, seal)
 		check, _ := denproto.SealCheck(seal, id)
 		denproto.WriteJSON(w, http.StatusOK, denproto.PendingStatus{Version: 99, Status: denproto.PendingApproved, Handover: handover,
 			Session: &denproto.SignInResponse{Token: denproto.Random(denproto.TokenSize), ExpiresAt: 1 << 50, Den: info, SealCheck: check,
@@ -453,5 +502,200 @@ func TestADenCantHandOverASealOfItsOwn(t *testing.T) {
 	}
 	if len(p.laptop.Statuses()) != 0 {
 		t.Error("the new device is in the den")
+	}
+}
+
+func isLinkPath(r *http.Request) bool { return r.URL.Path == "/api/me/device-link" }
+
+// Not me after an Allow that failed still keeps the device out. Where the
+// den never heard Allow, it's refused; where it did, and every answer was
+// lost, the device is signed out there and carried nowhere.
+func TestNotMeAfterAnAllowThatFailed(t *testing.T) {
+	parallel(t)
+	for name, heard := range map[string]bool{"the den never heard": false, "its answers were lost": true} {
+		t.Run(name, func(t *testing.T) {
+			p := newCarryPair(t)
+			link, in := p.toAsking(t)
+			var refusals atomic.Int64
+			p.h1.lie(func(w http.ResponseWriter, r *http.Request, den http.Handler) {
+				switch {
+				case strings.HasSuffix(r.URL.Path, "/approve"):
+					if heard {
+						den.ServeHTTP(httptest.NewRecorder(), r)
+					}
+					panic(http.ErrAbortHandler)
+				case isLinkPath(r), strings.HasSuffix(r.URL.Path, "/refuse") && refusals.Add(1) == 1:
+					panic(http.ErrAbortHandler)
+				}
+				den.ServeHTTP(w, r)
+			})
+			if err := p.bob.AllowLink(context.Background(), link.ID); err == nil {
+				t.Fatal("Allow didn't fail")
+			}
+			p.bob.CloseLink(context.Background(), link.ID)
+			if heard {
+				signedOut(t, p.laptop, p.den1)
+			} else {
+				signInEnds(t, p.laptop, in.ID, denclient.SignInRefused)
+			}
+			soon(t, "the device gone from the den", func() bool { return len(devicesAt(t, p.bob, p.den1)) == 1 })
+			if len(p.bob.Carries()) != 0 || len(devicesAt(t, p.bob, p.den2)) != 1 {
+				t.Error("the device turned away was carried to the other den")
+			}
+		})
+	}
+}
+
+// Ten minutes end a sign-in on both devices though the den hangs up on the
+// one request each can't go on without.
+func TestADenThatHangsUpEndsInTime(t *testing.T) {
+	parallel(t)
+	hangUpOn := func(p *carryPair, path string) *atomic.Bool {
+		met := new(atomic.Bool)
+		p.h1.lie(func(w http.ResponseWriter, r *http.Request, den http.Handler) {
+			if strings.HasSuffix(r.URL.Path, path) {
+				met.Store(true)
+				panic(http.ErrAbortHandler)
+			}
+			den.ServeHTTP(w, r)
+		})
+		return met
+	}
+	t.Run("the device showing the code", func(t *testing.T) {
+		p := newCarryPair(t)
+		met := hangUpOn(p, "/answer")
+		in, err := readCode(p.laptop, p.den1, showCode(t, p.bob, p.den1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		soon(t, "the answer refused", met.Load)
+		pastTheWindow(p.bobAhead)
+		linkAt(t, p.bob, denclient.LinkEnded)
+		signInEnds(t, p.laptop, in.ID, denclient.SignInCancelled)
+	})
+	t.Run("the new device", func(t *testing.T) {
+		p := newCarryPair(t)
+		met := hangUpOn(p, "/auth/pending/reveal")
+		in, err := readCode(p.laptop, p.den1, showCode(t, p.bob, p.den1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		soon(t, "the reveal refused", met.Load)
+		pastTheWindow(p.laptopAhead)
+		signInEnds(t, p.laptop, in.ID, denclient.SignInExpired)
+	})
+}
+
+// A close the den hears late ends the code it was for, not the next.
+func TestALateCloseLeavesTheNextCode(t *testing.T) {
+	parallel(t)
+	p := newCarryPair(t)
+	first := showCode(t, p.bob, p.den1)
+	held, release := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	p.h1.lie(func(w http.ResponseWriter, r *http.Request, den http.Handler) {
+		if isLinkPath(r) && r.Method == http.MethodDelete {
+			once.Do(func() { close(held) })
+			<-release
+		}
+		den.ServeHTTP(w, r)
+	})
+	closed := make(chan struct{})
+	go func() {
+		defer close(closed)
+		p.bob.CloseLink(context.Background(), first.ID)
+	}()
+	<-held
+	next := showCode(t, p.bob, p.den1)
+	close(release)
+	<-closed
+	if _, err := readCode(p.laptop, p.den1, next); err != nil {
+		t.Fatalf("the next code: %v", err)
+	}
+}
+
+// A den that never answers as this device ends its old code there holds up
+// no code for another.
+func TestASlowDenHoldsUpNoOthersCode(t *testing.T) {
+	parallel(t)
+	p := newCarryPair(t)
+	held, release := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	p.h2.lie(func(w http.ResponseWriter, r *http.Request, den http.Handler) {
+		if isLinkPath(r) && r.Method == http.MethodDelete {
+			once.Do(func() { close(held) })
+			<-release
+		}
+		den.ServeHTTP(w, r)
+	})
+	p.restartBob(t)
+	<-held
+	soon(t, "the other den to take a code", func() bool { return statusAt(p.bob, p.den1).Links })
+	shown := make(chan struct{})
+	go func() {
+		defer close(shown)
+		if _, err := p.bob.OpenLink(context.Background(), p.den1); err != nil {
+			t.Errorf("the other den's code: %v", err)
+		}
+	}()
+	select {
+	case <-shown:
+	case <-time.After(5 * time.Second):
+		t.Error("the other den's code waited")
+	}
+	close(release)
+	<-shown
+}
+
+// A code read as its time ends here, before this device heard, ends for
+// the new device too.
+func TestACodeReadTooLateEndsOnBoth(t *testing.T) {
+	parallel(t)
+	p := newCarryPair(t)
+	code := showCode(t, p.bob, p.den1)
+	p.h1.lie(func(w http.ResponseWriter, r *http.Request, den http.Handler) {
+		if isLinkPath(r) && r.Method == http.MethodGet {
+			panic(http.ErrAbortHandler)
+		}
+		den.ServeHTTP(w, r)
+	})
+	in, err := readCode(p.laptop, p.den1, code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pastTheWindow(p.bobAhead)
+	linkAt(t, p.bob, denclient.LinkEnded)
+	signInEnds(t, p.laptop, in.ID, denclient.SignInCancelled)
+}
+
+// A den that answers at once with nothing new isn't asked again at once,
+// by either device.
+func TestADenWithNothingNewIsAskedSlowly(t *testing.T) {
+	parallel(t)
+	p := newCarryPair(t)
+	code := showCode(t, p.bob, p.den1)
+	var links, signIns atomic.Int64
+	p.h1.lie(func(w http.ResponseWriter, r *http.Request, den http.Handler) {
+		switch {
+		case isLinkPath(r) && r.Method == http.MethodGet:
+			links.Add(1)
+			denproto.WriteJSON(w, http.StatusOK, denproto.LinkStatus{Status: denproto.PendingWaiting})
+		case r.URL.Path == "/api/auth/pending":
+			signIns.Add(1)
+			denproto.WriteJSON(w, http.StatusOK, denproto.PendingStatus{Status: denproto.PendingWaiting})
+		default:
+			den.ServeHTTP(w, r)
+		}
+	})
+	// Reading the code answers the link's first question.
+	if _, err := readCode(p.laptop, p.den1, code); err != nil {
+		t.Fatal(err)
+	}
+	soon(t, "both devices to ask", func() bool { return links.Load() > 0 && signIns.Load() > 0 })
+	links.Store(0)
+	signIns.Store(0)
+	time.Sleep(1500 * time.Millisecond)
+	if l, s := links.Load(), signIns.Load(); l > 12 || s > 12 {
+		t.Errorf("in a second and a half the den was asked %d and %d times", l, s)
 	}
 }

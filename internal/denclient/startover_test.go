@@ -840,10 +840,10 @@ func approveBob(t *testing.T, m, approver *denclient.Manager, denID string) {
 
 // A second device, approved into both dens and given their seal by its
 // member, starts new dens with it. After Start over everywhere on the first device signs it
-// out, the seal it's handed as it's approved again takes that one's place
-// as its install's, so a den it joins next doesn't start with the seal
-// that was let go, whatever sign-ins failed there first.
-func TestAReapprovedDeviceStartsNewDensWithTheNewSeal(t *testing.T) {
+// out, the seal it's handed as it's approved again leaves its install with
+// none, so a den it joins next starts with one of its own, not the one let
+// go, whatever sign-ins failed there first.
+func TestAReapprovedDeviceStartsNewDensWithItsOwnSeal(t *testing.T) {
 	parallel(t)
 	l := newTwoDens(t)
 	ctx := context.Background()
@@ -887,8 +887,8 @@ func TestAReapprovedDeviceStartsNewDensWithTheNewSeal(t *testing.T) {
 		t.Fatalf("a sign-in the den refused left the den %q on the device", got)
 	}
 	approveBob(t, laptop, l.bob, l.den1)
-	if got := installSealOf(t, laptopStore); got != out.Seal {
-		t.Error("approved again, the second device still starts new dens with the seal let go")
+	if got := installSealOf(t, laptopStore); got != "" {
+		t.Errorf("approved again, the second device starts new dens with the seal let go: %t, or the one handed over: %t", got == old, got == out.Seal)
 	}
 	if shown, err := laptop.ShowSeal(l.den1); err != nil || shown != out.Seal {
 		t.Errorf("the second device's seal at the den: %v", err)

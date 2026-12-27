@@ -251,3 +251,41 @@ func TestASecondApprovalKeepsTheCarry(t *testing.T) {
 		t.Fatalf("%d carries for two devices", len(m.carries))
 	}
 }
+
+// A sign-in dismissed as its answer comes clears its keys, so the exchange
+// waits for the lock that's done under, and takes none it cleared.
+func TestDismissingASignInAsItsAnswerComes(t *testing.T) {
+	parallel(t)
+	m := testManager(t)
+	key, err := vault.GenerateSigningKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	p := &pendingSignIn{key: key, stop: stop, context: []byte("a test's")}
+	var offer denproto.ExchangeOffer
+	if p.starter, offer, err = denproto.StartExchange(p.context); err != nil {
+		t.Fatal(err)
+	}
+	_, answer, err := denproto.AnswerExchange(p.context, offer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	m.mu.Lock()
+	go func() {
+		_, _, err := m.finishAnswer(ctx, p, answer)
+		done <- err
+	}()
+	select {
+	case <-done:
+		t.Error("the exchange used its keys while they could be cleared")
+		done <- context.Canceled
+	case <-time.After(200 * time.Millisecond):
+	}
+	p.end(SignInCancelled, "")
+	m.mu.Unlock()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Errorf("the exchange went on past the dismissal: %v", err)
+	}
+}

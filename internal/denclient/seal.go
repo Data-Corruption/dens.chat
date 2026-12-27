@@ -72,9 +72,9 @@ func (c *conn) setSeal(ctx context.Context, seal []byte, startedOver bool) error
 // where it has none, or where the one it has is was, the seal a den of
 // the member's just let go for seal: a den joined next would otherwise
 // start with a seal whoever holds a lost device may hold too. One another
-// device handed over never fills an install with none: whoever's code a new
-// device reads would otherwise hold the seal of every den it joined after.
-// Such an install makes its own at its first join. A caller that changes a
+// device handed over is never kept: whoever's code a new device reads would
+// otherwise hold the seal of every den it joined after. The install then
+// has none, and makes its own at its next join. A caller that changes a
 // seal holds m.startOverMu.
 func (m *Manager) keepInstallSeal(ctx context.Context, seal []byte, was *vault.Secret, handed bool) {
 	have, err := installSeal(ctx, m.db, m.v)
@@ -92,6 +92,9 @@ func (m *Manager) keepInstallSeal(ctx context.Context, seal []byte, was *vault.S
 	}
 	if !keep {
 		return
+	}
+	if handed {
+		seal = nil
 	}
 	if err := setInstallSeal(ctx, m.db, m.v, seal); err != nil {
 		m.log.Errorf("keep the DM seal for new dens: %v", err)

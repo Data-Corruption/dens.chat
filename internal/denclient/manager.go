@@ -145,11 +145,10 @@ type Manager struct {
 
 	// link is the code this device shows a new one, one at a time, guarded
 	// by linkMu, which is taken before carryMu and mu. linkOpenMu holds one
-	// opening or ending at a den at a time, and is taken first.
+	// opening at a time, and is taken first, before a den's own.
 	linkOpenMu sync.Mutex
 	linkMu     sync.Mutex
 	link       *linkOut
-	linkSeq    uint64
 
 	// carries are the carries this device makes for devices it approved,
 	// and carried those made for it, by an ID of this manager's; bringing

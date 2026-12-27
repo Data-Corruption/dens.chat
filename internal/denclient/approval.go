@@ -423,7 +423,9 @@ func (m *Manager) ask(ctx context.Context, p *pendingSignIn, send func(denproto.
 // reveal to, an approval, or a refusal.
 func (m *Manager) followSignIn(ctx context.Context, p *pendingSignIn) {
 	var after int64
-	for ctx.Err() == nil {
+	var asked time.Time
+	for sleep(ctx, pollGap-time.Since(asked)) {
+		asked = time.Now()
 		if p.linked() && !m.wall().Before(p.asked.Add(linkLife)) {
 			m.endSignIn(p, SignInExpired, "")
 			return
@@ -453,13 +455,24 @@ func (m *Manager) followSignIn(ctx context.Context, p *pendingSignIn) {
 			if revealed || st.Answer == nil {
 				continue
 			}
-			reveal, res, err := p.starter.Finish(*st.Answer)
+			reveal, res, err := m.finishAnswer(ctx, p, *st.Answer)
+			if ctx.Err() != nil {
+				clear(res.Key)
+				return
+			}
 			if err != nil {
 				m.endSignIn(p, SignInFailed, "The other device's answer doesn't fit this one's keys.")
 				return
 			}
 			if p.linked() {
 				if err := m.revealLink(ctx, p, reveal, res); err != nil {
+					if ctx.Err() != nil {
+						return
+					}
+					if errors.Is(err, errLinkTime) {
+						m.endSignIn(p, SignInExpired, "")
+						return
+					}
 					m.log.Warnf("reveal to the device that showed the code: %v", logged(err))
 					m.endSignIn(p, SignInFailed, "That sign-in couldn't be checked. Show a new code.")
 					return
@@ -470,6 +483,11 @@ func (m *Manager) followSignIn(ctx context.Context, p *pendingSignIn) {
 				m.log.Warnf("reveal to the approving device: %v", logged(err))
 			}
 			m.mu.Lock()
+			if ctx.Err() != nil {
+				m.mu.Unlock()
+				clear(res.Key)
+				return
+			}
 			p.result = &res
 			p.view.Stage = SignInCheck
 			p.view.Half = denproto.FormatCheckHalf(denproto.CheckHalf(res.Check, true))
@@ -510,6 +528,17 @@ func (m *Manager) followSignIn(ctx context.Context, p *pendingSignIn) {
 	}
 }
 
+// finishAnswer works out a sign-in's exchange from the other device's
+// answer, under the lock that dismissing it clears its keys under.
+func (m *Manager) finishAnswer(ctx context.Context, p *pendingSignIn, answer denproto.ExchangeAnswer) (denproto.ExchangeReveal, denproto.Result, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return denproto.ExchangeReveal{}, denproto.Result{}, err
+	}
+	return p.starter.Finish(answer)
+}
+
 // linked reports whether a sign-in goes by another device's code.
 func (p *pendingSignIn) linked() bool { return p.secret != nil }
 
@@ -519,6 +548,10 @@ func (p *pendingSignIn) linked() bool { return p.secret != nil }
 func (m *Manager) revealLink(ctx context.Context, p *pendingSignIn, reveal denproto.ExchangeReveal, res denproto.Result) error {
 	defer clear(res.Key)
 	m.mu.Lock()
+	if ctx.Err() != nil {
+		m.mu.Unlock()
+		return ctx.Err()
+	}
 	key, err := denproto.LinkKey(res.Key, p.secret)
 	if err != nil {
 		m.mu.Unlock()
@@ -530,7 +563,7 @@ func (m *Manager) revealLink(ctx context.Context, p *pendingSignIn, reveal denpr
 	if err != nil {
 		return err
 	}
-	return m.untilTold(ctx, func() error {
+	return m.untilTold(ctx, p.asked.Add(linkLife), func() error {
 		return p.api.call(ctx, http.MethodPost, "/api/auth/pending/reveal", p.token, denproto.KeyRevealRequest{Reveal: reveal, Confirm: confirm}, nil)
 	})
 }

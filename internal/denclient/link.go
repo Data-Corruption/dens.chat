@@ -25,6 +25,9 @@ const (
 	// it started, whatever the den says of its time.
 	linkShown = 3 * time.Minute
 	linkLife  = 10 * time.Minute
+	// pollGap is the least time between two questions to a den after a
+	// link or a sign-in, which it answers late unless something is new.
+	pollGap = 200 * time.Millisecond
 )
 
 // Stages of a link on the device that shows its code.
@@ -64,6 +67,7 @@ type linkOut struct {
 	view   LinkView
 	denID  denproto.Bytes
 	secret []byte
+	hash   denproto.Bytes // the ticket's, which names the link to its den
 	ends   time.Time
 	stop   context.CancelFunc
 
@@ -117,6 +121,10 @@ func (m *Manager) OpenLink(ctx context.Context, denID string) (LinkCodeView, err
 	if err != nil {
 		return LinkCodeView{}, err
 	}
+	base := m.running()
+	if base == nil {
+		return LinkCodeView{}, ErrNotStarted
+	}
 	m.linkOpenMu.Lock()
 	defer m.linkOpenMu.Unlock()
 	c.mu.Lock()
@@ -125,7 +133,17 @@ func (m *Manager) OpenLink(ctx context.Context, denID string) (LinkCodeView, err
 	if !links {
 		return LinkCodeView{}, inputError(errors.New("this device can't show a code for that den right now"))
 	}
-	m.CloseLink(ctx, "")
+	// The den of the last one may be slow to hear, and this one needn't
+	// wait: what it's told names that link.
+	if tell := m.closeLink(""); tell != nil {
+		m.wg.Add(1)
+		go func() {
+			defer m.wg.Done()
+			tell(base)
+		}()
+	}
+	c.linkOpenMu.Lock()
+	defer c.linkOpenMu.Unlock()
 	secret := denproto.Random(denproto.LinkSecretSize)
 	ticket, err := denproto.LinkTicket(secret, c.j.denID)
 	if err != nil {
@@ -152,20 +170,14 @@ func (m *Manager) OpenLink(ctx context.Context, denID string) (LinkCodeView, err
 			out.Code = &code
 		}
 	}
-	m.mu.Lock()
-	base := m.ctx
-	m.mu.Unlock()
-	if base == nil {
-		return LinkCodeView{}, ErrNotStarted
-	}
 	c.mu.Lock()
 	c.linkDropped = true
 	c.mu.Unlock()
 	lctx, stop := context.WithCancel(base)
 	m.linkMu.Lock()
-	m.linkSeq++
-	l := &linkOut{denID: c.j.denID, secret: secret, ends: opened.Add(linkShown), stop: stop}
-	l.view = LinkView{ID: "l" + strconv.FormatUint(m.linkSeq, 10), DenID: denID, DenName: name, Stage: LinkOpen, ExpiresAt: l.ends.UnixMilli()}
+	l := &linkOut{denID: c.j.denID, secret: secret, hash: hash, ends: opened.Add(linkShown), stop: stop}
+	// Random, since a page kept open through a restart knows the last ones.
+	l.view = LinkView{ID: denproto.Random(8).String(), DenID: denID, DenName: name, Stage: LinkOpen, ExpiresAt: l.ends.UnixMilli()}
 	out.ID = l.view.ID
 	m.link = l
 	m.linkMu.Unlock()
@@ -179,46 +191,117 @@ func (m *Manager) OpenLink(ctx context.Context, denID string) (LinkCodeView, err
 	return out, nil
 }
 
-// CloseLink stops showing a link, by its ID or whichever there is, and
-// ends it at its den, with what it started. One the member allowed goes on
-// unshown, since the new device may be in.
+// running is the context everything here stops with, or nil before Run.
+func (m *Manager) running() context.Context {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.ctx
+}
+
+// CloseLink stops showing a link, by its ID, and ends it at its den, with
+// what it started.
 func (m *Manager) CloseLink(ctx context.Context, id string) {
+	if tell := m.closeLink(id); tell != nil {
+		tell(offRequest(ctx))
+	}
+}
+
+// closeLink lets go of a link, by its ID or whichever there is, and returns
+// what tells its den, or nil with nothing to tell. The secret and the keys
+// are gone by then, so nothing is allowed or carried after it. Only a den
+// that took an Allow already may have let the device in, which refuseLink
+// undoes, and goes on trying to.
+func (m *Manager) closeLink(id string) func(context.Context) {
 	m.linkMu.Lock()
 	l := m.link
 	if l == nil || id != "" && l.view.ID != id {
 		m.linkMu.Unlock()
-		return
+		return nil
 	}
 	m.link = nil
-	over := l.over() || l.allowed
-	// Not me: the new device hears it was refused, not that a code ended.
-	method, path := http.MethodDelete, "/api/me/device-link"
-	if l.view.Stage == LinkAsking {
-		method, path = http.MethodPost, "/api/me/device-requests/"+l.request.ID.String()+"/refuse"
-	}
+	over, asking := l.over(), l.view.Stage == LinkAsking
 	if !over {
 		l.endLocked(LinkEnded)
 	}
 	m.linkMu.Unlock()
 	m.notify()
-	if over {
+	switch {
+	case over:
+		return nil
+	case !asking:
+		return func(ctx context.Context) { m.endAtDen(ctx, l) }
+	}
+	return func(ctx context.Context) {
+		if m.refuseLink(ctx, l) {
+			return
+		}
+		base := m.running()
+		if base == nil {
+			return
+		}
+		m.wg.Add(1)
+		go func() {
+			defer m.wg.Done()
+			for wait := 2 * time.Second; sleep(base, m.carryWait(wait)) && !m.refuseLink(base, l); {
+				wait = min(2*wait, time.Minute)
+			}
+		}()
+	}
+}
+
+// endAtDen ends a link at its den, by its ticket's hash.
+func (m *Manager) endAtDen(ctx context.Context, l *linkOut) {
+	c, err := m.find(l.view.DenID)
+	if err != nil {
 		return
 	}
-	// The secret is gone, so a den that isn't told, or doesn't listen,
-	// lets nobody in.
-	if c, err := m.find(l.view.DenID); err == nil {
-		if err := c.call(offRequest(ctx), method, path, nil, nil); err != nil {
-			m.log.Warnf("end a link: %v", logged(err))
+	if err := c.call(ctx, http.MethodDelete, "/api/me/device-link?ticket_hash="+l.hash.String(), nil, nil); err != nil {
+		m.log.Warnf("end a link: %v", logged(err))
+	}
+}
+
+// refuseLink turns away the device that read a code, and reports whether
+// that's settled. An Allow whose answer was lost may have let it in: it's
+// signed out then.
+func (m *Manager) refuseLink(ctx context.Context, l *linkOut) bool {
+	c, err := m.find(l.view.DenID)
+	if err != nil {
+		return true
+	}
+	err = c.call(ctx, http.MethodPost, "/api/me/device-requests/"+l.request.ID.String()+"/refuse", nil, nil)
+	if denproto.IsCode(err, denproto.CodeNotFound) {
+		var in bool
+		if in, err = m.listed(ctx, l); in {
+			err = m.RevokeDevice(ctx, l.view.DenID, l.request.KeyID.String())
 		}
 	}
+	if err == nil || revoked(err) {
+		return true
+	}
+	m.log.Warnf("turn a new device away: %v", logged(err))
+	return false
+}
+
+// listed reports whether a link's den lists the device that read its code.
+func (m *Manager) listed(ctx context.Context, l *linkOut) (bool, error) {
+	list, err := m.Devices(ctx, l.view.DenID)
+	if err != nil {
+		return false, err
+	}
+	for _, d := range list.Devices {
+		if denproto.Equal(d.KeyID, l.request.KeyID) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // dropOldLink ends the link a den still has of this device's from before
 // this service last started, which forgot its secret: the new device hears
 // at once that it needs another code.
 func (m *Manager) dropOldLink(ctx context.Context, c *conn) {
-	m.linkOpenMu.Lock()
-	defer m.linkOpenMu.Unlock()
+	c.linkOpenMu.Lock()
+	defer c.linkOpenMu.Unlock()
 	c.mu.Lock()
 	drop := !c.linkDropped && c.den != nil && c.den.deviceLinks
 	c.mu.Unlock()
@@ -245,13 +328,23 @@ func (m *Manager) followLink(ctx context.Context, c *conn, l *linkOut) {
 		m.linkMu.Unlock()
 		m.notify()
 	}
+	// The den is told of an end it didn't give, so the new device hears.
+	endHere := func(stage string) {
+		end(stage)
+		m.endAtDen(m.running(), l)
+	}
 	after := int64(0)
+	var asked time.Time
 	for {
+		if !sleep(ctx, pollGap-time.Since(asked)) {
+			return
+		}
+		asked = time.Now()
 		m.linkMu.Lock()
 		left := l.ends.Sub(m.wall())
 		m.linkMu.Unlock()
 		if left <= 0 {
-			end(LinkEnded)
+			endHere(LinkEnded)
 			return
 		}
 		var st denproto.LinkStatus
@@ -306,13 +399,14 @@ func (m *Manager) followLink(ctx context.Context, c *conn, l *linkOut) {
 		}
 		if err != nil {
 			m.log.Warnf("a new device's sign-in by a code: %v", logged(err))
-			if !errors.Is(err, errLinkProof) {
-				end(LinkEnded)
+			if ctx.Err() != nil {
 				return
 			}
-			// Told before this link's end stops its requests.
-			_ = c.call(ctx, http.MethodDelete, "/api/me/device-link", nil, nil)
-			end(LinkFailed)
+			stage := LinkEnded
+			if errors.Is(err, errLinkProof) {
+				stage = LinkFailed
+			}
+			endHere(stage)
 			return
 		}
 	}
@@ -339,17 +433,24 @@ func (m *Manager) answerLink(ctx context.Context, c *conn, l *linkOut, r *denpro
 	l.view.Stage = LinkChecking
 	l.ends = m.wall().Add(linkLife)
 	l.view.ExpiresAt = l.ends.UnixMilli()
+	ends := l.ends
 	m.linkMu.Unlock()
 	m.notify()
-	return m.untilTold(ctx, func() error {
+	return m.untilTold(ctx, ends, func() error {
 		return c.call(ctx, http.MethodPost, "/api/me/device-requests/"+r.ID.String()+"/answer", denproto.DeviceAnswerRequest{Answer: answer}, nil)
 	})
 }
 
-// untilTold makes a request of a den until it answers, and takes one it
-// heard before as told: the answer to the first was lost.
-func (m *Manager) untilTold(ctx context.Context, ask func() error) error {
+var errLinkTime = errors.New("the den answered nothing in the sign-in's time")
+
+// untilTold makes a request of a den until it answers or ends comes by
+// this device's own clock, and takes one it heard before as told: the
+// answer to the first was lost.
+func (m *Manager) untilTold(ctx context.Context, ends time.Time, ask func() error) error {
 	for {
+		if !m.wall().Before(ends) {
+			return errLinkTime
+		}
 		err := ask()
 		var perr *denproto.Error
 		if err == nil || errors.As(err, &perr) {
@@ -468,21 +569,13 @@ func (m *Manager) linkReady(l *linkOut) {
 // was for, which only this member's Allow could have let in.
 func (m *Manager) linkLetIn(ctx context.Context, l *linkOut) bool {
 	m.linkMu.Lock()
-	allowed, keyID := l.allowed, l.request.KeyID
+	allowed := l.allowed
 	m.linkMu.Unlock()
 	if !allowed {
 		return false
 	}
-	list, err := m.Devices(ctx, l.view.DenID)
-	if err != nil {
-		return false
-	}
-	for _, d := range list.Devices {
-		if denproto.Equal(d.KeyID, keyID) {
-			return true
-		}
-	}
-	return false
+	in, err := m.listed(ctx, l)
+	return in && err == nil
 }
 
 // LinkSignInRequest is a code read or typed on a new device. DenID comes
