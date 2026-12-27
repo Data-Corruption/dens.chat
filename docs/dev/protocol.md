@@ -78,7 +78,7 @@ Login and recovery failures use `401 unauthorized` whether the username exists o
 den    = {"id": "<den_id>", "name", "url", "limits"?, "call_limits"?, "retention"?, "sound_limits"?,
           "emoji_limits"?, "sealed_calls"?, "disappearing"?, "spoilers"?, "move_members"?,
           "event_limits"?, "name_styles"?, "relay"?, "away"?, "read_all"?, "audit_log"?, "members_seen"?, "forward"?, "forward_links"?,
-          "device_names"?, "status"?, "roles"?, "collections"?, "collection_links"?, "vouch"?, "icons"?, "icon"?, "watch"?}
+          "device_names"?, "status"?, "roles"?, "collections"?, "collection_links"?, "vouch"?, "device_links"?, "icons"?, "icon"?, "watch"?}
 member = {"id", "username", "display_name", "role": "member" | "moderator" | "owner", "joined_at", "left_at"?,
           "avatar"?, "banner"?, "identity"?, "name_style"?, "status"?, "status_until"?, "role_ids"?}
 image  = {"id", "width", "height", "animated"?}
@@ -106,7 +106,7 @@ The den limits per IP, taken from `X-Forwarded-For` only on connections from loo
 | Challenges | 30 per minute per IP |
 | Join and join preview | 10 per hour per IP |
 | Sign-in with a device key, and a new device asking after its sign-in and revealing | 30 per minute per IP, together |
-| Password sign-in and recovery | 10, then 1 every 6 minutes, per IP and per username. A signed-in member's password checks count against the username's |
+| Password sign-in, recovery and signing in with a link's ticket | 10, then 1 every 6 minutes, per IP, and but for a ticket per username. A signed-in member's password checks count against the username's |
 | Sending messages | 5 per 5 seconds per member, per channel |
 | A member's messages, across every channel and DM | 10, then 1 every half second; and 256 KiB of text, a poll's choices among it, then 16 KiB a second |
 | Typing notices | 1 per 2 seconds per member, per channel; the rest are dropped |

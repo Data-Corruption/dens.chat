@@ -336,6 +336,15 @@ Before the first release an audit checked every item here against the code (2026
 - [x] One change of seals runs at a time on an install (`startOverMu`): a start over, a seal typed, one an approval or a carry hands over, a recovery code's sign-in, which lets the den's seal go, and a join's reading of the install's seal, so none lands between two dens of a press, and a den's wait is read, carried and ended under it. A start over holds it through its requests to dens, so a recovery code's sign-in takes it before it asks the den, and an approved one keeps what the den gave off the page's request: no sign-in a den has taken is lost waiting for it.
 - [x] What a lost answer leaves: a start over the den took, whose answer never reached this device, has the den on the new check and the device using the old seal, which may publish its identity there again, until the den's next `ready` sets it aside. No device then holds the seal the den's check is for, and the member starts over there again, by Finish where the den waits. A `ready` the den made before a start over, taken in after it, sets the new seal aside the same way until the next.
 
+### Linking a device by one code
+
+- [x] A code's secret is 80 random bits, fresh for each, held in memory alone and shown only after the local password, checked and rate limited as Show key's is. No den is sent it, only its ticket and, before that, the ticket's hash.
+- [x] A link opens only with the device's own key's proof over the ticket's hash and the den's nonce, so a session's token alone adds no device.
+- [x] A ticket is spent once, compared by its hash, and lasts three minutes. A new password, a start over, leaving, and signing out the device that opened it end it and what it started, and the approval's write checks that device and the member's seal check again.
+- [x] The handover and the carry are sealed under a key the secret is mixed into, and the new device proves the secret over its own label before the member is asked, so a den that swaps keys or the label ends the link before Allow shows.
+- [x] Only the device that opened the link is told of its request and may answer it. Both devices drop the secret and the keys ten minutes on by their own clocks, whatever the den says.
+- [x] A code read is hostile input, and starts a sign-in whose den and username the new device shows while it waits. The seal it's handed is that den's alone, never an empty install's own.
+
 ### Signing in once
 
 - [x] A carry's key comes by HKDF, under a label of its own, from the key of an approval's exchange that the member's digits checked, copied under the lock that sees the approval live and never made from a key cleared to zeros. The approving device keeps it only once the den took its approval, the new device only once it's signed in, each in memory alone, until the request's end or ten minutes by its own clock and a request of the carry's then out, the approving device letting it and the recovery keys it boxed go before it takes any key back; a recovery code, an invite or a den carried into makes none.

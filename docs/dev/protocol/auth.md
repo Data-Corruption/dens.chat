@@ -1,6 +1,6 @@
 # Den protocol: sign-in, devices and Relay
 
-Joining, invites, sessions, the password and recovery codes, a member's devices, approving new ones and signing one in to the member's other dens, and Relay's boxes between a member's own devices. The conventions, versions, errors, keys, objects and rate limits every part follows are in [protocol.md](../protocol.md).
+Joining, invites, sessions, the password and recovery codes, a member's devices, linking and approving new ones and signing one in to the member's other dens, and Relay's boxes between a member's own devices. The conventions, versions, errors, keys, objects and rate limits every part follows are in [protocol.md](../protocol.md).
 
 ## Authentication
 
@@ -139,6 +139,32 @@ device = {"key_id", "label", "created_at", "last_seen_at", "current"?}
 - Revoking a key ends its sessions and closes its sockets at once, with 4003 `key revoked`. Revoking the current device signs it out. A key that isn't the member's gets `404 not_found`.
 - The member's own sessions get `device.removed {"key_id"}`, for a revoked key and for each one a new password, or starting over, signs out. `device.added`, `device.updated` and `device.removed` are durable, `device.connected` isn't (see [Approving new devices](#approving-new-devices)), and none goes to anybody else.
 
+## Linking a device
+
+Where the den's info says `device_links`, one of the member's devices opens a link, whose code signs one new device in with no password and no digits (see the design's [Linking a device by one code](../design/auth.md#linking-a-device-by-one-code)). `S` is the code's secret, 10 random bytes, which no den is sent:
+
+- the ticket is `HKDF-SHA-256(S, salt = den_id, info = "dens-link-ticket-v1")`, 32 bytes;
+- the link key is `HKDF-SHA-256(exchange key ‖ S, info = "dens-link-v1")`, 32 bytes, from the exchange of [Approving new devices](#approving-new-devices) with `ctx = "dens-exchange-link-v1" ‖ den_id ‖ key_id`;
+- the confirmation is `HMAC-SHA-256(k, label)`, with `k = HKDF-SHA-256(link key, info = "dens-link-confirm-v1")`.
+
+```
+POST   /api/me/device-link                 {"ticket_hash", "nonce", "proof"}   200 {"expires_at"}
+GET    /api/me/device-link?after=<version>                                     200 {"version", "status", "request"?}
+DELETE /api/me/device-link                                                     204
+
+POST /api/auth/link   {"ticket", "public_key", "device_label", "nonce", "proof", "offer"}   202 {"pending_token", "expires_at", "username", "den_name"}
+```
+
+1. The device that's in opens the link with `ticket_hash = SHA-256(ticket)` and `proof = Sign(device key, "dens-link-open-v1" ‖ den_id ‖ key_id ‖ nonce ‖ ticket_hash)`, over a challenge's nonce. The link lasts 3 minutes unspent. Opening one ends the device's last, and what that started; `DELETE` ends it too.
+2. The new device signs in with the ticket and the offer, its proof as in a password sign-in. The ticket is spent at once. One unknown, spent or lapsed gets `401 unauthorized`.
+3. The device that opened the link asks after it, answered once `version` passes `after`, or after 20 seconds. `request` is the `device_request`, with `confirm` once revealed. It answers, approves and refuses by its `id`, as below, and it alone may: the request goes to no other session, by event or in `ready`, and gets no `device.request_ended`.
+4. The new device's reveal carries `{"reveal", "confirm"}`, the confirmation over the label it signed in with. The opening device asks its member only once `confirm` checks.
+5. `handover` is sealed under the link key in the exchange key's place, as is the carry key derived.
+
+- As the den approves, the opening device must still be the member's and their seal check the one at the opening. A new password, starting over, the member leaving, or the opening device signed out ends a link and what it started.
+- A link's request counts among the den's 1,000 waiting, and lasts 10 minutes. `ticket`s are rate limited with password sign-ins, per IP.
+- The released forms are in `internal/denproto/testdata/link.json`.
+
 ## Approving new devices
 
 A password sign-in on a new device waits for one of the member's other devices to approve it. The two run an exchange of one-time keys through the den, and the member types each device's digits into the other. The approving device then hands over the member's DM seal, sealed with the exchange's key, from which the new device makes the member's identity.
@@ -178,7 +204,7 @@ device_request = {"id", "key_id", "label", "requested_at", "expires_at", "offer"
 
 A device the member just approved at one den is signed in to their other dens by the device that approved it (see the design's [Signing in once](../design/auth.md#signing-in-once)). The two pass boxes through the den of the approval as `relay.signal` frames (see [Relay](#relay)), and the approving device registers the new device's key at each other den with `POST /api/me/devices` (see [Devices](#devices)). Neither den sees more of it than the boxes it passes or the key it's asked to register.
 
-- **The carry key** is `HKDF-SHA-256(exchange key, info = "dens-carry-v1")`, 32 bytes, from the key of the exchange that approved the new device (see [Approving new devices](#approving-new-devices)); an exchange key of all zeros makes none. The approving device keeps it once the den accepts its `approve`, and the new device once it's signed in. Each keeps it until the request's `expires_at` or ten minutes by its own clock, whichever comes first, counted on the approving device from its approval and on the new device from when it asked to sign in.
+- **The carry key** is `HKDF-SHA-256(exchange key, info = "dens-carry-v1")`, 32 bytes, from the key of the exchange that approved the new device (see [Approving new devices](#approving-new-devices)), or a link's key in its place; an exchange key of all zeros makes none. The approving device keeps it once the den accepts its `approve`, and the new device once it's signed in. Each keeps it until the request's `expires_at` or ten minutes by its own clock, whichever comes first, counted on the approving device from its approval and on the new device from when it asked to sign in.
 - **A box** is a `relay.signal` box sealed as Relay's is, under the carry key, and bound to `"dens-carry-box-v1"` ‖ den ID ‖ the new device's key ID there ‖ one byte, 1 toward the new device and 0 from it. The new device sends its boxes with no `to`, and the approving device sends each `to` the new device. A device holding a carry key tries it on a box from that carry's new device, or to it, before Relay's key.
 - **The note** is JSON, `{"t", …}`, holding by its kind:
 
@@ -192,7 +218,7 @@ A device the member just approved at one den is signed in to their other dens by
 
 A reader drops a box of a kind it doesn't know, ignores a field it doesn't, and takes a `why` it has no words for, up to 32 lowercase letters and underscores, as a den left. The released forms are in `internal/denproto/testdata/carry.json`.
 
-- **Ask and answer.** The new device repeats `hello` until it holds the whole list or an `end`, and a den's `key`, at a gap that grows to half a minute, until it signs in there, a `left` comes for that den, or its window ends. The approving device sends only in answer: to a `hello`, once the member started the carry, the list, a box a den, 700 ms apart; `end` where they declined, or where it holds no den but those the new device is in; and nothing while they haven't answered. To a `key` it registers the key, or sends `left` for a den it doesn't bring or gave up on. A `left` is final for its den on both. Every box counts toward Relay's limit.
+- **Ask and answer.** The new device repeats `hello` until it holds the whole list or an `end`, and a den's `key`, at a gap that grows to half a minute, until it signs in there, a `left` comes for that den, or its window ends. The approving device sends only in answer: to a `hello`, once the member started the carry, as Allow on a link does, the list, a box a den, 700 ms apart; `end` where they declined, or where it holds no den but those the new device is in; and nothing while they haven't answered. To a `key` it registers the key, or sends `left` for a den it doesn't bring or gave up on. A `left` is final for its den on both. Every box counts toward Relay's limit.
 - **The new device signs in** with `POST /api/auth/login` and its new key, the den's ID pinned at each challenge, until it's let in: the key answers `401 unauthorized` until the den has registered it.
 - **At the window's end** the approving device revokes each key it vouched for with `DELETE /api/me/devices/{key_id}?unused=1`, asking a den that doesn't answer three times, twenty seconds apart.
 
