@@ -342,8 +342,9 @@ Before the first release an audit checked every item here against the code (2026
 - [x] A link opens only with the device's own key's proof over the ticket's hash and the den's nonce, so a session's token alone adds no device.
 - [x] A ticket is spent once, compared by its hash, and lasts three minutes. A new password, a start over, leaving, and signing out the device that opened it end it and what it started, and the approval's write checks that device and the member's seal check again.
 - [x] The handover and the carry are sealed under a key the secret is mixed into, and the new device proves the secret over its own label before the member is asked, so a den that swaps keys or the label ends the link before Allow shows.
-- [x] Only the device that opened the link is told of its request and may answer it. Both devices drop the secret and the keys ten minutes on by their own clocks, whatever the den says.
-- [x] A code read is hostile input, and starts a sign-in whose den and username the new device shows while it waits. The seal it's handed is that den's alone, never an empty install's own.
+- [x] Only the device that opened the link is told of its request and may answer it. Both devices drop the secret and the keys ten minutes on by their own clocks, whatever the den says or leaves unanswered.
+- [x] Not me after an Allow that failed starts no carry and refuses the request, asked until the den answers or this service stops. Where the den took the Allow, the device is signed out, but was handed the member's seal there: only a start over makes that key useless for DMs to come.
+- [x] A code read is hostile input, and starts a sign-in whose den and username the new device shows while it waits. The seal it's handed is that den's alone, and never the one the install starts new dens with: replacing that one leaves the install none.
 
 ### Signing in once
 

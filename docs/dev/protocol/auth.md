@@ -150,12 +150,12 @@ Where the den's info says `device_links`, one of the member's devices opens a li
 ```
 POST   /api/me/device-link                 {"ticket_hash", "nonce", "proof"}   200 {"expires_at"}
 GET    /api/me/device-link?after=<version>                                     200 {"version", "status", "request"?}
-DELETE /api/me/device-link                                                     204
+DELETE /api/me/device-link?ticket_hash=<hash>                                  204
 
 POST /api/auth/link   {"ticket", "public_key", "device_label", "nonce", "proof", "offer"}   202 {"pending_token", "expires_at", "username", "den_name"}
 ```
 
-1. The device that's in opens the link with `ticket_hash = SHA-256(ticket)` and `proof = Sign(device key, "dens-link-open-v1" ‖ den_id ‖ key_id ‖ nonce ‖ ticket_hash)`, over a challenge's nonce. The link lasts 3 minutes unspent. Opening one ends the device's last, and what that started; `DELETE` ends it too.
+1. The device that's in opens the link with `ticket_hash = SHA-256(ticket)` and `proof = Sign(device key, "dens-link-open-v1" ‖ den_id ‖ key_id ‖ nonce ‖ ticket_hash)`, over a challenge's nonce. The link lasts 3 minutes unspent. Opening one ends the device's last, and what that started; `DELETE` ends it too, only the one of that `ticket_hash` where it's given.
 2. The new device signs in with the ticket and the offer, its proof as in a password sign-in. The ticket is spent at once. One unknown, spent or lapsed gets `401 unauthorized`.
 3. The device that opened the link asks after it, answered once `version` passes `after`, or after 20 seconds. `request` is the `device_request`, with `confirm` once revealed. It answers, approves and refuses by its `id`, as below, and it alone may: the request goes to no other session, by event or in `ready`, and gets no `device.request_ended`.
 4. The new device's reveal carries `{"reveal", "confirm"}`, the confirmation over the label it signed in with. The opening device asks its member only once `confirm` checks.
