@@ -104,9 +104,10 @@ type denState struct {
 	hasCollections bool
 	// collectionLinks says a personal collection here holds links to other
 	// dens' messages, and vouch that a session registers another device
-	// key of its member's.
+	// key of its member's. deviceLinks says a new one signs in by a code.
 	collectionLinks bool
 	vouch           bool
+	deviceLinks     bool
 	// icons says the den keeps an icon its owner sets, and icon is the ID
 	// of the icon's file as the den names it, its shape checked and nothing
 	// else: the connection checks the file before the page hears of it.
@@ -682,6 +683,7 @@ func (s *denState) load(denID []byte, r denproto.Ready, prev map[string]denproto
 	next.deviceNames, next.statuses = r.Den.DeviceNames, r.Den.Status
 	next.hasRoles, next.hasCollections = r.Den.Roles, r.Den.Collections
 	next.collectionLinks, next.vouch = r.Den.CollectionLinks, r.Den.Vouch
+	next.deviceLinks = r.Den.DeviceLinks
 	next.icons, next.icon = r.Den.Icons, denproto.IconID(r.Den)
 	roles, ok := cleanRoles(r.Roles)
 	if !ok {

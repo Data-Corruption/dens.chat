@@ -243,7 +243,7 @@ func (m *Manager) ApproveSignIn(ctx context.Context, denID, requestID, digits st
 	}
 	// The den let the new device in: this one may sign it in to the
 	// member's other dens, once it asks and the member says so.
-	m.startCarry(c.j.denID, request.KeyID, carry, request.ExpiresAt)
+	m.startCarry(c.j.denID, request.KeyID, carry, request.ExpiresAt, false)
 	return nil
 }
 
@@ -299,6 +299,10 @@ type SignInView struct {
 	ExpiresAt int64  `json:"expires_at"`
 	Error     string `json:"error,omitempty"`
 	DenID     string `json:"den_id,omitempty"`
+	// Linked marks one by another device's code, which has no digits, and
+	// DenName is its den's name.
+	Linked  bool   `json:"linked,omitempty"`
+	DenName string `json:"den_name,omitempty"`
 }
 
 // pendingSignIn is a sign-in on this device waiting for approval. The run
@@ -320,6 +324,11 @@ type pendingSignIn struct {
 	// asked is when this device asked, by its wall clock, which a carry's
 	// window is counted from.
 	asked time.Time
+	// secret is the code's, for a sign-in by one, and label the name this
+	// device gave with it, which its proof is over. The result's key is
+	// then the link key.
+	secret []byte
+	label  string
 }
 
 // end stops following a sign-in and lets its key go, unless it's done.
@@ -332,6 +341,7 @@ func (p *pendingSignIn) end(stage, msg string) {
 	p.key = nil
 	clear(p.starter.X)
 	clear(p.starter.DK)
+	clear(p.secret)
 	if p.result != nil {
 		clear(p.result.Key)
 	}
@@ -355,35 +365,49 @@ func (m *Manager) SignIns() []SignInView {
 // refuses it. The caller holds m.joinMu.
 func (m *Manager) waitForApproval(ctx context.Context, a *api, denID denproto.Bytes, url, username string, key *vault.SigningKey,
 	verifier, nonce, proof denproto.Bytes) (SignInView, error) {
-	xctx := denproto.DeviceExchangeContext(denID, username, denproto.ID(key.Public()))
-	starter, offer, err := denproto.StartExchange(xctx)
-	if err != nil {
-		return SignInView{}, err
-	}
-	var pending denproto.PendingSignIn
-	err = a.call(ctx, http.MethodPost, "/api/auth/password", nil, denproto.PasswordLoginRequest{
-		Username: username, Verifier: verifier, PublicKey: denproto.Bytes(key.Public()), DeviceLabel: m.Label(),
-		Nonce: nonce, Proof: proof, Offer: offer,
-	}, &pending)
+	p := &pendingSignIn{denID: denID, api: a, url: url, username: username, key: key,
+		context: denproto.DeviceExchangeContext(denID, username, denproto.ID(key.Public()))}
+	err := m.ask(ctx, p, func(offer denproto.ExchangeOffer) (denproto.PendingSignIn, error) {
+		var pending denproto.PendingSignIn
+		err := a.call(ctx, http.MethodPost, "/api/auth/password", nil, denproto.PasswordLoginRequest{
+			Username: username, Verifier: verifier, PublicKey: denproto.Bytes(key.Public()), DeviceLabel: m.Label(),
+			Nonce: nonce, Proof: proof, Offer: offer,
+		}, &pending)
+		return pending, err
+	})
 	if denproto.IsCode(err, denproto.CodeNoOtherDevice) {
 		return SignInView{}, inputError(errors.New("none of your other devices can approve this one, since you have none signed in to this den: sign in with a recovery code instead"))
 	}
 	if err != nil {
 		return SignInView{}, err
 	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return p.view, nil
+}
+
+// ask starts a sign-in's exchange, asks the den with its offer, and
+// follows the sign-in from there. Where it fails, the key is the caller's.
+func (m *Manager) ask(ctx context.Context, p *pendingSignIn, send func(denproto.ExchangeOffer) (denproto.PendingSignIn, error)) error {
+	starter, offer, err := denproto.StartExchange(p.context)
+	if err != nil {
+		return err
+	}
+	asked := m.wall()
+	pending, err := send(offer)
+	if err != nil {
+		return err
+	}
 	if len(pending.PendingToken) != denproto.TokenSize {
-		return SignInView{}, errors.New("the den's answer to signing in is malformed")
+		return errors.New("the den's answer to signing in is malformed")
 	}
 	m.mu.Lock()
 	m.signInSeq++
 	fctx, stop := context.WithCancel(m.ctx)
-	p := &pendingSignIn{
-		view:  SignInView{ID: strconv.FormatUint(m.signInSeq, 10), URL: url, Username: username, Stage: SignInWaiting, ExpiresAt: pending.ExpiresAt},
-		denID: denID, api: a, url: url, username: username, key: key, context: xctx, starter: starter, token: pending.PendingToken, stop: stop,
-		asked: m.wall(),
-	}
+	p.view.ID, p.view.URL, p.view.Username = strconv.FormatUint(m.signInSeq, 10), p.url, p.username
+	p.view.Stage, p.view.ExpiresAt = SignInWaiting, pending.ExpiresAt
+	p.starter, p.token, p.stop, p.asked = starter, pending.PendingToken, stop, asked
 	m.signIns[p.view.ID] = p
-	view := p.view
 	m.wg.Add(1)
 	go func() {
 		defer m.wg.Done()
@@ -392,7 +416,7 @@ func (m *Manager) waitForApproval(ctx context.Context, a *api, denID denproto.By
 	m.mu.Unlock()
 	m.notify()
 	m.log.Infof("Asked to sign in to a den, waiting for approval")
-	return view, nil
+	return nil
 }
 
 // followSignIn waits on the den for a sign-in to move on: an answer to
@@ -400,6 +424,10 @@ func (m *Manager) waitForApproval(ctx context.Context, a *api, denID denproto.By
 func (m *Manager) followSignIn(ctx context.Context, p *pendingSignIn) {
 	var after int64
 	for ctx.Err() == nil {
+		if p.linked() && !m.wall().Before(p.asked.Add(linkLife)) {
+			m.endSignIn(p, SignInExpired, "")
+			return
+		}
 		var st denproto.PendingStatus
 		err := p.api.call(ctx, http.MethodGet, "/api/auth/pending?after="+strconv.FormatInt(after, 10), p.token, nil, &st)
 		if ctx.Err() != nil {
@@ -430,6 +458,14 @@ func (m *Manager) followSignIn(ctx context.Context, p *pendingSignIn) {
 				m.endSignIn(p, SignInFailed, "The other device's answer doesn't fit this one's keys.")
 				return
 			}
+			if p.linked() {
+				if err := m.revealLink(ctx, p, reveal, res); err != nil {
+					m.log.Warnf("reveal to the device that showed the code: %v", logged(err))
+					m.endSignIn(p, SignInFailed, "That sign-in couldn't be checked. Show a new code.")
+					return
+				}
+				continue
+			}
 			if err := p.api.call(ctx, http.MethodPost, "/api/auth/pending/reveal", p.token, denproto.KeyRevealRequest{Reveal: reveal}, nil); err != nil {
 				m.log.Warnf("reveal to the approving device: %v", logged(err))
 			}
@@ -445,8 +481,15 @@ func (m *Manager) followSignIn(ctx context.Context, p *pendingSignIn) {
 				return
 			}
 			m.mu.Lock()
+			// A link's needs no digits: its handover opens under the secret
+			// both devices hold, or doesn't.
+			if p.linked() && p.result == nil {
+				m.mu.Unlock()
+				m.endSignIn(p, SignInFailed, "The den's answer to the approval is malformed.")
+				return
+			}
 			p.session, p.handover = st.Session, st.Handover
-			checked := p.view.Checked
+			checked := p.view.Checked || p.linked()
 			if !checked {
 				p.view.Stage = SignInApproved
 			}
@@ -465,6 +508,31 @@ func (m *Manager) followSignIn(ctx context.Context, p *pendingSignIn) {
 			return
 		}
 	}
+}
+
+// linked reports whether a sign-in goes by another device's code.
+func (p *pendingSignIn) linked() bool { return p.secret != nil }
+
+// revealLink works out the link key and reveals to the device that showed
+// the code, with the proof that this one read it. The exchange's own key
+// opens nothing.
+func (m *Manager) revealLink(ctx context.Context, p *pendingSignIn, reveal denproto.ExchangeReveal, res denproto.Result) error {
+	defer clear(res.Key)
+	m.mu.Lock()
+	key, err := denproto.LinkKey(res.Key, p.secret)
+	if err != nil {
+		m.mu.Unlock()
+		return err
+	}
+	p.result = &denproto.Result{Key: key}
+	confirm, err := denproto.LinkConfirm(key, p.label)
+	m.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	return m.untilTold(ctx, func() error {
+		return p.api.call(ctx, http.MethodPost, "/api/auth/pending/reveal", p.token, denproto.KeyRevealRequest{Reveal: reveal, Confirm: confirm}, nil)
+	})
 }
 
 func (m *Manager) endSignIn(p *pendingSignIn, stage, msg string) {
@@ -521,6 +589,9 @@ func (m *Manager) finishSignIn(ctx context.Context, p *pendingSignIn) {
 	resp, key, handover := *p.session, p.key, p.handover
 	res := denproto.Result{Key: bytes.Clone(p.result.Key), Check: p.result.Check}
 	ends := m.carryWindow(p.view.ExpiresAt, p.asked)
+	if p.linked() {
+		ends = p.asked.Add(linkLife)
+	}
 	p.key = nil
 	m.mu.Unlock()
 	defer clear(res.Key)
@@ -584,7 +655,7 @@ func (m *Manager) finishSignIn(ctx context.Context, p *pendingSignIn) {
 		fail("Dens couldn't keep the sign-in.")
 		return
 	}
-	m.keepInstallSeal(ctx, seal, was)
+	m.keepInstallSeal(ctx, seal, was, true)
 	m.mu.Lock()
 	m.startLocked(j, resp.Token, time.UnixMilli(resp.ExpiresAt))
 	p.view.DenID = p.denID.String()

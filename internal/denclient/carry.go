@@ -65,6 +65,8 @@ type CarryView struct {
 	ExpiresAt int64          `json:"expires_at"`
 	State     string         `json:"state"`
 	Dens      []CarryDenView `json:"dens"`
+	// Allowed marks one the member allowed with the device's sign-in.
+	Allowed bool `json:"allowed,omitempty"`
 }
 
 // CarriedDenView is a den the other device offered, as the new device's
@@ -116,6 +118,9 @@ type carryOut struct {
 	// work is what the carry has out: its requests to dens, and the list
 	// on its way to the new device.
 	work sync.WaitGroup
+
+	// allowed says the member allowed it with the device's sign-in.
+	allowed bool
 
 	label  string
 	state  string
@@ -171,24 +176,25 @@ func (m *Manager) carryWindow(expiresAt int64, from time.Time) time.Time {
 }
 
 // startCarry keeps a carry for a device this one just approved at a den,
-// under the key of that approval's exchange. The caller's request to
-// approve has come back accepted.
-func (m *Manager) startCarry(den, newKey denproto.Bytes, key []byte, expiresAt int64) {
+// under the key of that approval's exchange, and returns its ID. The den
+// has let the device in. allowed says the member's Allow was for this too,
+// so the new device's first ask starts it, with no offer.
+func (m *Manager) startCarry(den, newKey denproto.Bytes, key []byte, expiresAt int64, allowed bool) string {
 	secret, err := vault.NewSecret(key)
 	if err != nil {
-		return
+		return ""
 	}
 	m.mu.Lock()
 	base := m.ctx
 	m.mu.Unlock()
 	if base == nil {
 		secret.Close()
-		return
+		return ""
 	}
 	ctx, stop := context.WithCancel(base)
 	m.carryMu.Lock()
 	m.carrySeq++
-	o := &carryOut{id: "c" + strconv.FormatUint(m.carrySeq, 10), den: den, newKey: newKey, key: secret,
+	o := &carryOut{allowed: allowed, id: "c" + strconv.FormatUint(m.carrySeq, 10), den: den, newKey: newKey, key: secret,
 		ends: m.carryWindow(expiresAt, m.wall()), boxes: make(chan denproto.CarryBox, 64), asked: make(chan struct{}, 1), stop: stop}
 	// One carry a device approved. Approving the same key again, as a den
 	// that goes on listing its request has the member do, changes nothing
@@ -199,7 +205,7 @@ func (m *Manager) startCarry(den, newKey denproto.Bytes, key []byte, expiresAt i
 			m.carryMu.Unlock()
 			stop()
 			secret.Close()
-			return
+			return old.id
 		}
 	}
 	m.carries[o.id] = o
@@ -209,6 +215,7 @@ func (m *Manager) startCarry(den, newKey denproto.Bytes, key []byte, expiresAt i
 		defer m.wg.Done()
 		m.runCarry(ctx, o)
 	}()
+	return o.id
 }
 
 // carryTick is how often a carry looks at the wall clock for its end: a
@@ -478,6 +485,11 @@ func (m *Manager) carryAsk(ctx context.Context, o *carryOut, b denproto.CarryBox
 			}
 			offered := o.state == CarryOffer
 			m.carryMu.Unlock()
+			if offered && o.allowed {
+				// StartCarry has the loop answer.
+				_ = m.StartCarry(o.id)
+				return
+			}
 			if changed {
 				m.notify()
 			}
@@ -697,10 +709,10 @@ func (m *Manager) Carries() []CarryView {
 	out := []CarryView{}
 	m.carryMu.Lock()
 	for _, o := range m.carries {
-		if o.hidden || o.over || (o.state != CarryOffer && o.state != CarryStarted) {
+		if o.hidden || o.over || (o.state != CarryOffer && o.state != CarryStarted) || (o.state == CarryOffer && o.allowed) {
 			continue
 		}
-		v := CarryView{ID: o.id, DenID: o.den.String(), Label: o.label, ExpiresAt: o.ends.UnixMilli(), State: o.state, Dens: []CarryDenView{}}
+		v := CarryView{ID: o.id, DenID: o.den.String(), Label: o.label, ExpiresAt: o.ends.UnixMilli(), State: o.state, Dens: []CarryDenView{}, Allowed: o.allowed}
 		if o.state == CarryOffer {
 			offers = append(offers, offer{v, o.den, o.in})
 			continue
@@ -1190,7 +1202,7 @@ func (m *Manager) keepCarried(ctx context.Context, in *carryIn, d *carriedDen, a
 		m.carryLeft(in, d)
 		return false
 	}
-	m.keepInstallSeal(ctx, d.box.Seal, was)
+	m.keepInstallSeal(ctx, d.box.Seal, was, true)
 	m.mu.Lock()
 	m.startLocked(j, resp.Token, time.UnixMilli(resp.ExpiresAt))
 	m.mu.Unlock()

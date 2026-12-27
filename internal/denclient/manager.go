@@ -143,6 +143,14 @@ type Manager struct {
 	signIns   map[string]*pendingSignIn
 	signInSeq uint64
 
+	// link is the code this device shows a new one, one at a time, guarded
+	// by linkMu, which is taken before carryMu and mu. linkOpenMu holds one
+	// opening or ending at a den at a time, and is taken first.
+	linkOpenMu sync.Mutex
+	linkMu     sync.Mutex
+	link       *linkOut
+	linkSeq    uint64
+
 	// carries are the carries this device makes for devices it approved,
 	// and carried those made for it, by an ID of this manager's; bringing
 	// names the carry signing this device in to a den, by the den's ID.

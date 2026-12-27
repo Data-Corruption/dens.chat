@@ -113,6 +113,8 @@ type densView struct {
 	Version uint64                 `json:"version"`
 	Dens    []denclient.Status     `json:"dens"`
 	SignIns []denclient.SignInView `json:"sign_ins"`
+	// Link is the code this device shows a new one, without the code.
+	Link *denclient.LinkView `json:"link,omitempty"`
 	// Carries are devices this one approved that it may sign in to the
 	// member's other dens, and Carried what another device brings this one.
 	Carries []denclient.CarryView   `json:"carries"`
@@ -130,7 +132,7 @@ func (rt *router) densView(ctx context.Context) (densView, error) {
 	// The version comes first, so the statuses are at least that new.
 	v.Epoch, v.Version = rt.a.Dens.Version()
 	v.Dens = rt.a.Dens.Statuses()
-	v.SignIns = rt.a.Dens.SignIns()
+	v.SignIns, v.Link = rt.a.Dens.SignIns(), rt.a.Dens.Link()
 	v.Carries, v.Carried = rt.a.Dens.Carries(), rt.a.Dens.Carried()
 	people, err := rt.a.Dens.People(ctx)
 	if err != nil {

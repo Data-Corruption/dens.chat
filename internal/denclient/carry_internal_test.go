@@ -50,6 +50,33 @@ func TestWhyACarryLeavesADen(t *testing.T) {
 	}
 }
 
+// A device shows a code for a den it's connected to that takes one, whose
+// seal it holds in use: what the new device would be handed.
+func TestWhichDensACodeIsFor(t *testing.T) {
+	parallel(t)
+	seal, err := vault.NewSecret(denproto.NewSeal())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer seal.Close()
+	for name, change := range map[string]func(*conn){
+		"":                     func(*conn) {},
+		"retrying":             func(c *conn) { c.state = StateOffline },
+		"no socket":            func(c *conn) { c.ws = nil },
+		"no state yet":         func(c *conn) { c.den = nil },
+		"an older den":         func(c *conn) { c.den.deviceLinks = false },
+		"no way for the carry": func(c *conn) { c.den.relay = false },
+		"no seal in use":       func(c *conn) { c.j.seal, c.j.parked = nil, seal },
+		"a start over waiting": func(c *conn) { c.j.startOver = true },
+	} {
+		c := &conn{state: StateConnected, ws: &websocket.Conn{}, den: &denState{deviceLinks: true, relay: true}, j: &joined{seal: seal}}
+		change(c)
+		if got := c.linksLocked(); got != (name == "") {
+			t.Errorf("%q: %v", name, got)
+		}
+	}
+}
+
 // A v1.17.0 den's ready says nothing of taking a device from another, so
 // a carry leaves it for a sign-in by hand.
 func TestAnOlderDenTakesNoCarry(t *testing.T) {
@@ -199,7 +226,7 @@ func TestASecondApprovalKeepsTheCarry(t *testing.T) {
 		t.Fatal(err)
 	}
 	ends := time.Now().Add(time.Minute).UnixMilli()
-	m.startCarry(den, device, key, ends)
+	m.startCarry(den, device, key, ends, false)
 	m.carryMu.Lock()
 	if len(m.carries) != 1 {
 		t.Fatalf("%d carries for one approval", len(m.carries))
@@ -210,7 +237,7 @@ func TestASecondApprovalKeepsTheCarry(t *testing.T) {
 		o.state = carryDeclined
 	}
 	m.carryMu.Unlock()
-	m.startCarry(den, device, key, ends)
+	m.startCarry(den, device, key, ends, false)
 	m.carryMu.Lock()
 	defer m.carryMu.Unlock()
 	if len(m.carries) != 1 || m.carries[first.id] != first || first.state != carryDeclined {
@@ -218,7 +245,7 @@ func TestASecondApprovalKeepsTheCarry(t *testing.T) {
 	}
 	// Another device's approval is a carry of its own.
 	m.carryMu.Unlock()
-	m.startCarry(den, denproto.Random(denproto.IDSize), key, ends)
+	m.startCarry(den, denproto.Random(denproto.IDSize), key, ends, false)
 	m.carryMu.Lock()
 	if len(m.carries) != 2 {
 		t.Fatalf("%d carries for two devices", len(m.carries))

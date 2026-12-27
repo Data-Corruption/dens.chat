@@ -838,8 +838,8 @@ func approveBob(t *testing.T, m, approver *denclient.Manager, denID string) {
 	signInApproved(t, m, approver, denID, denclient.SignInRequest{Den: statusAt(approver, denID).URL, Username: "bob", Password: "correct horse"}, true)
 }
 
-// A second device, approved into both dens, starts new dens with the seal
-// they share. After Start over everywhere on the first device signs it
+// A second device, approved into both dens and given their seal by its
+// member, starts new dens with it. After Start over everywhere on the first device signs it
 // out, the seal it's handed as it's approved again takes that one's place
 // as its install's, so a den it joins next doesn't start with the seal
 // that was let go, whatever sign-ins failed there first.
@@ -857,8 +857,15 @@ func TestAReapprovedDeviceStartsNewDensWithTheNewSeal(t *testing.T) {
 	for _, den := range []string{l.den1, l.den2} {
 		approveBob(t, laptop, l.bob, den)
 	}
+	if got := installSealOf(t, laptopStore); got != "" {
+		t.Fatal("the seal it was handed became the second device's install's")
+	}
+	// Typed by its member, it is.
+	if err := laptop.TypeSeal(ctx, l.den1, old); err != nil {
+		t.Fatal(err)
+	}
 	if got := installSealOf(t, laptopStore); got != old {
-		t.Fatal("the second device's install doesn't start with the seal it was handed")
+		t.Fatal("the second device's install doesn't start with the seal typed into it")
 	}
 	out, err := l.bob.StartOverEverywhere(ctx, map[string]string{l.den1: "correct horse", l.den2: "correct horse"})
 	if err != nil {

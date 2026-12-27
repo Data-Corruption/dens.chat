@@ -138,8 +138,8 @@ func TestACarrySignsANewDeviceInToTheOtherDen(t *testing.T) {
 	if st := statusAt(p.laptop, p.den2); !st.Seal || st.Username != "bob" || st.URL != statusAt(p.bob, p.den2).URL {
 		t.Fatalf("the den on the new device: %+v", st)
 	}
-	if got := installSealOf(t, p.laptopStore); got != seal {
-		t.Error("the new device doesn't start new dens with the seal it was handed")
+	if got := installSealOf(t, p.laptopStore); got != "" {
+		t.Error("the seal it was handed became the new device's for dens it joins itself")
 	}
 	devices := devicesAt(t, p.bob, p.den2)
 	if len(devices) != 2 {
@@ -467,8 +467,8 @@ func TestACarryBringsBackADeviceSignedOutOfBoth(t *testing.T) {
 			t.Errorf("the device's seal at a den it's back in: %v", err)
 		}
 	}
-	if got := installSealOf(t, p.laptopStore); got != out.Seal {
-		t.Error("carried back, the device still starts new dens with the seal let go")
+	if got := installSealOf(t, p.laptopStore); got != "" {
+		t.Error("carried back, the device starts new dens with a seal it was handed")
 	}
 }
 
@@ -504,7 +504,7 @@ func TestACarriedSealTheDenDisownsIsSetAside(t *testing.T) {
 		st := statusAt(p.laptop, p.den2)
 		return st.State == denclient.StateConnected && !st.Seal
 	})
-	if got := installSealOf(t, p.laptopStore); got != held {
+	if got := installSealOf(t, p.laptopStore); got != "" {
 		t.Error("a den's check changed the new device's install seal")
 	}
 	id, _ := denproto.ParseBytes(p.den2, denproto.IDSize)
