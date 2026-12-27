@@ -227,7 +227,15 @@ func (h *handler) closeLink(w http.ResponseWriter, r *http.Request) {
 	if !h.limitWrite(w, r) {
 		return
 	}
-	h.d.CloseLink(session(r))
+	var hash denproto.Bytes
+	if v := r.URL.Query().Get("ticket_hash"); v != "" {
+		var err error
+		if hash, err = denproto.ParseBytes(v, denproto.LinkTicketSize); err != nil {
+			h.fail(w, r, denproto.Errorf(http.StatusBadRequest, denproto.CodeInvalidField, "ticket_hash: %v", err))
+			return
+		}
+	}
+	h.d.CloseLink(session(r), hash)
 	w.WriteHeader(http.StatusNoContent)
 }
 

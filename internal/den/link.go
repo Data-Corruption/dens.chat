@@ -111,8 +111,16 @@ func (d *Den) OpenLink(ctx context.Context, s *Session, req denproto.LinkOpenReq
 	return denproto.LinkOpened{ExpiresAt: l.expires.UnixMilli()}, nil
 }
 
-// CloseLink ends the link of the session's device, if it has one.
-func (d *Den) CloseLink(s *Session) { d.dropLinks([][]byte{s.KeyID}) }
+// CloseLink ends the link of the session's device, if it has one, and with
+// a ticket's hash only if it's that ticket's: a close that comes late
+// leaves the link opened since.
+func (d *Den) CloseLink(s *Session, ticketHash []byte) {
+	d.requests.mu.Lock()
+	defer d.requests.mu.Unlock()
+	if l := d.requests.links[string(s.KeyID)]; l != nil && (ticketHash == nil || denproto.Equal(l.ticketHash, ticketHash)) {
+		d.requests.dropLink(l)
+	}
+}
 
 // Link tells the device that opened a link where it stands, once it has
 // moved past the version the device last saw, or after pendingWait.

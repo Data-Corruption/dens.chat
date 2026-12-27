@@ -201,7 +201,11 @@ func TestWhatEndsALinksTicket(t *testing.T) {
 	refused("a replaced ticket", replaced)
 
 	closed := gail.open()
-	f.d.CloseLink(gail.s)
+	f.d.CloseLink(gail.s, denproto.Random(denproto.LinkTicketSize))
+	if len(f.d.requests.links) != 1 {
+		t.Error("a close for another ticket ended this one")
+	}
+	f.d.CloseLink(gail.s, nil)
 	refused("a closed ticket", closed)
 
 	lapsed := gail.open()
