@@ -232,7 +232,7 @@ test("a tile's tip says the den's name, its host, who the member is there and ho
 
 test("a tile's menu holds what its den takes, under the words its name's menu has", { timeout: 4 * (LONG_PRESS + 2000) }, async () => {
     await menuOf('a');
-    assert.deepEqual(items(), ['Mark all as read', 'Manage', 'Add device'], 'a den whose state says it marks all read');
+    assert.deepEqual(items(), ['Mark all as read', 'Manage', 'Add a device'], 'a den whose state says it marks all read');
     assert.equal(item('Mark all as read').attributes.disabled, undefined);
     assert.ok(!tip(), 'no tip under a menu');
     click(item('Manage'));
@@ -240,8 +240,8 @@ test("a tile's menu holds what its den takes, under the words its name's menu ha
     assert.deepEqual(opened.manage, [{ denID: 'a', section: '' }]);
 
     await menuOf('b');
-    assert.deepEqual(items(), ['Manage', 'Add device'], 'a den whose state is not in, or does not mark all read');
-    click(item('Add device'));
+    assert.deepEqual(items(), ['Manage', 'Add a device'], 'a den whose state is not in, or does not mark all read');
+    click(item('Add a device'));
     await until(() => items().length === 0, 'the menu closed');
     assert.deepEqual(opened.addDevice, ['b']);
 
@@ -318,7 +318,7 @@ test("a tile's menu is headed by its den's name and its address's host", { timeo
         assert.equal(heading.find(has('data-menu-host'))?.textContent, 'b.example');
         assert.match(lined(heading)[1].attributes.class, /(^| )break-all( |$)/, 'a long host wraps');
         assert.equal(lined(heading).every(clips), true, "each line clips to its own box, as the tip's do");
-        assert.deepEqual(items(), ['Manage', 'Add device'], 'the heading is none of the items');
+        assert.deepEqual(items(), ['Manage', 'Add a device'], 'the heading is none of the items');
     } finally {
         await shut();
     }

@@ -831,14 +831,14 @@ function ConversationChan({ denID, channelID, live, top, bells, notifications, l
 }
 
 /** denMenu lists what the den's name opens: Mark all as read, where the
-    den does it, disabled with nothing unread; Manage; Add device, where
+    den does it, disabled with nothing unread; Manage; Add a device, where
     device says the den still takes this one; and for staff a new channel
     or group */
 export function denMenu({ staff = false, readAll = false, unread: waiting = false, device = false } = {}) {
     return [
         ...(readAll ? [{ key: 'read', label: 'Mark all as read', icon: 'read', disabled: !waiting }] : []),
         { key: 'manage', label: 'Manage', icon: 'settings' },
-        ...(device ? [{ key: 'device', label: 'Add device', icon: 'device' }] : []),
+        ...(device ? [{ key: 'device', label: 'Add a device', icon: 'device' }] : []),
         ...(staff ? NEW_IN_DEN : []),
     ];
 }

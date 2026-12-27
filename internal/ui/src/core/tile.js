@@ -128,7 +128,7 @@ export function tileCalls(view) {
 // tileMenu lists what a tile's menu holds, each also in the den's name
 // menu or its pane, under the same words: Mark all as read, where the
 // den's state, view, says the den does it, disabled with nothing unread;
-// Manage; Add device. A den that let this device go has the way back in,
+// Manage; Add a device. A den that let this device go has the way back in,
 // where signing in again can be, and the way out.
 export function tileMenu(den, view) {
     if (isGone(den)) {
@@ -140,7 +140,7 @@ export function tileMenu(den, view) {
     return [
         ...(view?.read_all ? [{ key: 'read', label: 'Mark all as read', icon: 'read', disabled: count(den.unread) === 0 }] : []),
         { key: 'manage', label: 'Manage', icon: 'settings' },
-        { key: 'device', label: 'Add device', icon: 'device' },
+        { key: 'device', label: 'Add a device', icon: 'device' },
     ];
 }
 

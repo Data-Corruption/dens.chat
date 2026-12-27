@@ -29,7 +29,7 @@ Object.assign(answers, {
 
 test('a page whose first dens list holds no den starts in the den kept once the list holds it', async () => {
     mount(h(App, { instance: 'test', version: 'v0' }), root);
-    await until(() => root.find((e) => e.textContent?.includes('Add a den')), 'the screen with no den');
+    await until(() => root.find((e) => e.attributes && has('data-no-dens')(e)), 'the screen with no den');
     assert.equal(browser.path(), '/');
     hear({ t: 'dens', d: list(2, status('a'), status('b')) });
     await until(() => root.find(has('data-frame')), 'the frame');

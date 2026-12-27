@@ -1,7 +1,7 @@
 // Opening what the app holds from anywhere on the page: a den's Manage
 // dialog, as from its menu and the alerts that point at what's in it; the
 // settings, which hold a den's sections of the member's own; the quick
-// switcher and the list of keys; Add a den and Add device's code, as from
+// switcher and the list of keys; Add a den and Add a device, as from
 // the rail; the picker that links a member's accounts, as from a profile
 // card or a DM's menu; every release's notes, as from the settings; and a
 // den's new DM recovery key, on the screen only Done closes. The app shows
@@ -63,7 +63,8 @@ const addDenOpeners = new Set();
 const addDeviceOpeners = new Set();
 
 // openAddDen opens Add a den from anywhere on the page: with nothing, at
-// its start; with { den, username, name }, to sign in to a den again, and
+// its start; with { way }, at one of its ways in; with
+// { den, username, name }, to sign in to a den again, and
 // denID for one another device left to sign in to; with { pending }, at a
 // sign-in that waits on this device.
 export function openAddDen(start = {}) {
@@ -75,8 +76,9 @@ export function onOpenAddDen(fn) {
     return () => addDenOpeners.delete(fn);
 }
 
-// openAddDevice opens Add device's code for a den, by its ID.
-export function openAddDevice(denID) {
+// openAddDevice opens Add a device for a den, by its ID, or with none for
+// whichever den can take one.
+export function openAddDevice(denID = '') {
     addDeviceOpeners.forEach((fn) => fn(denID));
 }
 

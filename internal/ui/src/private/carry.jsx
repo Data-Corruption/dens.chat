@@ -22,14 +22,15 @@ const OFFER_WHY = {
     old: 'Runs an older Dens',
 };
 
-// CARRIED_WHY says it on the new device, the reason being the other's.
+// CARRIED_WHY says it on the new device, the reason being the other's, and
+// what gets this one in.
 const CARRIED_WHY = {
-    offline: 'Offline on your other device',
-    signed_out: 'Signed out on your other device',
-    no_key: 'No DM recovery key on your other device',
-    waiting: "Starting over isn't finished",
-    old: 'Runs an older Dens',
-    failed: "Couldn't sign in",
+    offline: "Offline on your other device. Once it's back, use Add a device in its menu there.",
+    signed_out: 'Signed out on your other device. Sign in there, then use Add a device in its menu.',
+    no_key: 'Your other device needs your DM recovery key for it first.',
+    waiting: 'Finish starting over on your other device first.',
+    old: 'Needs an update. Sign in with your password there.',
+    failed: "Couldn't sign in. Use Add a device in its menu on your other device.",
 };
 
 // STARTED says how a den the approving device brings stands once the
@@ -37,10 +38,15 @@ const CARRIED_WHY = {
 // refused.
 const STARTED = { '': 'Waiting', vouched: 'Let in', left: "Couldn't let it in" };
 
+/** brought says how a den stands on Add a device's last screen, and whyNot
+    why one isn't brought. */
+export const brought = (state) => STARTED[state] ?? STARTED[''];
+export const whyNot = (why) => OFFER_WHY[why] || '';
+
 // DenRow names a den over its address's host, each an element of its own,
 // since a den chooses its name and can take another's, with a note under
 // them, as why or how it stands; children stand at its end.
-function DenRow({ den, note = '', children, ...rest }) {
+export function DenRow({ den, note = '', children, ...rest }) {
     return (
         <li class="flex items-center gap-3 py-1" {...rest}>
             <span class="flex min-w-0 flex-1 flex-col">
@@ -54,7 +60,7 @@ function DenRow({ den, note = '', children, ...rest }) {
 }
 
 // DenList is a labelled list of dens, or nothing without any.
-function DenList({ label, children }) {
+export function DenList({ label, children }) {
     if (!children.length) return null;
     return (
         <div>

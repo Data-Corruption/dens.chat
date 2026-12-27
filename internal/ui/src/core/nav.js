@@ -406,7 +406,7 @@ export function createNav(win) {
         },
         // closeLayer takes back the entry of a dialog the page closed,
         // leaving a dialog over it open, as a sign-in's request opening
-        // as Add device closes for it. It says, once, whether the member
+        // as Add a device closes for it. It says, once, whether the member
         // asked the dialog to close, by Escape or Back.
         closeLayer(id) {
             layers.delete(id);

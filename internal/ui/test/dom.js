@@ -139,6 +139,11 @@ class Node {
         return null;
     }
 
+    // A canvas draws nothing here.
+    getContext() {
+        return null;
+    }
+
     // The focus is the document's, on the node last given it: a test reads
     // document.activeElement for where a dialog or the page put it.
     focus() {

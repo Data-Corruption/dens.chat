@@ -224,8 +224,8 @@ test('what another device is bringing is a line of the notices strip, whose Show
     assert.deepEqual(['y1', 'y2', 'y3', 'y4'].map((id) => carriedRow(d, id).attributes['data-carried-state']), ['bringing', 'done', 'left', 'left']);
     assert.match(words(carriedRow(d, 'y1')), /Signing in/);
     assert.match(words(carriedRow(d, 'y2')), /Signed in/);
-    assert.equal(note(carriedRow(d, 'y3')), 'Offline on your other device');
-    assert.equal(note(carriedRow(d, 'y4')), "Couldn't sign in");
+    assert.equal(note(carriedRow(d, 'y3')), "Offline on your other device. Once it's back, use Add a device in its menu there.");
+    assert.equal(note(carriedRow(d, 'y4')), "Couldn't sign in. Use Add a device in its menu on your other device.");
     assert.deepEqual(findAll(d, has('data-carried-signin')).map((n) => n.attributes['data-carried-signin']), ['y3', 'y4'], 'Sign in for a den left alone');
     assert.equal(carriedRow(d, 'y3').find(has('data-den-name')).textContent, '<b>Book</b> Club');
     assert.equal(carriedRow(d, 'y3').find(has('data-den-host')).textContent, 'books.example');
@@ -278,7 +278,7 @@ test('a sign-in opened any other way posts no den ID', async () => {
 
     // A den's address, typed.
     delete sent['POST /api/dens/signin'];
-    openAddDen({});
+    openAddDen({ way: 'address' });
     await until(() => open()[0]?.find(has('data-way', 'address')), 'Add a den');
     const way = open()[0].find(has('data-way', 'address'));
     type(way.find((n) => n.localName === 'input'), 'books.example');

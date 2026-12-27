@@ -1,6 +1,6 @@
 // With no den joined there is no frame: the page is the screen that adds
 // one, whatever the address, with what the home page held but its list.
-// Add a den and Add device's code open from anywhere by their openers, and
+// Add a den and Add a device open from anywhere by their openers, and
 // the codes a join gives are a screen only Done closes, after which the
 // member lands in the den.
 
@@ -46,7 +46,7 @@ test('with no den the page is the screen that adds one, whatever the address', a
     assert.equal(!!root.find(has('data-rail')), false, 'no rail');
     assert.equal(!!root.find(has('data-strip')), false, 'and no strip');
     assert.ok(cog(), "the settings' cog");
-    assert.ok(root.find(button('Add a den')));
+    assert.ok(root.find(button('I already use Dens')) && root.find(button('I have an invite')) && root.find(button('Sign in another way')), 'the ways in');
     assert.ok(root.find(button('Host one on this computer')), 'where this install can host');
     assert.ok(root.find(has('data-home-call')), "Relay's bar and the call's box");
     const notice = root.find(has('data-update-notice'));
@@ -56,12 +56,12 @@ test('with no den the page is the screen that adds one, whatever the address', a
     assert.match(card.textContent, /den\.example\.com.*Waiting for your other device/, 'a sign-in waiting here, as a card');
 });
 
-test("hosting's setup shows there once hosting is on, beside Add a den and the cog", async () => {
+test("hosting's setup shows there once hosting is on, beside the ways in and the cog", async () => {
     hear({ t: 'dens', d: none(2, { hosting: { can_host: true, enabled: true, owned: false, created: true, name: 'Den h' } }) });
     await until(() => root.find(has('data-host-den')), "hosting's setup");
     assert.equal(open().length, 0, 'on the page, not over it');
     assert.match(root.textContent, /Finish setting up Den h/);
-    assert.ok(cog() && root.find(button('Add a den')));
+    assert.ok(cog() && root.find(button('I have an invite')));
     assert.equal(!!root.find(button('Host one on this computer')), false);
     assert.equal(!!root.find(has('data-signin-steps')), false, 'the sign-in gone with the list that held it');
     hear({ t: 'dens', d: none(3) });
@@ -70,7 +70,9 @@ test("hosting's setup shows there once hosting is on, beside Add a den and the c
 
 test("Add a den opens by its opener, and a join's codes close only by Done, which lands the member in the den", async () => {
     openAddDen();
-    await until(() => open()[0]?.find(has('data-way', 'invite')), 'Add a den');
+    await until(() => open()[0]?.find(has('data-add', 'invite')), 'Add a den');
+    click(open()[0].find(has('data-add', 'invite')));
+    await until(() => open()[0]?.find(has('data-way', 'invite')), "the invite's box");
     assert.equal(open()[0].attributes['aria-label'], 'Add a den');
     answers['POST /api/dens/preview'] = { den: { name: 'Den j', url: 'https://j.example' } };
     const invite = open()[0].find(has('data-way', 'invite'));
@@ -118,11 +120,11 @@ test("Add a den opens by its opener, and a join's codes close only by Done, whic
     assert.equal(open().length, 0, 'and what was asked for behind the codes stays shut');
 });
 
-test("Add device's code opens by its opener for a den of the list, and gives way to a sign-in that asks", async () => {
+test("a den that takes no code shows the older way's, for a den of the list, which gives way to a sign-in that asks", async () => {
     answers['GET /api/dens/j/device-code'] = { code: made.codes[2], url: 'https://j.example', username: 'me' };
     openAddDevice('j');
-    await until(() => open()[0]?.find(has('data-add-device')), "Add device's code");
-    assert.equal(open()[0].attributes['aria-label'], 'Add device');
+    await until(() => open()[0]?.find(has('data-code-username')), "the older way's code");
+    assert.equal(open()[0].attributes['aria-label'], 'Sign in another way');
     assert.match(open()[0].textContent, /Den j.*https:\/\/j\.example.*me/);
     assert.ok(open()[0].find(has('data-qr')));
 

@@ -84,10 +84,10 @@ test("a den's list holds its channels and its events, with no DM, no notes, no c
     assert.ok(pane('side').find(button('Bo of a')) || /Bo of a/.test(pane('side').textContent), 'its members beside it');
 });
 
-test("the den's name opens Add device, through the app's opener, and staff's + a new channel", async () => {
+test("the den's name opens Add a device, through the app's opener, and staff's + a new channel", async () => {
     click(pane('list').find(has('data-den-menu')));
     await until(() => item('device'), "the den's menu");
-    assert.deepEqual(findAll(root, has('data-menu-item')).map((n) => n.textContent), ['Manage', 'Add device', 'New channel', 'New group']);
+    assert.deepEqual(findAll(root, has('data-menu-item')).map((n) => n.textContent), ['Manage', 'Add a device', 'New channel', 'New group']);
     click(item('device'));
     assert.deepEqual(opened.devices, ['a']);
     await until(() => !item('device'), 'the menu closed');
@@ -112,7 +112,7 @@ test('what a den keeps starts again as another den shows: its dialog, its folded
     assert.equal(pane('list').find(has('data-tab-add')), null, 'a member has no +');
     click(pane('list').find(has('data-den-menu')));
     await until(() => item('manage'), "the other den's menu");
-    assert.deepEqual(findAll(root, has('data-menu-item')).map((n) => n.textContent), ['Manage', 'Add device']);
+    assert.deepEqual(findAll(root, has('data-menu-item')).map((n) => n.textContent), ['Manage', 'Add a device']);
 
     // A den whose state isn't in has nothing the keys act on, and the den
     // before it isn't theirs any more.
