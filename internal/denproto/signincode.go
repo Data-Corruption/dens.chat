@@ -9,27 +9,34 @@ import (
 
 // Sign-in codes: what a new device scans in place of typing. Add
 // device's names a den's address and the member's username there; the
-// digits' is the approving device's half of the check code. Each holds
-// only what its screen shows beside it. A scanned code is hostile: it
-// reads as one of the two, by a grammar stricter than what's typed, or as
-// nothing. The page reads them by the same rules (signincode.js), and
+// digits' is the approving device's half of the check code; a link's
+// names a den and holds the secret that signs the new device in (see
+// LinkTicket). Each holds only what its screen shows beside it. A scanned
+// code is hostile: it reads as one of the three, by a grammar stricter
+// than what's typed, or as nothing. The page reads them by the same rules (signincode.js), and
 // both test against testdata/signincodes.json.
 
 // Kinds of sign-in code.
 const (
 	SignInDevice = "device"
 	SignInDigits = "digits"
+	SignInLink   = "link"
 )
 
-const deviceCodePrefix = "dens-device:"
+const (
+	deviceCodePrefix = "dens-device:"
+	linkCodePrefix   = "dens-link:"
+)
 
-// SignInCode is a sign-in code read: a den's address and a username, or
-// 16 digits.
+// SignInCode is a sign-in code read: a den's address and a username, 16
+// digits, or a den's address and ID with a link's secret.
 type SignInCode struct {
 	Kind     string
 	URL      string
 	Username string
 	Digits   string
+	DenID    string
+	Secret   string
 }
 
 var (
@@ -37,12 +44,25 @@ var (
 	codeLoopback = regexp.MustCompile(`^(?:localhost|\[::1\]|127(?:\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3})$`)
 	codeUsername = regexp.MustCompile(`^[a-z0-9_]{2,32}$`)
 	codeDigits   = regexp.MustCompile(`^[0-9]{16}$`)
+	codeSecret   = regexp.MustCompile(`^[A-Z2-7]{16}$`)
 )
 
-// ReadSignInCode reads a scanned code's text as one of the two kinds.
+// ReadSignInCode reads a scanned code's text as one of the kinds.
 func ReadSignInCode(text string) (SignInCode, bool) {
 	if codeDigits.MatchString(text) {
 		return SignInCode{Kind: SignInDigits, Digits: text}, true
+	}
+	if rest, ok := strings.CutPrefix(text, linkCodePrefix); ok {
+		parts := strings.Split(rest, " ")
+		if len(parts) != 3 || !denAddress(parts[0]) || !codeSecret.MatchString(parts[2]) {
+			return SignInCode{}, false
+		}
+		// Written back, since base64 lets an ID's last letter vary.
+		id, err := ParseBytes(parts[1], IDSize)
+		if err != nil || id.String() != parts[1] {
+			return SignInCode{}, false
+		}
+		return SignInCode{Kind: SignInLink, URL: parts[0], DenID: parts[1], Secret: parts[2]}, true
 	}
 	rest, ok := strings.CutPrefix(text, deviceCodePrefix)
 	if !ok {
@@ -76,6 +96,15 @@ func denAddress(s string) bool {
 func DeviceCode(url, username string) (string, error) {
 	text := deviceCodePrefix + url + " " + username
 	if c, ok := ReadSignInCode(text); !ok || c.URL != url || c.Username != username {
+		return "", errors.New("that den's address doesn't fit in a code")
+	}
+	return text, nil
+}
+
+// LinkCode is the code for a link at a den, which must read back as it is.
+func LinkCode(url string, denID Bytes, secret []byte) (string, error) {
+	text := linkCodePrefix + url + " " + denID.String() + " " + strings.ReplaceAll(FormatRecoveryCode(secret), "-", "")
+	if c, ok := ReadSignInCode(text); !ok || c.Kind != SignInLink || c.URL != url {
 		return "", errors.New("that den's address doesn't fit in a code")
 	}
 	return text, nil

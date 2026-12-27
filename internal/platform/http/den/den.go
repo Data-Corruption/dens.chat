@@ -71,6 +71,7 @@ func routes(r chi.Router, h *handler) {
 		r.Post("/auth/password", h.passwordLogin)
 		r.Get("/auth/pending", h.pending)
 		r.Post("/auth/pending/reveal", h.revealPending)
+		r.Post("/auth/link", h.linkLogin)
 		r.Post("/auth/recover", h.recover)
 		r.Group(func(r chi.Router) {
 			r.Use(h.authenticate)
@@ -150,6 +151,9 @@ func routes(r chi.Router, h *handler) {
 			r.Get("/me/record", h.record)
 			r.Put("/me/record", h.writeRecord)
 			r.Post("/me/seal", h.startOver)
+			r.Post("/me/device-link", h.openLink)
+			r.Get("/me/device-link", h.link)
+			r.Delete("/me/device-link", h.closeLink)
 			r.Post("/me/device-requests/{id}/answer", h.answerRequest)
 			r.Post("/me/device-requests/{id}/approve", h.approveRequest)
 			r.Post("/me/device-requests/{id}/refuse", h.refuseRequest)

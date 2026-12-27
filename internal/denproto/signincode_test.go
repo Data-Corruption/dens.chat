@@ -18,6 +18,8 @@ type signInCodeCase struct {
 	URL      string `json:"url"`
 	Username string `json:"username"`
 	Digits   string `json:"digits"`
+	DenID    string `json:"den_id"`
+	Secret   string `json:"secret"`
 	Why      string `json:"why"`
 }
 
@@ -37,7 +39,7 @@ func readSignInCodeCases(t testing.TB) []signInCodeCase {
 func TestReadSignInCode(t *testing.T) {
 	for _, c := range readSignInCodeCases(t) {
 		got, ok := ReadSignInCode(c.Text)
-		want := SignInCode{Kind: c.Kind, URL: c.URL, Username: c.Username, Digits: c.Digits}
+		want := SignInCode{Kind: c.Kind, URL: c.URL, Username: c.Username, Digits: c.Digits, DenID: c.DenID, Secret: c.Secret}
 		if ok != (c.Kind != "") || got != want {
 			t.Errorf("ReadSignInCode(%q) = %+v, %v; want %+v (%s)", c.Text, got, ok, want, c.Why)
 		}
@@ -50,6 +52,18 @@ func TestReadSignInCode(t *testing.T) {
 func TestSignInCodesMade(t *testing.T) {
 	for _, c := range readSignInCodeCases(t) {
 		switch c.Kind {
+		case SignInLink:
+			id, err := ParseBytes(c.DenID, IDSize)
+			if err != nil {
+				t.Fatal(err)
+			}
+			secret, err := ParseRecoveryCode(c.Secret)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if text, err := LinkCode(c.URL, id, secret); err != nil || text != c.Text {
+				t.Errorf("LinkCode(%q) = %q, %v; want %q", c.URL, text, err, c.Text)
+			}
 		case SignInDevice:
 			if text, err := DeviceCode(c.URL, c.Username); err != nil || text != c.Text {
 				t.Errorf("DeviceCode(%q, %q) = %q, %v; want %q", c.URL, c.Username, text, err, c.Text)
@@ -107,7 +121,13 @@ func FuzzReadSignInCode(f *testing.F) {
 			if url, err := NormalizeDenURL(c.URL); err != nil || url != c.URL {
 				t.Fatalf("read %q as address %q, which isn't a den's: %v", text, c.URL, err)
 			}
-			if again, err := DeviceCode(c.URL, c.Username); err != nil || again != text {
+			again, err := DeviceCode(c.URL, c.Username)
+			if c.Kind == SignInLink {
+				id, _ := ParseBytes(c.DenID, IDSize)
+				secret, _ := ParseRecoveryCode(c.Secret)
+				again, err = LinkCode(c.URL, id, secret)
+			}
+			if err != nil || again != text {
 				t.Fatalf("read %q but made %q", text, again)
 			}
 		}

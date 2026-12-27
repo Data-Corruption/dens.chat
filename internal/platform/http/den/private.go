@@ -151,14 +151,9 @@ func (h *handler) pending(w http.ResponseWriter, r *http.Request) {
 	if !h.limitIP(w, r, dens.LimitLogin) {
 		return
 	}
-	var after int64
-	if v := r.URL.Query().Get("after"); v != "" {
-		n, err := strconv.ParseInt(v, 10, 64)
-		if err != nil || n < 0 {
-			h.fail(w, r, denproto.Errorf(http.StatusBadRequest, denproto.CodeInvalidField, "after must be a version"))
-			return
-		}
-		after = n
+	after, ok := h.after(w, r)
+	if !ok {
+		return
 	}
 	st, err := h.d.Pending(r.Context(), pendingToken(r), after)
 	if err != nil {
@@ -176,11 +171,78 @@ func (h *handler) revealPending(w http.ResponseWriter, r *http.Request) {
 	if !h.decode(w, r, &req) {
 		return
 	}
-	if err := h.d.RevealPending(r.Context(), pendingToken(r), req.Reveal); err != nil {
+	if err := h.d.RevealPending(r.Context(), pendingToken(r), req); err != nil {
 		h.fail(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *handler) linkLogin(w http.ResponseWriter, r *http.Request) {
+	if !h.limitIP(w, r, dens.LimitPassword) {
+		return
+	}
+	var req denproto.LinkLoginRequest
+	if !h.decode(w, r, &req) {
+		return
+	}
+	resp, err := h.d.LinkLogin(r.Context(), req)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	denproto.WriteJSON(w, http.StatusAccepted, resp)
+}
+
+func (h *handler) openLink(w http.ResponseWriter, r *http.Request) {
+	if !h.limitWrite(w, r) {
+		return
+	}
+	var req denproto.LinkOpenRequest
+	if !h.decode(w, r, &req) {
+		return
+	}
+	resp, err := h.d.OpenLink(r.Context(), session(r), req)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	denproto.WriteJSON(w, http.StatusOK, resp)
+}
+
+func (h *handler) link(w http.ResponseWriter, r *http.Request) {
+	after, ok := h.after(w, r)
+	if !ok {
+		return
+	}
+	st, err := h.d.Link(r.Context(), session(r), after)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	denproto.WriteJSON(w, http.StatusOK, st)
+}
+
+func (h *handler) closeLink(w http.ResponseWriter, r *http.Request) {
+	if !h.limitWrite(w, r) {
+		return
+	}
+	h.d.CloseLink(session(r))
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// after reads the version a waiting device last saw, or -1 with none.
+func (h *handler) after(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	v := r.URL.Query().Get("after")
+	if v == "" {
+		return -1, true
+	}
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil || n < 0 {
+		h.fail(w, r, denproto.Errorf(http.StatusBadRequest, denproto.CodeInvalidField, "after must be a version"))
+		return 0, false
+	}
+	return n, true
 }
 
 // requestID reads a sign-in request's ID from the path.

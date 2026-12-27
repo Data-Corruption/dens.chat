@@ -106,6 +106,7 @@ func signOutOthers(ctx context.Context, q querier, member int64, keep []byte) ([
 func (d *Den) devicesGone(member int64, keys [][]byte, reason string) error {
 	// A call held for a socket that had already closed ends too.
 	defer d.devicesSignedOut(keys)
+	d.dropLinks(keys)
 	var errs []error
 	for _, key := range keys {
 		d.sockets.closeKey(key, denproto.CloseRevoked, reason)

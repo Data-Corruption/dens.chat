@@ -266,7 +266,7 @@ func (f *fixture) signIn(approver *Session, username, password string, dev devic
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	if err := f.d.RevealPending(ctx, pending.PendingToken, reveal); err != nil {
+	if err := f.d.RevealPending(ctx, pending.PendingToken, denproto.KeyRevealRequest{Reveal: reveal}); err != nil {
 		f.t.Fatalf("reveal: %v", err)
 	}
 	for _, r := range f.d.memberRequests(approver.MemberID) {
@@ -829,9 +829,9 @@ func TestDeviceApproval(t *testing.T) {
 	handover := denproto.ApproveRequest{Handover: denproto.Random(denproto.HandoverSize)}
 	wantCode(t, f.d.ApproveRequest(ctx, bob, req.ID, handover), denproto.CodeKeyExists)
 	// A reveal that doesn't open the offer's commitment is turned away.
-	err = f.d.RevealPending(ctx, pending.PendingToken, denproto.ExchangeReveal{X: denproto.Random(32), Nonce: denproto.Random(32)})
+	err = f.d.RevealPending(ctx, pending.PendingToken, denproto.KeyRevealRequest{Reveal: denproto.ExchangeReveal{X: denproto.Random(32), Nonce: denproto.Random(32)}})
 	wantCode(t, err, denproto.CodeInvalidField)
-	err = f.d.RevealPending(ctx, denproto.Random(denproto.TokenSize), denproto.ExchangeReveal{})
+	err = f.d.RevealPending(ctx, denproto.Random(denproto.TokenSize), denproto.KeyRevealRequest{})
 	wantCode(t, err, denproto.CodeUnauthorized)
 
 	// A new password cancels what's waiting: whoever asked had the old one.
