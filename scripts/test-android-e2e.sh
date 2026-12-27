@@ -1073,12 +1073,11 @@ update_from_fixtures() {
       adb shell input keyevent KEYCODE_BACK
       sleep 1
     done
-    shows_text 'Add a den' || fail "the settings didn't close to the page with no den"
+    shows_text 'I have an invite' || fail "the settings didn't close to the page with no den"
     loop_den up
     adb reverse "tcp:$LOOP_DEN_PORT" "tcp:$LOOP_DEN_PORT" >/dev/null
-    tap 20 'Add a den' || fail "the page with no den offers no Add a den"
-    # The den's address comes first, then the invite.
-    type_field 2 "$(loop_den invite)" || fail "Add a den has no field for the invite"
+    tap 20 'I have an invite' || fail "the page with no den takes no invite"
+    type_field 1 "$(loop_den invite)" || fail "Add a den has no field for the invite"
     adb shell input keyevent KEYCODE_ENTER
     tap 30 'Join as someone new' || fail "the invite showed no den to join"
     # Each field after the first is a Tab away, since the keyboard covers

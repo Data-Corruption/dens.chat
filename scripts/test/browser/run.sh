@@ -260,14 +260,17 @@
 #                               laptop's page, as a phone's, holding the call's button for his call, under the
 #                               name of the device holding it, which rings him on alice's page while it's held;
 #                               and his DMs list holding his bar and his call in one box
-#   signin BROWSER              bob's laptop signing in from its page, saying at once that it waits for
+#   signin BROWSER              bob's laptop signing in the older way from its page, saying at once that it waits for
 #                               his other device; his first device, at a phone's width, showing the request on
 #                               each pane, by the name the laptop was given; the digits typed both ways, and the laptop signed in;
 #                               then his first device offering by itself to sign it in to his other dens, Second Den
 #                               and, apart, Third Den, offline there, a wrong local password refused and the right one
 #                               starting it; the laptop's strip line and dialog, Second Den signed in, with his DM
 #                               recovery key, and Third Den left to sign in to, its Sign in filled in; Done closing the
-#                               offer, and his Devices at Second Den listing the laptop
+#                               offer, and his Devices at Second Den listing the laptop; then his tablet by one code
+#                               from the settings' Add a device, scanned or in Firefox typed: named on his first
+#                               device, turned away by Not me, the spent code refused, and with a new one and
+#                               Allow in both dens by itself, Third Den left out on both
 #   steam BROWSER               Steam's cards against a stand-in for Steam: off until bob turns them on,
 #                               asking nothing; each game once, three to a message, none in code or a
 #                               spoiler; Small (400 px stacked) by default, and via Appearance a width

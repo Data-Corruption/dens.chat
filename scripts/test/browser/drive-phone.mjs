@@ -406,10 +406,11 @@ for (const mode of modes.length ? modes : ['chromium', 'firefox', 'firefox-mouse
                     for (const i of document.querySelectorAll('input[type=password]')) { s.call(i, 'local password'); i.dispatchEvent(new Event('input', { bubbles: true })); }
                     return true; })()`);
                 await h.click(h.byText('button', 'Set password'));
-                await h.wait(h.byText('[data-no-dens] button', 'Add a den'), 'the screen with no den', 15000);
+                await h.wait(h.byText('[data-no-dens] button', 'I have an invite'), 'the screen with no den', 15000);
             });
             await h.step('join', async () => {
-                await addDen(h.b, h.click);
+                await addDen(h.b, h.click, 'invite');
+                await h.wait(`document.querySelector('[role=dialog] [data-way=invite] input')`, "the invite's box");
                 await h.ev(`(() => { const t = document.querySelector('[role=dialog] [data-way=invite] input'); const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
                     s.call(t, ${JSON.stringify(invite)}); t.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
                 await h.snap('add-pasted');
