@@ -118,6 +118,17 @@ func NormalizeDenURL(raw string) (string, error) {
 	return u.Scheme + "://" + strings.ToLower(u.Host), nil
 }
 
+// ReadDenURL is NormalizeDenURL for an address someone typed, where one
+// with no scheme means https, as dens are served. What a den or a device
+// sends goes through NormalizeDenURL, which takes nothing for granted.
+func ReadDenURL(typed string) (string, error) {
+	typed = strings.TrimSpace(typed)
+	if typed != "" && !strings.Contains(typed, "://") {
+		typed = "https://" + typed
+	}
+	return NormalizeDenURL(typed)
+}
+
 // IsLoopbackHost reports whether host names this machine.
 func IsLoopbackHost(host string) bool {
 	if strings.EqualFold(host, "localhost") {

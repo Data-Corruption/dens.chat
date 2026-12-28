@@ -55,8 +55,8 @@ func TestADenFromTheCommandLine(t *testing.T) {
 	bad.Name = " "
 	server.refused("a den with no name", bad, "the den's name")
 	bad = create
-	bad.URL = "den.example.com"
-	server.refused("a den with no scheme in its address", bad, "the den's address")
+	bad.URL = "http://den.example.com"
+	server.refused("a den whose address isn't https", bad, "the den's address")
 	bad = create
 	bad.Password = "wrong wrong wrong"
 	server.refused("creating the den with a wrong password", bad, "wrong password")

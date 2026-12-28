@@ -80,8 +80,8 @@ func (m *Manager) SignIn(ctx context.Context, req SignInRequest) (SignedIn, erro
 			return SignedIn{}, inputError(err)
 		}
 		denID, url = inv.DenID, inv.URL
-	} else if url, err = denproto.NormalizeDenURL(target); err != nil {
-		return SignedIn{}, inputError(errors.New("enter an invite from the den, or its address, such as https://den.example.com"))
+	} else if url, err = denproto.ReadDenURL(target); err != nil {
+		return SignedIn{}, inputError(errors.New("enter an invite from the den, or its address, such as den.example.com"))
 	}
 	if req.DenID != "" {
 		pin, err := denproto.ParseBytes(req.DenID, denproto.IDSize)

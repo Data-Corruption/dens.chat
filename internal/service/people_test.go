@@ -8,11 +8,11 @@ import (
 	"time"
 )
 
-// The routes that link accounts and start over everywhere are the paired
+// The routes that link accounts, start over everywhere and order the dens are the paired
 // page's alone: each refuses a browser that isn't paired, a request from
 // another origin and one another site made, and answers the page's own
 // with what its handler says.
-func TestThePeopleAndStartOverRoutesAreThePagesAlone(t *testing.T) {
+func TestThePeopleAndDensRoutesAreThePagesAlone(t *testing.T) {
 	a, client := startDevService(t)
 	b := pair(t, a, client)
 	den := strings.Repeat("ab", 32)
@@ -38,6 +38,7 @@ func TestThePeopleAndStartOverRoutesAreThePagesAlone(t *testing.T) {
 		"/api/people/link":                        http.StatusBadRequest,
 		"/api/people/unlink":                      http.StatusBadRequest,
 		"/api/dens/start-over":                    http.StatusBadRequest,
+		"/api/dens/order":                         http.StatusOK,
 		"/api/dens/" + den + "/start-over/finish": http.StatusNotFound,
 	} {
 		if got := ask(stranger, path, b.base, ""); got != http.StatusUnauthorized {

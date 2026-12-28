@@ -2,17 +2,21 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
 
+	"github.com/Data-Corruption/dens.chat/internal/denclient"
 	"github.com/Data-Corruption/dens.chat/internal/denproto"
+	"github.com/Data-Corruption/dens.chat/internal/types"
 )
 
 // A den's refusal reaches the page in the page's own words, never the
@@ -53,5 +57,40 @@ func TestALocalFailureIsntADenOutOfReach(t *testing.T) {
 	waited := fmt.Errorf("wait for the den: %w", context.DeadlineExceeded)
 	if code, body := answer(waited); code != http.StatusBadGateway || !strings.Contains(body, "in time") {
 		t.Errorf("a deadline waiting on the den answered %d %q", code, body)
+	}
+}
+
+// The dens come in the member's order, those it doesn't name last as they
+// were joined, and as they were joined until a member moves one, as with
+// the configuration a version before the order kept.
+func TestTheDensComeInTheirOrder(t *testing.T) {
+	var before types.Configuration
+	if err := json.Unmarshal([]byte(`{"logLevel":"warn","deviceName":"desk"}`), &before); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		order []string
+		want  string
+	}{
+		"none kept":            {before.DenOrder, "abcd"},
+		"all named":            {[]string{"d", "b", "a", "c"}, "dbac"},
+		"two joined since":     {[]string{"c", "a"}, "cabd"},
+		"one of a den it left": {[]string{"x", "b"}, "bacd"},
+	} {
+		var dens []denclient.Status
+		for _, id := range []string{"a", "b", "c", "d"} {
+			dens = append(dens, denclient.Status{DenID: id})
+		}
+		got := ""
+		for _, s := range inDenOrder(dens, c.order) {
+			got += s.DenID
+		}
+		if got != c.want {
+			t.Errorf("%s: %s, want %s", name, got, c.want)
+		}
+	}
+	dens := []denclient.Status{{DenID: "a"}, {DenID: "b"}}
+	if got := keptOrder([]string{"b", "x", "a", "b"}, dens); !slices.Equal(got, []string{"b", "a"}) {
+		t.Errorf("kept %v of an order with a den it isn't in and one twice", got)
 	}
 }

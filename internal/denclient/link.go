@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/Data-Corruption/dens.chat/internal/denproto"
@@ -614,9 +613,9 @@ func (m *Manager) LinkSignIn(ctx context.Context, req LinkSignInRequest) (SignIn
 	if err != nil {
 		return SignInView{}, inputError(errors.New("that code isn't right: it's 16 letters and numbers"))
 	}
-	url, err := denproto.NormalizeDenURL(strings.TrimSpace(req.Den))
+	url, err := denproto.ReadDenURL(req.Den)
 	if err != nil {
-		return SignInView{}, inputError(errors.New("enter the address your other device shows, such as https://den.example.com"))
+		return SignInView{}, inputError(errors.New("enter the address your other device shows, such as den.example.com"))
 	}
 	var denID denproto.Bytes
 	if req.DenID != "" {

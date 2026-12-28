@@ -1,6 +1,7 @@
 package client
 
 import (
+	"cmp"
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -9,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -20,6 +22,7 @@ import (
 	"github.com/Data-Corruption/dens.chat/internal/platform/database/config"
 	"github.com/Data-Corruption/dens.chat/internal/relay"
 	"github.com/Data-Corruption/dens.chat/internal/shortcuts"
+	"github.com/Data-Corruption/dens.chat/internal/types"
 	"github.com/Data-Corruption/dens.chat/internal/vault"
 	"github.com/Data-Corruption/dens.chat/pkg/xhttp"
 
@@ -36,6 +39,7 @@ func (rt *router) mountDens(r chi.Router) {
 	r.Post("/api/den", rt.handleCreateDen)
 	r.Post("/api/den/export", rt.handleExportDen)
 	r.Post("/api/den/remove", rt.handleRemoveDen)
+	r.Post("/api/dens/order", rt.handleDenOrder)
 	r.Post("/api/dens/preview", rt.handlePreview)
 	r.Post("/api/dens/join", rt.handleJoin)
 	r.Post("/api/dens/{den}/invites", rt.handleCreateInvite)
@@ -131,7 +135,11 @@ func (rt *router) densView(ctx context.Context) (densView, error) {
 	v := densView{Hosting: hosting{CanHost: rt.a.CanHost(), Enabled: state.On, Serving: state.Serving, Problem: state.Problem}}
 	// The version comes first, so the statuses are at least that new.
 	v.Epoch, v.Version = rt.a.Dens.Version()
-	v.Dens = rt.a.Dens.Statuses()
+	cfg, err := config.View(rt.a.DB)
+	if err != nil {
+		return v, err
+	}
+	v.Dens = inDenOrder(rt.a.Dens.Statuses(), cfg.DenOrder)
 	v.SignIns, v.Link = rt.a.Dens.SignIns(), rt.a.Dens.Link()
 	v.Carries, v.Carried = rt.a.Dens.Carries(), rt.a.Dens.Carried()
 	people, err := rt.a.Dens.People(ctx)
@@ -151,15 +159,61 @@ func (rt *router) densView(ctx context.Context) (densView, error) {
 			return v, err
 		}
 		v.Hosting.Owned = owned
-		cfg, err := config.View(rt.a.DB)
-		if err != nil {
-			return v, err
-		}
 		if !cfg.DenExported.IsZero() {
 			v.Hosting.Exported = cfg.DenExported.UnixMilli()
 		}
 	}
 	return v, nil
+}
+
+// inDenOrder puts the dens in the member's order, those it doesn't name
+// after the rest, as they were joined.
+func inDenOrder(dens []denclient.Status, order []string) []denclient.Status {
+	at := make(map[string]int, len(order))
+	for i, id := range order {
+		at[id] = i
+	}
+	place := func(s denclient.Status) int {
+		if i, ok := at[s.DenID]; ok {
+			return i
+		}
+		return len(order)
+	}
+	slices.SortStableFunc(dens, func(a, b denclient.Status) int { return cmp.Compare(place(a), place(b)) })
+	return dens
+}
+
+// keptOrder is the order to keep of the den IDs a page sent: those of the
+// dens this install is in, once each.
+func keptOrder(ids []string, dens []denclient.Status) []string {
+	order := make([]string, 0, len(dens))
+	for _, id := range ids {
+		if !slices.Contains(order, id) && slices.ContainsFunc(dens, func(s denclient.Status) bool { return s.DenID == id }) {
+			order = append(order, id)
+		}
+	}
+	return order
+}
+
+// handleDenOrder keeps the order of the member's dens, as the page moved
+// them. One the page didn't know of, joined meanwhile, stays at the end.
+func (rt *router) handleDenOrder(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Dens []string `json:"dens"`
+	}
+	if !decodeJSON(w, r, &body) {
+		return
+	}
+	order := keptOrder(body.Dens, rt.a.Dens.Statuses())
+	if _, err := config.Update(rt.a.DB, func(cfg *types.Configuration) error {
+		cfg.DenOrder = order
+		return nil
+	}); err != nil {
+		xhttp.Error(r.Context(), w, err)
+		return
+	}
+	rt.a.Dens.Changed()
+	writeJSON(w, map[string]bool{"ok": true})
 }
 
 func (rt *router) handleDens(w http.ResponseWriter, r *http.Request) {
@@ -628,11 +682,16 @@ func (rt *router) handleCreateDen(w http.ResponseWriter, r *http.Request) {
 			jsonError(w, http.StatusBadRequest, "Den name: "+err.Error())
 			return
 		}
-		if _, err := denproto.NormalizeDenURL(body.URL); err != nil {
+		address, err := denproto.ReadDenURL(body.URL)
+		if err != nil {
 			jsonError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		code, err = rt.a.Den.Create(r.Context(), body.Name, body.URL)
+		code, err = rt.a.Den.Create(r.Context(), body.Name, address)
+		if err != nil {
+			xhttp.Error(r.Context(), w, err)
+			return
+		}
 	}
 	if err != nil {
 		xhttp.Error(r.Context(), w, err)
@@ -722,10 +781,12 @@ func (rt *router) handleDenSettings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if body.URL != nil {
-		if _, err := denproto.NormalizeDenURL(*body.URL); err != nil {
+		address, err := denproto.ReadDenURL(*body.URL)
+		if err != nil {
 			jsonError(w, http.StatusBadRequest, err.Error())
 			return
 		}
+		body.URL = &address
 	}
 	if err := rt.a.Dens.UpdateDen(r.Context(), chi.URLParam(r, "den"), body); err != nil {
 		rt.denError(w, r, err)

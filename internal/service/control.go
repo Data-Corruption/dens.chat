@@ -376,7 +376,7 @@ func createDenReply(ctx context.Context, a *app.App, req control.Request) (contr
 	if err != nil {
 		return control.Reply{}, control.Errorf("the den's name: %v", err)
 	}
-	url, err := denproto.NormalizeDenURL(req.URL)
+	url, err := denproto.ReadDenURL(req.URL)
 	if err != nil {
 		return control.Reply{}, control.Errorf("the den's address: %v", err)
 	}
