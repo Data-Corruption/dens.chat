@@ -4,9 +4,9 @@
 // foot, his profile in the den last shown and then in the den of the DM
 // open, which a click edits there; in a call, the mute button's fill as he
 // talks, in the block and at the pane's foot, none with Show my mic level
-// off, and "You're muted"
-// once he talks muted, inside the window, for a few seconds; the page's
-// main screens at a portrait monitor's widths, 1080, 864 and 720 pixels,
+// off, and "You're muted" once he talks muted, inside the window, for a few
+// seconds, and both again in the phone's bar at 390 pixels; the page's main
+// screens at a portrait monitor's widths, 1080, 864 and 720 pixels,
 // with nothing scrolling sideways; and the ways out from a tile's menu: a
 // sign-out, and Leave den, which waits for its tick.
 //
@@ -192,6 +192,31 @@ try {
             await waitFor(() => b.eval(`!!document.querySelector('[data-call-foot]')`), 'the call again', 30000);
         }
     }
+
+    // The phone's bar holds the call over a channel, reached by its row,
+    // since a page loaded afresh drops the call.
+    await resize([390, 844]);
+    await b.go(`http://localhost:${BOB.port}/den/${den}`);
+    await press(`document.querySelector('[data-channel-row="${lounge}"] button')`, 'Lounge');
+    await waitFor(() => b.eval(`!!document.querySelector('[data-call-foot]')`), "the phone's call", 30000);
+    await press(`document.querySelector('[data-channel-row="${general}"] :is(a, button)')`, 'general');
+    const BAR = `document.querySelector('[data-call-bar]')`;
+    const filled = await may(waitFor(() => b.eval(`${BAR}?.querySelector('[data-mic-level]')?.dataset.micLevel === 'sent' && ${BAR}.querySelector('[data-mic-level]').getBoundingClientRect().height >= 8`), 'the bar fills', 30000));
+    await sleep(500);
+    await shot('phone-level');
+    await press(`${BAR}.querySelector('button[aria-label=Mute]')`, "the bar's Mute");
+    const tip = await may(waitFor(() => b.eval(`(() => {
+        const e = ${BAR}?.querySelector('[data-muted-hint]');
+        if (!e) return '';
+        const r = e.getBoundingClientRect();
+        // On top where it stands, no pane's edge or layer cutting it.
+        const top = [[r.left + 3, r.top + r.height / 2], [r.right - 3, r.top + r.height / 2], [r.left + r.width / 2, r.bottom - 3]]
+            .every(([x, y]) => { const at = (e.style.pointerEvents = 'auto', document.elementFromPoint(x, y)); return !!at && (e === at || e.contains(at)); });
+        return JSON.stringify({ in: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, top, box: [r.left, r.top, r.right, r.bottom].map(Math.round) });
+    })()`), 'the tip', 15000));
+    await shot('phone-hint');
+    const at = tip ? JSON.parse(tip) : {};
+    c.report(!!filled && at.in && at.top, `the phone's bar fills as he talks (${filled}), and says he's muted inside the window: ${tip}`);
     await resize(null);
 
     // The ways out.
