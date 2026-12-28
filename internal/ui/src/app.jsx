@@ -9,7 +9,7 @@
 // and the codes a join gives, a screen of their own.
 // Which den shows, and which of its panes, is the page's history's.
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { watchTab } from './core/tabmark.js';
 import { api } from './core/api.js';
 import { startBackground } from './appearance/background.js';
@@ -21,6 +21,7 @@ import { listenForFocus, underHands } from './core/focus.js';
 import { ShortcutsDialog } from './ui/shortcuts.jsx';
 import { Switcher } from './ui/switcher.jsx';
 import { AddDen, HostDen, NoDens } from './addden.jsx';
+import { ScreenLock } from './private/confirm.jsx';
 import { AddDevice } from './private/link.jsx';
 import { asksLinkPreviews, setLinkPreviews } from './chat/links.js';
 import { ALL_PREVIEWS, LinkPreviews, previewsKept } from './chat/linkpreviews.jsx';
@@ -165,7 +166,7 @@ export function Opened({ status, trail, navigate, start }) {
     useEffect(() => onOpenAddDevice(setDevice), []);
     // A den's new key, as a finished start over gives it, shows where a
     // join's codes do, and leaves the member where they were.
-    useEffect(() => onShowNewKey(({ den, seal }) => setCodes({ den, codes: [], seal, sealNew: true, stay: true })), []);
+    useEffect(() => onShowNewKey(({ den, seal }) => setCodes({ den, codes: [], seal, stay: true })), []);
 
     // Before the first frame is painted, so the DMs place doesn't show on
     // the way to a den; and only while the member has gone nowhere. A
@@ -203,7 +204,7 @@ export function Opened({ status, trail, navigate, start }) {
     const onJoined = (result) => {
         setAdding(null);
         setSetup(false);
-        setCodes({ den: result.den, codes: result.recovery_codes, seal: result.seal, sealNew: result.seal_new });
+        setCodes({ den: result.den, codes: result.recovery_codes, seal: result.seal, joined: true });
         dens().refresh();
     };
     const hosting = list?.hosting;
@@ -215,7 +216,7 @@ export function Opened({ status, trail, navigate, start }) {
                 <Lead>
                     <section class="card bg-base-200">
                         <div class="card-body">
-                            <RecoveryCodes den={codes.den} codes={codes.codes} seal={codes.seal} sealNew={codes.sealNew} onDone={() => {
+                            <RecoveryCodes den={codes.den} codes={codes.codes} seal={codes.seal} joined={codes.joined} onDone={() => {
                                 // What was asked for behind the codes
                                 // doesn't open as they go.
                                 setAdding(null);
@@ -327,6 +328,9 @@ export function App({ instance, version, pair, pairLink }) {
     async function load() {
         try {
             const status = await api.get('/api/status');
+            // A new phone is asked nothing on its way in: link previews start
+            // on, which its first screen says.
+            if (status.screenLock && asksLinkPreviews()) setLinkPreviews(previewsKept(ALL_PREVIEWS));
             setState({ phase: 'ready', status });
         } catch (e) {
             if (e.status === 401) setState({ phase: 'unpaired' });
@@ -386,10 +390,14 @@ export function App({ instance, version, pair, pairLink }) {
 
     const ready = state.phase === 'ready';
     const locked = ready && state.status.locked;
-    // open is Dens set up and unlocked, which everything but this page's
+    // open is Dens ready to use and unlocked, which everything but this page's
     // first screens needs.
     const passwordSet = ready && state.status.passwordSet;
-    const open = passwordSet && !locked;
+    // Where the phone's screen lock stands in for a password, none is asked
+    // for first.
+    const screenLock = ready && !!state.status.screenLock;
+    const open = (passwordSet || screenLock) && !locked;
+    const lock = useMemo(() => ({ on: screenLock, refresh: load }), [screenLock]);
     // A browser new to Dens answers about link previews before any page,
     // a den's too, as a notification's link may open one.
     const asking = open && !asked && asksLinkPreviews();
@@ -480,7 +488,7 @@ export function App({ instance, version, pair, pairLink }) {
         page = <ErrorText message={state.error} />;
     } else if (state.phase === 'unpaired') {
         page = <Lead><Unpaired pair={pair} pairLink={pairLink} error={state.error} /></Lead>;
-    } else if (!passwordSet) {
+    } else if (!passwordSet && !screenLock) {
         page = <Lead><SetPassword canRemember={'remember' in state.status} onDone={load} /></Lead>;
     } else if (locked) {
         page = <Lead><Unlock remembered={!!state.status.remember?.on} onDone={load} onOpened={(status) => setState({ phase: 'ready', status })} /></Lead>;
@@ -493,43 +501,45 @@ export function App({ instance, version, pair, pairLink }) {
     // tip before it's moved in, would give the window scroll bars, which
     // where they take room make room for themselves to stay.
     return (
-        <div class="flex h-screen flex-col overflow-clip">
-            {open && !live && (
-                <Notice kind="warning" class="shrink-0 rounded-none">Lost touch with the Dens service on this device; reconnecting…</Notice>
-            )}
-            {open && !asking
-                ? <Opened status={state.status} trail={trail} navigate={navigate} start={startPlace} />
-                : <Screen open={open}>{page}</Screen>}
-            {/* The shares this member watches play over every page, and
-                the call's button floats over them on a touch screen. */}
-            {open && <SharePlayer />}
-            {open && <CallButton />}
-            {/* Opened for a den, or over a den's page, they hold that
-                den's sections of the member's own. */}
-            {open && settings !== null && (
-                <SettingsDialog section={settings.section} denID={settings.denID || chat?.denID || ''} navigate={navigate}
-                    onSection={(section) => setSettings((v) => ({ ...v, section }))} onClose={closeSettings} instance={instance} version={version}
-                    pair={pair} status={state.status} />
-            )}
-            {open && switching && <Switcher onClose={closeSwitcher} />}
-            {open && shortcuts && <ShortcutsDialog onClose={closeShortcuts} />}
-            {open && linking && <LinkPicker key={`${linking.den_id}:${linking.member_id}`} account={linking} onClose={() => setLinking(null)} />}
-            {open && manage && (
-                <ManageDialog key={manage.denID} denID={manage.denID} section={manage.section}
-                    onSection={(section) => setManage((m) => ({ ...m, section }))} onClose={() => setManage(null)} />
-            )}
-            {/* What an update brought and a share's picker open by
-                themselves, over whatever is open, Manage too; the first
-                waits for the second, which the member came for. */}
-            {settled && news && !share && <WhatsNew key={news} all={news === 'all'} onClose={closeNews} />}
-            {settled && share && <SharePicker share={share} onClose={closeShare} />}
-            {/* A sign-in waiting for this member's approval opens over all
-                of it, as do the offer to sign a device it approved in to
-                the member's other dens, what another device brought this
-                one, and finishing Start over everywhere at a den. */}
-            {open && <Approvals />}
-            {open && <FinishStartOver />}
-        </div>
+        <ScreenLock.Provider value={lock}>
+            <div class="flex h-screen flex-col overflow-clip">
+                {open && !live && (
+                    <Notice kind="warning" class="shrink-0 rounded-none">Lost touch with the Dens service on this device; reconnecting…</Notice>
+                )}
+                {open && !asking
+                    ? <Opened status={state.status} trail={trail} navigate={navigate} start={startPlace} />
+                    : <Screen open={open}>{page}</Screen>}
+                {/* The shares this member watches play over every page, and
+                    the call's button floats over them on a touch screen. */}
+                {open && <SharePlayer />}
+                {open && <CallButton />}
+                {/* Opened for a den, or over a den's page, they hold that
+                    den's sections of the member's own. */}
+                {open && settings !== null && (
+                    <SettingsDialog section={settings.section} denID={settings.denID || chat?.denID || ''} navigate={navigate}
+                        onSection={(section) => setSettings((v) => ({ ...v, section }))} onClose={closeSettings} instance={instance} version={version}
+                        pair={pair} status={state.status} />
+                )}
+                {open && switching && <Switcher onClose={closeSwitcher} />}
+                {open && shortcuts && <ShortcutsDialog onClose={closeShortcuts} />}
+                {open && linking && <LinkPicker key={`${linking.den_id}:${linking.member_id}`} account={linking} onClose={() => setLinking(null)} />}
+                {open && manage && (
+                    <ManageDialog key={manage.denID} denID={manage.denID} section={manage.section}
+                        onSection={(section) => setManage((m) => ({ ...m, section }))} onClose={() => setManage(null)} />
+                )}
+                {/* What an update brought and a share's picker open by
+                    themselves, over whatever is open, Manage too; the first
+                    waits for the second, which the member came for. */}
+                {settled && news && !share && <WhatsNew key={news} all={news === 'all'} onClose={closeNews} />}
+                {settled && share && <SharePicker share={share} onClose={closeShare} />}
+                {/* A sign-in waiting for this member's approval opens over all
+                    of it, as do the offer to sign a device it approved in to
+                    the member's other dens, what another device brought this
+                    one, and finishing Start over everywhere at a den. */}
+                {open && <Approvals />}
+                {open && <FinishStartOver />}
+            </div>
+        </ScreenLock.Provider>
     );
 }
 

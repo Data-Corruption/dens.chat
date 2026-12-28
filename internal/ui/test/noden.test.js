@@ -83,7 +83,7 @@ test("Add a den opens by its opener, and a join's codes close only by Done, whic
     click(open()[0].find(button('Join as someone new')));
     await until(() => /Display name/.test(open()[0]?.textContent || ''), 'the account');
     const joined = status('j');
-    answers['POST /api/dens/join'] = { den: joined, recovery_codes: ['AAAA-BBBB'], seal: 'KEY1', seal_new: true };
+    answers['POST /api/dens/join'] = { den: joined, recovery_codes: ['AAAA-BBBB'], seal: 'KEY1' };
     answers['GET /api/dens'] = { ...list(4, joined), hosting: { can_host: true, enabled: false } };
     const form = open()[0].find((n) => n.localName === 'form');
     const [username, display, password, confirm] = inputs(form);

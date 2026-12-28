@@ -1,8 +1,9 @@
 // Adding a device by one code. On the device that's in: the local
-// password, the code to scan or type, then who read it, with Allow, and the
-// dens it signs in to. On the new device: the camera or the code typed,
-// then the wait for Allow. The service holds the link and the sign-in, in
-// the dens list; the code itself is this dialog's alone, and goes with it.
+// password or the phone's screen lock, the code to scan or type, then who
+// read it, with Allow, and the dens it signs in to. On the new device: the
+// camera or the code typed, then the wait for Allow. The service holds the
+// link and the sign-in, in the dens list; the code itself is this dialog's
+// alone, and goes with it.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api } from '../core/api.js';
@@ -14,6 +15,7 @@ import {
 import { QRCode, Scanner, useCamera } from '../ui/scan.jsx';
 import { Dialog } from '../manage.jsx';
 import { DenList, DenRow, brought, whyNot } from './carry.jsx';
+import { Proof } from './confirm.jsx';
 
 const ENDED = 'That code ran out or was used. Show a new one.';
 
@@ -175,9 +177,11 @@ export function AddDevice({ dens, denID = '', link, carries, onClose }) {
                         </select>
                     </Field>
                 )}
-                <Field label="Dens password" hint="The one that opens Dens on this device.">
-                    <TextInput type="password" value={password} onInput={setPassword} autocomplete="current-password" required autofocus />
-                </Field>
+                <Proof>
+                    <Field label="Dens password" hint="The one that opens Dens on this device.">
+                        <TextInput type="password" value={password} onInput={setPassword} autocomplete="current-password" required autofocus />
+                    </Field>
+                </Proof>
                 <ErrorText message={act.error} />
                 <Actions>
                     <SubmitButton busy={act.busy}>Show code</SubmitButton>

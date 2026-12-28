@@ -274,7 +274,7 @@ test('Done waits for the recovery codes to be saved or copied, which copies them
     const den = { name: 'Voice Den', url: 'https://den.example.com', username: 'bob' };
     const root = document.createElement('div');
     let done = 0;
-    mount(h(RecoveryCodes, { den, codes: ['AAAA-BBBB'], seal: 'KEY1', sealNew: true, onDone: () => done++ }), root);
+    mount(h(RecoveryCodes, { den, codes: ['AAAA-BBBB'], seal: 'KEY1', onDone: () => done++ }), root);
     const button = (text) => root.find((n) => n.localName === 'button' && n.textContent.trim() === text);
     assert.ok(button('Save as a file'), 'a browser saves them as a file');
     assert.ok(!root.find((n) => n.localName === 'input' && n.attributes.type === 'checkbox'), 'no promise to tick');
@@ -286,5 +286,21 @@ test('Done waits for the recovery codes to be saved or copied, which copies them
     assert.equal(button('Done').attributes.disabled, undefined, 'copying lets Done through');
     button('Done').dispatch('click');
     assert.equal(done, 1);
+    mount(null, root);
+});
+
+test('a join that made no DM recovery key says where the one there is shows, and new codes alone say nothing of it', () => {
+    const den = { name: 'Voice Den', url: 'https://den.example.com', username: 'bob' };
+    const root = document.createElement('div');
+    const show = (props) => mount(h(RecoveryCodes, { den, codes: ['AAAA-BBBB'], seal: '', onDone() {}, ...props }), root);
+    show({ joined: true });
+    assert.match(root.textContent, /already had.*Show key/);
+    assert.ok(!root.find((n) => 'data-seal' in (n.attributes || {})));
+    mount(null, root);
+    show({});
+    assert.doesNotMatch(root.textContent, /DM recovery key/);
+    mount(null, root);
+    show({ joined: true, seal: 'KEY1' });
+    assert.doesNotMatch(root.textContent, /already had/);
     mount(null, root);
 });

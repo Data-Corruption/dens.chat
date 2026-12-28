@@ -5,7 +5,7 @@
 // ways in. The app holds them, and anything on the page opens the first
 // (ui/dialogs.js).
 
-import { useRef, useState } from 'preact/hooks';
+import { useContext, useRef, useState } from 'preact/hooks';
 import { api } from './core/api.js';
 import {
     ADDRESS, Actions, Button, DocsTip, ErrorText, Field, Lead, PLAIN, PasswordFields, StatusText, SubmitButton, TextInput, buttonClass, checkPasswords,
@@ -15,9 +15,11 @@ import { openSettings } from './ui/dialogs.js';
 import { CogIcon } from './ui/icons.jsx';
 import { readPasted } from './core/join.js';
 import { Dialog } from './manage.jsx';
+import { ScreenLock } from './private/confirm.jsx';
 import { SignInSteps } from './private/private.jsx';
 import { ReadCode } from './private/link.jsx';
 import { coarse } from './core/touch.js';
+import { steamCards, youTubePlayers } from './chat/links.js';
 
 const PASSWORD_HINT = "You'll need it to sign in on a new device. The den never sees it, so reusing one across dens is safe.";
 
@@ -51,8 +53,10 @@ function Ways({ first, onPick }) {
 }
 
 // NoDens is the page with no den joined: the mark and the ways in, with
-// hosting one under them where this install can, and the settings' cog.
+// hosting one under them where this install can, and the settings' cog. A
+// phone that was asked nothing says here that link previews are on.
 export function NoDens({ offerHosting, onAdd }) {
+    const unasked = useContext(ScreenLock).on && youTubePlayers() && steamCards();
     return (
         <Lead>
             <section class="card relative bg-base-200" data-no-dens>
@@ -62,6 +66,12 @@ export function NoDens({ offerHosting, onAdd }) {
                     <Ways first onPick={(way) => onAdd({ way })} />
                     {offerHosting && (
                         <button type="button" class="link link-primary min-h-6 text-sm" onClick={() => openSettings('system')}>Host one on this computer</button>
+                    )}
+                    {unasked && (
+                        <p class="text-sm text-base-content/70" data-previews-on>
+                            YouTube and Steam previews are on.{' '}
+                            <button type="button" class="link link-primary min-h-6" onClick={() => openSettings('chat')}>Change</button>
+                        </p>
                     )}
                 </div>
             </section>
