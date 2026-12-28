@@ -778,12 +778,15 @@ func TestCallKeysThroughTheClient(t *testing.T) {
 	b.join(denID, lounge)
 
 	// settled waits until each page holds every other's latest key, and
-	// no member's but theirs, and returns what each holds, by member.
+	// no member's but theirs, each member's own unlike the one in before,
+	// and returns what each holds, by member. A page can lose the key of a
+	// member who left before its member's new one is made, so without
+	// before, the keys from before the leave can look settled.
 	type side struct {
 		p  *page
 		id string
 	}
-	settled := func(what string, sides ...side) map[string]denclient.CallKeys {
+	settled := func(what string, before map[string]denclient.CallKeys, sides ...side) map[string]denclient.CallKeys {
 		t.Helper()
 		deadline := time.Now().Add(15 * time.Second)
 		for {
@@ -802,6 +805,9 @@ func TestCallKeysThroughTheClient(t *testing.T) {
 					ok = false
 					break
 				}
+				if old := before[s.id].Own; old != nil && bytes.Equal(k.Own.Key, old.Key) {
+					ok = false
+				}
 				for _, o := range sides {
 					if o.id != s.id && (got[o.id].Own == nil || !bytes.Equal(k.Members[o.id].Key, got[o.id].Own.Key) || k.Members[o.id].N != got[o.id].Own.N) {
 						ok = false
@@ -817,7 +823,7 @@ func TestCallKeysThroughTheClient(t *testing.T) {
 			time.Sleep(10 * time.Millisecond)
 		}
 	}
-	first := settled("alice's and bob's keys", side{a, alice}, side{b, bob})
+	first := settled("alice's and bob's keys", nil, side{a, alice}, side{b, bob})
 	if len(first[alice].Own.Key) != denproto.CallKeySize {
 		t.Fatalf("a key of %d bytes", len(first[alice].Own.Key))
 	}
@@ -826,12 +832,7 @@ func TestCallKeysThroughTheClient(t *testing.T) {
 	// three members' latest.
 	c := newPage(t, third, "page-c")
 	c.join(denID, lounge)
-	second := settled("three members' keys", side{a, alice}, side{b, bob}, side{c, carol})
-	for _, id := range []string{alice, bob} {
-		if bytes.Equal(second[id].Own.Key, first[id].Own.Key) {
-			t.Errorf("member %s's key didn't change as carol joined", id)
-		}
-	}
+	second := settled("three members' new keys", first, side{a, alice}, side{b, bob}, side{c, carol})
 	c.hears(alice)
 
 	// A page asks again, and gets them whole.
@@ -855,10 +856,5 @@ func TestCallKeysThroughTheClient(t *testing.T) {
 	// Carol leaves: alice's and bob's keys change again, without hers.
 	third.LeaveCall("page-c", denID)
 	viewOf(t, owner, denID, "carol gone", showsCall(lounge, alice, bob))
-	third3 := settled("alice's and bob's keys after carol left", side{a, alice}, side{b, bob})
-	for _, id := range []string{alice, bob} {
-		if bytes.Equal(third3[id].Own.Key, second[id].Own.Key) {
-			t.Errorf("member %s's key didn't change as carol left", id)
-		}
-	}
+	settled("alice's and bob's new keys after carol left", second, side{a, alice}, side{b, bob})
 }
