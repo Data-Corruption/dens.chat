@@ -93,12 +93,12 @@ export function Frame({ list, trail, navigate, status, onSetUp }) {
     const waiting = <PaneWaiting error={den.error} />;
     let listed = waiting;
     // The foot's last row is the list's own: in a den the member's panel
-    // there, in the DMs place, which is no den's, Do not disturb and the
-    // cog.
+    // there, and in the DMs place, which is no den's, their panel in one of
+    // their dens.
     let own = null;
     if (place === 'dms') {
         listed = <DMsList dens={dens} open={denID ? { den: denID, id: channelID } : null} />;
-        own = <DMsFoot />;
+        own = <DMsFoot dens={dens} open={denID} />;
     } else if (den.ready) {
         listed = den.list;
         own = den.foot;

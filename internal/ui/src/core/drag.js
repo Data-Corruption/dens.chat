@@ -4,13 +4,15 @@
 // its menu and Group in its settings send, its place in its list, which
 // the den already takes; a group's, its place among the groups; and a member's,
 // the voice channel to move their call to, which Move to in their menu in
-// the call sends too, for touch screens and keyboards.
+// the call sends too, for touch screens and keyboards. And any member
+// dragging the rail's dens into order, which this install keeps.
 
 // The drags' types, which a page reads before the drop; their data is the
 // channel's, the group's or the member's ID.
 export const DRAG_CHANNEL = 'application/x-dens-channel';
 export const DRAG_GROUP = 'application/x-dens-group';
 export const DRAG_MEMBER = 'application/x-dens-member';
+export const DRAG_DEN = 'application/x-dens-den';
 
 // dragged says which of these a drag carries, from its types: "channel",
 // "group" or "member", or "" for anything else, as files.
@@ -95,4 +97,24 @@ export function groupMoves(view, id) {
     const groups = [...view.groups].sort(byPosition);
     const at = groups.findIndex((g) => g.id === id);
     return { up: at > 0 ? { position: at - 1 } : null, down: at >= 0 && at < groups.length - 1 ? { position: at + 1 } : null };
+}
+
+// denDrop is the order of the dens, ids, once id is dropped beside near,
+// after it if after; or null where that changes nothing.
+export function denDrop(ids, id, { near, after = false }) {
+    const others = ids.filter((x) => x !== id);
+    const i = others.indexOf(near);
+    if (i < 0 || others.length === ids.length) return null;
+    const out = others.toSpliced(after ? i + 1 : i, 0, id);
+    return out.every((x, n) => x === ids[n]) ? null : out;
+}
+
+// denMoves are the orders Move up and Move down in a den's menu send, or
+// null at that end.
+export function denMoves(ids, id) {
+    const at = ids.indexOf(id);
+    return {
+        up: at > 0 ? denDrop(ids, id, { near: ids[at - 1] }) : null,
+        down: at >= 0 && at < ids.length - 1 ? denDrop(ids, id, { near: ids[at + 1], after: true }) : null,
+    };
 }

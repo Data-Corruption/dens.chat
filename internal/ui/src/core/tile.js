@@ -5,6 +5,7 @@
 // of which den a tile is: the label and the tip say its address's host.
 
 import { inOrder } from '../chat/lists.js';
+import { leaveOffer } from './offline.js';
 
 // isGone says a den let this device go, or its member: what the service
 // still holds of it is from before, and nothing in it opens.
@@ -128,11 +129,20 @@ export function tileCalls(view) {
 // tileMenu lists what a tile's menu holds, each also in the den's name
 // menu or its pane, under the same words: Mark all as read, where the
 // den's state, view, says the den does it, disabled with nothing unread;
-// Manage; Add a device. A den that let this device go has the way back in,
-// where signing in again can be, and the way out.
-export function tileMenu(den, view) {
+// Manage; Add a device; Move up and Move down, by moves, what they'd send
+// or null at that end, where there's more than one den; and last the ways
+// out, but on the den this computer hosts: Sign out, disabled while the
+// den can't hear it, and Leave den, whose dialog says what it can do for a
+// den that can't be reached, and which its owner has only then. A den that let this device
+// go has the way back in, where signing in again can be, and the way out.
+export function tileMenu(den, view, moves = { up: null, down: null }) {
+    const places = moves.up || moves.down ? [
+        { key: 'up', label: 'Move up', icon: 'up', disabled: !moves.up },
+        { key: 'down', label: 'Move down', icon: 'down', disabled: !moves.down },
+    ] : [];
     if (isGone(den)) {
         return [
+            ...places,
             ...(den.state === 'revoked' ? [{ key: 'signin', label: 'Sign in again', icon: 'reset' }] : []),
             { key: 'forget', label: 'Remove from this device', icon: 'delete', danger: true },
         ];
@@ -141,6 +151,9 @@ export function tileMenu(den, view) {
         ...(view?.read_all ? [{ key: 'read', label: 'Mark all as read', icon: 'read', disabled: count(den.unread) === 0 }] : []),
         { key: 'manage', label: 'Manage', icon: 'settings' },
         { key: 'device', label: 'Add a device', icon: 'device' },
+        ...places,
+        ...(den.own ? [] : [{ key: 'signout', label: 'Sign out', icon: 'leave', danger: true, disabled: den.state !== 'connected' }]),
+        ...(leaveOffer(den) ? [{ key: 'leave', label: 'Leave den', icon: 'delete', danger: true }] : []),
     ];
 }
 

@@ -6,12 +6,14 @@
 // of nothing: its label, its tip and its menu's head give the den's name
 // and its address's host, as text, the host apart from the name wherever
 // it's drawn. Tab stops at each of its stops, and the arrow keys move
-// along them too. Appearance chooses the slot's colours and its sign, and
+// along them too. A tile dragged with a mouse, or moved by its menu, goes
+// where it's put, an order this install keeps. Appearance chooses the slot's colours and its sign, and
 // whether a tile shows its den's calls.
 
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { SIGN_D, SIGN_MESSAGE, slotPaint, useSlot, useTileCalls } from './appearance/rail.js';
 import { api } from './core/api.js';
+import { DRAG_DEN, denDrop, denMoves } from './core/drag.js';
 import { GONE, REOPENS, conversationOf, forgetConversation, keptConversation, reopening } from './core/lastplace.js';
 import { nav, pathOf } from './core/nav.js';
 import { markD } from './core/platform.js';
@@ -20,7 +22,8 @@ import { useRowMenu } from './chat/chat.jsx';
 import { dens as denStore, useDen } from './chat/denstore.js';
 import { forgetDen } from './chat/drafts.js';
 import { MarkGlyph } from './ui/components.jsx';
-import { openAddDen, openAddDevice, openManage } from './ui/dialogs.js';
+import { useCoarse } from './core/touch.js';
+import { openAddDen, openAddDevice, openExit, openManage } from './ui/dialogs.js';
 import { ICON, MenuIcon, PlusIcon, SpeakerIcon } from './ui/icons.jsx';
 import { MenuHead, RowMenu } from './ui/menus.jsx';
 
@@ -223,10 +226,71 @@ export function Rail({ dens, shown, dms }) {
 
     const menuOf = menu && dens.find((d) => d.den_id === menu.key);
     const fail = (d) => (err) => setFailed({ den: d.den_id, message: err.message });
+    // The order goes to the service, whose list comes back in it, for every
+    // page of this install.
+    const ids = dens.map((d) => d.den_id);
+    const reorder = (d, order) => order && api.post('/api/dens/order', { dens: order }).then(() => denStore().refresh(), fail(d));
+    // A touch screen's long press opens the menu, which moves a tile there.
+    const drags = !useCoarse() && dens.length > 1;
+    const held = useRef('');
+    const [drop, setDrop] = useState(null);
+    const letGo = () => {
+        held.current = '';
+        setDrop(null);
+    };
+    // landing is the tile a drop over the list would land beside: the first
+    // whose middle is under the pointer, or past them all the last. The
+    // whole list takes it, since the tiles stand apart.
+    const landing = (e) => {
+        const items = [...e.currentTarget.children];
+        const i = items.findIndex((el) => {
+            const r = el.getBoundingClientRect();
+            return e.clientY < r.top + r.height / 2;
+        });
+        return i < 0 ? { near: ids.at(-1), after: true } : { near: ids[i], after: false };
+    };
+    const dropOf = (e) => {
+        const at = landing(e);
+        // Beside itself is where it is.
+        const order = at.near === held.current ? null : denDrop(ids, held.current, at);
+        return order && { ...at, order };
+    };
+    const listDrag = drags ? {
+        onDragOver: (e) => {
+            if (!held.current) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            const to = dropOf(e);
+            setDrop((was) => (was?.near === to?.near && was?.after === to?.after ? was : to));
+        },
+        onDragLeave: (e) => !e.currentTarget.contains(e.relatedTarget) && setDrop(null),
+        onDrop: (e) => {
+            const d = dens.find((x) => x.den_id === held.current);
+            if (!d) return;
+            e.preventDefault();
+            const to = dropOf(e);
+            letGo();
+            reorder(d, to?.order);
+        },
+    } : {};
+    const tileDrag = (id) => (drags ? {
+        draggable: true,
+        onDragStart: (e) => {
+            e.dataTransfer.setData(DRAG_DEN, id);
+            e.dataTransfer.effectAllowed = 'move';
+            held.current = id;
+            setOver('');
+        },
+        onDragEnd: letGo,
+    } : {});
     const run = (d) => ({
         read: () => api.post(`/api/dens/${d.den_id}/read`).catch(fail(d)),
         manage: () => openManage(d.den_id),
         device: () => openAddDevice(d.den_id),
+        up: () => reorder(d, denMoves(ids, d.den_id).up),
+        down: () => reorder(d, denMoves(ids, d.den_id).down),
+        signout: () => openExit(d.den_id, 'signout'),
+        leave: () => openExit(d.den_id, 'leave'),
         signin: () => openAddDen({ den: d.url, username: d.username, name: d.name }),
         // The list comes over plain HTTP too, since a browser can hold the
         // stream back.
@@ -256,7 +320,7 @@ export function Rail({ dens, shown, dms }) {
             {/* The tiles scroll where the window is short of them, and the
                 slot and Add a den stay; what opens beside a tile is drawn
                 outside the list, which would clip it. */}
-            <ul aria-label="Dens" class="flex min-h-0 w-full flex-col items-center gap-2 overflow-y-auto overscroll-contain py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <ul aria-label="Dens" class="flex min-h-0 w-full flex-col items-center gap-2 overflow-y-auto overscroll-contain py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" {...listDrag}>
                 {dens.map((d) => {
                     const id = d.den_id;
                     const turn = (set) => (on) => {
@@ -264,7 +328,10 @@ export function Rail({ dens, shown, dms }) {
                         set((was) => (on ? id : was === id ? '' : was));
                     };
                     return (
-                        <li key={id} class="flex w-full shrink-0 justify-center" {...presses(id)}>
+                        <li key={id} class="relative flex w-full shrink-0 justify-center" {...presses(id)} {...tileDrag(id)}>
+                            {drop?.near === id && (
+                                <span class={`pointer-events-none absolute inset-x-2 z-10 h-0.5 rounded bg-primary ${drop.after ? '-bottom-1' : '-top-1'}`} data-rail-drop></span>
+                            )}
                             <Tile den={d} here={shown === id} calls={calls} stop={stop(stopOf(id))} tip={tipID === id ? `rail-tip-${id}` : ''}
                                 onOver={turn(setOver)} onFocused={turn(setFocused)} />
                         </li>
@@ -282,7 +349,7 @@ export function Rail({ dens, shown, dms }) {
             {menuOf && (
                 <RowMenu at={menu.at} label={`Options for ${menuOf.name}`} heading={<MenuHead name={menuOf.name} host={hostOf(menuOf.url)} />}
                     back={menu.back} onClose={() => setMenu(null)}
-                    items={tileMenu(menuOf, denStore().den(menuOf.den_id).view).map((i) => ({ ...i, run: run(menuOf)[i.key] }))} />
+                    items={tileMenu(menuOf, denStore().den(menuOf.den_id).view, denMoves(ids, menuOf.den_id)).map((i) => ({ ...i, run: run(menuOf)[i.key] }))} />
             )}
         </nav>
     );

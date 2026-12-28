@@ -9,7 +9,8 @@
 // may lack, and one for each den whose DM recovery key this device lacks.
 // A row's menu links its member with another account, and takes a row of
 // several threads' accounts apart. DMsFoot is its row of the pane's foot:
-// Do not disturb and the settings' cog.
+// the member's profile in one of their dens, Do not disturb and the
+// settings' cog.
 
 import { Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
@@ -17,11 +18,12 @@ import { HoverRow } from '../appearance/animations.js';
 import { Name } from '../appearance/names.jsx';
 import { api } from '../core/api.js';
 import { copyText } from '../core/clipboard.js';
-import { conversationPlace, forgetConversation } from '../core/lastplace.js';
+import { conversationPlace, forgetConversation, profileDen } from '../core/lastplace.js';
 import { chatRoute, nav, pathOf, useNarrow } from '../core/nav.js';
 import { mutedIn, notifying } from '../core/notify.js';
-import { hostOf, shownCount, tileState } from '../core/tile.js';
+import { hostOf, isGone, shownCount, tileState } from '../core/tile.js';
 import { linksAccounts } from '../core/linkpicker.js';
+import { EditProfile } from '../people.jsx';
 import { VerifiedMark } from '../private/private.jsx';
 import { Avatar, DenContext } from '../ui/avatar.jsx';
 import { StatusText, Tip, useNotifications } from '../ui/components.jsx';
@@ -31,10 +33,10 @@ import { MenuHead, RowMenu } from '../ui/menus.jsx';
 import { QuietButton } from '../ui/quiet.jsx';
 import { SwitcherButton } from '../ui/switcher.jsx';
 import { useCallButton } from '../voice/voice.jsx';
-import { DraftMark, MUTED, ROW_BUTTON, UnreadPill, dmMenu, markRead, readStyle, rowLabel, rowShade, useRowMenu } from './chat.jsx';
+import { DraftMark, MUTED, ROW_BUTTON, UnreadPill, UserPanel, dmMenu, markRead, readStyle, rowLabel, rowShade, useRowMenu } from './chat.jsx';
 import { COLLECTIONS } from './collections.js';
 import { CollectionsRow } from './collections.jsx';
-import { dens as denStore, useDenStates, useDensList } from './denstore.js';
+import { dens as denStore, useDen, useDenStates, useDensList } from './denstore.js';
 import { dropDraft, useDraftMarks } from './drafts.js';
 import { accountOf, collectionsDen, dmRows, mutedRow, separable } from './dmsplace.js';
 import { channelLinkTo } from './links.js';
@@ -311,9 +313,27 @@ export function DMsList({ dens, open }) {
     );
 }
 
-// DMsFoot is as tall as a den's panel, so the message box beside either
-// sits at one height.
-export function DMsFoot() {
+// DMsFoot is the member's panel as a den's list has it, for their profile
+// in the den profileDen picks, open being the open conversation's: it names
+// that den where they're in more than one, and a click edits the profile
+// there. Until that den's state is in it's as tall, so the message box
+// beside either sits at one height.
+export function DMsFoot({ dens, open = '' }) {
+    const id = profileDen(dens, open);
+    const { view } = useDen(id);
+    const [editing, setEditing] = useState('');
+    const me = view?.me && (view.members.find((m) => m.id === view.me.id) || view.me);
+    if (me) {
+        const several = dens.filter((d) => !isGone(d)).length > 1;
+        return (
+            <DenContext.Provider value={id}>
+                <UserPanel me={me} online={view.state === 'connected'} den={several ? dens.find((d) => d.den_id === id) : null} onEdit={() => setEditing(id)} />
+                {editing === id && (
+                    <EditProfile denID={id} me={me} limits={view.limits} nameStyles={!!view.name_styles} statuses={!!view.statuses} onClose={() => setEditing('')} />
+                )}
+            </DenContext.Provider>
+        );
+    }
     return (
         <div class="flex h-[73px] items-center justify-end gap-1 border-t border-base-300 px-2">
             <QuietButton />

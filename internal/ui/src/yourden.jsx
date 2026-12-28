@@ -1,7 +1,9 @@
 // A member's own sections of a den, which the settings hold as that
 // den's group, above the app's, on its page or opened for it: their
 // devices there, their den password, recovery codes and DM recovery key,
-// their code for others to compare, their files, and leaving it.
+// their code for others to compare, their files, and leaving it, whose
+// dialog its tile's menu opens too, with the one that signs this device
+// out.
 // Manage keeps what staff manage.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -14,20 +16,22 @@ import {
 import { onEvent } from './core/events.js';
 import { addPreview, fileWhere, formatSize, needsPreview, thumbURL, upload } from './chat/files.jsx';
 import { openAt } from './chat/messages.jsx';
-import { forgetDen } from './chat/drafts.js';
 import { leaveOffer } from './core/offline.js';
+import { hostOf } from './core/tile.js';
+import { Dialog } from './manage.jsx';
 import { DMKey, RecoveryCodes } from './private/private.jsx';
+import { openExit } from './ui/dialogs.js';
 
 // YOUR_SECTIONS are the ids of a member's own sections of a den.
 export const YOUR_SECTIONS = ['devices', 'password', 'code', 'files', 'leave'];
 
 // yourSections lists a member's own sections of a den, each [id, name,
-// danger]: all but Leave den need the den connected, and the den this
-// computer hosts has no Leave den.
+// danger]: all but Leave den need the den connected, and Leave den shows
+// where it offers anything.
 export function yourSections(den) {
     const list = [];
     if (den.state === 'connected') list.push(['devices', 'Devices'], ['password', 'Password and recovery'], ['code', 'Your code'], ['files', 'Your files']);
-    if (!den.own) list.push(['leave', 'Leave den', true]);
+    if (leaveOffer(den)) list.push(['leave', 'Leave den', true]);
     return list;
 }
 
@@ -73,13 +77,14 @@ export function YourDen({ den, view, at, onClose, navigate }) {
         }} />;
     }
     if (at === 'leave') {
-        // A den left, or taken off this device, takes its drafts, with
-        // nothing left to free at it.
-        return <Leave den={den} onLeft={() => {
-            forgetDen(den.den_id, false);
-            onClose();
-            navigate('/');
-        }} />;
+        return (
+            <Card title={`Leave ${den.name}`}>
+                <LeaveWords den={den} />
+                <Actions>
+                    <Button kind="danger" filled onClick={() => openExit(den.den_id, 'leave')}>{leaveOffer(den) === 'leave' ? 'Leave den' : REMOVE}</Button>
+                </Actions>
+            </Card>
+        );
     }
     return null;
 }
@@ -174,16 +179,7 @@ function Devices({ den, view }) {
                                 )}
                                 {confirm === d.key_id && (
                                     <div class="flex flex-col gap-2 rounded-box bg-base-100 p-3 max-md:bg-base-200">
-                                        <p>
-                                            {d.current ? 'Sign this device out?' : `Sign out ${name}?`} It loses access at once. Signing in again takes your
-                                            den password and approval from another of your devices.
-                                        </p>
-                                        {list.devices.length === 1 && (
-                                            <Notice kind="warning">
-                                                It's your only device here, so signing in again takes a recovery code, and your DM recovery key to read
-                                                your direct messages.
-                                            </Notice>
-                                        )}
+                                        <SignOutWords asks={d.current ? 'Sign this device out?' : `Sign out ${name}?`} only={list.devices.length === 1} />
                                         <Actions>
                                             <Button kind="danger" filled busy={act.busy} onClick={() => signOut(d)}>Sign out</Button>
                                             <Button kind="quiet" onClick={() => setConfirm('')}>Cancel</Button>
@@ -550,52 +546,113 @@ function FileRow({ denID, f, view, confirming, busy, progress, onOpen, onSwap, o
     );
 }
 
-// Leave takes this member out of a den and forgets it on this computer.
-// A den Dens can't reach, as one whose server is gone for good, can't hear
-// of a leave, so it's removed from this computer alone, as one that let
-// this device go is.
-function Leave({ den, onLeft }) {
-    const act = useAction();
+const REMOVE = 'Remove from this device';
+
+// SignOutWords say what signing a device out does; only says it's the
+// member's one device in the den, which takes more to come back from.
+function SignOutWords({ asks, only }) {
+    return (
+        <>
+            <p>{asks} It loses access at once. Signing in again takes your den password and approval from another of your devices.</p>
+            {only && (
+                <Notice kind="warning">
+                    It's your only device here, so signing in again takes a recovery code, and your DM recovery key to read your direct messages.
+                </Notice>
+            )}
+        </>
+    );
+}
+
+// LeaveWords say what leaving a den does, or what removing it does where
+// the den can't hear of a leave.
+function LeaveWords({ den }) {
     const offer = leaveOffer(den);
-    if (offer !== 'leave') {
+    if (offer === 'leave') {
         return (
-            <Card title={`Leave ${den.name}`}>
-                <p class="text-sm">
-                    {offer === 'unreachable'
-                        ? "Dens can't reach this den right now, so it can't take you out of it. If it's gone for good, remove it from this device instead."
-                        : den.error || 'This den no longer accepts this device.'}
-                </p>
-                <p class="text-sm">
-                    That deletes your keys for the den on this device, and the messages and files it kept.
-                    {offer === 'unreachable' && ' Your account stays in the den, so if it comes back, you can sign in again from Add a den.'}
-                </p>
-                <ErrorText message={act.error} />
-                <Actions>
-                    <Button kind="danger" filled busy={act.busy} onClick={() => act.run(async () => {
-                        await api.del(`/api/dens/${den.den_id}`);
-                        onLeft();
-                    })}>
-                        Remove from this device
-                    </Button>
-                </Actions>
-            </Card>
+            <p class="text-sm">
+                You're signed out on every device, and your messages stay. You can come back as @{den.username} if someone invites you again.
+            </p>
         );
     }
     return (
-        <Card title={`Leave ${den.name}`}>
+        <>
             <p class="text-sm">
-                You're signed out on every device, and your messages stay. You can come back as @{den.username} if someone invites you
-                again.
+                {offer === 'unreachable'
+                    ? "Dens can't reach this den right now, so it can't take you out of it. If it's gone for good, remove it from this device instead."
+                    : den.error || 'This den no longer accepts this device.'}
             </p>
+            <p class="text-sm">
+                That deletes your keys for the den on this device, and the messages and files it kept.
+                {offer === 'unreachable' && ' Your account stays in the den, so if it comes back, you can sign in again from Add a den.'}
+            </p>
+        </>
+    );
+}
+
+// ExitDialog asks before a member's way out of a den, way: signing this
+// device out, or leaving, which takes a tick first, since a den takes back
+// one who left by invite alone. A den Dens can't reach, as one whose server
+// is gone for good, can't hear of a leave, so it's removed from this device
+// alone, as one that let this device go is. It names the den by its
+// address's host too, a name being the den's own choosing. onLeft runs once
+// the den is off this device.
+export function ExitDialog({ den, way, onClose, onLeft }) {
+    return way === 'signout' ? <SignOutDialog den={den} onClose={onClose} /> : <LeaveDialog den={den} onClose={onClose} onLeft={onLeft} />;
+}
+
+const Host = ({ den }) => <p class="-mt-2 break-all text-xs text-base-content/70">{hostOf(den.url)}</p>;
+
+function SignOutDialog({ den, onClose }) {
+    const [devices, setDevices] = useState(null);
+    const act = useAction();
+    const away = den.state !== 'connected';
+    useEffect(() => {
+        act.run(async () => setDevices((await api.get(`/api/dens/${den.den_id}/devices`)).devices));
+    }, [den.den_id]);
+    const current = devices?.find((d) => d.current);
+    return (
+        <Dialog title={`Sign out of ${den.name}?`} onClose={onClose} data-exit="signout">
+            <Host den={den} />
+            <div class="flex flex-col gap-2 text-sm"><SignOutWords asks="Sign this device out?" only={devices?.length === 1} /></div>
+            {away && <StatusText kind="warning">The den isn't connected, so it can't sign this device out right now.</StatusText>}
             <ErrorText message={act.error} />
             <Actions>
-                <Button kind="danger" filled busy={act.busy} onClick={() => act.run(async () => {
-                    await api.post(`/api/dens/${den.den_id}/leave`);
+                <Button kind="danger" filled busy={act.busy} disabled={away || !current} onClick={() => act.run(async () => {
+                    await api.del(`/api/dens/${den.den_id}/devices/${current.key_id}`);
+                    onClose();
+                })}>
+                    Sign out
+                </Button>
+                <Button kind="quiet" onClick={onClose}>Cancel</Button>
+            </Actions>
+        </Dialog>
+    );
+}
+
+function LeaveDialog({ den, onClose, onLeft }) {
+    const [sure, setSure] = useState(false);
+    const act = useAction();
+    const leaves = leaveOffer(den) === 'leave';
+    return (
+        <Dialog title={leaves ? `Leave ${den.name}?` : `Remove ${den.name}?`} onClose={onClose} data-exit="leave">
+            <Host den={den} />
+            <LeaveWords den={den} />
+            {leaves && (
+                <label class="flex cursor-pointer items-center gap-2 py-1 text-sm">
+                    <input type="checkbox" class="checkbox checkbox-sm" checked={sure} onChange={(e) => setSure(e.currentTarget.checked)} data-exit-sure />
+                    I'll need a new invite to come back
+                </label>
+            )}
+            <ErrorText message={act.error} />
+            <Actions>
+                <Button kind="danger" filled busy={act.busy} disabled={leaves && !sure} onClick={() => act.run(async () => {
+                    await (leaves ? api.post(`/api/dens/${den.den_id}/leave`) : api.del(`/api/dens/${den.den_id}`));
                     onLeft();
                 })}>
-                    Leave den
+                    {leaves ? 'Leave den' : REMOVE}
                 </Button>
+                <Button kind="quiet" onClick={onClose}>Cancel</Button>
             </Actions>
-        </Card>
+        </Dialog>
     );
 }

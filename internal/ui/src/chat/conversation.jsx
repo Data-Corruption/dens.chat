@@ -183,7 +183,7 @@ export function headerLabel(dm, dens) {
     address's host for a title: dens are { id, name, host } */
 export function HeaderDens({ dens }) {
     return (
-        <span class="min-w-0 truncate text-xs font-normal text-base-content/60" data-header-dens>
+        <span class="min-w-0 shrink-[10000] truncate text-xs font-normal text-base-content/60" data-header-dens>
             {dens.map((d, i) => (
                 <Fragment key={d.id}>
                     {i > 0 && ' · '}

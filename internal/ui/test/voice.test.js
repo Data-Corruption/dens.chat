@@ -130,13 +130,13 @@ test('RNNoise runs unless the member turned it off', () => {
 });
 
 test('voice settings fall back to their defaults, piece by piece', () => {
-    const defaults = { mode: 'voice', auto: true, threshold: -50, button: 'toggleMute', releaseDelay: 0, ringsDeafened: false };
+    const defaults = { mode: 'voice', auto: true, threshold: -50, button: 'toggleMute', releaseDelay: 0, ringsDeafened: false, micLevel: true };
     assert.deepEqual(readVoice(''), defaults);
     assert.deepEqual(readVoice('not json'), defaults);
     assert.deepEqual(readVoice('[1]'), { ...defaults });
     // Keys the browser kept before the service kept them are left behind.
     const v = readVoice(JSON.stringify({ mode: 'ptt', auto: false, threshold: -63.4, keys: { ptt: { code: 'KeyV', label: 'V' } } }));
-    assert.deepEqual(v, { mode: 'ptt', auto: false, threshold: -63, button: 'ptt', releaseDelay: 0, ringsDeafened: false });
+    assert.deepEqual(v, { mode: 'ptt', auto: false, threshold: -63, button: 'ptt', releaseDelay: 0, ringsDeafened: false, micLevel: true });
     // Rings while deafened is on only for a true kept as one.
     assert.equal(readVoice('{"ringsDeafened": true}').ringsDeafened, true);
     for (const kept of ['"yes"', '1', 'null', '"true"']) assert.equal(readVoice(`{"ringsDeafened": ${kept}}`).ringsDeafened, false, kept);

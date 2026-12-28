@@ -22,7 +22,7 @@ browser.open('/');
 const { App, readStart } = await import('../src/app.jsx');
 const { dens } = await import('../src/chat/denstore.js');
 const { nav } = await import('../src/core/nav.js');
-const { startAt } = await import('../src/core/lastplace.js');
+const { DMS_PLACE, denPlace, keepPlace, profileDen, startAt } = await import('../src/core/lastplace.js');
 
 const root = document.createElement('div');
 after(() => {
@@ -158,4 +158,19 @@ test('a den that leaves the list while shown keeps nothing', async () => {
     assert.equal(writes.length, 10);
     assert.equal(kept.get(KEY), '/den/a', 'which the next page finds unusable');
     assert.equal(startAt(kept.get(KEY), dens().list().dens), '');
+});
+
+test("the DMs place's profile is of the open conversation's den, else the den last shown, else the first still joined", () => {
+    const list3 = [{ den_id: 'gone', state: 'revoked' }, { den_id: 'a', state: 'connected' }, { den_id: 'b', state: 'offline' }];
+    kept.delete('DENS_LAST_DEN');
+    assert.equal(profileDen(list3, ''), 'a', "none kept, as in a browser of v1.24.0's");
+    keepPlace(denPlace('b'));
+    keepPlace(DMS_PLACE);
+    assert.equal(kept.get('DENS_LAST_DEN'), 'b', 'the DMs place leaves it');
+    assert.equal(profileDen(list3, ''), 'b');
+    assert.equal(profileDen(list3, 'a'), 'a');
+    assert.equal(profileDen(list3, 'gone'), 'b', 'signed out there');
+    keepPlace(denPlace('gone'));
+    assert.equal(profileDen(list3, ''), 'a');
+    assert.equal(profileDen([list3[0]], ''), '');
 });

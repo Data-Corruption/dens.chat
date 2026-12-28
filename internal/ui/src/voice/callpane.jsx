@@ -35,7 +35,7 @@ import { RoomCell, RoomPanel, RoomSaid, RoomSheet, RoomTile, RoomWire, openRoom,
 import { useStaffMarks } from '../ui/staffmarks.js';
 import { createPress, useCoarse, useHoldsButton } from '../core/touch.js';
 import {
-    HeadphonesIcon, LeaveIcon, MemberMarks, MicIcon, ScreenIcon, notices, setFoot, shareWhy, useCall, useMemberMenu,
+    HeadphonesIcon, LeaveIcon, MemberMarks, MicIcon, MicLevel, MutedHint, ScreenIcon, notices, setFoot, shareWhy, useCall, useMemberMenu,
 } from './voice.jsx';
 import {
     byName, deafenedRings, leaveCall, rings, setAway, setDeafened, setMuted, setPreview, startShare, stopShare, volumeIn, watchShare,
@@ -458,9 +458,13 @@ function Foot({ row, call, share, den, board, sounding, win }) {
                     <ScreenIcon />
                 </FootButton>
             ))}
-            <FootButton label={call.muted ? 'Unmute' : 'Mute'} pressed={call.muted} danger={call.muted} onClick={() => setMuted(!call.muted)}>
-                <MicIcon off={call.muted} size="h-[18px] w-[18px]" />
-            </FootButton>
+            <span class="relative inline-flex">
+                <FootButton label={call.muted ? 'Unmute' : 'Mute'} pressed={call.muted} danger={call.muted} class="relative" onClick={() => setMuted(!call.muted)}>
+                    <MicLevel />
+                    <span class="relative"><MicIcon off={call.muted} size="h-[18px] w-[18px]" /></span>
+                </FootButton>
+                <MutedHint up />
+            </span>
             <FootButton label={call.deafened ? 'Undeafen' : 'Deafen'} pressed={call.deafened} danger={call.deafened} onClick={() => setDeafened(!call.deafened)}>
                 <HeadphonesIcon off={call.deafened} size="h-[18px] w-[18px]" />
             </FootButton>
@@ -487,7 +491,7 @@ export function FootButton({ label, title, pressed, danger, disabled, wordless, 
         <button type="button" class={`btn btn-ghost h-auto min-h-12 ${wordless ? 'w-12' : 'min-w-16'} flex-col gap-0.5 px-2 py-1 text-xs font-normal ${color} ${place}`}
             aria-pressed={pressed === undefined ? undefined : !!pressed} title={title || name} disabled={disabled} onClick={onClick} {...rest} aria-label={name}>
             {children}
-            {!wordless && <span aria-hidden="true">{label}</span>}
+            {!wordless && <span class="relative" aria-hidden="true">{label}</span>}
         </button>
     );
 }

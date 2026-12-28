@@ -21,17 +21,17 @@ const settings = () => {
     return rest;
 };
 
-test("a v1.19.0 browser's voice settings read as they did, the rings off while deafened, and a write keeps them", () => {
-    assert.deepEqual(settings(), { ...V1_19, ringsDeafened: false });
+test("a v1.19.0 browser's voice settings read as they did, the rings off while deafened and the microphone's level shown, and a write keeps them", () => {
+    assert.deepEqual(settings(), { ...V1_19, ringsDeafened: false, micLevel: true });
     const byVoice = { mode: 'voice', auto: true, threshold: -50, button: 'pushMute', releaseDelay: 0 };
-    assert.deepEqual(readVoice(JSON.stringify(byVoice)), { ...byVoice, ringsDeafened: false });
+    assert.deepEqual(readVoice(JSON.stringify(byVoice)), { ...byVoice, ringsDeafened: false, micLevel: true });
 
     setVoice({ ringsDeafened: true });
-    assert.deepEqual(JSON.parse(kept.get('DENS_VOICE')), { ...V1_19, ringsDeafened: true });
-    assert.deepEqual(settings(), { ...V1_19, ringsDeafened: true });
+    assert.deepEqual(JSON.parse(kept.get('DENS_VOICE')), { ...V1_19, ringsDeafened: true, micLevel: true });
+    assert.deepEqual(settings(), { ...V1_19, ringsDeafened: true, micLevel: true });
     assert.equal(deafenedRings(), true);
     setVoice({ ringsDeafened: false });
-    assert.deepEqual(JSON.parse(kept.get('DENS_VOICE')), { ...V1_19, ringsDeafened: false });
+    assert.deepEqual(JSON.parse(kept.get('DENS_VOICE')), { ...V1_19, ringsDeafened: false, micLevel: true });
     assert.equal(deafenedRings(), false);
 });
 

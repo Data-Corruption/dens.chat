@@ -15,7 +15,7 @@ import { api } from './core/api.js';
 import { startBackground } from './appearance/background.js';
 import { onConnection, onStatus, onUnpaired } from './core/events.js';
 import { Card, DocsTip, ErrorText, Field, Lead, Notice, PasswordFields, SubmitButton, TextInput, Waiting, checkPasswords, useAction } from './ui/components.jsx';
-import { onOpenAddDen, onOpenAddDevice, onOpenLinkPicker, onOpenManage, onOpenShortcuts, onOpenSwitcher, onOpenWhatsNew, onShowNewKey } from './ui/dialogs.js';
+import { onOpenAddDen, onOpenAddDevice, onOpenExit, onOpenLinkPicker, onOpenManage, onOpenShortcuts, onOpenSwitcher, onOpenWhatsNew, onShowNewKey } from './ui/dialogs.js';
 import { listenForPageKeys, onPageKey } from './core/keys.js';
 import { listenForFocus, underHands } from './core/focus.js';
 import { ShortcutsDialog } from './ui/shortcuts.jsx';
@@ -26,6 +26,7 @@ import { AddDevice } from './private/link.jsx';
 import { asksLinkPreviews, setLinkPreviews } from './chat/links.js';
 import { ALL_PREVIEWS, LinkPreviews, previewsKept } from './chat/linkpreviews.jsx';
 import { ManageDialog } from './manageden.jsx';
+import { ExitDialog } from './yourden.jsx';
 import { LinkPicker } from './linkpicker.jsx';
 import { Approvals, FinishStartOver, PendingSignIns, RecoveryCodes } from './private/private.jsx';
 import { RelayBar } from './voice/relay.jsx';
@@ -34,7 +35,7 @@ import { Frame } from './frame.jsx';
 import { UpdateNotice } from './update.jsx';
 import { WhatsNew } from './whatsnew.jsx';
 import { dens, useDensList } from './chat/denstore.js';
-import { forgetAll } from './chat/drafts.js';
+import { forgetAll, forgetDen } from './chat/drafts.js';
 import { SharePicker } from './chat/sharepicker.jsx';
 import { placeOf } from './chat/dmsplace.js';
 import { openAt } from './chat/messages.jsx';
@@ -527,6 +528,8 @@ export function App({ instance, version, pair, pairLink }) {
                     <ManageDialog key={manage.denID} denID={manage.denID} section={manage.section}
                         onSection={(section) => setManage((m) => ({ ...m, section }))} onClose={() => setManage(null)} />
                 )}
+                {/* Over the settings, whose Leave den opens it. */}
+                {open && <Exits onLeft={closeSettings} />}
                 {/* What an update brought and a share's picker open by
                     themselves, over whatever is open, Manage too; the first
                     waits for the second, which the member came for. */}
@@ -540,6 +543,26 @@ export function App({ instance, version, pair, pairLink }) {
                 {open && <FinishStartOver />}
             </div>
         </ScreenLock.Provider>
+    );
+}
+
+// Exits shows the way out of a den asked for, while the den is in the list.
+// A den left, or taken off this device, takes its drafts, with nothing left
+// to free at it; the frame leaves its page as it leaves the list, which
+// comes over plain HTTP too, since a browser can hold the stream back.
+function Exits({ onLeft }) {
+    const [exit, setExit] = useState(null);
+    const list = useDensList();
+    useEffect(() => onOpenExit(setExit), []);
+    const den = exit && list?.dens.find((d) => d.den_id === exit.denID);
+    if (!den) return null;
+    return (
+        <ExitDialog key={`${den.den_id}:${exit.way}`} den={den} way={exit.way} onClose={() => setExit(null)} onLeft={() => {
+            forgetDen(den.den_id, false);
+            setExit(null);
+            onLeft();
+            dens().refresh();
+        }} />
     );
 }
 

@@ -3,7 +3,9 @@
 // or /den/<den_id> and nothing else. Beside it the browser keeps the last
 // conversation: what the DMs place last showed, a DM, the notes or a
 // den's own collections, at its address, which the Direct messages button
-// opens again on a wide window, and which goes as the member closes it.
+// opens again on a wide window, and which goes as the member closes it;
+// and the den last shown, by its ID, whose profile the DMs place shows,
+// since the last place is the DMs place by then.
 
 import { COLLECTIONS } from '../chat/collections.js';
 import { placeOf } from '../chat/dmsplace.js';
@@ -11,6 +13,7 @@ import { chatRoute } from './nav.js';
 
 const LAST_PLACE = 'DENS_LAST_PLACE';
 const LAST_CONVERSATION = 'DENS_LAST_CONVERSATION';
+const LAST_DEN = 'DENS_LAST_DEN';
 
 // The key's two forms: the DMs place's, and a den's by its ID.
 export const DMS_PLACE = '/';
@@ -37,9 +40,11 @@ function write(key, value) {
     }
 }
 
-// keepPlace keeps a place, in one of its two forms, as the last.
+// keepPlace keeps a place, in one of its two forms, as the last, and a
+// den's as the den last shown too.
 export function keepPlace(place) {
     write(LAST_PLACE, place);
+    if (place !== DMS_PLACE) write(LAST_DEN, chatRoute(place)?.denID || '');
 }
 
 // keptPlace is what the browser keeps as the last place, as written, or
@@ -51,6 +56,13 @@ export function keptPlace() {
 // joined says the dens list's dens hold a den, neither signed out nor
 // removed.
 const joined = (dens, id) => dens.some((d) => d.den_id === id && d.state !== 'revoked' && d.state !== 'removed');
+
+// profileDen is the den whose profile of the member's the DMs place shows,
+// by its ID: the open conversation's, open, else the den last shown, else
+// the first of the dens list's this device is in, or '' with none.
+export function profileDen(dens, open) {
+    return [open, read(LAST_DEN)].find((id) => id && joined(dens, id)) || dens.find((d) => joined([d], d.den_id))?.den_id || '';
+}
 
 // startAt is the den's address a page starts at, from what the browser
 // kept and the dens list's dens: the den kept, while this device is in

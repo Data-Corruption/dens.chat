@@ -53,7 +53,7 @@ import { showDen } from '../core/switcher.js';
 import { SwitcherButton } from '../ui/switcher.jsx';
 import { QuietButton } from '../ui/quiet.jsx';
 import { ownRowNote } from '../core/hosting.js';
-import { isGone } from '../core/tile.js';
+import { hostOf, isGone } from '../core/tile.js';
 import { stepInDMs } from './dmsplace.js';
 import { dens as denStore, useDen, useDensList } from './denstore.js';
 import { draftKey, useDraftMarks } from './drafts.js';
@@ -974,16 +974,19 @@ export function groupMenu(view, group) {
 // foot, its middle level with the message box's beside it: their picture and
 // name, which open their profile to edit, Do not disturb's moon and the
 // cog for the settings. It keeps the list's color, so the call's lighter
-// block above it shows at a glance.
-function UserPanel({ me, online, onEdit }) {
+// block above it shows at a glance. den, its status in the dens list, is
+// given where nothing else says which den's profile it is: its name takes
+// the username's line.
+export function UserPanel({ me, online, den, onEdit }) {
+    const edit = den ? `Edit your profile in ${den.name} (${hostOf(den.url)})` : 'Edit your profile';
     return (
         <div class="flex h-[73px] items-center gap-1 border-t border-base-300 px-2">
             <HoverRow as="button" type="button" class="flex min-w-0 flex-1 items-center gap-3 rounded px-1 py-1 text-left hover:bg-base-300/60"
-                onClick={onEdit} aria-label="Edit your profile" title="Edit your profile">
+                onClick={onEdit} aria-label={edit} title={edit} data-user-panel>
                 <Avatar member={me} size="md" online={online} />
                 <span class="min-w-0 leading-tight">
                     <Name member={me} class="block truncate text-sm font-medium" />
-                    <span class="block truncate text-xs text-base-content/60">@{me.username}</span>
+                    <span class="block truncate text-xs text-base-content/60">{den ? den.name : `@${me.username}`}</span>
                 </span>
             </HoverRow>
             <QuietButton />
@@ -1389,13 +1392,16 @@ export function ChannelHeader({ channel, dm, me, roles, listName, elsewhere, ver
                 {dm !== null && channel.kind === 'dm' ? (
                     <>
                         {/* The member and their verified mark are one row, which
-                            the mark shows on hover over. */}
+                            the mark shows on hover over. Short of room, as
+                            beside the profile on a narrow monitor, the
+                            username gives way first, then the dens, and the
+                            name last. */}
                         <HoverRow as="span" class="flex min-w-0 items-center gap-1">
                             <button type="button" class="flex min-w-0 items-center gap-2 rounded text-left hover:bg-base-200" onClick={(e) => dm && onProfile(dm, e.currentTarget)}
                                 aria-label={dm && dens ? headerLabel(dm, dens) : undefined}>
                                 <Avatar member={dm} size="sm" online={dm && !dm.left_at ? online : undefined} />
                                 <Name member={dm} class="truncate font-semibold" />
-                                {dm && <span class="hidden truncate text-sm text-base-content/60 sm:inline">@{dm.username}</span>}
+                                {dm && <span class="hidden shrink-[1000000] truncate text-sm text-base-content/60 sm:inline">@{dm.username}</span>}
                                 {dens && <HeaderDens dens={dens} />}
                             </button>
                             {verified && dm && <VerifiedMark id={`header-verified-${channel.id}`} name={dm.display_name} where={where} />}

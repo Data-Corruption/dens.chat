@@ -16,6 +16,8 @@ test("Leave den leaves a den that answers, and removes one Dens can't reach from
     assert.equal(leaveOffer({ state: 'connected' }), 'leave');
     for (const state of ['offline', 'connecting']) assert.equal(leaveOffer({ state }), 'unreachable', state);
     for (const state of ['revoked', 'removed']) assert.equal(leaveOffer({ state }), 'gone', state);
+    assert.equal(leaveOffer({ state: 'connected', role: 'owner' }), null, 'an owner signed in elsewhere, whose leave the den refuses');
+    assert.equal(leaveOffer({ state: 'offline', role: 'owner' }), 'unreachable', 'but not from taking a dead den off this device');
     // The den this computer hosts goes only by moving it.
     assert.equal(leaveOffer({ state: 'offline', own: true }), null);
 });

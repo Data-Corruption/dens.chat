@@ -405,9 +405,13 @@ test("Chat's One at a time and Voice's rings while deafened keep what they're se
         assert.equal(JSON.parse(kept.get('DENS_VOICE')).ringsDeafened, true, 'kept with the rest of the voice settings');
         assert.equal(await toggled('voice', 'rings-deafened', false), false, 'and off');
         assert.equal(JSON.parse(kept.get('DENS_VOICE')).ringsDeafened, false);
+
+        assert.equal(voiceSettings().micLevel, true, "the microphone's level shows until turned off");
+        assert.equal(await toggled('voice', 'mic-level', false), false);
+        assert.equal(JSON.parse(kept.get('DENS_VOICE')).micLevel, false);
     } finally {
         setOneAtATime(false);
-        setVoice({ ringsDeafened: false });
+        setVoice({ ringsDeafened: false, micLevel: true });
         delete globalThis.localStorage;
     }
 });

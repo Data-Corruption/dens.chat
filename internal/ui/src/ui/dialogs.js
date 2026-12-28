@@ -1,6 +1,7 @@
 // Opening what the app holds from anywhere on the page: a den's Manage
 // dialog, as from its menu and the alerts that point at what's in it; the
-// settings, which hold a den's sections of the member's own; the quick
+// settings, which hold a den's sections of the member's own; the ways out
+// of a den, as from its tile's menu and those sections; the quick
 // switcher and the list of keys; Add a den and Add a device, as from
 // the rail; the picker that links a member's accounts, as from a profile
 // card or a DM's menu; every release's notes, as from the settings; and a
@@ -85,6 +86,20 @@ export function openAddDevice(denID = '') {
 export function onOpenAddDevice(fn) {
     addDeviceOpeners.add(fn);
     return () => addDeviceOpeners.delete(fn);
+}
+
+const exitOpeners = new Set();
+
+// openExit opens a den's way out for this member: "signout", for this
+// device alone, or "leave", or what stands in its place where the den
+// can't be reached.
+export function openExit(denID, way) {
+    exitOpeners.forEach((fn) => fn({ denID, way }));
+}
+
+export function onOpenExit(fn) {
+    exitOpeners.add(fn);
+    return () => exitOpeners.delete(fn);
 }
 
 const linkOpeners = new Set();
