@@ -344,7 +344,7 @@ const MENU_ITEM = (key) => `document.querySelector('[data-menu-item=${key}]')`;
 const BUTTON_OF = (scope, text) => `[...(${scope})?.querySelectorAll('button') || []].find((x) => x.textContent.trim() === ${JSON.stringify(text)})`;
 const NOTES_ROW = (den) => `document.querySelector(${JSON.stringify(`[data-notes-row="${den}"] button`)})`;
 const COG = `document.querySelector('a[aria-label="Settings"], button[aria-label="Settings"]')`;
-const DMS_COG = `(${DMS_LIST} && document.querySelector('[data-pane=list] a[aria-label="Settings"]'))`;
+const DMS_COG = `(${DMS_LIST} && document.querySelector('[data-pane=list] :is(a, button)[aria-label="Settings"]'))`;
 async function press(b, by, x, what) {
     await waitFor(() => b.eval(`!!(${x})`), what, 20000);
     await (by ? by(x) : b.eval(`(${x}).click(), true`));

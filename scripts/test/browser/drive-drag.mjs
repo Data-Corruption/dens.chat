@@ -21,7 +21,7 @@
 //
 //   run.sh drag chromium|firefox chromium|firefox
 import { setTimeout as sleep } from 'node:timers/promises';
-import { ALICE, BOB, CAROL, HOME, checks, launch, lib, pair, waitFor } from './browsers.mjs';
+import { ALICE, BOB, CAROL, HOME, checks, dragOnto, launch, lib, pair, waitFor } from './browsers.mjs';
 
 const [, , aliceBrowser = 'chromium', bobBrowser = 'firefox'] = process.argv;
 const { DEN: den, LOUNGE: lounge, GENERAL: general, GAMES: games, TALK: talk, PLAY: play, NEWS: news } = process.env;
@@ -32,46 +32,6 @@ const channel = (id) => state().channels.find((x) => x.id === id);
 const callOf = (id) => (state().calls || []).find((x) => x.channel_id === id)?.members || [];
 const row = (id) => `document.querySelector('[data-channel-row="${id}"]')`;
 const heading = (id) => `document.querySelector('[data-group-row="${id}"]')`;
-
-// dragOnto drags the element from selects onto the one to selects, near
-// its top, its middle or its foot (where), as each browser can.
-async function dragOnto(b, from, to, where) {
-    const point = await b.eval(`(() => {
-        const f = ${from}.getBoundingClientRect(), t = ${to}.getBoundingClientRect();
-        const y = ${JSON.stringify(where)} === 'top' ? t.top + 3 : ${JSON.stringify(where)} === 'foot' ? t.bottom - 3 : t.top + t.height / 2;
-        return JSON.stringify({ fx: f.left + f.width / 3, fy: f.top + f.height / 2, tx: t.left + t.width / 3, ty: y });
-    })()`);
-    const { fx, fy, tx, ty } = JSON.parse(point);
-    if (b.name === 'chromium') {
-        await b.cdp('Input.setInterceptDrags', { enabled: true });
-        const mouse = (type, x, y, extra = {}) => b.cdp('Input.dispatchMouseEvent', { type, x, y, ...extra });
-        const seen = b.events.length;
-        await mouse('mouseMoved', fx, fy);
-        await mouse('mousePressed', fx, fy, { button: 'left', clickCount: 1 });
-        await mouse('mouseMoved', fx, fy + 6, { button: 'left', buttons: 1 });
-        await mouse('mouseMoved', (fx + tx) / 2, (fy + ty) / 2, { button: 'left', buttons: 1 });
-        const drag = await waitFor(() => b.events.slice(seen).find((e) => e.method === 'Input.dragIntercepted'), 'the drag to start', 5000);
-        const data = drag.params.data;
-        await b.cdp('Input.dispatchDragEvent', { type: 'dragEnter', x: tx, y: ty, data });
-        await b.cdp('Input.dispatchDragEvent', { type: 'dragOver', x: tx, y: ty, data });
-        await b.cdp('Input.dispatchDragEvent', { type: 'drop', x: tx, y: ty, data });
-        await mouse('mouseReleased', tx, ty, { button: 'left', clickCount: 1 });
-        await b.cdp('Input.setInterceptDrags', { enabled: false });
-        return;
-    }
-    const dropped = await b.eval(`(() => {
-        const from = ${from}, to = ${to};
-        const dt = new DataTransfer();
-        const fire = (el, type, x, y) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: x, clientY: y }));
-        fire(from, 'dragstart', ${fx}, ${fy});
-        fire(to, 'dragenter', ${tx}, ${ty});
-        fire(to, 'dragover', ${tx}, ${ty});
-        const took = !fire(to, 'drop', ${tx}, ${ty});
-        fire(from, 'dragend', ${tx}, ${ty});
-        return took;
-    })()`);
-    if (!dropped) throw new Error('the page took no drop');
-}
 
 // fileDrag drags a file over the message pane and lets it go, by the
 // page's own events: begun in the page where own, on the rail, as a

@@ -126,6 +126,7 @@ window        one
 watch         two
 appsound      one
 feel          one
+everyday      one
 '
 
 # About how long the longer entries take, in seconds, by ID, by name in
@@ -141,6 +142,7 @@ calls                 140
 settings              128
 feel                  100
 codes                  90
+everyday               90
 link                   90
 soundboard             85
 relay                  85

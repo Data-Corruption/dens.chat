@@ -270,7 +270,7 @@ try {
         const left = (e) => Math.round(e.querySelector('svg').getBoundingClientRect().left), size = (e) => getComputedStyle(e.querySelector('[role=status]')).fontSize;
         const pane = box.parentElement.getBoundingClientRect(), b = box.getBoundingClientRect();
         return JSON.stringify({ path: location.pathname, first: box.children[0].matches('[data-relay-bar]'), call: !!box.children[1].querySelector('button[aria-label="Leave the call"]'),
-            foot: !!box.children[2].querySelector(':scope > a[aria-label="Settings"]') && !!box.previousElementSibling?.querySelector('[data-rail]')
+            foot: !!box.children[2].querySelector(':scope > :is(a, button)[aria-label="Settings"]') && !!box.previousElementSibling?.querySelector('[data-rail]')
                 && Math.round(b.left) === Math.round(pane.left) && Math.round(b.right) === Math.round(pane.right),
             level: !!row && !!line && left(row) === left(line) && size(row) === size(line), at: row && line ? [left(row), size(row), left(line), size(line)] : null }); })()`),
         "the list pane's foot", 10000).then(JSON.parse, () => null);
