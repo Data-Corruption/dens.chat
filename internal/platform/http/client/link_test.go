@@ -46,3 +46,25 @@ func TestShowingACodeTakesTheLocalPassword(t *testing.T) {
 		t.Errorf("a code that isn't one: %d %s", w.Code, w.Body)
 	}
 }
+
+// What kept a phone's screen lock from confirming the member reaches the
+// page as words they can act on.
+func TestTheScreenLocksAnswersInWords(t *testing.T) {
+	for _, c := range []struct {
+		err  error
+		code int
+		says string
+	}{
+		{app.ErrNoScreenLock, http.StatusConflict, "Set a screen lock"},
+		{app.ErrNotConfirmed, http.StatusForbidden, "didn't confirm"},
+		{app.ErrCantAsk, http.StatusServiceUnavailable, "couldn't ask"},
+		{app.ErrAsking, http.StatusConflict, "already asking"},
+		{app.ErrAskedTooOften, http.StatusTooManyRequests, "Wait a moment"},
+	} {
+		w := httptest.NewRecorder()
+		passwordError(w, httptest.NewRequest(http.MethodPost, "/", nil), c.err)
+		if w.Code != c.code || !strings.Contains(w.Body.String(), c.says) {
+			t.Errorf("%v: %d %s", c.err, w.Code, w.Body)
+		}
+	}
+}

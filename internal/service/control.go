@@ -327,11 +327,15 @@ func ownerInviteReply(ctx context.Context, a *app.App, password string) (control
 
 // passwordReply sets the local password, or changes it given the current
 // one, as the page does, so a server never needs the page. The
-// Flatpak's first password asks whether to remember its key, which only
-// its page does, so the Flatpak keeps its password in its settings.
+// Flatpak's first password asks whether to remember its key, and the
+// Android app's asks for the phone's screen lock, which only their pages
+// do, so both keep the password in their settings.
 func passwordReply(ctx context.Context, a *app.App, req control.Request) (control.Reply, error) {
-	if a.Layout.Form == layout.Flatpak {
+	switch a.Layout.Form {
+	case layout.Flatpak:
 		return control.Reply{}, control.Errorf("the Flatpak's local password is set and changed in Dens's settings")
+	case layout.Android:
+		return control.Reply{}, control.Errorf("the Android app's local password is set and changed in Dens's settings")
 	}
 	if err := vault.ValidatePassword(req.NewPassword); err != nil {
 		return control.Reply{}, control.Errorf("%v", err)

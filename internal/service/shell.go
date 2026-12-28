@@ -27,7 +27,10 @@ import (
 // has said one, and as it changes. It sends relay, what Relay
 // wants of Android: on, for which the shell asks the member to let the app
 // reach its network, and listening, for which it plays as media with Wi-Fi
-// kept awake and the page held as shown. The shell sends front as the app
+// kept awake and the page held as shown. It sends confirm, for which the
+// shell asks Android for the phone's screen lock, saying what for, and
+// unconfirm, which takes that prompt back; the shell answers each confirm
+// once, by its ID, with confirmed. The shell sends front as the app
 // comes in front and leaves it, notifies, whether Android lets it post
 // notifications, and local, whether Android lets it reach its
 // network and whether the member refused that, as the stream opens and as
@@ -41,6 +44,9 @@ const (
 	msgShellInstall   = "install"
 	msgShellBars      = "bars"
 	msgShellRelay     = "relay"
+	msgShellConfirm   = "confirm"
+	msgShellUnconfirm = "unconfirm"
+	msgShellConfirmed = "confirmed"
 	msgShellFront     = "front"
 	msgShellNotifies  = "notifies"
 	msgShellLocal     = "local"
@@ -75,6 +81,19 @@ type shellLocal struct {
 	Refused bool `json:"refused"`
 }
 
+// shellConfirm asks for the screen lock: the ask's ID, and the act it's
+// for. Taken back, it names the ID alone.
+type shellConfirm struct {
+	ID  string  `json:"id"`
+	Act app.Act `json:"act,omitempty"`
+}
+
+// shellConfirmed is the shell's answer to the ask ID.
+type shellConfirmed struct {
+	ID     string `json:"id"`
+	Answer string `json:"answer"`
+}
+
 // shellPlace is the shell, as a place notifications show.
 type shellPlace struct{ s *control.Stream }
 
@@ -98,6 +117,13 @@ func (p shellPlace) Bars(color string) { _ = p.s.Send(msgShellBars, shellBars{Co
 // The shell, as it hears what Relay wants of Android.
 func (p shellPlace) Relay(w relay.Wants) { _ = p.s.Send(msgShellRelay, w) }
 
+// The shell, as it's asked for the phone's screen lock.
+func (p shellPlace) Confirm(id string, act app.Act) error {
+	return p.s.Send(msgShellConfirm, shellConfirm{ID: id, Act: act})
+}
+
+func (p shellPlace) Unconfirm(id string) { _ = p.s.Send(msgShellUnconfirm, shellConfirm{ID: id}) }
+
 // shellStream serves the shell's stream until either side closes it, or
 // the service stops.
 func shellStream(a *app.App) func(ctx context.Context, s *control.Stream) error {
@@ -119,6 +145,8 @@ func shellStream(a *app.App) func(ctx context.Context, s *control.Stream) error 
 		defer a.DropBarsShell(place)
 		a.SetRelayShell(place)
 		defer a.DropRelayShell(place)
+		a.SetConfirmShell(place)
+		defer a.DropConfirmShell(place)
 		go s.KeepAlive(ctx)
 		for {
 			// A newer shell's lines this service doesn't know, it ignores.
@@ -141,6 +169,11 @@ func shellStream(a *app.App) func(ctx context.Context, s *control.Stream) error 
 				var local shellLocal
 				if json.Unmarshal(msg.D, &local) == nil {
 					a.Relay.SetLocal(local.On, local.Refused)
+				}
+			case msgShellConfirmed:
+				var c shellConfirmed
+				if json.Unmarshal(msg.D, &c) == nil {
+					a.ScreenLockAnswered(place, c.ID, c.Answer)
 				}
 			}
 		}

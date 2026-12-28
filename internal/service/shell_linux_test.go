@@ -284,7 +284,7 @@ func TestTheShellPaintsTheBarsWithThePagesTheme(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the service didn't start: %v", err)
 	}
-	page := pair(t, a, client).stream()
+	page := pairOnly(t, a, client).stream()
 	page.next("dens")
 	shell := func() *control.Stream {
 		s, err := client.Open(control.Request{Op: control.OpShell})
@@ -337,7 +337,7 @@ func TestTheShellAsksForTheLocalNetwork(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the service didn't start: %v", err)
 	}
-	b := pair(t, a, client)
+	b := pairOnly(t, a, client)
 	shell := func() *control.Stream {
 		s, err := client.Open(control.Request{Op: control.OpShell})
 		if err != nil {
@@ -400,5 +400,141 @@ func TestTheShellAsksForTheLocalNetwork(t *testing.T) {
 	}
 	if refused() != false {
 		t.Fatal("the settings still say the member refused it, once allowed")
+	}
+}
+
+// With no local password set, what a borrowed phone mustn't do takes the
+// phone's screen lock, which the shell asks Android for: each ask names its
+// act and is answered once, by its ID. Setting a password takes it too, and
+// from then on the password is asked for in its place.
+func TestTheScreenLockStandsInForAPassword(t *testing.T) {
+	androidHome(t, bytes.Repeat([]byte{3}, host.HostKeySize))
+	a, client, _, err := runAndroid(t, androidBuild("v1.24.0"), freePort(t))
+	if err != nil {
+		t.Fatalf("the service didn't start: %v", err)
+	}
+	b := pairOnly(t, a, client)
+	status := func() string { return b.expect(http.StatusOK, "the status", "GET", "/api/status", nil) }
+	if s := status(); !strings.Contains(s, `"passwordSet":false`) || !strings.Contains(s, `"screenLock":true`) {
+		t.Fatalf("a new phone's status: %s", s)
+	}
+	const show, approve = "/api/dens/d1/seal/show", "/api/dens/d1/requests/r1/approve"
+	if code, body := b.do("POST", show, map[string]string{}); code != http.StatusServiceUnavailable {
+		t.Fatalf("with no shell to ask: %d %s", code, body)
+	}
+
+	shell, err := client.Open(control.Request{Op: control.OpShell})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer shell.Close()
+	for _, want := range []string{"hello", "notifying"} {
+		if msg := next(t, shell); msg.T != want {
+			t.Fatalf("got %s, want %s", msg.T, want)
+		}
+	}
+	type ask struct{ ID, Act string }
+	type result struct {
+		code int
+		body string
+	}
+	// during makes a request, and gives the ask it put to the shell.
+	during := func(path string, body any) (ask, chan result) {
+		t.Helper()
+		done := make(chan result, 1)
+		go func() {
+			code, body := b.do("POST", path, body)
+			done <- result{code, string(body)}
+		}()
+		msg := next(t, shell)
+		var q ask
+		if err := json.Unmarshal(msg.D, &q); err != nil || msg.T != "confirm" || q.ID == "" {
+			t.Fatalf("%s: got %s %s, want an ask", path, msg.T, msg.D)
+		}
+		return q, done
+	}
+	answer := func(id, answer string) {
+		t.Helper()
+		if err := shell.Send("confirmed", map[string]string{"id": id, "answer": answer}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// A den this phone isn't in is only looked for once it's confirmed.
+	// The limiter takes three asks at once, then one every two seconds.
+	for i, c := range []struct {
+		path, act, answer string
+		code              int
+	}{
+		{show, "show_key", "yes", http.StatusNotFound},
+		{"/api/dens/d1/link", "add_device", "yes", http.StatusNotFound},
+		{"/api/carries/c1", "add_device", "yes", http.StatusNotFound},
+		{approve, "add_device", "yes", http.StatusNotFound},
+		{"/api/dens/d1/seal/start-over", "show_key", "yes", http.StatusNotFound},
+		{"/api/dens/d1/start-over/finish", "show_key", "yes", http.StatusNotFound},
+		{"/api/dens/start-over", "show_key", "no", http.StatusForbidden},
+	} {
+		if i >= 3 {
+			time.Sleep(2 * time.Second)
+		}
+		q, done := during(c.path, map[string]string{})
+		if q.Act != c.act {
+			t.Errorf("%s asks for %s, want %s", c.path, q.Act, c.act)
+		}
+		// An answer to another ask, as one that came late, does nothing.
+		answer("another", "yes")
+		select {
+		case r := <-done:
+			t.Fatalf("%s: another ask's answer ended it: %d %s", c.path, r.code, r.body)
+		case <-time.After(50 * time.Millisecond):
+		}
+		answer(q.ID, c.answer)
+		if r := <-done; r.code != c.code {
+			t.Errorf("%s answered %s: %d %s, want %d", c.path, c.answer, r.code, r.body, c.code)
+		}
+		// Nor does the same answer again, to the next.
+		answer(q.ID, "yes")
+	}
+
+	// A backup needs a password, which the control endpoint doesn't set.
+	time.Sleep(2 * time.Second)
+	if code, body := b.do("POST", "/api/backup", map[string]string{}); code != http.StatusConflict {
+		t.Errorf("a backup with no password: %d %s", code, body)
+	}
+	if err := client.Call(control.Request{Op: control.OpPassword, NewPassword: localPassword}, nil); err == nil || !strings.Contains(err.Error(), "settings") {
+		t.Errorf("a first password over the control endpoint = %v, want refused", err)
+	}
+	time.Sleep(2 * time.Second)
+	q, done := during("/api/password", map[string]string{"password": localPassword})
+	if q.Act != "set_password" {
+		t.Errorf("the first password asks for %s", q.Act)
+	}
+	answer(q.ID, "no")
+	if r := <-done; r.code != http.StatusForbidden || !strings.Contains(status(), `"passwordSet":false`) {
+		t.Fatalf("a first password with no screen lock entered: %d %s, then %s", r.code, r.body, status())
+	}
+	time.Sleep(2 * time.Second)
+	q, done = during("/api/password", map[string]string{"password": localPassword})
+	answer(q.ID, "yes")
+	if r := <-done; r.code != http.StatusOK {
+		t.Fatalf("a first password: %d %s", r.code, r.body)
+	}
+	if s := status(); !strings.Contains(s, `"passwordSet":true`) || strings.Contains(s, "screenLock") {
+		t.Fatalf("the status with a password set: %s", s)
+	}
+	time.Sleep(4 * time.Second)
+	if code, body := b.do("POST", show, map[string]string{}); code != http.StatusForbidden || !strings.Contains(string(body), "wrong password") {
+		t.Errorf("a key with a password set and none given: %d %s", code, body)
+	}
+	if code, body := b.do("POST", show, map[string]string{"password": localPassword}); code != http.StatusNotFound {
+		t.Errorf("a key by the password: %d %s", code, body)
+	}
+	// Where a password stands in for the screen lock, approving by digits
+	// asks for neither, as on a computer.
+	if code, body := b.do("POST", approve, map[string]string{"digits": "1234 5678 9012 3456"}); code != http.StatusNotFound {
+		t.Errorf("approving by digits with a password set: %d %s", code, body)
+	}
+	if code, body := b.do("POST", "/api/password", map[string]string{"password": "another password"}); code != http.StatusConflict {
+		t.Errorf("a first password over one set: %d %s", code, body)
 	}
 }

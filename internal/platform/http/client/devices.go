@@ -3,6 +3,7 @@ package client
 import (
 	"net/http"
 
+	"github.com/Data-Corruption/dens.chat/internal/app"
 	"github.com/Data-Corruption/dens.chat/internal/denclient"
 	"github.com/Data-Corruption/dens.chat/internal/denproto"
 
@@ -94,8 +95,8 @@ func (rt *router) handleLinkSignIn(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleOpenLink shows a code for a new device to sign in to a den by,
-// after the local password: whoever holds the code asks to sign in as the
-// member.
+// after the local password, or the phone's screen lock: whoever holds the
+// code asks to sign in as the member.
 func (rt *router) handleOpenLink(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Password string `json:"password"`
@@ -103,7 +104,7 @@ func (rt *router) handleOpenLink(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &body) {
 		return
 	}
-	if err := rt.a.VerifyPassword(r.Context(), body.Password); err != nil {
+	if err := rt.a.ConfirmMember(r.Context(), body.Password, app.ActAddDevice); err != nil {
 		passwordError(w, r, err)
 		return
 	}
@@ -220,6 +221,10 @@ func (rt *router) handleApproveSignIn(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &body) {
 		return
 	}
+	if err := rt.a.ConfirmByScreenLock(r.Context(), app.ActAddDevice); err != nil {
+		passwordError(w, r, err)
+		return
+	}
 	if err := rt.a.Dens.ApproveSignIn(r.Context(), chi.URLParam(r, "den"), chi.URLParam(r, "id"), body.Digits); err != nil {
 		rt.denError(w, r, err)
 		return
@@ -268,6 +273,12 @@ func (rt *router) handleStartOver(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &body) {
 		return
 	}
+	// The seal a reset makes is the one dens joined later get, so whoever
+	// borrowed the phone mustn't come to hold it.
+	if err := rt.a.ConfirmByScreenLock(r.Context(), app.ActShowKey); err != nil {
+		passwordError(w, r, err)
+		return
+	}
 	seal, err := rt.a.Dens.StartOver(r.Context(), chi.URLParam(r, "den"), body.Password)
 	if denproto.IsCode(err, denproto.CodeWrongPassword) {
 		jsonError(w, http.StatusForbidden, "That isn't your den password.")
@@ -289,6 +300,10 @@ func (rt *router) handleStartOverEverywhere(w http.ResponseWriter, r *http.Reque
 	if !decodeJSON(w, r, &body) {
 		return
 	}
+	if err := rt.a.ConfirmByScreenLock(r.Context(), app.ActShowKey); err != nil {
+		passwordError(w, r, err)
+		return
+	}
 	out, err := rt.a.Dens.StartOverEverywhere(r.Context(), body.Passwords)
 	if err != nil {
 		rt.denError(w, r, err)
@@ -307,6 +322,10 @@ func (rt *router) handleFinishStartOver(w http.ResponseWriter, r *http.Request) 
 	if !decodeJSON(w, r, &body) {
 		return
 	}
+	if err := rt.a.ConfirmByScreenLock(r.Context(), app.ActShowKey); err != nil {
+		passwordError(w, r, err)
+		return
+	}
 	seal, err := rt.a.Dens.FinishStartOver(r.Context(), chi.URLParam(r, "den"), body.Password)
 	if denproto.IsCode(err, denproto.CodeWrongPassword) {
 		jsonError(w, http.StatusForbidden, "That isn't your den password.")
@@ -320,7 +339,8 @@ func (rt *router) handleFinishStartOver(w http.ResponseWriter, r *http.Request) 
 }
 
 // handleShowSeal shows the member's DM seal at a den, after the local
-// password, like any other key this install holds.
+// password, or the phone's screen lock, like any other key this install
+// holds.
 func (rt *router) handleShowSeal(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Password string `json:"password"`
@@ -328,7 +348,7 @@ func (rt *router) handleShowSeal(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &body) {
 		return
 	}
-	if err := rt.a.VerifyPassword(r.Context(), body.Password); err != nil {
+	if err := rt.a.ConfirmMember(r.Context(), body.Password, app.ActShowKey); err != nil {
 		passwordError(w, r, err)
 		return
 	}

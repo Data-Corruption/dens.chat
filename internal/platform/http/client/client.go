@@ -485,6 +485,14 @@ func (rt *router) handleStatus(w http.ResponseWriter, r *http.Request) {
 		"denEnabled":  rt.a.Hosting.State().On,
 		"locked":      rt.a.Locked(),
 	}
+	// Said only where it's so: the phone's screen lock stands in for a
+	// local password that isn't set.
+	if screen, err := rt.a.ScreenLockConfirms(r.Context()); err != nil {
+		xhttp.Error(r.Context(), w, err)
+		return
+	} else if screen {
+		status["screenLock"] = true
+	}
 	// Only the Flatpak remembers its key, and can start locked.
 	if rt.a.Layout.Form == layout.Flatpak {
 		status["remember"] = rt.a.Remembering()
@@ -512,7 +520,8 @@ func (rt *router) handleStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleSetPassword sets the first local password. Changing it later needs
-// the current one. The Flatpak keeps a copy of its key that opens it
+// the current one, and in the Android app setting it takes the phone's
+// screen lock. The Flatpak keeps a copy of its key that opens it
 // without the password where the member asks it to remember.
 func (rt *router) handleSetPassword(w http.ResponseWriter, r *http.Request) {
 	var body struct {
@@ -522,21 +531,12 @@ func (rt *router) handleSetPassword(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &body) {
 		return
 	}
-	passwordSet, err := rt.a.PasswordSet(r.Context())
-	if err != nil {
-		xhttp.Error(r.Context(), w, err)
-		return
-	}
-	if passwordSet {
-		http.Error(w, "a local password is already set; change it from settings", http.StatusConflict)
-		return
-	}
 	if err := vault.ValidatePassword(body.Password); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	if err := rt.a.SetPassword(r.Context(), body.Password); err != nil {
-		xhttp.Error(r.Context(), w, err)
+	if err := rt.a.SetFirstPassword(r.Context(), body.Password); err != nil {
+		passwordError(w, r, err)
 		return
 	}
 	rt.a.Log.Info("Local password set")
@@ -619,6 +619,18 @@ func passwordError(w http.ResponseWriter, r *http.Request, err error) {
 		http.Error(w, err.Error(), http.StatusConflict)
 	case errors.Is(err, app.ErrLocked):
 		http.Error(w, err.Error(), http.StatusLocked)
+	case errors.Is(err, app.ErrPasswordSet):
+		http.Error(w, "a local password is already set; change it from settings", http.StatusConflict)
+	case errors.Is(err, app.ErrNoScreenLock):
+		http.Error(w, "Set a screen lock in your phone's settings first, then try again.", http.StatusConflict)
+	case errors.Is(err, app.ErrNotConfirmed):
+		http.Error(w, "Your phone didn't confirm it's you. Try again.", http.StatusForbidden)
+	case errors.Is(err, app.ErrCantAsk):
+		http.Error(w, "Dens couldn't ask for your screen lock. Close Dens, open it and try again.", http.StatusServiceUnavailable)
+	case errors.Is(err, app.ErrAsking):
+		http.Error(w, "Your phone is already asking for your screen lock.", http.StatusConflict)
+	case errors.Is(err, app.ErrAskedTooOften):
+		http.Error(w, "Wait a moment, then try again.", http.StatusTooManyRequests)
 	default:
 		xhttp.Error(r.Context(), w, err)
 	}

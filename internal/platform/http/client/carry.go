@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/Data-Corruption/dens.chat/internal/app"
 	"github.com/Data-Corruption/dens.chat/internal/denclient"
 
 	"github.com/go-chi/chi/v5"
@@ -20,7 +21,7 @@ func (rt *router) mountCarry(r chi.Router) {
 
 // handleStartCarry starts signing a device this one approved in to the
 // member's other dens, which hands it their DM seal at each: after the
-// local password, like showing one.
+// local password, or the phone's screen lock, like showing one.
 func (rt *router) handleStartCarry(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Password string `json:"password"`
@@ -28,7 +29,7 @@ func (rt *router) handleStartCarry(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &body) {
 		return
 	}
-	if err := rt.a.VerifyPassword(r.Context(), body.Password); err != nil {
+	if err := rt.a.ConfirmMember(r.Context(), body.Password, app.ActAddDevice); err != nil {
 		passwordError(w, r, err)
 		return
 	}
