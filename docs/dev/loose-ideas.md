@@ -38,6 +38,7 @@ Ideas and fixes no milestone has taken up yet. A lot of these are still loose, a
 
 ## Small
 
+- The pane beside the conversation takes 240 pixels at any width, so on a portrait monitor at 125%, 864 pixels wide, the channel is left 310 between its list and the members. Nothing is cut off, and the pane's button closes it. The pane could open over the channel below some width, as a sheet does on the phone layout, or start closed there.
 - Asked of the page's feel, each a question for members first: a volume slider that goes by loudness, one sound for a burst of messages, and red for a mute; and a volume for a person that holds across their dens.
 - On Windows each key held in memory takes a locked page of its own (`host.AllocLocked`), and a process may lock only about as many pages as its minimum working set, a few dozen by default: an install holding enough keys, a seal and a signing key a den beside its own, is refused the next with "Insufficient quota". Raise the service's working set at its start, or keep several keys to a page. One test whose installs ran out on a Windows runner is how it showed.
 - A den's start over shows the member's old identity again for a moment: the den publishes `member.updated` before it answers, and the device, finding the den holds no identity for it, publishes the one its old seal makes before the new seal is kept, so others see the keys go, come back and change. Hold the identity's publishing at a den while its start over is out.
