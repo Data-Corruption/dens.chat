@@ -254,8 +254,8 @@ code)
     json "d['recovery_codes'][$1]" < /root/join.json
     ;;
 seal)
-    # seal: print the DM seal from joining, if it was made for this den.
-    json 'd["seal"] if d["seal_new"] else ""' < /root/join.json
+    # seal: print the DM seal from joining, empty unless this den made it.
+    json 'd["seal"]' < /root/join.json
     ;;
 type-seal)
     # type-seal DEN_ID SEAL: give this device the member's DM seal.

@@ -414,8 +414,8 @@ func TestRecoveredDeviceTypesTheSeal(t *testing.T) {
 	ctx := context.Background()
 	desk := h.client(t, noOwnDen)
 	joined := joinWithCodes(t, owner, desk, denID, "dora")
-	if !joined.SealNew || joined.Seal == "" {
-		t.Fatalf("a first join makes a seal: %+v", joined)
+	if joined.Seal == "" {
+		t.Fatal("a first join shows no seal")
 	}
 	dm := openDM(t, owner, desk, denID)
 	readyDM(t, owner, desk, denID, dm)
