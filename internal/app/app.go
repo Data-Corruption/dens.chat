@@ -117,6 +117,8 @@ type App struct {
 	bars barsState
 	// relayShell is what Relay asks of Android, for the shell.
 	relayShell relayShellState
+	// confirm is the ask for the phone's screen lock, for the shell.
+	confirm confirmState
 	// Argon2id makes each password check expensive; the limiter keeps a
 	// local caller from turning that into a denial of service.
 	passwordMu      sync.Mutex
@@ -778,7 +780,8 @@ func (a *App) VerifyPassword(ctx context.Context, password string) error {
 	return a.Vault.VerifyPassword(wrap, password)
 }
 
-// SetPassword wraps the data key with a new local password.
+// SetPassword wraps the data key with a new local password, whatever was
+// set before: its callers check the member first.
 func (a *App) SetPassword(ctx context.Context, password string) error {
 	a.passwordMu.Lock()
 	defer a.passwordMu.Unlock()

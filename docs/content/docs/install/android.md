@@ -60,7 +60,17 @@ and signing key are new to Google.
 
 ### Open Dens
 
-The first time, it asks you to set a local password.
+Choose **I already use Dens** to sign in from a device you have, or **I have an
+invite** to join your first den ([Usage](../../usage/)).
+
+There's no password to set unless you want a backup. Dens asks for your phone's
+fingerprint, face or PIN before it shows or resets your DM recovery key, or adds
+another device. A phone with no screen lock can't do any of these until you set
+one.
+
+YouTube videos and Steam cards show in your chats, so YouTube and Steam see
+your IP address. **Change**, on the first screen, opens the setting that turns
+them off.
 
 {{% /steps %}}
 
@@ -104,7 +114,7 @@ them. Android's backups and its transfers to a new phone leave Dens's data
 out.
 
 Your accounts in your dens stay. On a new phone or a computer, install Dens
-and sign in as another device, with your den password or a recovery code
+and sign in from another of your devices, or with a recovery code
 ([Usage](../../usage/)).
 
 ## Check the app yourself

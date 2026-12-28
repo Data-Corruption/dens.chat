@@ -273,9 +273,8 @@ const choices = async (s) => JSON.parse(await s.b.eval(`JSON.stringify([...${MEN
     text: r.textContent.trim(), checked: r.getAttribute('aria-checked') === 'true', own: r.matches('[data-own-browser]') || !!r.querySelector('[data-own-browser]') })))`));
 async function pick(s, name) {
     await openPicker(s);
-    await waitFor(async () => (await choices(s)).some((r) => r.text.startsWith(name)), `${name} among ${s.name}'s choices`, 10000);
-    const clicked = await s.b.eval(`(() => { const r = [...${MENU}.querySelectorAll('[role="menuitemradio"]')].find((x) => x.textContent.trim().startsWith(${JSON.stringify(name)})); if (!r) return false; r.click(); return true; })()`, true);
-    if (!clicked) throw new Error(`no choice named ${name}`);
+    // Found and clicked in one go: an app between two streams leaves the list.
+    await waitFor(() => s.b.eval(`(() => { const r = [...${MENU}.querySelectorAll('[role="menuitemradio"]')].find((x) => x.textContent.trim().startsWith(${JSON.stringify(name)})); if (!r) return false; r.click(); return true; })()`, true), `${name} among ${s.name}'s choices`, 10000);
     // A pick closes the picker.
     await waitFor(async () => !(await s.b.eval(`!!${MENU}`)), `${s.name}'s picker closing`, 5000);
 }

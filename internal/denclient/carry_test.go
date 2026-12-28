@@ -586,3 +586,29 @@ func TestACarryFollowsADenThatMoved(t *testing.T) {
 		t.Fatalf("the den carried into is kept at %q, not where it moved to", got)
 	}
 }
+
+// A join shows the DM seal it made, and never one the install had, which
+// takes the local password or the screen lock to see.
+func TestAJoinShowsNoSealItDidntMake(t *testing.T) {
+	parallel(t)
+	l := newTwoDens(t)
+	desk := l.h1.client(t, noOwnDen)
+	first := joinWithCodes(t, l.alice, desk, l.den1, "dora")
+	if shown, err := desk.ShowSeal(l.den1); err != nil || first.Seal == "" || first.Seal != shown {
+		t.Fatalf("the first join shows %q, want the seal it made: %v", first.Seal, err)
+	}
+	invite, _, err := l.carol.CreateInvite(context.Background(), l.den2, denproto.InviteCreateRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := desk.Join(context.Background(), invite, denclient.JoinRequest{Username: "dora", DisplayName: "Dora", Password: "old password"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Seal != "" {
+		t.Error("the second join shows the install's seal")
+	}
+	if a, err := desk.ShowSeal(l.den2); err != nil || a != first.Seal {
+		t.Errorf("the second den isn't on the install's seal: %v", err)
+	}
+}

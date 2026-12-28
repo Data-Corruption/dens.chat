@@ -18,8 +18,8 @@ const button = (text) => root.find((n) => n.localName === 'button' && n.textCont
 const none = () => {};
 
 answers['POST /api/dens/preview'] = { den: { name: 'Den j', url: 'https://j.example' } };
-answers['POST /api/dens/join'] = { den: status('j'), recovery_codes: [], seal: '', seal_new: false };
-answers['POST /api/den'] = { den: status('h'), recovery_codes: [], seal: '', seal_new: false };
+answers['POST /api/dens/join'] = { den: status('j'), recovery_codes: [], seal: '' };
+answers['POST /api/den'] = { den: status('h'), recovery_codes: [], seal: '' };
 answers['GET /api/dens'] = list(1);
 
 test('joining as someone new, with the install in a den already, asks the account alone and sends it alone', async () => {

@@ -539,6 +539,7 @@ func (m *Manager) AllowLink(ctx context.Context, id string) error {
 		m.linkMu.Unlock()
 		return gone
 	}
+	before := l.allowed
 	l.allowed = true
 	m.linkMu.Unlock()
 	// Off the page's request, which may go before the den answers.
@@ -546,6 +547,14 @@ func (m *Manager) AllowLink(ctx context.Context, id string) error {
 	// Not found, it ended, or this is a second press on one the den took,
 	// which followLink hears.
 	if err != nil && !denproto.IsCode(err, denproto.CodeNotFound) {
+		// Turned down, the den let nothing in, so closing goes on to tell the
+		// new device, unless an earlier Allow's answer was lost.
+		var no *denproto.Error
+		if errors.As(err, &no) && no.Status >= 400 && no.Status < 500 {
+			m.linkMu.Lock()
+			l.allowed = before
+			m.linkMu.Unlock()
+		}
 		return err
 	}
 	if err == nil {

@@ -10,13 +10,15 @@
 //   node walk.mjs SERIAL OUT CTX [PART...]
 //
 // CTX is a JSON file of the den's IDs: den, general and random, a text
-// channel besides; for first, the invite, the member's username and
-// display name, the passwords, and the phone's name and model. PART is
-// first, the page's first screens: the local password set, with
-// Link previews on, and the den joined through the page's forms,
-// by Android's taps and keyboard, to the recovery codes and the den's
+// channel besides; for first, an invite, the code another install of the
+// member's shows, and the phone's name and model; and for lock, the
+// member's DM recovery key, as seal. PART is
+// first, the page's first screens: no local password asked, a line saying
+// Link previews are on, the form an invite opens, and the phone signed in
+// by the code, typed by Android's taps and keyboard, to the den's
 // list, whose settings list the phone among the member's devices by its
-// name, with its model under it; around, getting around from the rail to
+// name, with its model under it; lock, the phone's screen lock asked for
+// in a local password's place; around, getting around from the rail to
 // a channel, the list and the members, and Back up to the DMs list and out
 // of the app; touch:
 // a long press, a sheet's swipe down and Back, three lines sent by the send
@@ -99,97 +101,72 @@ function webViewBounds() {
     return { left: Number(m[1]), top: Number(m[2]), right: Number(m[3]), bottom: Number(m[4]) };
 }
 
-// first sets the local password and joins the den through the page's
-// forms, as a member does on a new phone: each field tapped, and typed
-// into by Android's keyboard, and each button tapped, with a picture and
-// an audit of each screen.
+// What first and lock share: the page's buttons, and a step that keeps a
+// picture of what it failed at.
+const button = (text, within = 'document') => `[...${within}.querySelectorAll('button')].find((e) => e.textContent.trim() === ${JSON.stringify(text)})`;
+const DIALOG = `document.querySelector('[role=dialog]')`;
+const stepper = (h) => async (name, fn) => {
+    try {
+        await fn();
+    } catch (e) {
+        report(false, `${name}: ${e.message}`);
+        await h.snap(`${name}-failed`).catch(() => {});
+        throw e;
+    }
+};
+
+// first opens a new phone's page and signs it in by the code the member's
+// other install shows, as a member does: each field tapped, and typed into
+// by Android's keyboard, and each button tapped, with a picture and an
+// audit of each screen. The harness presses Allow on the other install.
 async function first(h, d, c) {
-    const field = (sel, n = 0) => `[...document.querySelectorAll(${JSON.stringify(sel)})][${n}]`;
-    const button = (text) => `[...document.querySelectorAll('button')].find((e) => e.textContent.trim() === ${JSON.stringify(text)})`;
     const fill = async (x, text) => {
         await d.tap(x);
         await d.type(text);
     };
     const reached = (x, what, ms = 15000) => h.wait(x, what, ms).then(() => true, () => false);
-    // With no den joined the page is one card, which holds the ways in.
-    const ADD = `[...document.querySelectorAll('[data-no-dens] button')].find((e) => e.textContent.trim() === 'I have an invite')`;
-    const step = async (name, fn) => {
-        try {
-            await fn();
-        } catch (e) {
-            report(false, `${name}: ${e.message}`);
-            await h.snap(`${name}-failed`).catch(() => {});
-            throw e;
-        }
-    };
-    await step('set-password', async () => {
-        if (!(await reached(button('Set password'), "the local password's form", 30000))) throw new Error('no form to set the local password');
-        await h.ev('document.activeElement?.blur(), true');
-        await h.snap('set-password');
-        // A new phone is asked about link previews with the password:
-        // one switch, on, which the member leaves.
-        report(await h.ev(`document.getElementById('link-previews')?.checked === true && !document.getElementById('link-previews-steam')`),
-            'the first run asks about link previews, one switch, on');
-        await fill(field('input[type=password]', 0), c.local);
-        await fill(field('input[type=password]', 1), c.local);
-        await h.snap('set-password-typed');
-        await d.tap(button('Set password'));
-        report(await reached(ADD, 'the page with no den'), 'the local password, set through its form, opens the page with no den, which takes an invite');
-    });
-    await step('join', async () => {
+    const step = stepper(h);
+    const IN = `document.querySelector('[data-no-dens]')`;
+    await step('open', async () => {
+        if (!(await reached(button('I already use Dens', IN), 'the page with no den', 30000))) throw new Error('no way in');
+        report(await h.ev(`!document.querySelector('input[type=password]') && !document.getElementById('link-previews')`),
+            'a new phone opens at the ways in, with no local password to set and no question about link previews');
+        report(await h.ev(`!!document.querySelector('[data-previews-on] button') && localStorage.getItem('DENS_YOUTUBE') === '1' && localStorage.getItem('DENS_STEAM') === '1'`),
+            'link previews are on, and a line says so, with Change');
         await h.snap('no-dens');
-        await d.tap(ADD);
+    });
+    await step('invite', async () => {
+        // The form a new member joins by, walked to and left: the
+        // release's app joins a den through it.
+        await d.tap(button('I have an invite', IN));
         await h.wait(`document.querySelector('[role=dialog] [data-way=invite] input')`, 'Add a den');
         await h.snap('add-den');
-        // The emulator has no camera, so a code is typed there.
-        await d.tap(button('Back'));
-        await d.tap(button('I already use Dens').replace('document', `document.querySelector('[role=dialog]')`));
-        report(await reached(`document.querySelector('[role=dialog] [data-type-secret]')`, "the code's boxes")
-            && !(await h.ev(`!!document.querySelector('[role=dialog] [data-scanner]')`)), 'with no camera, I already use Dens takes the code typed');
-        await d.tap(button('Back'));
-        await d.tap(button('I have an invite').replace('document', `document.querySelector('[role=dialog]')`));
-        await h.wait(`document.querySelector('[role=dialog] [data-way=invite] input')`, "the invite's box");
         await fill(`document.querySelector('[role=dialog] [data-way=invite] input')`, c.invite);
-        await d.tap(`[...document.querySelectorAll('[role=dialog] [data-way=invite] button')].find((e) => e.textContent.trim() === 'Continue')`);
+        await d.tap(button('Continue', `document.querySelector('[role=dialog] [data-way=invite]')`));
         if (!(await reached(button('Join as someone new'), 'the den the invite names'))) throw new Error("the invite didn't show its den");
         await h.ev('document.activeElement?.blur(), true');
         await h.snap('add-den-choose');
         await d.tap(button('Join as someone new'));
         await h.wait(`document.querySelector('[role=dialog] input[autocomplete=username]')`, 'the form to join');
-        await fill(`document.querySelector('[role=dialog] input[autocomplete=username]')`, c.member);
-        await fill(field('[role=dialog] input[maxlength="32"]'), c.name);
-        await fill(field('[role=dialog] input[type=password]', 0), c.password);
-        await fill(field('[role=dialog] input[type=password]', 1), c.password);
         await h.ev('document.activeElement?.blur(), true');
-        await h.snap('add-den-join', { scroll: `document.querySelector('[role=dialog]')`, max: 3 });
-        await d.tap(`[...document.querySelectorAll('[role=dialog] button[type=submit]')].find((e) => e.textContent.trim() === 'Join')`);
-        if (!(await reached(`[...document.querySelectorAll('h3')].find((e) => e.textContent.includes('Save your'))`, 'the recovery codes', 30000))) {
-            throw new Error('joining showed no recovery codes');
-        }
-        await h.snap('recovery-codes', { scroll: `document.querySelector('main')`, max: 3 });
-        const codes = await h.ev(`(() => { const ol = document.querySelector('main ol'); const r = ol?.getBoundingClientRect();
-            return ol && { n: ol.children.length, columns: new Set([...ol.children].map((li) => Math.round(li.getBoundingClientRect().left))).size,
-                whole: [...ol.children].every((li) => li.getClientRects().length === 1 && li.scrollWidth <= li.clientWidth), width: Math.round(r.width) }; })()`);
-        report(codes?.n > 0 && codes.columns === 1 && codes.whole, `the recovery codes stand in one column, each whole: ${JSON.stringify(codes)}`);
-        // The app saves no file the page makes, so the codes copy, which
-        // lets Done through.
-        const saves = await h.ev(`[...document.querySelectorAll('main button')].map((e) => e.textContent.trim())`);
-        report(saves.includes('Copy') && !saves.includes('Save as a file'), `the recovery codes copy, with no file to save in the app: ${JSON.stringify(saves)}`);
-        await d.tap(`[...document.querySelectorAll('main button')].find((e) => e.textContent.trim() === 'Copy')`);
-        await h.wait(`[...document.querySelectorAll('main button')].find((e) => e.textContent.trim() === 'Done' && !e.disabled)`, 'Done let through');
-        // Android 13 and later show what was copied in the screen's corner
-        // for a few seconds, over Done, which a tap would open instead; a
-        // touch anywhere else takes it away, here over the codes, which
-        // take no taps.
-        await sleep(1000);
-        adb('shell', 'input', 'tap', '540', '400');
-        await sleep(1000);
-        await d.tap(`[...document.querySelectorAll('main button')].find((e) => e.textContent.trim() === 'Done')`);
-        // Done opens the den joined: its list, on the phone layout, beside
-        // the rail, where its tile is the place shown.
+        await h.snap('add-den-join', { scroll: DIALOG, max: 3 });
+        await d.back();
+        await h.wait(`!${DIALOG}`, 'the form left');
+    });
+    await step('sign-in', async () => {
+        await d.tap(button('I already use Dens', IN));
+        // The emulator has no camera, so the code is typed there.
+        report(await reached(`document.querySelector('[role=dialog] [data-type-secret]')`, "the code's boxes")
+            && !(await h.ev(`!!document.querySelector('[role=dialog] [data-scanner]')`)), 'with no camera, I already use Dens takes the code typed');
+        await h.snap('type-code');
+        await fill(`document.querySelector('[role=dialog] [data-type-url]')`, c.code.url);
+        await fill(`document.querySelector('[role=dialog] [data-type-secret]')`, c.code.secret);
+        await d.tap(button('Continue', DIALOG));
+        // The other install allows it as soon as it hears, so the wait for
+        // Allow may be gone before it's seen.
         const joined = await reached(`document.querySelector('[data-rail-den][aria-current=page]') && document.querySelector('[data-den-menu]')
-            && !document.querySelector('[data-pane=list]').inert`, "the den's list");
-        report(joined, "the den, joined through the page's forms, opens at its list, its tile on the rail");
+            && !document.querySelector('[data-pane=list]').inert`, "the den's list", 40000);
+        report(joined, 'the den opens at its list, its tile on the rail, once the other install allows the phone, with no den password asked');
         await h.snap('den-joined');
     });
     await step('devices', async () => {
@@ -214,6 +191,91 @@ async function first(h, d, c) {
         await d.back();
         await h.wait(`location.pathname === '/' && document.querySelector('[data-dms-list]')`, 'the DMs list');
     });
+}
+
+// The emulator's PIN is set only around what asks for it, since a phone
+// with one locks as its screen goes off, which other steps do.
+const PIN = '1234';
+const setPIN = () => adb('shell', 'locksettings', 'set-pin', PIN);
+const clearPIN = () => {
+    try {
+        adb('shell', 'locksettings', 'clear', '--old', PIN);
+    } catch { /* none was set */ }
+};
+const enterPIN = () => {
+    adb('shell', 'input', 'text', PIN);
+    adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER');
+};
+// sheet waits for Android's prompt with title, or for it to go. Android
+// keeps it out of pictures, not out of its accessibility tree, where the
+// page's own words may be the same.
+const sheet = (title, up = true) => waitFor(() => (adb('exec-out', 'uiautomator', 'dump', '/dev/tty').match(/<node [^>]*>/g) || [])
+    .some((n) => n.includes(`text="${title}"`) && !n.includes(`package="${APP}"`)) === up,
+    up ? `Android's prompt, saying ${title}` : "Android's prompt gone", 20000);
+
+// lock is the phone's screen lock in place of a local password: the DM
+// recovery key kept back from a phone with no screen lock, then behind
+// Android's own prompt, cancelled and answered by its PIN, and a code for
+// another device behind it too. The page keeps running under the prompt.
+async function lock(h, d, c) {
+    const step = stepper(h);
+    const said = (text) => h.wait(`${DIALOG}?.textContent.includes(${JSON.stringify(text)})`, text, 15000);
+    const SHOWN = `document.querySelector('[role=dialog] [data-panel] p.select-all')?.textContent.trim()`;
+    try {
+        await step('no-screen-lock', async () => {
+            await h.ev(`window.walkedHere = true`);
+            await d.tap(`document.querySelector('[data-rail-den]')`);
+            const cog = `document.querySelector('[data-pane=list] button[aria-label="Settings"]')`;
+            await h.wait(cog, "the den's cog");
+            await d.tap(cog);
+            await d.tap(`document.querySelector('[role=dialog] [data-section=password]')`);
+            await d.tap(button('Show key', DIALOG));
+            await h.wait(`document.querySelector('[role=dialog] form [data-screen-lock]')`, 'the line saying the phone asks');
+            report(await h.ev(`!document.querySelector('[role=dialog] form:has([data-screen-lock]) input')`), 'showing the DM recovery key asks for no password on the page');
+            await h.snap('show-key');
+            await d.tap(button('Show key', DIALOG));
+            await said('Set a screen lock');
+            report(!(await h.ev(SHOWN)), 'with no screen lock on the phone, no key shows, and Dens says to set one');
+        });
+        await step('cancelled', async () => {
+            setPIN();
+            await d.tap(button('Show key', DIALOG));
+            await sheet('Show your DM recovery key');
+            adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
+            await sheet('Show your DM recovery key', false);
+            await said("didn't confirm");
+            report(!(await h.ev(SHOWN)), "Android's prompt says what it's for, and cancelled, shows no key");
+        });
+        await step('answered', async () => {
+            await d.tap(button('Show key', DIALOG));
+            await sheet('Show your DM recovery key');
+            enterPIN();
+            const key = await h.wait(SHOWN, 'the key', 15000).then(() => h.ev(SHOWN));
+            report(key === c.seal, "the PIN typed into Android's prompt shows the DM recovery key, the one the member's other install has");
+            await d.tap(button('Hide', DIALOG));
+            await d.back();
+            await d.back();
+        });
+        await step('add-device', async () => {
+            await h.wait(`!${DIALOG}`, 'the settings left');
+            await d.tap(`document.querySelector('[data-den-menu]')`);
+            await d.tap(`[...document.querySelectorAll('[role=menu] button, [role=menuitem], [role=dialog] button')].find((e) => e.textContent.trim() === 'Add a device')`);
+            await h.wait(`document.querySelector('[data-link-start]')`, 'Add a device');
+            await h.snap('add-device');
+            await d.tap(button('Show code', DIALOG));
+            await sheet('Add a device');
+            enterPIN();
+            await h.wait(`document.querySelector('[data-link-code] [data-code-secret]')`, 'the code', 15000);
+            report(true, 'Add a device shows its code once the PIN is typed');
+            await d.tap(button('Cancel', DIALOG));
+            await h.wait(`!${DIALOG}`, 'Add a device closed');
+            report(await h.ev(`window.walkedHere === true`), 'the page stayed the same one behind each prompt');
+        });
+        await d.back();
+        await h.wait(`location.pathname === '/' && document.querySelector('[data-dms-list]')`, 'the DMs list');
+    } finally {
+        clearPIN();
+    }
 }
 
 // OWN_THEME is a theme of a member's own as its code: Plum, dark, on
@@ -1026,6 +1088,9 @@ try {
     if (want('first')) {
         await first(h, d, ctx);
     }
+    if (want('lock')) {
+        await lock(h, d, ctx);
+    }
     if (want('pages')) {
         await pages(h, ctx, d, report).catch((e) => report(false, e.message));
         await bars(h, d, ctx).catch((e) => report(false, e.message));
@@ -1055,6 +1120,17 @@ try {
         const sent = await b.api('POST', `/api/dens/${ctx.den}/channels/${ctx.general}/messages`,
             JSON.stringify({ nonce: Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64url'), text: 'the walk was here', attachments: [] }));
         report(sent.status === 200, `the member says something to walk from: ${sent.status}`);
+        h.prove = async (title, press) => {
+            setPIN();
+            try {
+                await press();
+                await sheet(title);
+                enterPIN();
+                await sheet(title, false);
+            } finally {
+                clearPIN();
+            }
+        };
         await memberScreens(h, ctx);
     }
     audits('the WebView', h.log, report, true);

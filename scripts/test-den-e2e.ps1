@@ -1213,7 +1213,7 @@ den.test:$HttpsPort {
     if (@((Invoke-Api $fresh GET "/api/dens").dens)[0].seal) { Fail "a recovery code brought a DM seal" }
     $history = Get-History $fresh $denID $dm
     if ($history -match "a private word") { Fail "instance fresh read the DM without the seal" }
-    if (-not $joined.seal_new) { Fail "joining showed no new DM seal" }
+    if (-not $joined.seal) { Fail "joining showed no new DM seal" }
     Invoke-Api $fresh POST "/api/dens/$denID/seal" @{ seal = $joined.seal } | Out-Null
     $history = Get-History $fresh $denID $dm
     if (-not $history.Contains("a private word")) { Fail "with the seal typed, the DM reads: $history" }

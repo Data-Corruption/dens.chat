@@ -1,8 +1,9 @@
 // Signing in once, on the page: on the device that just approved a new
 // one, the offer to sign it in to the member's other dens too, behind the
-// local password; and on the new device, what the other is signing it in
-// to, with a sign-in filled in for each den it couldn't. The service runs
-// the carry; the page shows its lists and passes on what the member types.
+// local password or the phone's screen lock; and on the new device, what
+// the other is signing it in to, with a sign-in filled in for each den it
+// couldn't. The service runs the carry; the page shows its lists and
+// passes on what the member types.
 
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../core/api.js';
@@ -11,6 +12,7 @@ import { Actions, Button, DocsTip, ErrorText, Field, StatusText, SubmitButton, T
 import { openAddDen } from '../ui/dialogs.js';
 import { StripLine } from '../ui/strip.jsx';
 import { Dialog } from '../manage.jsx';
+import { Proof } from './confirm.jsx';
 
 // OFFER_WHY says why the approving device can't sign the new one in to a
 // den, by the service's reason.
@@ -73,10 +75,10 @@ export function DenList({ label, children }) {
 /** CarryDialog is the offer, on the device that approved a new one, to
     sign it in to the member's other dens too: the new device by its own
     label, the dens it signs in to and, apart, those it can't with why,
-    then the local password. carry is its entry in the dens list's
-    carries. Before it starts, closing hides it, onHide, and only Decline
-    declines; once started it says so, and Done or closing stops listing
-    it while the carry runs on. */
+    then the local password, or the phone's screen lock. carry is its
+    entry in the dens list's carries. Before it starts, closing hides it,
+    onHide, and only Decline declines; once started it says so, and Done or
+    closing stops listing it while the carry runs on. */
 export function CarryDialog({ carry, onHide }) {
     const [password, setPassword] = useState('');
     const [startedHere, setStartedHere] = useState(false);
@@ -128,10 +130,12 @@ export function CarryDialog({ carry, onHide }) {
                 ) : (
                     <form class="flex flex-col gap-3" onSubmit={start}>
                         <p class="text-sm">Go on only once the new device shows it's signed in.</p>
-                        <Field label="Local password" hint="Your Dens password on this device, not a den password.">
-                            <TextInput type="password" value={password} onInput={setPassword} autocomplete="current-password" required
-                                data-carry-password />
-                        </Field>
+                        <Proof>
+                            <Field label="Local password" hint="Your Dens password on this device, not a den password.">
+                                <TextInput type="password" value={password} onInput={setPassword} autocomplete="current-password" required
+                                    data-carry-password />
+                            </Field>
+                        </Proof>
                         <ErrorText message={act.error} />
                         <Actions>
                             <SubmitButton busy={act.busy} data-carry-start>{bring.length ? 'Sign it in' : 'Continue'}</SubmitButton>

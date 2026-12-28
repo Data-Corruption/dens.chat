@@ -58,12 +58,12 @@ export function useYourDen(denID) {
 export function YourDen({ den, view, at, onClose, navigate }) {
     const [shown, setShown] = useState(null);
     if (shown) {
-        return <RecoveryCodes den={den} codes={shown.codes} seal={shown.seal} sealNew={shown.sealNew} onDone={() => setShown(null)} />;
+        return <RecoveryCodes den={den} codes={shown.codes} seal={shown.seal} onDone={() => setShown(null)} />;
     }
     if (at === 'devices') return <Devices den={den} view={view} />;
     if (at === 'password') {
-        return <PasswordAndRecovery den={den} onCodes={(codes) => setShown({ codes, seal: '', sealNew: false })}
-            onKey={(seal) => setShown({ codes: [], seal, sealNew: true })} />;
+        return <PasswordAndRecovery den={den} onCodes={(codes) => setShown({ codes, seal: '' })}
+            onKey={(seal) => setShown({ codes: [], seal })} />;
     }
     if (at === 'code') return <YourCode den={den} view={view} />;
     if (at === 'files') {

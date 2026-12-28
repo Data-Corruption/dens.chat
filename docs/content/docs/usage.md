@@ -22,13 +22,16 @@ A **den** is one group's place: its channels, its calls, its members and their D
 computer run by one of them. You need an **invite** from someone there, a long
 code starting with `dens1:`.
 
-1. Open Dens and choose **Add a den**.
-2. Paste the invite under **Invite**, and choose **Join as someone new**.
+1. Open Dens and choose **I have an invite**. If you're already in a den,
+   choose **+** at the foot of the rail first.
+2. Paste the invite, choose **Continue**, then **Join as someone new**.
 3. Pick a username, a display name and a password for this den. The username
    can't change.
 4. Save your recovery codes and your DM recovery key somewhere safe:
    **Save as a file** keeps them in one file named for the den, and **Copy**
-   puts them in a password manager.
+   puts them in a password manager. The key shows only at the first den you
+   join on a device. Later ones use the same key, and **Show key** in the den's
+   settings shows it.
 
 You have a separate profile in each den, and no den can link it to your
 others. Each den has a **Den ID**, which everyone in it sees the same:
@@ -51,7 +54,7 @@ for each den you're in. On a phone it shows beside the channel list.
   den can copy another's: when you need to be sure which den a tile is, hover
   over it for the den's address.
 - **A tile's menu**, on a right click or a long press, has **Mark all as
-  read**, **Manage** and **Add device**.
+  read**, **Manage** and **Add a device**.
 - **Direct messages**, at the top of the rail, holds your DMs from every den
   in one list (see [Direct messages](#direct-messages)). Its number counts the
   messages waiting in them. **Direct messages button**, under **Settings** →
@@ -68,10 +71,10 @@ things most apps don't.
 
 | | What it's for | Good to know |
 | --- | --- | --- |
-| **Local password** | Protects Dens on this computer: backups, and seeing your keys | It never leaves this computer |
+| **Local password** | Protects Dens on this computer: backups, and seeing your keys | It never leaves this computer. The Android app asks for your phone's screen lock instead, and needs a password only for a backup. Once you set one, it asks for that |
 | **Den password** | Signing in to a den from another device | One per den. The den never sees it, so reusing one across dens is safe |
 | **Recovery codes** | Signing in when you've forgotten your den password, or have no other device | Ten per den, and each works once. You can make new ones in the den's **Settings** |
-| **DM recovery key** | Reading your DMs and notes if you lose every device | One for every den on this computer, unless you reset it in one den alone. Keep it secret: it opens your DMs |
+| **DM recovery key** | Reading your DMs and notes if you lose every device | One for every den you joined on this computer, unless you reset it in one den alone. Dens you signed in to by another device keep that device's key. Save each one Dens shows you, and keep them secret: they open your DMs |
 
 On a den's page, the cog beside your name opens **Settings**, which list
 that den's sections first: the last three are under **Password and recovery**.
@@ -79,42 +82,46 @@ The local password is in **System**.
 
 ## Signing in on another device {#signing-in-from-another-computer}
 
-Every device runs its own Dens. To add one, a phone say, start on a device
-that's already in the den: click the den's name at the top of its channel
-list, and choose **Add device**. Then, on the new device:
+Every device runs its own Dens. To add a phone or another computer, install
+Dens on it and open it. Then:
 
-1. Choose **Add a den**, then **Scan a code**, and point the camera at the
-   code. With no camera, type the den's address and your username, which Add
-   device shows under the code.
-2. Enter your den password.
-3. The device that's in asks whether the new one is yours: choose **It's
-   mine**. It shows a code above its digits: scan it from the new device, or
-   type the digits there. Then type the new device's digits into the device
-   that's in, and choose **Approve**.
+1. On the device you already use, open **Settings** and choose **Add a
+   device**. Enter your local password and choose **Show code**. On a phone
+   with no local password, use your fingerprint, face or PIN instead.
+2. On the new device, choose **I already use Dens** and scan the code. With no
+   camera, type the address and the code shown under it.
+3. The device you already use names the new one and asks whether it may sign in
+   as you. If it's yours, choose **Allow**.
 
-The digits prove the new device is the one in front of you, and it gets what
-it needs to read your DMs. An invite to the den, even a used one, works in
-place of the code: paste it under **Invite**, and choose **Sign in to my
-account there**.
+The new device then opens your first den, and signs in to your others by
+itself, each one your other device is connected to. Your DMs come along.
 
-**Your other dens come along.** Once you approve, the device you approved from
-offers to sign the new one in to your other dens too, with no den password:
-it lists the dens it can, and apart, those it can't, with why.
+A code works once, for three minutes. Don't share it: anyone who scans it can
+ask to sign in as you. If a device you don't know asks, choose **Not me**.
 
-1. Wait until the new device shows it's signed in. If it never does, choose
-   **Decline**: the offer didn't come from your new device.
-2. On the device you approved from, enter your local password and choose
-   **Sign it in**.
+A den that was offline stays out, and both devices say so. Once your other
+device is back in it, choose **Add a device** in that den's menu there.
+Signing a device out of a den doesn't sign out the devices it signed in there:
+for a lost device, use **Start over everywhere**, in **Settings** →
+**System**.
 
-The new device then signs in to each den by itself, and a line at the top of
-Dens on it says how that's going: choose **Show** to see each den. A den it
-couldn't sign in to, offline on your other device, say, or running an older
-Dens, has **Sign in**, with the den's address and your username filled in:
-enter that den's password, and approve it as above. Only the dens the device
-you approved from is in, and connected to, come along, within ten minutes of
-the approval. Signing a device out of a den doesn't sign out the devices it
-signed in there: for a lost device, use **Start over everywhere**, in
-**Settings** → **System**.
+### With your den password
+
+A den or a device that hasn't been updated can't use the code. There, choose
+**Sign in another way**:
+
+1. On the new device, enter the den's address, your username and your password
+   for that den. An invite to the den, even a used one, works in place of the
+   address: choose **I have an invite**, then **Sign in to my account there**.
+2. Your other device asks whether the new one is yours: choose **It's mine**.
+3. Each device shows digits. On the new one, scan the other's code or type its
+   digits. On the other, type the digits the new one shows and choose
+   **Approve**. The digits prove the new device is the one in front of you.
+
+Your other device then offers to sign the new one in to your other dens: enter
+your local password there, or use your phone's screen lock, and choose
+**Sign it in**. If the new device never
+says it's signed in, choose **Decline**: the offer didn't come from it.
 
 No other device at hand? Use a recovery code instead, then enter your DM
 recovery key to read your DMs. Forgot your den password? Choose **Forgot your
@@ -448,7 +455,8 @@ soundboard work as you'd expect. What's different:
 - **Link previews**: YouTube videos play where they're linked, and Steam
   games show as cards, with screenshots, trailers on click, the price,
   reviews and who's playing. A browser opening Dens for the first time asks
-  whether to show them, and **Settings** → **Chat** changes it for each.
+  whether to show them; the Android app starts with them on. **Settings** →
+  **Chat** changes it for each.
   YouTube and Steam see your IP address as each one loads. **Play one video
   or sound at a time**, there too, pauses the rest as one starts, the videos
   and sounds people upload among them; off until you turn it on.

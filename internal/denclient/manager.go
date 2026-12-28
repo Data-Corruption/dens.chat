@@ -713,14 +713,13 @@ type JoinRequest struct {
 }
 
 // Joined is a den this install just joined: its status, and what the
-// member keeps safe, shown once: their recovery codes, and their DM seal.
-// SealNew says the seal was made for this den, rather than the one this
-// install's other dens use.
+// member keeps safe, shown once: their recovery codes, and their DM seal
+// where this den made it. One the install had already is left out: seeing
+// it takes the local password, or the phone's screen lock.
 type Joined struct {
 	Status        Status   `json:"den"`
 	RecoveryCodes []string `json:"recovery_codes"`
 	Seal          string   `json:"seal"`
-	SealNew       bool     `json:"seal_new"`
 }
 
 // Join redeems an invite string.
@@ -851,7 +850,11 @@ func (m *Manager) join(ctx context.Context, denID, code []byte, url string, req 
 	m.mu.Unlock()
 	m.notify()
 	m.log.Infof("Joined a den")
-	return Joined{Status: c.status(), RecoveryCodes: resp.RecoveryCodes, Seal: denproto.FormatSeal(seal), SealNew: made}, nil
+	out := Joined{Status: c.status(), RecoveryCodes: resp.RecoveryCodes}
+	if made {
+		out.Seal = denproto.FormatSeal(seal)
+	}
+	return out, nil
 }
 
 // CreateInvite makes an invite on a joined den and returns its invite

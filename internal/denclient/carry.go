@@ -824,7 +824,8 @@ func (m *Manager) DismissCarry(id string) {
 		m.carryMu.Unlock()
 		return
 	}
-	declined := o.state == CarryOffer
+	// One allowed with the sign-in passes through the offer on its own.
+	declined := o.state == CarryOffer && !o.allowed
 	if declined {
 		o.state = carryDeclined
 	} else {

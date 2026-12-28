@@ -12,10 +12,11 @@
 // password, Start over everywhere, for a lost device, the logs, signing
 // this browser out, and the version.
 
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { api } from './core/api.js';
 import { AppearancePage } from './appearance/appearance.jsx';
 import { sendSmaller, setSendSmaller } from './private/compare.jsx';
+import { Proof, ScreenLock } from './private/confirm.jsx';
 import { StartOverEverywhere, StartedOver, useDensView } from './private/private.jsx';
 import {
     Actions, Button, Card, Choices, DOCS, DocsLink, DocsTip, ErrorText, Field, Notice, PasswordFields, Slider, StatusText,
@@ -1117,8 +1118,9 @@ function OnThisComputer({ settings, onChange }) {
 
 // BackUp downloads a backup, as dens backup writes it, after the local
 // password, which protects it, saying first about how large it will
-// be.
+// be. A phone with no password sets one first, below it.
 function BackUp() {
+    const { on: unset } = useContext(ScreenLock);
     const [asking, setAsking] = useState(false);
     const [password, setPassword] = useState('');
     const [done, setDone] = useState(false);
@@ -1146,7 +1148,7 @@ function BackUp() {
     return (
         <Card title={<>Backup <DocsTip id="docs-backups" page="backups/" side="right">What a backup holds, and restoring one here or on another computer.</DocsTip></>}>
             <p class="text-sm text-base-content/70">Your dens, keys, settings and a hosted den. Not the cache.</p>
-            {asking ? (
+            {unset ? <p class="text-sm" data-backup-unset>Set a local password first. A backup is locked with it.</p> : asking ? (
                 <form class="flex flex-col gap-2" onSubmit={submit}>
                     <Field label="Local password" hint="Your Dens password on this device, not a den password.">
                         <TextInput type="password" value={password} onInput={setPassword} autocomplete="current-password" required autofocus />
@@ -1404,13 +1406,15 @@ function Cache({ settings, onChange }) {
 }
 
 // LocalPassword changes the local password, behind a button, since it's
-// rarely changed.
+// rarely changed, or sets the first on a phone that has none, after its
+// screen lock.
 function LocalPassword() {
+    const { on: unset, refresh } = useContext(ScreenLock);
     const [open, setOpen] = useState(false);
     const [current, setCurrent] = useState('');
     const [next, setNext] = useState('');
     const [confirm, setConfirm] = useState('');
-    const [done, setDone] = useState(false);
+    const [done, setDone] = useState('');
     const { busy, error, setError, run } = useAction();
 
     function close() {
@@ -1426,36 +1430,43 @@ function LocalPassword() {
         const problem = checkPasswords(next, confirm);
         if (problem) return setError(problem);
         run(async () => {
-            await api.post('/api/password/change', { current, next });
+            if (unset) await api.post('/api/password', { password: next });
+            else await api.post('/api/password/change', { current, next });
             close();
-            setDone(true);
+            setDone(unset ? 'Password set.' : 'Password changed.');
+            if (unset) await refresh();
         });
     }
 
     return (
         <Card title="Local password">
-            <p class="text-sm text-base-content/70">Protects Dens on this device. Not a den password.</p>
+            <p class="text-sm text-base-content/70">
+                {unset ? 'Only a backup needs one. Once set, Dens asks for it instead of your screen lock.' : 'Protects Dens on this device. Not a den password.'}
+            </p>
             {open ? (
                 <form class="flex flex-col gap-2" onSubmit={submit}>
-                    <Field label="Current password">
-                        <TextInput type="password" value={current} onInput={setCurrent} autocomplete="current-password" required />
-                    </Field>
+                    {!unset && (
+                        <Field label="Current password">
+                            <TextInput type="password" value={current} onInput={setCurrent} autocomplete="current-password" required />
+                        </Field>
+                    )}
                     <PasswordFields password={next} setPassword={setNext} confirm={confirm} setConfirm={setConfirm} />
+                    {unset && <Proof />}
                     <ErrorText message={error} />
                     <Actions>
-                        <SubmitButton busy={busy}>Change password</SubmitButton>
+                        <SubmitButton busy={busy}>{unset ? 'Set password' : 'Change password'}</SubmitButton>
                         <Button kind="quiet" onClick={close}>Cancel</Button>
                     </Actions>
                 </form>
             ) : (
                 <div class="flex flex-wrap items-center gap-3">
                     <Button onClick={() => {
-                        setDone(false);
+                        setDone('');
                         setOpen(true);
                     }}>
-                        Change password
+                        {unset ? 'Set a password' : 'Change password'}
                     </Button>
-                    {done && <StatusText kind="success" inline>Password changed.</StatusText>}
+                    {done && <StatusText kind="success" inline>{done}</StatusText>}
                 </div>
             )}
         </Card>

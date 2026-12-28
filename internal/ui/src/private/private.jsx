@@ -25,6 +25,7 @@ import { QRCode, Scanner, useCamera } from '../ui/scan.jsx';
 import { readSignInCode } from '../core/signincode.js';
 import { hostOf, isGone } from '../core/tile.js';
 import { CarriedShown, CarryDialog, CarryLine } from './carry.jsx';
+import { Proof } from './confirm.jsx';
 import { LinkSteps } from './link.jsx';
 
 // Digits shows the digits a screen reads out, large and in groups, a size
@@ -363,6 +364,7 @@ function ApprovalDialog({ den, r, onRefused }) {
                 <p>On the new device, scan this code or type these digits.</p>
                 <DigitsShown den={den} r={r} />
                 <DigitsInput value={digits} onInput={setDigits} label="Then type the digits the new device shows" />
+                <Proof />
                 <ErrorText message={act.error} />
                 <Actions>
                     <SubmitButton busy={act.busy}>Approve</SubmitButton>
@@ -651,6 +653,7 @@ function FinishDialog({ den, onClose }) {
                 <Field label="Den password">
                     <TextInput type="password" value={password} onInput={setPassword} autocomplete="current-password" required autofocus />
                 </Field>
+                <Proof />
                 <ErrorText message={act.error} />
                 <Actions>
                     <SubmitButton busy={act.busy} kind="danger" filled>Finish</SubmitButton>
@@ -679,11 +682,11 @@ const KEY_WHY = 'Reads your DMs if you lose every device. Keep it secret.';
 
 // KeyShown shows a DM recovery key once, to keep, beside a den's recovery
 // codes or after a reset, which save it with them.
-function KeyShown({ seal, fresh }) {
+function KeyShown({ seal }) {
     return (
         <div class="flex flex-col gap-2">
             <h4 class="font-semibold">DM recovery key</h4>
-            <p class="text-sm">{KEY_WHY}{!fresh && " It's the one your other dens on this device use."}</p>
+            <p class="text-sm">{KEY_WHY}</p>
             <p class="select-all break-all rounded bg-base-100 px-3 py-2 font-mono text-sm" data-seal>{seal}</p>
         </div>
     );
@@ -705,9 +708,10 @@ function saveText(text, name) {
 // beside them when there is one to keep; after a reset, the key alone.
 // They save as one file, named for the den, or copy as its text, and
 // either lets Done through. den is its status: its name, address and the
-// member's username there, which the file names too. Android's app has
-// no file to save, so it copies.
-export function RecoveryCodes({ den, codes, seal, sealNew, onDone }) {
+// member's username there, which the file names too. joined says they're a
+// join's, which shows no key where this device had one already. Android's
+// app has no file to save, so it copies.
+export function RecoveryCodes({ den, codes, seal, joined, onDone }) {
     const [kept, setKept] = useState('');
     const [problem, setProblem] = useState('');
     const text = recoveryText({ den, codes, seal });
@@ -740,7 +744,10 @@ export function RecoveryCodes({ den, codes, seal, sealNew, onDone }) {
                     </ol>
                 </>
             )}
-            {seal && <KeyShown seal={seal} fresh={sealNew} />}
+            {seal && <KeyShown seal={seal} />}
+            {joined && !seal && (
+                <p class="text-sm">This den uses the DM recovery key this device already had. Show key, in this den's settings, shows it.</p>
+            )}
             <div class="flex flex-wrap items-center gap-2" data-recovery-save>
                 {canSaveFile() && (
                     <Button onClick={() => {
@@ -819,6 +826,7 @@ export function ResetKey({ den, onDone, onBack }) {
             <Field label="Den password">
                 <TextInput type="password" value={password} onInput={setPassword} autocomplete="current-password" required />
             </Field>
+            <Proof />
             <ErrorText message={act.error} />
             <Actions>
                 <SubmitButton busy={act.busy} kind="danger" filled>Reset key</SubmitButton>
@@ -828,9 +836,9 @@ export function ResetKey({ den, onDone, onBack }) {
     );
 }
 
-// DMKey shows a den's DM recovery key after the local password, and resets
-// it, in the settings' Password and recovery for the den; on a device
-// without the key, it offers to enter it.
+// DMKey shows a den's DM recovery key after the local password, or the
+// phone's screen lock, and resets it, in the settings' Password and
+// recovery for the den; on a device without the key, it offers to enter it.
 export function DMKey({ den, onSeal }) {
     const [shown, setShown] = useState('');
     const [asking, setAsking] = useState('');
@@ -858,9 +866,11 @@ export function DMKey({ den, onSeal }) {
                         setShown(result.seal);
                     });
                 }}>
-                    <Field label="Local password" hint="Your Dens password on this device, not a den password.">
-                        <TextInput type="password" value={password} onInput={setPassword} autocomplete="current-password" required />
-                    </Field>
+                    <Proof>
+                        <Field label="Local password" hint="Your Dens password on this device, not a den password.">
+                            <TextInput type="password" value={password} onInput={setPassword} autocomplete="current-password" required />
+                        </Field>
+                    </Proof>
                     <ErrorText message={act.error} />
                     <Actions>
                         <SubmitButton busy={act.busy}>Show key</SubmitButton>
@@ -988,6 +998,7 @@ function StartOverDialog({ dens, onClose, onDone }) {
                         You're signed out of <DenName den={d} />: it isn't started over.
                     </p>
                 ))}
+                <Proof />
                 <ErrorText message={act.error} />
                 <Actions>
                     <SubmitButton busy={act.busy} kind="danger" filled disabled={!connected.length}>Start over everywhere</SubmitButton>

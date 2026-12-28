@@ -1,5 +1,27 @@
 # Changelog
 
+## [v1.24.0] - 2026-12-28
+
+The Plus One Update
+
+- Add a phone or another computer with one scan. It signs in to all your dens at once.
+- The Android app no longer asks for a password. It uses your fingerprint, face or PIN.
+
+### Added
+
+- **Add a device**, at the top of the settings: scan the code it shows with your new device, press **Allow**, and the new device is in all your dens, with no den password and no digits to compare. With no camera, type the code. The dens need to be updated; for one that isn't, choose **Sign in another way**.
+
+### Changed
+
+- The first screen on a new device asks whether you already use Dens or have an invite.
+- The Android app no longer has you set a local password. It asks for your fingerprint, face or PIN before it shows or resets your DM recovery key, or adds a device. Only a backup needs a local password, and once you've set one, Dens asks for that instead.
+- In a new Android app, YouTube and Steam previews start on, and the first screen says so. **Change** opens the setting.
+- Joining another den no longer shows the DM recovery key you already had. **Show key**, in the den's settings under **Password and recovery**, shows it.
+
+### Fixed
+
+- A device you signed in from another one used that device's DM recovery key for dens it joined by itself later. It makes its own now. Since v1.0.0.
+
 ## [v1.23.0] - 2026-12-21
 
 Polish #1

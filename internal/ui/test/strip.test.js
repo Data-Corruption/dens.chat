@@ -129,7 +129,7 @@ test('hosting ready to set up is a line that opens its setup, whose codes are a 
     click(strip().find(button('Set up')));
     await until(() => open()[0]?.find(has('data-host-den')), "hosting's setup again");
     const made = status('c', { own: true, role: 'owner' });
-    answers['POST /api/den'] = { den: made, recovery_codes: ['AAAA-BBBB', 'CCCC-DDDD'], seal: 'KEY1', seal_new: true };
+    answers['POST /api/den'] = { den: made, recovery_codes: ['AAAA-BBBB', 'CCCC-DDDD'], seal: 'KEY1' };
     answers['GET /api/dens'] = { ...list(10, status('a'), status('b'), made), hosting: { ...on, owned: true, created: true } };
     const form = open()[0].find(has('data-host-den'));
     const [name, url, username, display, password, confirm] = findAll(form, (n) => n.localName === 'input');
