@@ -19,10 +19,14 @@
 #        scripts/test/android/den.sh dm MEMBER                desk's DM with a member by ID, which opens at once
 #        scripts/test/android/den.sh sound NAME               a sound on the den's soundboard, added if it isn't there
 #        scripts/test/android/den.sh url                      print the den's address
-#        scripts/test/android/den.sh twin up|api|sound|quiet|down
+#        scripts/test/android/den.sh twin up|start|join|code|allow|api|sound|quiet|down
 #                                                             an install of the phone's member's own beside desk's:
 #                                                             made afresh, paired and its local password
-#                                                             set; its page API; a tone played into the container's
+#                                                             set, or the last one started again; joined to
+#                                                             the den as join NAME; a code for a new device, as
+#                                                             the service gives it, and the device that read
+#                                                             it let in by allow ID, which prints its label; its
+#                                                             page API; a tone played into the container's
 #                                                             sound, which the shortcut helper reads, or stopped;
 #                                                             and stopped
 #
@@ -155,8 +159,8 @@ case $1 in
     ;;
   url) echo "$URL" ;;
   twin)
-    # An install of the phone's member's own, which signs in to the
-    # den through the phone's approval, so both hold the member's seal, and
+    # An install of the phone's member's own, which joins the den and
+    # signs the phone in by a code, so both hold the member's seal, and
     # shares this container's sound, a tone, which the phone's Relay plays.
     # Each run's member is new, so its install is too.
     RJAR=$HOME/android-den/jar-rden
@@ -169,16 +173,39 @@ case $1 in
         curl -sS --fail-with-body -b "$RJAR" -c "$RJAR" -X "$1" -H "Origin: $base" "$base$2"
       fi
     }
+    rstart() {
+      SSL_CERT_FILE=$ROOT_CRT nohup ./dens-dev -i rden service run --port $RPORT >android-den/rden.log 2>&1 &
+      echo $! >android-den/rden.pid
+      for _ in $(seq 100); do curl -s -o /dev/null "http://127.0.0.1:$RPORT/api/status" && break; sleep 0.1; done
+    }
+    rden() { rapi GET /api/dens | json 'next((x["den_id"] for x in d["dens"] if x.get("links")), "")'; }
     case $2 in
       up)
         stop rden
         rm -rf "$HOME/.local/share/dens-dev/rden" "$RJAR"
-        SSL_CERT_FILE=$ROOT_CRT nohup ./dens-dev -i rden service run --port $RPORT >android-den/rden.log 2>&1 &
-        echo $! >android-den/rden.pid
-        for _ in $(seq 100); do curl -s -o /dev/null "http://127.0.0.1:$RPORT/api/status" && break; sleep 0.1; done
+        rstart
         link=$(./dens-dev -i rden open --print)
         rapi POST /api/pair "{\"token\":\"${link#*#token=}\"}" >/dev/null
         rapi POST /api/password '{"password":"local password"}' >/dev/null
+        ;;
+      start) running rden || rstart ;;
+      join)
+        invite=$(api POST "/api/dens/$(den)/invites" '{"expires_in":3600,"max_uses":1}' | json 'd["invite"]')
+        rapi POST /api/dens/join "{\"invite\":\"$invite\",\"username\":\"$3\",\"display_name\":\"${3^}\",\"password\":\"$3 den password\"}" >/dev/null
+        ;;
+      code)
+        for _ in $(seq 100); do [[ -n "$(rden)" ]] && break; sleep 0.2; done
+        rapi POST "/api/dens/$(rden)/link" '{"password":"local password"}'
+        ;;
+      allow)
+        for _ in $(seq 600); do
+          label=$(rapi GET /api/dens | json '(d.get("link") or {}).get("label", "") if (d.get("link") or {}).get("stage") == "asking" else ""')
+          [[ -n "$label" ]] && break
+          sleep 0.2
+        done
+        [[ -n "$label" ]] || { echo "no device read the code" >&2; exit 1; }
+        rapi POST "/api/links/$3/allow" >/dev/null
+        echo "$label"
         ;;
       api) shift 2; rapi "$@" ;;
       sound)

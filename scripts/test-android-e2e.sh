@@ -6,10 +6,14 @@
 #
 # In Android 17's emulator, its screen 390 CSS pixels wide, the app
 # installs, makes its data key in the Keystore, starts Dens and pairs its
-# page without a token; the page takes a local password and joins the den
-# through its forms, typed into by Android's keyboard, with a
+# page without a token; the page opens with no local password asked, and
+# signs in by a code from another install of the member's, typed with
+# Android's keyboard, with a
 # picture and an audit of each screen, and the den lists the phone by the
-# name the emulator has, with its model under it; a message goes each way
+# name the emulator has, with its model under it; showing the DM recovery
+# key and adding a device wait for the phone's screen lock, a PIN typed into
+# Android's own prompt, and do nothing with no lock set or the prompt
+# cancelled; a message goes each way
 # from the composer; a phone photo goes as a smaller copy, and saved from
 # the viewer it reaches Downloads with no GPS or camera left in it. A call
 # with the den's owner goes on through two and a half minutes off screen,
@@ -77,8 +81,8 @@
 # two videos queued by their links, the player full screen through the
 # shell, and the next video in the frame the room has, still full screen.
 #
-# An install of the member's own beside the owner's signs in through the
-# phone's approval and shares that computer's sound, a tone; on the phone,
+# The install that signed the phone in, beside the owner's, starts again
+# and shares that computer's sound, a tone; on the phone,
 # by Android's own taps, Keybind relay goes on, which has Android ask to let
 # Dens reach its network, allowed on its dialog, and Listen plays the
 # install's sound across the link from the emulator, as media, the page held
@@ -324,6 +328,7 @@ finish() {
     adb shell settings put secure show_ime_with_hard_keyboard 0 || :
     adb shell settings put system font_scale 1.0 || :
     adb shell settings delete secure immersive_mode_confirmations || :
+    adb shell locksettings clear --old 1234 >/dev/null 2>&1 || :
   fi
   incus exec "$CONTAINER" -- /root/box.sh halt 5554 || :
   incus exec "$CONTAINER" -- /root/box.sh halt 5556 || :
@@ -389,6 +394,9 @@ echo ">> Android 17"
 serial=$NEW
 incus exec "$CONTAINER" -- /root/box.sh boot a17 5554
 adb uninstall "$APP" >/dev/null 2>&1 || :
+# A PIN a run stopped midway left would lock the phone each time its screen
+# goes off.
+adb shell locksettings clear --old 1234 >/dev/null 2>&1 || :
 # The phone layout, at 390 CSS pixels, its 1080-pixel screen at 443
 # dpi, from the first screen on; and a name of the phone's own, as a
 # phone's owner gives it in Android's settings, which dens list it by
@@ -420,16 +428,29 @@ waitfor 60 "the page again" check paired
 shell_log | grep -q 'keys: made the data key' || fail "no data key made"
 ok "installed: the shell made the data key in the Keystore, started Dens, and paired the page without a token"
 
-# The den keeps the members runs before made: each run's is new. The page
-# takes the local password and joins through its forms, with the keyboard
-# shown beside the emulator's own.
+# The den keeps the members runs before made: each run's is new. They join
+# on an install of their own beside desk's, which shows a code for the
+# phone, typed there with the keyboard shown beside the emulator's own.
 member=android_$(date +%s)
-printf '{"invite":"%s","member":"%s","name":"%s","password":"%s den password","local":"phone local password","device":"Dens e2e phone","model":"%s"}\n' \
-  "$(den invite)" "$member" "${member^}" "$member" "$(adb shell getprop ro.product.model | tr -d '\r')" | incus exec "$CONTAINER" -- sh -c 'cat > /root/walk-ctx.json'
+den twin up
+den twin join "$member"
+code=$(den twin code)
+seal=$(den twin api POST "/api/dens/$(den den)/seal/show" '{"password":"local password"}')
+model=$(adb shell getprop ro.product.model | tr -d '\r')
+python3 -c 'import json, sys; invite, model, code, seal = sys.argv[1:]; print(json.dumps({"invite": invite, "device": "Dens e2e phone", "model": model, "code": json.loads(code), "seal": json.loads(seal)["seal"]}))' \
+  "$(den invite)" "$model" "$code" "$seal" | incus exec "$CONTAINER" -- sh -c 'cat > /root/walk-ctx.json'
 adb shell settings put secure show_ime_with_hard_keyboard 1
-walk first || fail "setting the local password and joining the den through the page's forms"
+den twin allow "$(python3 -c 'import json, sys; print(json.loads(sys.argv[1])["id"])' "$code")" >"$RUN_LOG_DIR/allowed.txt" 2>&1 &
+allowing=$!
+walk first || fail "signing the phone in by the code from the member's other install"
 adb shell settings put secure show_ime_with_hard_keyboard 0
-ok "the page took the local password and joined the den through its forms, by Android's taps and keyboard, and the den lists the phone by its name, with its model under it"
+wait "$allowing" || fail "the member's other install allowed no phone"
+[[ $(<"$RUN_LOG_DIR/allowed.txt") == *'Dens e2e phone'* ]] || fail "the member's other install named the phone $(<"$RUN_LOG_DIR/allowed.txt")"
+ok "the page asked for no password and signed in by the code typed, once the member's other install, naming the phone, allowed it, and the den lists the phone by its name, with its model under it"
+walk lock || fail "the phone's screen lock in a local password's place"
+shell_log | grep -q 'confirm: answered yes' || fail "the shell never had the screen lock's yes"
+ok "the DM recovery key and a code for another device waited for the PIN in Android's own prompt, and a phone with no screen lock, or a prompt cancelled, got neither"
+den twin down
 phone drive go "$(phone drive eval 'location.origin' | tr -d '"')/" >/dev/null
 check general
 check say "hello from the phone"
@@ -927,32 +948,11 @@ phone start
 waitfor 20 "the page in front" front
 walk room || fail "the call's room in the WebView"
 ok "the call's room opened from its tile, two videos queued by their links played in the WebView, and the next one played in the frame the room had, still full screen through the shell, until Back"
-# Relay: an install of the member's own on desk's computer, its
-# sign-in approved on the phone, as a member's second device's is, so both
-# hold the member's seal; it shares that computer's sound, which the phone
-# plays from its Relay settings.
+# Relay: the install that signed the phone in, so both hold the member's
+# seal, shares its computer's sound, which the phone plays from its Relay
+# settings.
 echo ">> Relay, from the emulator to the member's install beside desk's"
-den twin up
-sign_in=$(den twin api POST /api/dens/signin "{\"den\":\"$(den url)\",\"username\":\"$member\",\"password\":\"$member den password\"}" |
-  python3 -c 'import json, sys; print(json.load(sys.stdin)["pending"]["id"])')
-request=""
-for _ in $(seq 80); do
-  request=$(pagejson /api/dens "((v.dens.find((x) => x.den_id === '$den_id') || {}).requests || []).find((r) => !r.approved)?.id || ''")
-  [[ -n "$request" ]] && break
-  sleep 0.25
-done
-[[ -n "$request" ]] || fail "the phone never heard of the install's sign-in"
-phone drive api POST "/api/dens/$den_id/requests/$request/answer" | grep -q '^200' || fail "answering the sign-in on the phone"
-twin_half="" phone_half=""
-for _ in $(seq 80); do
-  twin_half=$(den twin api GET /api/dens | python3 -c "import json, sys; print(next((s.get('half', '') for s in json.load(sys.stdin).get('sign_ins') or [] if s['id'] == '$sign_in'), ''))")
-  phone_half=$(pagejson /api/dens "(((v.dens.find((x) => x.den_id === '$den_id') || {}).requests || []).find((r) => r.id === '$request') || {}).half || ''")
-  [[ -n "$twin_half" && -n "$phone_half" ]] && break
-  sleep 0.25
-done
-[[ -n "$twin_half" && -n "$phone_half" ]] || fail "the sign-in's digits never came"
-phone drive api POST "/api/dens/$den_id/requests/$request/approve" "{\"digits\":\"$twin_half\"}" | grep -q '^200' || fail "approving the sign-in on the phone"
-den twin api POST "/api/dens/signin/$sign_in/check" "{\"digits\":\"$phone_half\"}" >/dev/null || fail "checking the phone's digits on the install"
+den twin start
 twinned() { [[ $(den twin api GET /api/dens | python3 -c "import json, sys; print(any(x['den_id'] == '$den_id' and x['state'] == 'connected' for x in json.load(sys.stdin)['dens']))") == True ]]; }
 waitfor 30 "the install connected as the member" twinned
 den twin api POST /api/settings '{"relayKeys":true,"relaySound":true}' >/dev/null || fail "turning the install's Relay on"
@@ -995,8 +995,7 @@ ok "the host package's tests passed as the app: $(grep -c '^--- PASS' "$RUN_LOG_
 # updater refuses them before downloading the APK; served as signed, it
 # downloads the APK and checks it, once Dens starts again or, with
 # check-now, at the member's Check now in the page's settings,
-# which the page reaches after its local password, set through its form:
-# the page then says the update is ready, and the shell posts that it is.
+# which the page with no den opens: the page then says the update is ready, and the shell posts that it is.
 # The tap hands it to Android's installer, which updates the app once the
 # member confirms, and Android starts the app's service again.
 update_from_fixtures() {
@@ -1033,20 +1032,6 @@ update_from_fixtures() {
   incus exec "$CONTAINER" -- cp "$host_dir/release.cosign.bundle" "$host_dir/checksums.txt.cosign.bundle"
   if [[ ${1:-} == check-now ]]; then
     shows_text() { adb exec-out uiautomator dump /dev/tty 2>/dev/null | grep -qE "(text|content-desc)=\"($1)\""; }
-    waitfor 60 "the page's form for a local password" shows_text 'Set password'
-    # The form sits in the window's middle, so the keyboard moves
-    # it up as it opens: each field is found as it's typed in.
-    for n in 1 2; do
-      fields=$(adb exec-out uiautomator dump /dev/tty 2>/dev/null | grep -oE '<node [^>]*password="true"[^>]*>' |
-        grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr -c '0-9\n' ' ' || :)
-      [[ $(grep -c . <<<"$fields") -ge 2 ]] || fail "the page's form for a local password shows no two fields"
-      read -r x1 y1 x2 y2 <<<"$(sed -n "${n}p" <<<"$fields")"
-      adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
-      sleep 1
-      adb shell input text 'local-password'
-      sleep 1
-    done
-    adb shell input keyevent KEYCODE_ENTER
     tap 30 'Settings' || fail "the page with no den shows no Settings"
     tap 10 'System' || fail "the settings list no System"
     for _ in 1 2 3 4 5 6; do
@@ -1096,6 +1081,8 @@ update_from_fixtures() {
       adb shell input swipe 540 1700 540 600 300
       sleep 1
     done
+    # The app saves no file the page makes, so the codes copy.
+    ! shows_text 'Save as a file' || fail "the recovery codes offer a file, which the app can't save"
     tap 10 'Copy' || fail "the recovery codes have no Copy"
     # Android 13 and later show what was copied in the screen's corner for
     # a few seconds, over Done, which a tap would open instead; a touch

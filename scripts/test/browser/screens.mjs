@@ -516,17 +516,23 @@ export async function memberScreens(h, ctx) {
         await h.wait(`document.querySelector('[role=dialog][aria-label="Add a den"]')`, 'Add a den');
         await h.snap('add-den');
     });
-    // Add a device, from the den's menu: the password, the code, and the
-    // older way's.
+    // Add a device, from the den's menu: the password, or in the app with
+    // none set Android's own prompt, which h.prove answers, the code, and
+    // the older way's.
     await h.step('add-device', async () => {
         await h.go('/');
         await addDevice(h.b, den, h.click);
-        const password = `document.querySelector('[role=dialog] [data-link-start] input[type=password]')`;
-        await h.wait(password, 'Add a device');
+        const start = `document.querySelector('[role=dialog] [data-link-start]')`;
+        const password = `${start}?.querySelector('input[type=password]')`;
+        await h.wait(`${password} || ${start}?.querySelector('[data-screen-lock]')`, 'Add a device');
         await h.snap('add-device');
-        await h.ev(`(() => { const el = ${password}; Object.getOwnPropertyDescriptor(el.constructor.prototype, 'value').set.call(el, 'local password');
-            el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
-        await h.ev(`${password}.form.requestSubmit(), true`);
+        if (h.prove) {
+            await h.prove('Add a device', () => h.ev(`${start}.requestSubmit(), true`));
+        } else {
+            await h.ev(`(() => { const el = ${password}; Object.getOwnPropertyDescriptor(el.constructor.prototype, 'value').set.call(el, 'local password');
+                el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+            await h.ev(`${start}.requestSubmit(), true`);
+        }
         await h.wait(`document.querySelector('[role=dialog] [data-link-code] [data-qr] path')`, "the device's code");
         await h.snap('add-device-code', { scroll: `document.querySelector('[role=dialog]')`, max: 2 });
         await h.click(BUTTON_OF("document.querySelector('[role=dialog]')", 'Cancel'));
