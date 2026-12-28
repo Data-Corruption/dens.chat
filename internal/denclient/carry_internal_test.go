@@ -2,10 +2,14 @@ package denclient
 
 import (
 	"context"
+	"crypto/ed25519"
+	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -287,5 +291,44 @@ func TestDismissingASignInAsItsAnswerComes(t *testing.T) {
 	m.mu.Unlock()
 	if err := <-done; !errors.Is(err, context.Canceled) {
 		t.Errorf("the exchange went on past the dismissal: %v", err)
+	}
+}
+
+// What asks a den in the background may outlast the den here: forgotten as
+// its challenge is on the way, it fails the request, and signs nothing.
+func TestADenForgottenAsItsChallengeComes(t *testing.T) {
+	parallel(t)
+	pub, identity, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	device, err := vault.GenerateSigningKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var logins atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/auth/challenge" {
+			logins.Add(1)
+			return
+		}
+		var req denproto.ChallengeRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Error(err)
+		}
+		device.Close()
+		nonce, url := denproto.Random(denproto.NonceSize), "https://den.example.com"
+		denproto.WriteJSON(w, http.StatusOK, denproto.ChallengeResponse{Nonce: nonce, DenKey: denproto.Bytes(pub), URL: url,
+			DenSig: ed25519.Sign(identity, denproto.DenChallengeMessage(req.ClientNonce, nonce, url))})
+	}))
+	t.Cleanup(srv.Close)
+	m := testManager(t)
+	m.Now = time.Now
+	c := &conn{m: m, j: &joined{denID: denproto.ID(pub), key: device}, api: &api{base: srv.URL, client: srv.Client(), own: true}}
+	if err := c.call(context.Background(), http.MethodGet, "/api/me/devices", nil, nil); !errors.Is(err, ErrNotStarted) {
+		t.Errorf("the request ended with %v", err)
+	}
+	if logins.Load() != 0 {
+		t.Error("the den was asked for a session with a key let go")
 	}
 }

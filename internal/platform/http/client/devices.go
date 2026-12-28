@@ -125,9 +125,9 @@ func (rt *router) handleAllowLink(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleCloseLink stops showing a code, and turns away the device that
-// read it unless it was allowed.
+// read it unless it was allowed, or with ?refuse=1, Not me, all the same.
 func (rt *router) handleCloseLink(w http.ResponseWriter, r *http.Request) {
-	rt.a.Dens.CloseLink(r.Context(), chi.URLParam(r, "id"))
+	rt.a.Dens.CloseLink(chi.URLParam(r, "id"), r.URL.Query().Get("refuse") == "1")
 	w.WriteHeader(http.StatusNoContent)
 }
 

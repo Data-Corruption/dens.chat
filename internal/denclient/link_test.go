@@ -31,8 +31,15 @@ func showCode(t *testing.T, m *denclient.Manager, den string) denclient.LinkCode
 	return code
 }
 
+// readCode signs m in by a code, once m is running.
 func readCode(m *denclient.Manager, den string, code denclient.LinkCodeView) (denclient.SignInView, error) {
-	return m.LinkSignIn(context.Background(), denclient.LinkSignInRequest{Den: code.URL, DenID: den, Secret: code.Secret})
+	for try := 0; ; try++ {
+		in, err := m.LinkSignIn(context.Background(), denclient.LinkSignInRequest{Den: code.URL, DenID: den, Secret: code.Secret})
+		if err != denclient.ErrNotStarted || try == 500 {
+			return in, err
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 }
 
 func linkAt(t *testing.T, m *denclient.Manager, stage string) denclient.LinkView {
@@ -121,7 +128,7 @@ func TestACodeSignsADeviceInEverywhere(t *testing.T) {
 		t.Error("allowed twice")
 	}
 	// Done closes the dialog, and undoes nothing.
-	p.bob.CloseLink(context.Background(), link.ID)
+	p.bob.CloseLink(link.ID, false)
 	if n := len(devicesAt(t, p.bob, p.den1)); n != 2 || len(p.bob.Carries()) != 1 || statusAt(p.laptop, p.den1).State != denclient.StateConnected {
 		t.Errorf("closing what was allowed left %d devices and %d carries", n, len(p.bob.Carries()))
 	}
@@ -173,7 +180,11 @@ func TestAStrangersCodeReplacesNoInstallSeal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.laptop.Join(ctx, invite, denclient.JoinRequest{Username: "dave", DisplayName: "Dave", Password: "correct horse"}); err != nil {
+	soon(t, "the join, once the device has started", func() bool {
+		_, err = p.laptop.Join(ctx, invite, denclient.JoinRequest{Username: "dave", DisplayName: "Dave", Password: "correct horse"})
+		return err != denclient.ErrNotStarted
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	soon(t, "the den joined", func() bool { return statusAt(p.laptop, p.den2).State == denclient.StateConnected })
@@ -227,7 +238,7 @@ func TestNotMe(t *testing.T) {
 	parallel(t)
 	p := newCarryPair(t)
 	link, in := p.toAsking(t)
-	p.bob.CloseLink(context.Background(), link.ID)
+	p.bob.CloseLink(link.ID, true)
 	signInEnds(t, p.laptop, in.ID, denclient.SignInRefused)
 	if err := p.bob.AllowLink(context.Background(), link.ID); err == nil {
 		t.Error("allowed after Not me")
@@ -240,7 +251,6 @@ func TestNotMe(t *testing.T) {
 func TestACodeThatDoesntSignIn(t *testing.T) {
 	parallel(t)
 	p := newCarryPair(t)
-	ctx := context.Background()
 	code := showCode(t, p.bob, p.den1)
 	if _, err := readCode(p.alice, p.den1, code); !isInput(err) || !strings.Contains(err.Error(), "already in First Den") {
 		t.Fatalf("a device already in: %v", err)
@@ -261,7 +271,7 @@ func TestACodeThatDoesntSignIn(t *testing.T) {
 		t.Fatalf("a code used twice: %v", err)
 	}
 	closed := showCode(t, p.bob, p.den1)
-	p.bob.CloseLink(ctx, closed.ID)
+	p.bob.CloseLink(closed.ID, false)
 	if _, err := readCode(p.laptop, p.den1, closed); !denproto.IsCode(err, denproto.CodeUnauthorized) {
 		t.Fatalf("a closed code: %v", err)
 	}
@@ -532,7 +542,7 @@ func TestNotMeAfterAnAllowThatFailed(t *testing.T) {
 			if err := p.bob.AllowLink(context.Background(), link.ID); err == nil {
 				t.Fatal("Allow didn't fail")
 			}
-			p.bob.CloseLink(context.Background(), link.ID)
+			p.bob.CloseLink(link.ID, true)
 			if heard {
 				signedOut(t, p.laptop, p.den1)
 			} else {
@@ -541,6 +551,136 @@ func TestNotMeAfterAnAllowThatFailed(t *testing.T) {
 			soon(t, "the device gone from the den", func() bool { return len(devicesAt(t, p.bob, p.den1)) == 1 })
 			if len(p.bob.Carries()) != 0 || len(devicesAt(t, p.bob, p.den2)) != 1 {
 				t.Error("the device turned away was carried to the other den")
+			}
+		})
+	}
+}
+
+// While an Allow is still out, closing the question elsewhere, as on
+// another page, leaves it standing. Not me there undoes it, whether it's
+// heard before the den's answer or just after, and Allow says so.
+func TestClosingAsAllowIsOut(t *testing.T) {
+	parallel(t)
+	type run struct {
+		p       *carryPair
+		link    denclient.LinkView
+		in      denclient.SignInView
+		allowed chan error
+		release func()
+	}
+	allowing := func(t *testing.T) run {
+		p := newCarryPair(t)
+		link, in := p.toAsking(t)
+		taken, release := make(chan struct{}), make(chan struct{})
+		var once, free sync.Once
+		p.h1.lie(func(w http.ResponseWriter, r *http.Request, den http.Handler) {
+			if isLinkPath(r) && r.Method == http.MethodGet {
+				<-release // so Allow's own answer is the first heard
+			}
+			den.ServeHTTP(w, r)
+			if strings.HasSuffix(r.URL.Path, "/approve") {
+				once.Do(func() { close(taken) })
+				<-release
+			}
+		})
+		r := run{p: p, link: link, in: in, allowed: make(chan error, 1), release: func() { free.Do(func() { close(release) }) }}
+		t.Cleanup(r.release)
+		go func() { r.allowed <- p.bob.AllowLink(context.Background(), link.ID) }()
+		<-taken
+		return r
+	}
+	t.Run("closed", func(t *testing.T) {
+		r := allowing(t)
+		r.p.bob.CloseLink(r.link.ID, false)
+		r.release()
+		if err := <-r.allowed; err != nil {
+			t.Errorf("Allow: %v", err)
+		}
+		// Where Allow was pressed, the page goes on to say it's ready.
+		if l := linkAt(t, r.p.bob, denclient.LinkReady); l.ID != r.link.ID {
+			t.Errorf("another link is ready: %+v", l)
+		}
+		signInEnds(t, r.p.laptop, r.in.ID, denclient.SignInDone)
+		r.p.connected(t, r.p.laptop)
+	})
+	t.Run("Not me", func(t *testing.T) {
+		r := allowing(t)
+		r.p.bob.CloseLink(r.link.ID, true)
+		soon(t, "the device gone from the den", func() bool { return len(devicesAt(t, r.p.bob, r.p.den1)) == 1 })
+		r.release()
+		if err := <-r.allowed; err == nil {
+			t.Error("Allow says it let in a device turned away")
+		}
+		if len(r.p.bob.Carries()) != 0 {
+			t.Error("a carry started")
+		}
+	})
+	t.Run("Not me, once it's ready", func(t *testing.T) {
+		r := allowing(t)
+		r.release()
+		if err := <-r.allowed; err != nil {
+			t.Fatal(err)
+		}
+		signInEnds(t, r.p.laptop, r.in.ID, denclient.SignInDone)
+		r.p.connected(t, r.p.laptop)
+		r.p.bob.CloseLink(r.link.ID, true)
+		for _, den := range []string{r.p.den1, r.p.den2} {
+			signedOut(t, r.p.laptop, den)
+		}
+		soon(t, "the carry to end", func() bool { return len(r.p.bob.Carries()) == 0 })
+	})
+}
+
+// A den that takes a request and says nothing holds neither device past
+// its ten minutes for that request's own time limit.
+func TestADenThatGoesSilentEndsInTime(t *testing.T) {
+	parallel(t)
+	for path, showing := range map[string]bool{"/answer": true, "/auth/pending/reveal": false, "/auth/pending": false} {
+		t.Run(path, func(t *testing.T) {
+			p := newCarryPair(t)
+			ahead := p.laptopAhead
+			if showing {
+				ahead = p.bobAhead
+			}
+			code := showCode(t, p.bob, p.den1)
+			var met atomic.Int64
+			dropped := make(chan bool, 8)
+			p.h1.lie(func(w http.ResponseWriter, r *http.Request, den http.Handler) {
+				if !strings.HasSuffix(r.URL.Path, path) {
+					den.ServeHTTP(w, r)
+					return
+				}
+				// The first brings the clock to three seconds before the end,
+				// and the next hears nothing.
+				if met.Add(1) == 1 {
+					ahead.Store(int64(10*time.Minute - 3*time.Second))
+					if r.Method == http.MethodGet {
+						// Hung up on, Go would ask again in the same call.
+						w.WriteHeader(http.StatusBadGateway)
+						return
+					}
+					panic(http.ErrAbortHandler)
+				}
+				_, _ = io.Copy(io.Discard, r.Body) // or the server misses the hang-up
+				select {
+				case <-r.Context().Done():
+					dropped <- true
+				case <-time.After(7 * time.Second):
+					dropped <- false
+				}
+				panic(http.ErrAbortHandler)
+			})
+			in, err := readCode(p.laptop, p.den1, code)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !<-dropped {
+				t.Error("a silent den held the device past its time")
+			}
+			if showing {
+				linkAt(t, p.bob, denclient.LinkEnded)
+			} else {
+				signInEnds(t, p.laptop, in.ID, denclient.SignInExpired)
 			}
 		})
 	}
@@ -591,20 +731,19 @@ func TestALateCloseLeavesTheNextCode(t *testing.T) {
 	parallel(t)
 	p := newCarryPair(t)
 	first := showCode(t, p.bob, p.den1)
-	held, release := make(chan struct{}), make(chan struct{})
-	var once sync.Once
+	held, release, closed := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	var before, after sync.Once
 	p.h1.lie(func(w http.ResponseWriter, r *http.Request, den http.Handler) {
-		if isLinkPath(r) && r.Method == http.MethodDelete {
-			once.Do(func() { close(held) })
-			<-release
+		if !isLinkPath(r) || r.Method != http.MethodDelete {
+			den.ServeHTTP(w, r)
+			return
 		}
+		before.Do(func() { close(held) })
+		<-release
 		den.ServeHTTP(w, r)
+		after.Do(func() { close(closed) })
 	})
-	closed := make(chan struct{})
-	go func() {
-		defer close(closed)
-		p.bob.CloseLink(context.Background(), first.ID)
-	}()
+	p.bob.CloseLink(first.ID, false)
 	<-held
 	next := showCode(t, p.bob, p.den1)
 	close(release)
@@ -614,37 +753,80 @@ func TestALateCloseLeavesTheNextCode(t *testing.T) {
 	}
 }
 
-// A den that never answers as this device ends its old code there holds up
-// no code for another.
+// A den that never answers as this device ends a code there holds up no
+// code for another, nor the page that closes it: not after a restart, with
+// a code for the slow den asked for too, nor as another code takes its
+// place.
 func TestASlowDenHoldsUpNoOthersCode(t *testing.T) {
 	parallel(t)
-	p := newCarryPair(t)
-	held, release := make(chan struct{}), make(chan struct{})
-	var once sync.Once
-	p.h2.lie(func(w http.ResponseWriter, r *http.Request, den http.Handler) {
-		if isLinkPath(r) && r.Method == http.MethodDelete {
-			once.Do(func() { close(held) })
-			<-release
-		}
-		den.ServeHTTP(w, r)
-	})
-	p.restartBob(t)
-	<-held
-	soon(t, "the other den to take a code", func() bool { return statusAt(p.bob, p.den1).Links })
-	shown := make(chan struct{})
-	go func() {
-		defer close(shown)
-		if _, err := p.bob.OpenLink(context.Background(), p.den1); err != nil {
-			t.Errorf("the other den's code: %v", err)
-		}
-	}()
-	select {
-	case <-shown:
-	case <-time.After(5 * time.Second):
-		t.Error("the other den's code waited")
+	slow := func(p *carryPair) (held chan struct{}, release func()) {
+		held = make(chan struct{})
+		free := make(chan struct{})
+		var before, after sync.Once
+		p.h2.lie(func(w http.ResponseWriter, r *http.Request, den http.Handler) {
+			if isLinkPath(r) && r.Method == http.MethodDelete {
+				before.Do(func() { close(held) })
+				<-free
+			}
+			den.ServeHTTP(w, r)
+		})
+		return held, func() { after.Do(func() { close(free) }) }
 	}
-	close(release)
-	<-shown
+	quick := func(t *testing.T, what string, f func()) {
+		t.Helper()
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			f()
+		}()
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			t.Errorf("%s waited for the slow den", what)
+		}
+	}
+	other := func(t *testing.T, p *carryPair) func() {
+		return func() {
+			if _, err := p.bob.OpenLink(context.Background(), p.den1); err != nil {
+				t.Errorf("the other den's code: %v", err)
+			}
+		}
+	}
+	t.Run("after a restart", func(t *testing.T) {
+		p := newCarryPair(t)
+		held, release := slow(p)
+		t.Cleanup(release)
+		p.restartBob(t)
+		<-held
+		for _, den := range []string{p.den1, p.den2} {
+			soon(t, "the dens to take a code", func() bool { return statusAt(p.bob, den).Links })
+		}
+		waited := make(chan struct{})
+		go func() {
+			defer close(waited)
+			_, _ = p.bob.OpenLink(context.Background(), p.den2)
+		}()
+		time.Sleep(100 * time.Millisecond)
+		quick(t, "the other den's code", other(t, p))
+		release()
+		<-waited
+	})
+	t.Run("as another code takes its place", func(t *testing.T) {
+		p := newCarryPair(t)
+		showCode(t, p.bob, p.den2)
+		held, release := slow(p)
+		t.Cleanup(release)
+		quick(t, "the other den's code", other(t, p))
+		<-held
+	})
+	t.Run("as it's closed", func(t *testing.T) {
+		p := newCarryPair(t)
+		code := showCode(t, p.bob, p.den2)
+		held, release := slow(p)
+		t.Cleanup(release)
+		quick(t, "closing", func() { p.bob.CloseLink(code.ID, false) })
+		<-held
+	})
 }
 
 // A code read as its time ends here, before this device heard, ends for

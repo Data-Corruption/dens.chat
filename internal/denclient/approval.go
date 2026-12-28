@@ -426,12 +426,19 @@ func (m *Manager) followSignIn(ctx context.Context, p *pendingSignIn) {
 	var asked time.Time
 	for sleep(ctx, pollGap-time.Since(asked)) {
 		asked = time.Now()
-		if p.linked() && !m.wall().Before(p.asked.Add(linkLife)) {
-			m.endSignIn(p, SignInExpired, "")
-			return
+		wait := requestTimeout
+		if p.linked() {
+			left := p.asked.Add(linkLife).Sub(m.wall())
+			if left <= 0 {
+				m.endSignIn(p, SignInExpired, "")
+				return
+			}
+			wait = min(wait, left)
 		}
 		var st denproto.PendingStatus
-		err := p.api.call(ctx, http.MethodGet, "/api/auth/pending?after="+strconv.FormatInt(after, 10), p.token, nil, &st)
+		rctx, cancel := context.WithTimeout(ctx, wait)
+		err := p.api.call(rctx, http.MethodGet, "/api/auth/pending?after="+strconv.FormatInt(after, 10), p.token, nil, &st)
+		cancel()
 		if ctx.Err() != nil {
 			return
 		}
@@ -563,7 +570,7 @@ func (m *Manager) revealLink(ctx context.Context, p *pendingSignIn, reveal denpr
 	if err != nil {
 		return err
 	}
-	return m.untilTold(ctx, p.asked.Add(linkLife), func() error {
+	return m.untilTold(ctx, p.asked.Add(linkLife), func(ctx context.Context) error {
 		return p.api.call(ctx, http.MethodPost, "/api/auth/pending/reveal", p.token, denproto.KeyRevealRequest{Reveal: reveal, Confirm: confirm}, nil)
 	})
 }

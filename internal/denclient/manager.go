@@ -144,11 +144,10 @@ type Manager struct {
 	signInSeq uint64
 
 	// link is the code this device shows a new one, one at a time, guarded
-	// by linkMu, which is taken before carryMu and mu. linkOpenMu holds one
-	// opening at a time, and is taken first, before a den's own.
-	linkOpenMu sync.Mutex
-	linkMu     sync.Mutex
-	link       *linkOut
+	// by linkMu, which is taken after a den's linkOpenMu and before carryMu
+	// and mu.
+	linkMu sync.Mutex
+	link   *linkOut
 
 	// carries are the carries this device makes for devices it approved,
 	// and carried those made for it, by an ID of this manager's; bringing

@@ -443,9 +443,15 @@ func (c *conn) session(ctx context.Context) (denproto.Bytes, error) {
 		return nil, err
 	}
 	keyID := denproto.ID(c.j.key.Public())
+	// The den may be forgotten meanwhile, and its key let go: not all that
+	// asks here stops with the den's connection.
+	proof, ok := c.j.key.TrySign(denproto.ProofMessage(c.j.denID, keyID, nonce))
+	if !ok {
+		return nil, ErrNotStarted
+	}
 	var resp denproto.SessionResponse
 	err = a.call(ctx, http.MethodPost, "/api/auth/login", nil, denproto.LoginRequest{
-		KeyID: keyID, Nonce: nonce, Proof: c.j.key.Sign(denproto.ProofMessage(c.j.denID, keyID, nonce)),
+		KeyID: keyID, Nonce: nonce, Proof: proof,
 	}, &resp)
 	if err != nil {
 		return nil, err
@@ -1300,9 +1306,11 @@ func (c *conn) renew(ctx context.Context, ws *websocket.Conn, pinged <-chan stru
 		tried = c.m.wall()
 		if _, nonce, err := c.challenge(ctx); err == nil {
 			keyID := denproto.ID(c.j.key.Public())
-			e, _ := denproto.NewEvent(denproto.EventAuthRenew, 0, denproto.Renew{
-				Nonce: nonce, Proof: c.j.key.Sign(denproto.ProofMessage(c.j.denID, keyID, nonce)),
-			})
+			proof, ok := c.j.key.TrySign(denproto.ProofMessage(c.j.denID, keyID, nonce))
+			if !ok {
+				return
+			}
+			e, _ := denproto.NewEvent(denproto.EventAuthRenew, 0, denproto.Renew{Nonce: nonce, Proof: proof})
 			if frame, err := denproto.EncodeFrame(e); err == nil {
 				_ = ws.Write(ctx, websocket.MessageText, frame)
 			}
