@@ -332,3 +332,19 @@ func TestADenForgottenAsItsChallengeComes(t *testing.T) {
 		t.Error("the den was asked for a session with a key let go")
 	}
 }
+
+// Done, pressed as the new device's first message lands, hides a carry the
+// member already allowed, and declines one still offered.
+func TestDoneDeclinesNoAllowedCarry(t *testing.T) {
+	parallel(t)
+	m := testManager(t)
+	m.carries = map[string]*carryOut{}
+	for _, allowed := range []bool{true, false} {
+		o := &carryOut{id: "c1", allowed: allowed, state: CarryOffer, asked: make(chan struct{}, 1)}
+		m.carries[o.id] = o
+		m.DismissCarry(o.id)
+		if declined := o.state == carryDeclined; declined == allowed || o.hidden != allowed || len(o.asked) == 1 == allowed {
+			t.Errorf("allowed %t: state %q, hidden %t, %d answers", allowed, o.state, o.hidden, len(o.asked))
+		}
+	}
+}

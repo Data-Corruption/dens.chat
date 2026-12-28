@@ -881,3 +881,54 @@ func TestADenWithNothingNewIsAskedSlowly(t *testing.T) {
 		t.Errorf("in a second and a half the den was asked %d and %d times", l, s)
 	}
 }
+
+// A den that turns Allow down has let nothing in, so closing tells the new
+// device, unless an earlier Allow's answer was lost, which the den may have
+// taken.
+func TestClosingAfterADenTurnedAllowDown(t *testing.T) {
+	parallel(t)
+	for name, lost := range map[string]bool{"turned down": false, "turned down once an answer was lost": true} {
+		t.Run(name, func(t *testing.T) {
+			p := newCarryPair(t)
+			link, in := p.toAsking(t)
+			hold, release := make(chan struct{}), sync.OnceFunc(func() {})
+			if lost {
+				release = sync.OnceFunc(func() { close(hold) })
+				defer release()
+			}
+			var allows atomic.Int64
+			p.h1.lie(func(w http.ResponseWriter, r *http.Request, den http.Handler) {
+				switch {
+				case strings.HasSuffix(r.URL.Path, "/approve") && lost && allows.Add(1) == 1:
+					den.ServeHTTP(httptest.NewRecorder(), r)
+					panic(http.ErrAbortHandler)
+				case strings.HasSuffix(r.URL.Path, "/approve"):
+					denproto.WriteError(w, &denproto.Error{Status: http.StatusTooManyRequests, Code: denproto.CodeRateLimited})
+				case lost && isLinkPath(r) && r.Method == http.MethodGet:
+					<-hold // so the presses come before the den's word
+					den.ServeHTTP(w, r)
+				default:
+					den.ServeHTTP(w, r)
+				}
+			})
+			presses := 1
+			if lost {
+				presses = 2
+			}
+			for range presses {
+				if err := p.bob.AllowLink(context.Background(), link.ID); err == nil {
+					t.Fatal("Allow didn't fail")
+				}
+			}
+			p.bob.CloseLink(link.ID, false)
+			release()
+			if lost {
+				linkAt(t, p.bob, denclient.LinkReady)
+				signInEnds(t, p.laptop, in.ID, denclient.SignInDone)
+				return
+			}
+			signInEnds(t, p.laptop, in.ID, denclient.SignInRefused)
+			p.nobodyIn(t)
+		})
+	}
+}
