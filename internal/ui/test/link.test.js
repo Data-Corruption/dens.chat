@@ -1,7 +1,7 @@
 // Adding a device by one code: what the device that's in shows at each
 // stage of the link in the dens list, and what the new one asks and shows.
 
-import { answers, asked, browser, button, click, dialog, findAll, has, hear, list, sent, settle, status, submit, type, until, view } from './page.js';
+import { addressed, answers, browser, button, click, dialog, findAll, has, hear, list, sent, settle, status, submit, type, until, view } from './page.js';
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { h, render as mount } from 'preact';
@@ -25,7 +25,7 @@ let version = 1;
 const joined = [status('a'), status('b', { links: true }), status('c', { links: true })];
 const show = (more = {}, ds = joined) => hear({ t: 'dens', d: { ...list(++version, ...ds), ...more } });
 const link = (stage, more = {}) => ({ id: 'l1', den_id: 'b', den_name: 'Den b', stage, expires_at: soon(), ...more });
-const deletes = () => asked.filter((a) => /^DELETE /.test(a));
+const deletes = () => addressed.filter((a) => /^DELETE /.test(a));
 
 Object.assign(answers, {
     'GET /api/status': { passwordSet: true, locked: false },
@@ -39,6 +39,7 @@ Object.assign(answers, {
     'DELETE /api/links/l1': '',
     'DELETE /api/links/l2': '',
     'DELETE /api/links/l3': '',
+    'DELETE /api/links/l4': '',
     'DELETE /api/carries/k1': '',
 });
 
@@ -87,7 +88,7 @@ test('a password shows the code, whose device is named before Allow, then its de
     assert.match(open()[0].textContent, /Den b.*Let in.*Den c.*Let in.*Den a.*Runs an older Dens/);
     click(open()[0].find(button('Done')));
     await until(() => open().length === 0, 'closed');
-    await until(() => deletes().some((d) => /links\/l1/.test(d)), 'the link ended');
+    await until(() => deletes().some((d) => d === 'DELETE /api/links/l1'), 'the link ended');
     assert.ok(deletes().some((d) => /carries\/k1/.test(d)), 'and its carry no longer listed');
     show();
     await settle(20);
@@ -101,7 +102,17 @@ test('a device that asks opens the dialog on a page that never showed the code, 
     await until(() => open()[0]?.find(button('Not me')), 'who asks');
     assert.equal(open()[0].find(has('data-link-label')).textContent, 'Pixel <b>');
     click(open()[0].find(button('Not me')));
-    await until(() => deletes().some((d) => /links\/l3/.test(d)), 'the refusal');
+    await until(() => deletes().includes('DELETE /api/links/l3?refuse=1'), 'the refusal');
+    show();
+    await until(() => open().length === 0, 'closed');
+});
+
+test('closing the question is no Not me, which alone undoes an Allow pressed on another page', async () => {
+    show({ link: link('asking', { id: 'l4', label: 'Pixel' }) });
+    await until(() => open()[0]?.find(button('Not me')), 'who asks');
+    click(open()[0].find((n) => n.attributes?.['aria-label'] === 'Close'));
+    await until(() => deletes().some((d) => /links\/l4/.test(d)), 'the close');
+    assert.ok(deletes().includes('DELETE /api/links/l4'));
     show();
     await until(() => open().length === 0, 'closed');
 });

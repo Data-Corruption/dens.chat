@@ -62,18 +62,20 @@ export function AddDevice({ dens, denID = '', link, carries, onClose }) {
     const den = linkDen(dens, chosen);
     const able = dens.filter((d) => d.links);
 
-    // drop ends the link, and stops listing what it brought.
-    const drop = async () => {
+    // drop ends the link, and stops listing what it brought. Only Not me
+    // undoes an Allow, pressed here or on another page.
+    const drop = async (refuse = false) => {
         if (mine?.carry) await api.del(`/api/carries/${mine.carry}`);
-        if (id) await api.del(`/api/links/${id}`);
+        if (id) await api.del(`/api/links/${id}${refuse ? '?refuse=1' : ''}`);
         setCode(null);
     };
-    const close = () => {
+    const leave = (refuse) => {
         if (act.busy) return false;
-        drop().catch(() => {});
+        drop(refuse).catch(() => {});
         return onClose();
     };
-    const again = () => act.run(drop);
+    const close = () => leave(false);
+    const again = () => act.run(() => drop());
     const open = (e) => {
         e.preventDefault();
         act.run(async () => {
@@ -94,7 +96,7 @@ export function AddDevice({ dens, denID = '', link, carries, onClose }) {
                 <ErrorText message={act.error} />
                 <Actions>
                     <Button kind="primary" size="md" busy={act.busy} onClick={() => act.run(() => api.post(`/api/links/${id}/allow`))}>Allow</Button>
-                    <Button size="md" disabled={act.busy} onClick={close}>Not me</Button>
+                    <Button size="md" disabled={act.busy} onClick={() => leave(true)}>Not me</Button>
                 </Actions>
             </div>
         );
