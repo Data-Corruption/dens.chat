@@ -58,11 +58,12 @@ it.
   repository there for updates, every 30 minutes while Dens runs, and your
   software center does too, on its own schedule.
 - **To YouTube**, only with YouTube's link previews on, which a browser asks
-  about the first time it opens Dens: your IP address for each video whose
+  about the first time it opens Dens, and which start on in the Android app: your IP address for each video whose
   cover shows, and which videos you play. In a call, the video its room
   plays, for the room's tile, and while you have it open, the videos it
   plays and those in its queue you scroll to.
-- **To Steam**, only with Steam's link previews on: your IP address for each
+- **To Steam**, only with Steam's link previews on, which start the same way:
+  your IP address for each
   game whose card shows, and which screenshots or trailers you play.
 
 That's all. There's no analytics or telemetry.

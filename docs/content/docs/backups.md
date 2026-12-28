@@ -15,6 +15,9 @@ password, says about how large the backup will be, and your browser downloads
 it: one file, named like `dens-main-20261012-153000.backup`. The file is locked
 with your local password, so keep the two apart.
 
+The Android app starts with no local password, so set one first, under
+**Local password** in the same place.
+
 Or run this as yourself, not as admin, which writes the file into the folder you
 ran it from (`--output` picks another place):
 
