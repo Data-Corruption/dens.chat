@@ -50,6 +50,9 @@ type Status struct {
 	// sign-ins on new devices waiting for their approval.
 	Seal     bool          `json:"seal"`
 	Requests []RequestView `json:"requests,omitempty"`
+	// Links says this device can show a code for a new one to sign in to
+	// the den by.
+	Links bool `json:"links,omitempty"`
 	// Retention is the days the den keeps a message, as last heard, or 0
 	// for ever.
 	Retention int `json:"retention,omitempty"`
@@ -186,6 +189,11 @@ type conn struct {
 	// keptKinds are the kinds of channels a kept state that didn't read
 	// held, for the first snapshot, where no state stands to carry them.
 	keptKinds map[string]string
+	// linkDropped says the den holds no link of this device's from before
+	// the service started.
+	linkDropped bool
+	// linkOpenMu holds one change of this device's link at the den at a time.
+	linkOpenMu sync.Mutex
 
 	// Only the run goroutine touches these, and sentMembers, the cursor
 	// this socket's upgrade named.
@@ -208,7 +216,7 @@ func (c *conn) status() Status {
 		DenID: c.j.denID.String(), Fingerprint: denproto.Fingerprint(c.j.denID), Name: c.profile.Name, URL: c.profile.URL,
 		Username: c.profile.Member.Username, DisplayName: c.profile.Member.DisplayName, Role: c.profile.Member.Role,
 		Own: c.own, State: c.state, Error: c.errMsg, Since: c.since.UnixMilli(),
-		Seal: c.j.seal != nil, Requests: c.requestsLocked(),
+		Seal: c.j.seal != nil, Requests: c.requestsLocked(), Links: c.linksLocked(),
 		StartOver: c.j.startOver && c.state != StateRemoved && c.state != StateRevoked,
 	}
 	if c.den != nil {
@@ -435,9 +443,15 @@ func (c *conn) session(ctx context.Context) (denproto.Bytes, error) {
 		return nil, err
 	}
 	keyID := denproto.ID(c.j.key.Public())
+	// The den may be forgotten meanwhile, and its key let go: not all that
+	// asks here stops with the den's connection.
+	proof, ok := c.j.key.TrySign(denproto.ProofMessage(c.j.denID, keyID, nonce))
+	if !ok {
+		return nil, ErrNotStarted
+	}
 	var resp denproto.SessionResponse
 	err = a.call(ctx, http.MethodPost, "/api/auth/login", nil, denproto.LoginRequest{
-		KeyID: keyID, Nonce: nonce, Proof: c.j.key.Sign(denproto.ProofMessage(c.j.denID, keyID, nonce)),
+		KeyID: keyID, Nonce: nonce, Proof: proof,
 	}, &resp)
 	if err != nil {
 		return nil, err
@@ -757,9 +771,17 @@ func (c *conn) apply(ctx context.Context, e denproto.Event) (denproto.Event, boo
 		c.checkSealLocked()
 		// The identities the den gives now, against those kept.
 		met := c.meetLocked()
+		dropLink := !c.linkDropped && state.deviceLinks
 		c.mu.Unlock()
 		if met {
 			c.identitiesChanged(ctx)
+		}
+		if dropLink {
+			c.m.wg.Add(1)
+			go func() {
+				defer c.m.wg.Done()
+				c.m.dropOldLink(ctx, c)
+			}()
 		}
 		c.wakeIdentities()
 		c.m.keysDue(c.j.denID.String())
@@ -797,6 +819,7 @@ func (c *conn) apply(ctx context.Context, e denproto.Event) (denproto.Event, boo
 			c.den.nameStyles, c.den.relay, c.den.away, c.den.readAll = d.NameStyles, d.Relay, d.Away, d.ReadAll
 			c.den.auditLog, c.den.membersSeen, c.den.forward, c.den.forwardLinks, c.den.hasRoles = d.AuditLog, d.MembersSeen, d.Forward, d.ForwardLinks, d.Roles
 			c.den.hasCollections, c.den.collectionLinks, c.den.vouch = d.Collections, d.CollectionLinks, d.Vouch
+			c.den.deviceLinks = d.DeviceLinks
 			shown := c.iconLocked()
 			if icon := denproto.IconID(d); icon != c.den.icon || d.Icons != c.den.icons {
 				replaced = c.den.icon
@@ -1283,9 +1306,11 @@ func (c *conn) renew(ctx context.Context, ws *websocket.Conn, pinged <-chan stru
 		tried = c.m.wall()
 		if _, nonce, err := c.challenge(ctx); err == nil {
 			keyID := denproto.ID(c.j.key.Public())
-			e, _ := denproto.NewEvent(denproto.EventAuthRenew, 0, denproto.Renew{
-				Nonce: nonce, Proof: c.j.key.Sign(denproto.ProofMessage(c.j.denID, keyID, nonce)),
-			})
+			proof, ok := c.j.key.TrySign(denproto.ProofMessage(c.j.denID, keyID, nonce))
+			if !ok {
+				return
+			}
+			e, _ := denproto.NewEvent(denproto.EventAuthRenew, 0, denproto.Renew{Nonce: nonce, Proof: proof})
 			if frame, err := denproto.EncodeFrame(e); err == nil {
 				_ = ws.Write(ctx, websocket.MessageText, frame)
 			}

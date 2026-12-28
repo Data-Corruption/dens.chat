@@ -54,7 +54,7 @@ func (c *conn) setSeal(ctx context.Context, seal []byte, startedOver bool) error
 		c.ids.Record.Own = withPast(c.ids.Record.Own, now, before)
 	}
 	c.mu.Unlock()
-	c.m.keepInstallSeal(ctx, seal, old)
+	c.m.keepInstallSeal(ctx, seal, old, false)
 	if old != nil {
 		old.Close()
 	}
@@ -71,17 +71,20 @@ func (c *conn) setSeal(ctx context.Context, seal []byte, startedOver bool) error
 // keepInstallSeal makes seal the one this install starts new dens with
 // where it has none, or where the one it has is was, the seal a den of
 // the member's just let go for seal: a den joined next would otherwise
-// start with a seal whoever holds a lost device may hold too. A caller
-// that changes a seal holds m.startOverMu.
-func (m *Manager) keepInstallSeal(ctx context.Context, seal []byte, was *vault.Secret) {
+// start with a seal whoever holds a lost device may hold too. One another
+// device handed over is never kept: whoever's code a new device reads would
+// otherwise hold the seal of every den it joined after. The install then
+// has none, and makes its own at its next join. A caller that changes a
+// seal holds m.startOverMu.
+func (m *Manager) keepInstallSeal(ctx context.Context, seal []byte, was *vault.Secret, handed bool) {
 	have, err := installSeal(ctx, m.db, m.v)
 	if err != nil {
 		m.log.Errorf("read the DM seal for new dens: %v", err)
 		return
 	}
 	defer clear(have)
-	keep := have == nil
-	if !keep && was != nil && !denproto.Equal(have, seal) {
+	keep := have == nil && !handed
+	if have != nil && was != nil && !denproto.Equal(have, seal) {
 		_ = was.Use(func(old []byte) error {
 			keep = denproto.Equal(old, have)
 			return nil
@@ -89,6 +92,9 @@ func (m *Manager) keepInstallSeal(ctx context.Context, seal []byte, was *vault.S
 	}
 	if !keep {
 		return
+	}
+	if handed {
+		seal = nil
 	}
 	if err := setInstallSeal(ctx, m.db, m.v, seal); err != nil {
 		m.log.Errorf("keep the DM seal for new dens: %v", err)

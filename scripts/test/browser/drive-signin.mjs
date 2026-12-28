@@ -1,10 +1,10 @@
-// The check of a sign-in on a new device: bob opens Add
-// device on his first device, at a phone's width, and his laptop reads its
-// code, in Chromium by scanning it, its camera shown the picture of it on
+// The check of a sign-in on a new device, by each of its ways. First the
+// older way: bob opens Add a device on his first device, at a phone's
+// width, then Sign in another way, and his laptop reads its code, in Chromium by scanning it, its camera shown the picture of it on
 // his first device's screen, and in Firefox, which has no camera, by
 // typing what it shows; then his den password. The laptop says at once
 // that it waits for his other device, whose request opens as a dialog in
-// Add device's place, naming the laptop by the name it was given. It's mine; his first device types the laptop's
+// that code's place, naming the laptop by the name it was given. It's mine; his first device types the laptop's
 // digits and approves; the laptop scans his first device's digits from
 // their code, or types them; and once it connects, his first device's
 // request closes by itself, and his Devices mark the laptop as new.
@@ -18,10 +18,17 @@
 // shows Second Den let in, Done closes the offer, and his Devices at
 // Second Den list the laptop.
 //
+// Then by one code: from the settings' Add a device, a wrong password is
+// refused and the right one shows a code, which his tablet scans, or types
+// in Firefox. His first device names the tablet; Not me turns it away; the
+// code, used, is refused after; and a new one, with Allow, signs the
+// tablet in to Voice Den and, by itself, to Second Den, with his DM
+// recovery key in both, both devices saying Third Den was left out and why.
+//
 //   run.sh signin chromium|firefox
 import fs from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { BOB, HOME, addDen, addDevice, checks, launch, lib, pair, picture, waitFor } from './browsers.mjs';
+import { BOB, HOME, addDen, addDevice, checks, launch, lib, oldWay, pair, picture, waitFor } from './browsers.mjs';
 import { AUDIT } from './screens.mjs';
 
 const [, , which] = process.argv;
@@ -32,6 +39,7 @@ const step = (what) => console.error(`.. ${what}`);
 const q = (s) => JSON.stringify(s);
 const B = BOB;
 const L = { name: 'laptop', instance: 'm2e', port: 18490 };
+const T = { name: 'tablet', instance: 'm2f', port: 18491 };
 const scans = which === 'chromium';
 const CAMERA = `${HOME}/signin-camera.y4m`;
 const DIALOG = `document.querySelector('[role=dialog]')`;
@@ -87,27 +95,25 @@ try {
     await pair(B.b, B);
     await pair(L.b, L);
 
-    step('bob opens Add device on his first device');
+    step('bob opens Add a device on his first device, then the other way');
     await B.b.go(`http://localhost:${B.port}/`);
     await addDevice(B.b, den);
-    await waitFor(() => B.b.eval(`!!document.querySelector('[role=dialog] [data-qr] path')`), "Add device's code");
+    await oldWay(B.b);
+    await waitFor(() => B.b.eval(`!!document.querySelector('[role=dialog] [data-qr] path')`), "the older way's code");
     const shown = await B.b.eval(`[document.querySelector('[data-code-url]').textContent, document.querySelector('[data-code-username]').textContent]`);
-    report(shown[0] === denURL && shown[1] === 'bob', `Add device shows a code, with what it holds beside it: ${shown.join(' as ')}`);
+    report(shown[0] === denURL && shown[1] === 'bob', `it shows a code, with what it holds beside it: ${shown.join(' as ')}`);
     await B.b.shot(`${HOME}/shot-signin-add-device-${which}.png`);
 
     step(scans ? 'the laptop scans it' : 'the laptop, with no camera, types what it shows');
-    await addDen(L.b);
-    await waitFor(() => L.b.eval(`!!${DIALOG}?.querySelector('[data-way=address] input')`), 'the dialog');
     if (scans) {
         await feed('[role=dialog] [data-qr]');
-        await waitFor(() => L.b.eval(`!!${button(DIALOG, 'Scan a code')}`), 'Scan');
-        await L.b.eval(`${button(DIALOG, 'Scan a code')}.click(), true`);
+        await addDen(L.b, undefined, 'code');
         const read = await waitFor(() => L.b.eval(`!!${field(DIALOG, 'Den password')}`), 'the code read', 20000).catch(() => false);
         const form = read && await L.b.eval(`[${field(DIALOG, 'Username')}.value, document.querySelector('[data-den-address]')?.textContent]`);
         report(read && form[0] === 'bob' && form[1] === denURL, `the laptop's camera reads the code, which signs in at ${form?.[1]} as ${form?.[0]}`);
     } else {
-        await sleep(500);
-        report(!(await L.b.eval(`!!${button(DIALOG, 'Scan a code')}`)), 'with no camera, Add a den offers no Scan');
+        await addDen(L.b, undefined, 'address');
+        await waitFor(() => L.b.eval(`!!${DIALOG}?.querySelector('[data-way=address] input')`), 'the dialog');
         await L.b.eval(setValue(`${DIALOG}.querySelector('[data-way=address] input')`, shown[0]));
         await L.b.eval(`${DIALOG}.querySelector('[data-way=address]').requestSubmit(), true`);
         await waitFor(() => L.b.eval(`!!${field(DIALOG, 'Den password')}`), 'the sign-in form');
@@ -123,11 +129,11 @@ try {
     report(waiting, `the laptop reads that it waits for his other device, with a spinner, ${Date.now() - asked} ms after asking`);
     await L.b.shot(`${HOME}/shot-signin-waiting-${which}.png`);
 
-    step("bob's first device: the request as a dialog in Add device's place");
+    step("bob's first device: the request as a dialog in the code's place");
     const opened = await waitFor(() => B.b.eval(`!!${APPROVAL} && document.querySelectorAll('[role=dialog]').length === 1`), 'the request').catch(() => false);
     const sheet = opened && await B.b.eval(`(() => { const r = ${DIALOG}.getBoundingClientRect(); return Math.abs(r.bottom - innerHeight) < 2 && r.width === innerWidth; })()`);
     const dialogs = await B.b.eval(`[...document.querySelectorAll('[role=dialog]')].map((d) => d.getAttribute('aria-label')).join(', ') || 'none'`);
-    report(opened && sheet, `the request opens as a sheet at the foot of the screen, Add device closed: dialogs ${dialogs}`);
+    report(opened && sheet, `the request opens as a sheet at the foot of the screen, the code closed: dialogs ${dialogs}`);
     if (!opened) {
         await B.b.shot(`${HOME}/shot-signin-request-${which}.png`);
         throw new Error(`no request to approve; the page reads: ${await B.b.eval(`document.body.innerText.slice(0, 300)`)}`);
@@ -237,7 +243,7 @@ try {
     const third = rows.find((r) => r.den === thirdDen);
     report(brought && second?.name === 'Second Den' && second.words.includes('Signed in') && !second.signIn,
         `its dialog shows Second Den going to done: ${states.join(' → ')}, ${q(second?.words)}`);
-    report(third?.state === 'left' && third.note === 'Offline on your other device' && third.signIn,
+    report(third?.state === 'left' && third.note.startsWith('Offline on your other device.') && third.signIn,
         `and Third Den left to sign in to, with why and Sign in: ${q(third?.words)}`);
     report(rows.length === 2 && said.at(-1).startsWith(LEFT), `its strip line follows: ${said.map(q).join(' then ')}`);
     await L.b.shot(`${HOME}/shot-signin-carried-${which}.png`);
@@ -295,10 +301,108 @@ try {
     const atSecond = await waitFor(() => B.b.eval(`[...document.querySelectorAll('[role=dialog][aria-label="Settings"] li')].some((li) => li.textContent.includes("Bob's laptop"))`),
         'the laptop at Second Den').catch(() => false);
     report(atSecond, 'his Devices at Second Den list the laptop');
+
+    await L.b.close();
+    L.b = null;
+    T.b = await launch(which, which === 'chromium' ? 9615 : 9616, { hover: true, camera: scans ? CAMERA : undefined });
+    await pair(T.b, T);
+    const words = (b) => b.eval(`${DIALOG}?.innerText.replace(/\\s+/g, ' ').trim() || ''`);
+    const says = (b, text, what, ms) => waitFor(async () => (await words(b)).includes(text), what, ms).catch(() => false);
+    const showCode = async (password) => {
+        await waitFor(() => B.b.eval(`!!${DIALOG}?.querySelector('[data-link-start]')`), 'the password');
+        await B.b.eval(setValue(`${DIALOG}.querySelector('[data-link-start] input')`, password));
+        await B.b.eval(`${DIALOG}.querySelector('[data-link-start]').requestSubmit(), true`);
+    };
+    const codeShown = () => waitFor(() => B.b.eval(`${DIALOG}?.querySelector('[data-link-code] [data-qr] path') ?
+        [document.querySelector('[data-code-url]').textContent, document.querySelector('[data-code-secret]').textContent] : null`), 'the code', 10000);
+    const typeCode = async ([url, secret]) => {
+        await waitFor(() => T.b.eval(`!!${DIALOG}?.querySelector('[data-type-secret]')`), "the code's boxes");
+        await T.b.eval(setValue(`${DIALOG}.querySelector('[data-type-url]')`, url));
+        await T.b.eval(setValue(`${DIALOG}.querySelector('[data-type-secret]')`, secret));
+        await T.b.eval(`${DIALOG}.querySelector('form').requestSubmit(), true`);
+    };
+
+    step("one code: Add a device in the settings, a wrong local password, then the right one");
+    await B.b.go(`http://localhost:${B.port}/den/${den}`);
+    await waitFor(() => B.b.eval(`!!${cog}`), "the den's cog");
+    await B.b.eval(`${cog}.click(), true`);
+    await waitFor(() => B.b.eval(`!!document.querySelector('[data-settings-add-device]')`), "the settings' Add a device");
+    await B.b.shot(`${HOME}/shot-signin-settings-${which}.png`);
+    await B.b.eval(`document.querySelector('[data-settings-add-device]').click(), true`);
+    await showCode('not the local password');
+    report(await waitFor(async () => /wrong password/i.test(await words(B.b)), 'the refusal').catch(() => false)
+        && !(await B.b.eval(`!!${DIALOG}.querySelector('[data-link-code]')`)), 'a wrong local password shows no code');
+    await showCode('local password');
+    const first = await codeShown();
+    const codeFits = await B.b.eval(AUDIT);
+    report(first[0] === denURL && /^[A-Z2-7]{4}(-[A-Z2-7]{4}){3}$/.test(first[1]) && !codeFits.sideways && !codeFits.over.length,
+        `the right one shows the code for ${first[0]}, within ${codeFits.vw} pixels`);
+    await B.b.shot(`${HOME}/shot-signin-link-code-${which}.png`);
+
+    step(scans ? 'the tablet scans it, and is named' : 'the tablet types it, and is named');
+    if (scans) await feed('[role=dialog] [data-qr]');
+    await T.b.shot(`${HOME}/shot-signin-no-dens-${which}.png`);
+    await addDen(T.b, undefined, 'code');
+    if (!scans) await typeCode(first);
+    const names = await says(B.b, "wants to sign in as you.", 'who asks', 20000);
+    const label = await B.b.eval(`${DIALOG}?.querySelector('[data-link-label]')?.textContent || ''`);
+    report(names && /^Bob's tablet \(.+\)$/.test(label), `his first device names the tablet: ${label}`);
+    const waits = await says(T.b, 'Signing in to Voice Den as @bob. Press Allow on your other device.', 'the wait');
+    report(waits, `the tablet waits for Allow: ${q(await words(T.b))}`);
+    await B.b.shot(`${HOME}/shot-signin-link-asks-${which}.png`);
+    await T.b.shot(`${HOME}/shot-signin-link-waits-${which}.png`);
+
+    step('Not me turns it away, and the code is spent');
+    await B.b.eval(`${button(DIALOG, 'Not me')}.click(), true`);
+    report(await says(T.b, 'Your other device turned this one away.', 'turned away', 10000), 'the tablet is turned away, and says so');
+    report(await waitFor(() => B.b.eval(`!${DIALOG}`), 'the dialog closed').catch(() => false), 'and his first device closes it');
+    await T.b.eval(`${button(DIALOG, 'Use a new code')}.click(), true`);
+    if (scans) {
+        report(await says(T.b, 'That code ran out or was used.', 'the spent code', 20000), 'the same code, scanned again, is refused');
+        await T.b.eval(`${button(DIALOG, 'Type a code instead')}.click(), true`);
+    } else {
+        await typeCode(first);
+        report(await says(T.b, 'That code ran out or was used.', 'the spent code', 20000), 'the same code, typed again, is refused');
+    }
+
+    step('a new code, and Allow');
+    await addDevice(B.b, den);
+    await showCode('local password');
+    const next = await codeShown();
+    if (scans) {
+        await feed('[role=dialog] [data-qr]');
+        await T.b.eval(`${button(DIALOG, 'Back')}.click(), true`);
+    } else {
+        await typeCode(next);
+    }
+    await says(B.b, "wants to sign in as you.", 'who asks', 20000);
+    const allowed = Date.now();
+    await B.b.eval(`${button(DIALOG, 'Allow')}.click(), true`);
+    const inFirst = await waitFor(() => T.b.eval(`!${DIALOG} && location.pathname === ${q(`/den/${den}`)}`), 'the den open on the tablet', 20000).catch(() => false);
+    report(inFirst, `the tablet opens Voice Den by itself, ${Date.now() - allowed} ms after Allow`);
+    const ready = await waitFor(async () => {
+        const w = await words(B.b);
+        return w.includes('is ready.') && w.includes('Second Den') && !w.includes('Waiting') && w;
+    }, 'ready', 60000).catch(() => words(B.b));
+    report(ready.includes(`${label} is ready.`) && /Third Den.*Offline/.test(ready), `his first device lists the dens, Third Den left out: ${q(ready)}`);
+    await B.b.shot(`${HOME}/shot-signin-link-ready-${which}.png`);
+    // Let in a moment before it's signed in and connected.
+    let held;
+    const at = (id) => held.dens.find((d) => d.den_id === id);
+    const both = await waitFor(() => {
+        held = JSON.parse(lib('api', 'alicelaptop', 'GET', '/api/dens'));
+        return [den, secondDen].every((id) => at(id)?.state === 'connected' && at(id).seal === true);
+    }, 'both dens on the tablet', 30000).catch(() => false);
+    report(both && !at(thirdDen),
+        `the tablet is in Voice Den and Second Den with his DM recovery key: ${JSON.stringify(held.dens.map((d) => [d.name, d.state, d.seal]))}`);
+    await T.b.shot(`${HOME}/shot-signin-link-in-${which}.png`);
+    await B.b.eval(`${button(DIALOG, 'Done')}.click(), true`);
+    const quiet = await waitFor(async () => !(await B.b.eval(`!!${DIALOG}`)) && !JSON.parse(lib('api', 'bob', 'GET', '/api/dens')).link, 'the link gone', 10000).catch(() => false);
+    report(quiet, 'Done closes it, and the code is gone from his first device');
 } catch (e) {
     c.fail(e);
 } finally {
-    for (const s of [B, L]) await s.b?.close().catch(() => {});
+    for (const s of [B, L, T]) await s.b?.close().catch(() => {});
     await sleep(100);
 }
 c.finish();

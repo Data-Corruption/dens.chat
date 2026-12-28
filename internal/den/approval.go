@@ -53,6 +53,10 @@ type deviceRequest struct {
 	session   *denproto.SignInResponse
 	handover  denproto.Bytes
 	connected bool // its device, once approved, opened a socket
+	// link is the code it signed in by, or nil with a password. Only the
+	// device that opened the link hears of the request, by asking after
+	// the link, and only it may act on it.
+	link *deviceLink
 }
 
 // waiting reports whether the member can still act on a request.
@@ -77,19 +81,42 @@ func (r *deviceRequest) pending() denproto.PendingStatus {
 	return st
 }
 
+// context names the exchange a request runs.
+func (r *deviceRequest) context(denID []byte) []byte {
+	if r.link != nil {
+		return denproto.LinkExchangeContext(denID, r.view.KeyID)
+	}
+	return denproto.DeviceExchangeContext(denID, r.username, r.view.KeyID)
+}
+
+// theirs reports whether a session may act on a request: any of the
+// member's on a password's, and on a link's the device that opened it.
+func (r *deviceRequest) theirs(s *Session) bool {
+	return r.member == s.MemberID && (r.link == nil || denproto.Equal(r.link.opener, s.KeyID))
+}
+
 type requests struct {
 	mu      sync.Mutex
 	byID    map[string]*deviceRequest
 	byToken map[string]*deviceRequest
+	// links are the codes open, by the key of the device that opened each.
+	links map[string]*deviceLink
 }
 
 func newRequests() requests {
-	return requests{byID: map[string]*deviceRequest{}, byToken: map[string]*deviceRequest{}}
+	return requests{byID: map[string]*deviceRequest{}, byToken: map[string]*deviceRequest{}, links: map[string]*deviceLink{}}
 }
 
 // prune drops requests past their time; the caller holds mu. A new device
 // still waiting then hears its request is gone.
 func (rs *requests) prune(now time.Time) {
+	// Links first: dropping one still changes its request, which the pass
+	// after closes for good.
+	for _, l := range rs.links {
+		if l.request == nil && !now.Before(l.expires) || l.request != nil && now.UnixMilli() >= l.request.view.ExpiresAt {
+			rs.dropLink(l)
+		}
+	}
 	for id, r := range rs.byID {
 		if now.UnixMilli() >= r.view.ExpiresAt {
 			delete(rs.byID, id)
@@ -147,7 +174,7 @@ func (d *Den) PasswordLogin(ctx context.Context, req denproto.PasswordLoginReque
 	rs.prune(now)
 	mine := 0
 	for _, other := range rs.byID {
-		if other.member == member && other.waiting() {
+		if other.member == member && other.link == nil && other.waiting() {
 			mine++
 		}
 	}
@@ -206,7 +233,10 @@ func (d *Den) Pending(ctx context.Context, token []byte, after int64) (denproto.
 
 // RevealPending takes the new device's reveal, once one of the member's
 // devices answered. It must open the commitment in the device's offer.
-func (d *Den) RevealPending(ctx context.Context, token []byte, rev denproto.ExchangeReveal) error {
+// A link's comes with the device's proof of the code's secret, which the
+// den can't check and only passes on.
+func (d *Den) RevealPending(ctx context.Context, token []byte, req denproto.KeyRevealRequest) error {
+	rev := req.Reveal
 	info, _ := d.Info()
 	d.requests.mu.Lock()
 	r, err := d.pendingRequest(token)
@@ -218,14 +248,21 @@ func (d *Den) RevealPending(ctx context.Context, token []byte, rev denproto.Exch
 		d.requests.mu.Unlock()
 		return errRequestStep
 	}
-	if !rev.Opens(denproto.DeviceExchangeContext(info.ID, r.username, r.view.KeyID), r.view.Offer) {
+	if r.link != nil && len(req.Confirm) != denproto.LinkConfirmSize || r.link == nil && req.Confirm != nil {
+		d.requests.mu.Unlock()
+		return invalid("confirm: a link's reveal has one, and no other")
+	}
+	if !rev.Opens(r.context(info.ID), r.view.Offer) {
 		d.requests.mu.Unlock()
 		return invalid("reveal: it doesn't open the offer's commitment")
 	}
-	r.view.Reveal = &rev
+	r.view.Reveal, r.view.Confirm = &rev, req.Confirm
 	r.change(r.status)
-	view, member := r.view, r.member
+	view, member, link := r.view, r.member, r.link != nil
 	d.requests.mu.Unlock()
+	if link {
+		return nil
+	}
 	return d.Hub.Publish(denproto.EventDeviceRequest, view, OnlyMember(member))
 }
 
@@ -234,7 +271,7 @@ func (d *Den) RevealPending(ctx context.Context, token []byte, rev denproto.Exch
 func (d *Den) memberRequest(s *Session, id []byte) (*deviceRequest, error) {
 	d.requests.prune(d.now())
 	r, ok := d.requests.byID[string(id)]
-	if !ok || r.member != s.MemberID || !r.waiting() {
+	if !ok || !r.theirs(s) || !r.waiting() {
 		return nil, errRequestNotFound
 	}
 	return r, nil
@@ -258,8 +295,11 @@ func (d *Den) AnswerRequest(ctx context.Context, s *Session, id []byte, req denp
 	answer := req.Answer
 	r.view.Answer, r.view.AnsweredBy = &answer, append(denproto.Bytes{}, s.KeyID...)
 	r.change(denproto.PendingAnswered)
-	view := r.view
+	view, link := r.view, r.link != nil
 	d.requests.mu.Unlock()
+	if link {
+		return view, nil
+	}
 	return view, d.Hub.Publish(denproto.EventDeviceRequest, view, OnlyMember(s.MemberID))
 }
 
@@ -267,7 +307,10 @@ func (d *Den) AnswerRequest(ctx context.Context, s *Session, id []byte, req denp
 // answered it, once the new device revealed its keys. The handover is the
 // member's seal, sealed for the new device with the exchange's key, which
 // the den carries and can't open. A new password since the request, or a
-// member who left, cancels it instead.
+// member who left, cancels it instead; and so, for a link's, which no
+// password stands behind, does the opening device's sign-out or another
+// seal, checked in the write since a start over cancels what waits only
+// after its own.
 func (d *Den) ApproveRequest(ctx context.Context, s *Session, id []byte, req denproto.ApproveRequest) error {
 	if len(req.Handover) != denproto.HandoverSize {
 		return invalid("handover: a handed-over seal is %d bytes", denproto.HandoverSize)
@@ -297,6 +340,15 @@ func (d *Den) ApproveRequest(ctx context.Context, s *Session, id []byte, req den
 		if err != nil {
 			return err
 		}
+		if r.link != nil {
+			var opener bool
+			if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM den_devices WHERE key_id = ? AND member_id = ?)`, r.link.opener, r.member).Scan(&opener); err != nil {
+				return err
+			}
+			if !opener || !denproto.Equal(sealCheck, r.link.sealCheck) {
+				return errRequestNotFound
+			}
+		}
 		if dev, err = addDevice(ctx, tx, r.member, r.pub, r.view.Label, token, now, expires); err != nil {
 			return err
 		}
@@ -305,6 +357,9 @@ func (d *Den) ApproveRequest(ctx context.Context, s *Session, id []byte, req den
 	})
 	if errors.Is(err, errRequestNotFound) {
 		r.change(denproto.PendingCancelled)
+		if r.link != nil {
+			return err
+		}
 		return errors.Join(err, d.Hub.Publish(denproto.EventDeviceRequestEnded,
 			denproto.DeviceRequestEnded{ID: r.view.ID, Outcome: denproto.PendingCancelled}, OnlyMember(r.member)))
 	}
@@ -320,6 +375,9 @@ func (d *Den) ApproveRequest(ctx context.Context, s *Session, id []byte, req den
 	r.handover = req.Handover
 	r.change(denproto.PendingApproved)
 	d.log.Infof("Member %d approved a sign-in on a new device", r.member)
+	if r.link != nil {
+		return d.Hub.Publish(denproto.EventDeviceAdded, dev, OnlyMember(r.member))
+	}
 	return errors.Join(
 		d.Hub.Publish(denproto.EventDeviceAdded, dev, OnlyMember(r.member)),
 		d.Hub.Publish(denproto.EventDeviceRequestEnded, denproto.DeviceRequestEnded{ID: r.view.ID, Outcome: denproto.PendingApproved}, OnlyMember(r.member)),
@@ -359,21 +417,31 @@ func (d *Den) RefuseRequest(ctx context.Context, s *Session, id []byte) error {
 		return err
 	}
 	r.change(denproto.PendingRefused)
-	view := r.view
+	view, link := r.view, r.link != nil
 	d.requests.mu.Unlock()
 	d.log.Infof("Member %d refused a sign-in on a new device", s.MemberID)
+	if link {
+		return nil
+	}
 	return d.Hub.Publish(denproto.EventDeviceRequestEnded, denproto.DeviceRequestEnded{ID: view.ID, Outcome: denproto.PendingRefused}, OnlyMember(s.MemberID))
 }
 
-// cancelRequests cancels a member's waiting sign-ins, as a new password or
-// seal, or their leaving, does.
+// cancelRequests cancels a member's waiting sign-ins and open links, as a
+// new password or seal, or their leaving, does.
 func (d *Den) cancelRequests(member int64) {
 	d.requests.mu.Lock()
 	var ended [][]byte
 	for _, r := range d.requests.byID {
 		if r.member == member && r.waiting() {
 			r.change(denproto.PendingCancelled)
-			ended = append(ended, r.view.ID)
+			if r.link == nil {
+				ended = append(ended, r.view.ID)
+			}
+		}
+	}
+	for _, l := range d.requests.links {
+		if l.member == member && l.request == nil {
+			d.requests.dropLink(l)
 		}
 	}
 	d.requests.mu.Unlock()
@@ -385,14 +453,14 @@ func (d *Den) cancelRequests(member int64) {
 }
 
 // memberRequests lists the sign-ins waiting for a member's approval,
-// oldest first.
+// oldest first, but for a link's, which its own device asks after.
 func (d *Den) memberRequests(member int64) []denproto.DeviceRequest {
 	d.requests.mu.Lock()
 	defer d.requests.mu.Unlock()
 	d.requests.prune(d.now())
 	out := []denproto.DeviceRequest{}
 	for _, r := range d.requests.byID {
-		if r.member == member && r.waiting() {
+		if r.member == member && r.link == nil && r.waiting() {
 			out = append(out, r.view)
 		}
 	}

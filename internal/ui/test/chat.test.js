@@ -85,14 +85,14 @@ test("a den's DMs come the most recently active first, and a closed DM keeps out
     assert.deepEqual(recentDMs(dms, reads, '42').map((c) => c.id), ['41', '42', '40', '43'], 'a closed DM that is open stays in its place');
 });
 
-test("the den's name opens Mark all as read where the den does it, Manage for everyone, Add device while the den takes this one, and staff a new channel or group, every row with its icon", async () => {
+test("the den's name opens Mark all as read where the den does it, Manage for everyone, Add a device while the den takes this one, and staff a new channel or group, every row with its icon", async () => {
     const { NEW_IN_DEN, denMenu } = await import('../src/chat/chat.jsx');
     const { MENU_ICONS } = await import('../src/ui/icons.jsx');
     const shown = (items) => items.map((i) => `${i.label}${i.disabled ? ' (off)' : ''}`);
     assert.deepEqual(shown(denMenu()), ['Manage'], 'in a den that let this device go');
-    assert.deepEqual(shown(denMenu({ device: true })), ['Manage', 'Add device']);
-    assert.deepEqual(shown(denMenu({ staff: true, device: true })), ['Manage', 'Add device', 'New channel', 'New group']);
-    assert.deepEqual(shown(denMenu({ readAll: true, unread: true, device: true })), ['Mark all as read', 'Manage', 'Add device']);
+    assert.deepEqual(shown(denMenu({ device: true })), ['Manage', 'Add a device']);
+    assert.deepEqual(shown(denMenu({ staff: true, device: true })), ['Manage', 'Add a device', 'New channel', 'New group']);
+    assert.deepEqual(shown(denMenu({ readAll: true, unread: true, device: true })), ['Mark all as read', 'Manage', 'Add a device']);
     assert.deepEqual(shown(denMenu({ readAll: true })), ['Mark all as read (off)', 'Manage'], 'with nothing unread');
     assert.deepEqual(NEW_IN_DEN.map((i) => i.key), ['channel', 'group'], "the + and the list's empty space make the same two");
     for (const item of [...denMenu({ staff: true, readAll: true, device: true }), ...NEW_IN_DEN]) assert.ok(MENU_ICONS[item.icon], `${item.label} has an icon`);

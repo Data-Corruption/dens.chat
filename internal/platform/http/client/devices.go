@@ -11,6 +11,7 @@ import (
 
 func (rt *router) mountDevices(r chi.Router) {
 	r.Post("/api/dens/signin", rt.handleSignIn)
+	r.Post("/api/dens/link", rt.handleLinkSignIn)
 	r.Post("/api/dens/signin/{id}/check", rt.handleCheckSignIn)
 	r.Delete("/api/dens/signin/{id}", rt.handleDismissSignIn)
 	r.Post("/api/dens/{den}/password", rt.handleDenPassword)
@@ -22,6 +23,9 @@ func (rt *router) mountDevices(r chi.Router) {
 	r.Post("/api/dens/{den}/requests/{id}/refuse", rt.handleRefuseSignIn)
 	r.Delete("/api/dens/{den}/requests/{id}", rt.handleDismissApproved)
 	r.Get("/api/dens/{den}/device-code", rt.handleDeviceCode)
+	r.Post("/api/dens/{den}/link", rt.handleOpenLink)
+	r.Post("/api/links/{id}/allow", rt.handleAllowLink)
+	r.Delete("/api/links/{id}", rt.handleCloseLink)
 	r.Get("/api/dens/{den}/requests/{id}/code", rt.handleDigitsCode)
 	r.Post("/api/dens/{den}/seal", rt.handleTypeSeal)
 	r.Post("/api/dens/{den}/seal/start-over", rt.handleStartOver)
@@ -61,6 +65,70 @@ func (rt *router) handleSignIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, signedIn)
+}
+
+// handleLinkSignIn signs this machine in to a den by a code another of the
+// member's devices shows.
+func (rt *router) handleLinkSignIn(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Den    string `json:"den"`
+		DenID  string `json:"den_id"`
+		Secret string `json:"secret"`
+	}
+	if !decodeJSON(w, r, &body) {
+		return
+	}
+	view, err := rt.a.Dens.LinkSignIn(r.Context(), denclient.LinkSignInRequest{Den: body.Den, DenID: body.DenID, Secret: body.Secret})
+	switch {
+	case denproto.IsCode(err, denproto.CodeUnauthorized):
+		jsonError(w, http.StatusUnauthorized, "That code ran out or was used. Show a new one.")
+		return
+	case denproto.IsCode(err, denproto.CodeNotFound):
+		jsonError(w, http.StatusNotFound, "That den needs an update for this. Use Sign in another way.")
+		return
+	case err != nil:
+		rt.denError(w, r, err)
+		return
+	}
+	writeJSON(w, view)
+}
+
+// handleOpenLink shows a code for a new device to sign in to a den by,
+// after the local password: whoever holds the code asks to sign in as the
+// member.
+func (rt *router) handleOpenLink(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Password string `json:"password"`
+	}
+	if !decodeJSON(w, r, &body) {
+		return
+	}
+	if err := rt.a.VerifyPassword(r.Context(), body.Password); err != nil {
+		passwordError(w, r, err)
+		return
+	}
+	view, err := rt.a.Dens.OpenLink(r.Context(), chi.URLParam(r, "den"))
+	if err != nil {
+		rt.denError(w, r, err)
+		return
+	}
+	writeJSON(w, view)
+}
+
+// handleAllowLink lets in the device that read the code.
+func (rt *router) handleAllowLink(w http.ResponseWriter, r *http.Request) {
+	if err := rt.a.Dens.AllowLink(r.Context(), chi.URLParam(r, "id")); err != nil {
+		rt.denError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleCloseLink stops showing a code, and turns away the device that
+// read it unless it was allowed, or with ?refuse=1, Not me, all the same.
+func (rt *router) handleCloseLink(w http.ResponseWriter, r *http.Request) {
+	rt.a.Dens.CloseLink(chi.URLParam(r, "id"), r.URL.Query().Get("refuse") == "1")
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (rt *router) handleDenPassword(w http.ResponseWriter, r *http.Request) {

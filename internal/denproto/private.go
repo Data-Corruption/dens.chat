@@ -133,6 +133,8 @@ type KeyAnswerRequest struct {
 
 type KeyRevealRequest struct {
 	Reveal ExchangeReveal `json:"reveal"`
+	// Confirm comes with a link's sign-in alone (see LinkConfirm).
+	Confirm Bytes `json:"confirm,omitempty"`
 }
 
 // KeySealRequest stores the member's copy of a DM key, sealed with their
@@ -154,11 +156,14 @@ type StartedOver struct {
 	SignedOut int `json:"signed_out"`
 }
 
-// PendingSignIn answers a password sign-in that waits for approval: the
-// token the new device asks after it with, and when it lapses.
+// PendingSignIn answers a sign-in that waits for approval: the token the
+// new device asks after it with, and when it lapses. To a ticket's, it
+// also says who the member is and where, which the code didn't.
 type PendingSignIn struct {
-	PendingToken Bytes `json:"pending_token"`
-	ExpiresAt    int64 `json:"expires_at"`
+	PendingToken Bytes  `json:"pending_token"`
+	ExpiresAt    int64  `json:"expires_at"`
+	Username     string `json:"username,omitempty"`
+	DenName      string `json:"den_name,omitempty"`
 }
 
 // PendingStatus is where a waiting sign-in stands, for the new device.
@@ -185,6 +190,8 @@ type DeviceRequest struct {
 	Answer      *ExchangeAnswer `json:"answer,omitempty"`
 	AnsweredBy  Bytes           `json:"answered_by,omitempty"`
 	Reveal      *ExchangeReveal `json:"reveal,omitempty"`
+	// Confirm comes with the reveal of a link's sign-in (see LinkConfirm).
+	Confirm Bytes `json:"confirm,omitempty"`
 }
 
 // DeviceRequestEnded says a sign-in stopped waiting: approved, refused or
@@ -282,6 +289,9 @@ func CheckDeviceRequest(r DeviceRequest) error {
 		if err := r.Reveal.Check(); err != nil || r.Answer == nil {
 			return errors.New("device request has an invalid reveal")
 		}
+	}
+	if r.Confirm != nil && (len(r.Confirm) != LinkConfirmSize || r.Reveal == nil) {
+		return errors.New("device request has an invalid confirmation")
 	}
 	return nil
 }

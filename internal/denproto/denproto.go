@@ -359,6 +359,10 @@ type Den struct {
 	// theirs, at POST /api/me/devices; a den older than it has no such
 	// route.
 	Vouch bool `json:"vouch,omitempty"`
+	// DeviceLinks says a new device may sign in by a code another of the
+	// member's shows, at /api/me/device-link and POST /api/auth/link; a den
+	// older than it has neither route.
+	DeviceLinks bool `json:"device_links,omitempty"`
 	// Icons says the den keeps an icon, which its owner sets at PUT
 	// /api/den/icon and clears at DELETE /api/den/icon; a den older than
 	// it has neither route. Icon is the ID of the icon's file, a still

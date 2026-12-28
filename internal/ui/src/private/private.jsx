@@ -25,6 +25,7 @@ import { QRCode, Scanner, useCamera } from '../ui/scan.jsx';
 import { readSignInCode } from '../core/signincode.js';
 import { hostOf, isGone } from '../core/tile.js';
 import { CarriedShown, CarryDialog, CarryLine } from './carry.jsx';
+import { LinkSteps } from './link.jsx';
 
 // Digits shows the digits a screen reads out, large and in groups, a size
 // smaller on a phone, where a code's five groups would wrap.
@@ -201,8 +202,9 @@ const hidden = new Set();
 const carryKey = (id) => `carry:${id}`;
 
 // carriesShown are the dens list's carries the page knows how to draw:
-// an offer, or one started.
-const carriesShown = (carries) => (carries || []).filter((c) => c.state === 'offer' || c.state === 'started');
+// an offer, or one started, but for one Allow started, which Add a device
+// shows.
+const carriesShown = (carries) => (carries || []).filter((c) => !c.allowed && (c.state === 'offer' || c.state === 'started'));
 const hiddenWatchers = new Set();
 
 function setHidden(id, on) {
@@ -433,7 +435,11 @@ const SIGN_IN_ENDED = {
 // step. title heads it where nothing else does: in Add a den, the
 // dialog's title is the den's. onRecover gives up waiting for another
 // device, to sign in with a recovery code instead.
-export function SignInSteps({ p, title, onRecover, onDone }) {
+export function SignInSteps(props) {
+    return props.p.linked ? <LinkSteps {...props} /> : <DigitSteps {...props} />;
+}
+
+function DigitSteps({ p, title, onRecover, onDone }) {
     const [digits, setDigits] = useState('');
     const [scanning, setScanning] = useState(false);
     const [scanNote, setScanNote] = useState('');
@@ -455,7 +461,7 @@ export function SignInSteps({ p, title, onRecover, onDone }) {
     const scanned = (text) => {
         const code = readSignInCode(text);
         if (code.kind !== 'digits') {
-            setScanNote(code.kind === 'device' ? "That's Add device's code. Scan the one beside your other device's digits." : "That code isn't one from Dens.");
+            setScanNote(code.kind ? "That's Add a device's code. Scan the one beside your other device's digits." : "That code isn't one from Dens.");
             return false;
         }
         setScanNote('');
@@ -559,6 +565,7 @@ export function SignInSteps({ p, title, onRecover, onDone }) {
 // signInLine is what the notices strip says of a sign-in on this device,
 // at its stage, name its den's or its address's host.
 function signInLine(p, name) {
+    if (p.linked && p.stage === 'waiting') return `Press Allow on your other device to sign in to ${name}.`;
     if (p.stage === 'waiting') return `Signing in to ${name}: waiting for your other device.`;
     if (p.stage === 'check' || p.stage === 'approved') return `Signing in to ${name}: compare digits with your other device.`;
     if (p.stage === 'done') return `You're signed in to ${name}.`;
@@ -569,9 +576,9 @@ function signInLine(p, name) {
     device, list, each with Show, which opens Add a den at its step. dens,
     the dens list's, name a den this device was in before. */
 export function WaitingSignIns({ list, dens }) {
-    return (list || []).map((p) => (
+    return (list || []).filter((p) => !p.linked || p.stage !== 'done').map((p) => (
         <StripLine key={p.id} data-strip-signin={p.id} actions={<Button onClick={() => openAddDen({ pending: p })}>Show</Button>}>
-            {signInLine(p, dens.find((d) => d.den_id === p.den_id)?.name || p.url.replace(/^https?:\/\//, ''))}
+            {signInLine(p, dens.find((d) => d.den_id === p.den_id)?.name || p.den_name || p.url.replace(/^https?:\/\//, ''))}
         </StripLine>
     ));
 }

@@ -147,10 +147,13 @@ export function drop() {
 // and sent what each one that had a body sent, by method and path.
 export const answers = {};
 export const asked = [];
+// addressed is asked with each request's query, which answers go without.
+export const addressed = [];
 export const sent = {};
 globalThis.fetch = async (path, opts = {}) => {
     const key = `${opts.method || 'GET'} ${path.split('?')[0]}`;
     asked.push(key);
+    addressed.push(`${opts.method || 'GET'} ${path}`);
     if (opts.body) sent[key] = JSON.parse(opts.body);
     let answer = answers[key];
     if (typeof answer === 'function') answer = await answer();

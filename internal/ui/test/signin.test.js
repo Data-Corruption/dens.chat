@@ -104,8 +104,8 @@ test("a sign-in waiting for another device says so from the request's answer", a
     await until(() => sockets.length, 'the event stream');
     const stream = sockets.at(-1);
     stream.fire('open');
-    await until(() => find(root, button('Add a den')), 'the page with no den');
-    click(find(root, button('Add a den')));
+    await until(() => find(root, button('Sign in another way')), 'the page with no den');
+    click(find(root, button('Sign in another way')));
     await settle();
     type(find(root, byTag('input')), 'https://den.example.com');
     await settle();
@@ -133,14 +133,14 @@ test("a sign-in waiting for another device says so from the request's answer", a
     mount(null, root);
 });
 
-// openAddDen mounts the page with no den and opens Add a den, whose ways
-// in it returns by what they're for.
-async function openAddDen(answers) {
+// openAddDen mounts the page with no den and opens Add a den at the way in
+// named, and returns its forms by what they're for.
+async function openAddDen(answers, by = 'Sign in another way') {
     service({ 'GET /api/dens': VIEW, ...answers });
     const root = document.createElement('div');
     mount(h(Opened, { status: {}, trail: [{ k: 'home' }], navigate() {}, start: { current: null } }), root);
-    await until(() => find(root, button('Add a den')), 'the page with no den');
-    click(find(root, button('Add a den')));
+    await until(() => find(root, button(by)), 'the page with no den');
+    click(find(root, button(by)));
     await settle();
     const way = (at) => find(root, (n) => n.localName === 'form' && n.attributes?.['data-way'] === at);
     return { root, way };
@@ -156,7 +156,7 @@ test("Add a den's address signs in with or without its scheme", async () => {
             if (path === '/api/dens/signin') asked = JSON.parse(opts.body);
             return inner(path, opts);
         })(globalThis.fetch);
-        assert.ok(way('address') && way('invite'), 'the address and the invite each a way in');
+        assert.ok(way('address'), 'the address asked');
         type(find(way('address'), byTag('input')), typed);
         await settle();
         submit(way('address'));
@@ -170,11 +170,13 @@ test("Add a den's address signs in with or without its scheme", async () => {
         assert.match(asked.den, /^https:\/\/den\.example\.com\/?$/i, typed);
         mount(null, root);
     }
-    const { root, way } = await openAddDen({});
+    let { root, way } = await openAddDen({});
     type(find(way('address'), byTag('input')), 'not an address');
     await settle();
     submit(way('address'));
     await until(() => /isn't a den's address/.test(root.textContent), 'the address refused');
+    mount(null, root);
+    ({ root, way } = await openAddDen({}, 'I have an invite'));
     type(find(way('invite'), byTag('input')), 'https://den.example.com/invite');
     await settle();
     submit(way('invite'));
@@ -182,21 +184,25 @@ test("Add a den's address signs in with or without its scheme", async () => {
     mount(null, root);
 });
 
-// Scan shows only where the browser has a camera, as the Android
-// emulator and a computer without one have none.
-test('Add a den offers Scan only with a camera', async () => {
+// The camera opens only where the browser has one, as the Android
+// emulator and a computer without one have none, and typing always can.
+test('I already use Dens scans with a camera and types without one', async () => {
     const before = globalThis.navigator;
     try {
         for (const [devices, shown] of [[[{ kind: 'audioinput' }], false], [[{ kind: 'audioinput' }, { kind: 'videoinput' }], true]]) {
             Object.defineProperty(globalThis, 'navigator', {
                 configurable: true,
-                value: { userAgent: 'test', mediaDevices: { getUserMedia: async () => ({}), enumerateDevices: async () => devices } },
+                value: { userAgent: 'test', mediaDevices: { getUserMedia: () => new Promise(() => {}), enumerateDevices: async () => devices } },
             });
-            const { root, way } = await openAddDen({});
-            if (shown) await until(() => find(root, button('Scan a code')), 'Scan');
+            const { root } = await openAddDen({}, 'I already use Dens');
+            const typed = (n) => 'data-type-secret' in (n.attributes || {});
+            await until(() => find(root, shown ? button('Type a code instead') : typed), 'the way to read the code');
             for (let i = 0; i < 10; i++) await settle();
-            assert.equal(!!find(root, button('Scan a code')), shown, `cameras ${devices.map((d) => d.kind)}`);
-            assert.ok(way('address'), 'the address beside it');
+            assert.equal(!!find(root, typed), !shown, `cameras ${devices.map((d) => d.kind)}`);
+            if (shown) {
+                click(find(root, button('Type a code instead')));
+                await until(() => find(root, typed), 'the boxes');
+            }
             mount(null, root);
         }
     } finally {

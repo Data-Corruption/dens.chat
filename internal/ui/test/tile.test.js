@@ -112,7 +112,7 @@ test("a tile's menu holds what the den's name menu does, under its words, and th
     assert.equal(tileMenu(den(), { read_all: true })[0].disabled, true, 'nothing to mark read');
     const named = new Map(denMenu({ readAll: true, unread: true, device: true }).map((i) => [i.key, i.label]));
     assert.deepEqual(items.map((i) => i.label), ['read', 'manage', 'device'].map((k) => named.get(k)), "the den's name menu's words");
-    assert.deepEqual(items.map((i) => i.label), ['Mark all as read', 'Manage', 'Add device']);
+    assert.deepEqual(items.map((i) => i.label), ['Mark all as read', 'Manage', 'Add a device']);
     assert.deepEqual(tileMenu(den({ state: 'revoked' }), { read_all: true }).map((i) => i.label), ['Sign in again', 'Remove from this device']);
     assert.deepEqual(tileMenu(den({ state: 'removed' }), null).map((i) => i.label), ['Remove from this device'], 'no signing in again where the member is out');
     assert.deepEqual(keys(tileMenu(den({ state: 'offline' }), null)), ['manage', 'device']);

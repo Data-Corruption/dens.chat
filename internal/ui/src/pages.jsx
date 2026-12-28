@@ -91,10 +91,11 @@ export const PLAIN_CARDS = 'max-md:[&>.card]:rounded-none max-md:[&>.card]:bg-tr
     none, and under a line of its own beneath the heading. The
     section's groups are cards in both, which a phone shows plain. A full
     section, Appearance, takes the window at any width, its list folded to
-    ← back, onList, and lays out what it holds itself. layer is the ref
+    ← back, onList, and lays out what it holds itself. lead stands over
+    the list of sections. layer is the ref
     of its opener's useLayer, which its outermost element takes in either
     shape, so the frame holds the focus while it's open. */
-export function SectionsFrame({ label, title, groups, at, narrow, full = false, layer, onPick, onList, onClose, bar, children }) {
+export function SectionsFrame({ label, title, groups, at, narrow, full = false, layer, onPick, onList, onClose, lead, bar, children }) {
     const backdrop = useBackdrop(onClose);
     const all = groups.flatMap(([, items]) => items);
     const panel = full ? children : (
@@ -113,6 +114,7 @@ export function SectionsFrame({ label, title, groups, at, narrow, full = false, 
                 ) : (
                     <>
                         <PageHeader title={title} onClose={onClose} />
+                        {lead && <div class="px-4 pt-3">{lead}</div>}
                         <SectionList label="Sections" groups={groups} onPick={onPick} />
                     </>
                 )}
@@ -136,6 +138,7 @@ export function SectionsFrame({ label, title, groups, at, narrow, full = false, 
                 </div>
                 <div class="flex min-h-0 flex-1 flex-row">
                     <nav aria-label="Sections" class="flex w-52 shrink-0 flex-col gap-1 overflow-y-auto border-r border-base-300 p-2">
+                        {lead}
                         {shown.map(([heading, items, under]) => (
                             <Fragment key={heading || items[0][0]}>
                                 {heading && <p class="truncate px-3 pt-2 text-xs font-semibold uppercase text-base-content/60">{heading}</p>}

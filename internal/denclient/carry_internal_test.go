@@ -2,10 +2,14 @@ package denclient
 
 import (
 	"context"
+	"crypto/ed25519"
+	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -46,6 +50,33 @@ func TestWhyACarryLeavesADen(t *testing.T) {
 		tc.change(c)
 		if got := carryWhyLocked(c); got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+// A device shows a code for a den it's connected to that takes one, whose
+// seal it holds in use: what the new device would be handed.
+func TestWhichDensACodeIsFor(t *testing.T) {
+	parallel(t)
+	seal, err := vault.NewSecret(denproto.NewSeal())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer seal.Close()
+	for name, change := range map[string]func(*conn){
+		"":                     func(*conn) {},
+		"retrying":             func(c *conn) { c.state = StateOffline },
+		"no socket":            func(c *conn) { c.ws = nil },
+		"no state yet":         func(c *conn) { c.den = nil },
+		"an older den":         func(c *conn) { c.den.deviceLinks = false },
+		"no way for the carry": func(c *conn) { c.den.relay = false },
+		"no seal in use":       func(c *conn) { c.j.seal, c.j.parked = nil, seal },
+		"a start over waiting": func(c *conn) { c.j.startOver = true },
+	} {
+		c := &conn{state: StateConnected, ws: &websocket.Conn{}, den: &denState{deviceLinks: true, relay: true}, j: &joined{seal: seal}}
+		change(c)
+		if got := c.linksLocked(); got != (name == "") {
+			t.Errorf("%q: %v", name, got)
 		}
 	}
 }
@@ -199,7 +230,7 @@ func TestASecondApprovalKeepsTheCarry(t *testing.T) {
 		t.Fatal(err)
 	}
 	ends := time.Now().Add(time.Minute).UnixMilli()
-	m.startCarry(den, device, key, ends)
+	m.startCarry(den, device, key, ends, false)
 	m.carryMu.Lock()
 	if len(m.carries) != 1 {
 		t.Fatalf("%d carries for one approval", len(m.carries))
@@ -210,7 +241,7 @@ func TestASecondApprovalKeepsTheCarry(t *testing.T) {
 		o.state = carryDeclined
 	}
 	m.carryMu.Unlock()
-	m.startCarry(den, device, key, ends)
+	m.startCarry(den, device, key, ends, false)
 	m.carryMu.Lock()
 	defer m.carryMu.Unlock()
 	if len(m.carries) != 1 || m.carries[first.id] != first || first.state != carryDeclined {
@@ -218,9 +249,86 @@ func TestASecondApprovalKeepsTheCarry(t *testing.T) {
 	}
 	// Another device's approval is a carry of its own.
 	m.carryMu.Unlock()
-	m.startCarry(den, denproto.Random(denproto.IDSize), key, ends)
+	m.startCarry(den, denproto.Random(denproto.IDSize), key, ends, false)
 	m.carryMu.Lock()
 	if len(m.carries) != 2 {
 		t.Fatalf("%d carries for two devices", len(m.carries))
+	}
+}
+
+// A sign-in dismissed as its answer comes clears its keys, so the exchange
+// waits for the lock that's done under, and takes none it cleared.
+func TestDismissingASignInAsItsAnswerComes(t *testing.T) {
+	parallel(t)
+	m := testManager(t)
+	key, err := vault.GenerateSigningKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	p := &pendingSignIn{key: key, stop: stop, context: []byte("a test's")}
+	var offer denproto.ExchangeOffer
+	if p.starter, offer, err = denproto.StartExchange(p.context); err != nil {
+		t.Fatal(err)
+	}
+	_, answer, err := denproto.AnswerExchange(p.context, offer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	m.mu.Lock()
+	go func() {
+		_, _, err := m.finishAnswer(ctx, p, answer)
+		done <- err
+	}()
+	select {
+	case <-done:
+		t.Error("the exchange used its keys while they could be cleared")
+		done <- context.Canceled
+	case <-time.After(200 * time.Millisecond):
+	}
+	p.end(SignInCancelled, "")
+	m.mu.Unlock()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Errorf("the exchange went on past the dismissal: %v", err)
+	}
+}
+
+// What asks a den in the background may outlast the den here: forgotten as
+// its challenge is on the way, it fails the request, and signs nothing.
+func TestADenForgottenAsItsChallengeComes(t *testing.T) {
+	parallel(t)
+	pub, identity, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	device, err := vault.GenerateSigningKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var logins atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/auth/challenge" {
+			logins.Add(1)
+			return
+		}
+		var req denproto.ChallengeRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Error(err)
+		}
+		device.Close()
+		nonce, url := denproto.Random(denproto.NonceSize), "https://den.example.com"
+		denproto.WriteJSON(w, http.StatusOK, denproto.ChallengeResponse{Nonce: nonce, DenKey: denproto.Bytes(pub), URL: url,
+			DenSig: ed25519.Sign(identity, denproto.DenChallengeMessage(req.ClientNonce, nonce, url))})
+	}))
+	t.Cleanup(srv.Close)
+	m := testManager(t)
+	m.Now = time.Now
+	c := &conn{m: m, j: &joined{denID: denproto.ID(pub), key: device}, api: &api{base: srv.URL, client: srv.Client(), own: true}}
+	if err := c.call(context.Background(), http.MethodGet, "/api/me/devices", nil, nil); !errors.Is(err, ErrNotStarted) {
+		t.Errorf("the request ended with %v", err)
+	}
+	if logins.Load() != 0 {
+		t.Error("the den was asked for a session with a key let go")
 	}
 }

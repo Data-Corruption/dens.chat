@@ -5,6 +5,7 @@
 // state from the store, which every den's events feed.
 
 import { answers, asked, browser, button, click, dialog, findAll, has, hear, kept, later, list, press, settle, status, until, view } from './page.js';
+import made from '../../denclient/testdata/qrcodes.json';
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { h, render as mount } from 'preact';
@@ -228,7 +229,7 @@ test("a staff mute in the member's call shows wherever the call's block does: un
     same(before, 'through the call');
 });
 
-test('Add a den and Add device open over the frame by their openers, and the list of keys by its key, and the frame stays as it was', async () => {
+test('Add a den and Add a device open over the frame by their openers, and the list of keys by its key, and the frame stays as it was', async () => {
     const before = frame();
     const open = () => findAll(root, dialog);
     openAddDen();
@@ -237,13 +238,13 @@ test('Add a den and Add device open over the frame by their openers, and the lis
     click(open()[0].find(has('aria-label', 'Close')));
     await until(() => open().length === 0, 'Add a den closed');
 
-    answers['GET /api/dens/a/device-code'] = later().answer;
+    answers['GET /api/dens/a/device-code'] = { code: made.codes[2], url: 'https://a.example', username: 'me' };
     openAddDevice('a');
-    await until(() => open()[0]?.attributes['aria-label'] === 'Add device', 'Add device');
+    await until(() => open()[0]?.find(has('data-old-way')), 'Add a device');
     assert.match(open()[0].textContent, /Renamed/, 'for the den asked for, not the one shown');
-    same(before, 'under Add device');
+    same(before, 'under Add a device');
     click(open()[0].find(button('Close')) || open()[0].find(has('aria-label', 'Close')));
-    await until(() => open().length === 0, 'Add device closed');
+    await until(() => open().length === 0, 'Add a device closed');
     assert.equal(browser.path(), '/den/b/40', 'and the page where it was');
 
     assert.equal(press('/', { ctrlKey: true }), true, "the page's key, taken");

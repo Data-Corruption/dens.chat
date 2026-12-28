@@ -5,10 +5,11 @@ import { decodeMatrix } from '../src/ui/qr.js';
 import cases from '../../denproto/testdata/signincodes.json';
 import made from '../../denclient/testdata/qrcodes.json';
 
-test('a scanned code reads as Add device\'s, as digits, or as nothing, as the Go reader reads it', () => {
+test('a scanned code reads as Add a device\'s, as the older way\'s, as digits, or as nothing, as the Go reader reads it', () => {
     assert.ok(cases.cases.length > 50);
     for (const c of cases.cases) {
         const want = c.kind === 'device' ? { kind: 'device', url: c.url, username: c.username }
+            : c.kind === 'link' ? { kind: 'link', url: c.url, den_id: c.den_id, secret: c.secret }
             : c.kind === 'digits' ? { kind: 'digits', digits: c.digits } : { kind: '' };
         assert.deepEqual(readSignInCode(c.text), want, `${JSON.stringify(c.text)}: ${c.why || c.kind}`);
     }

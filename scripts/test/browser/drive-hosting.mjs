@@ -62,10 +62,12 @@ async function askToTurnOn() {
 try {
     step('pairing');
     await pair(b, ALICE);
-    await waitFor(() => b.eval(`!!${NO_DENS} && !!${button(NO_DENS, 'Add a den')}`), 'the screen with no den');
+    await waitFor(() => b.eval(`!!${NO_DENS} && !!${button(NO_DENS, 'I have an invite')}`), 'the screen with no den');
     if (await b.eval(`!!document.querySelector('[data-host-den]')`)) throw new Error('the screen offers to create a den with hosting off');
     if (!(await b.eval(`!!${button(NO_DENS, 'Host one on this computer')}`))) throw new Error('the screen with no den has no link to hosting');
-    await b.eval(`${button(NO_DENS, 'Add a den')}.click(), true`);
+    await b.eval(`${button(NO_DENS, 'I have an invite')}.click(), true`);
+    await waitFor(() => b.eval(`!!${ADD} && !!${button(ADD, 'Back')}`), "the invite's box");
+    await b.eval(`${button(ADD, 'Back')}.click(), true`);
     await waitFor(() => b.eval(`!!${ADD} && !!${button(ADD, 'Host one on this computer')}`), "Add a den's link to hosting");
     await b.eval(`${button(ADD, 'Host one on this computer')}.click(), true`);
     await waitFor(() => b.eval(`!!${card} && !${ADD}`), 'the hosting card, in Add a den\'s place');

@@ -47,7 +47,7 @@ import {
     inCall as callNow, keyLabel, keysElsewhere, micProblem, noiseSuppression, onCall, onKeys, onVoiceLevel, setCallVolume, setKeys, setRNNoise,
     setShareSettings, setVoice, shareSettings, startMicTest, stopMicTest, voiceSettings,
 } from './voice/voice.js';
-import { openWhatsNew } from './ui/dialogs.js';
+import { openAddDevice, openWhatsNew } from './ui/dialogs.js';
 
 export { onOpenSettings, openSettings } from './ui/dialogs.js';
 
@@ -85,6 +85,7 @@ export function sections(win = globalThis) {
 export function SettingsDialog({ section, denID, onSection, onClose, instance, version, pair, navigate, status }) {
     const narrow = useNarrow();
     const { den, view } = useYourDen(denID);
+    const list = useDensView();
     const yours = den ? yourSections(den) : [];
     // A den's section waits for the den, which may not show it after all.
     const waiting = denID && YOUR_SECTIONS.includes(section) && !den;
@@ -130,8 +131,15 @@ export function SettingsDialog({ section, denID, onSection, onClose, instance, v
     const groups = den
         ? [[den.name, yours.filter(([, , danger]) => !danger), hostOf(den.url)], ['App', listed], ['', yours.filter(([, , danger]) => danger)]]
         : [['', listed]];
+    // Closed first: the app's dialogs lie under this one.
+    const lead = list?.dens?.length > 0 && (
+        <Button size="md" class="w-full" onClick={() => {
+            if (!asked(onClose)) onClose();
+            openAddDevice();
+        }} data-settings-add-device>Add a device</Button>
+    );
     return (
-        <SectionsFrame label="Settings" title="Settings" groups={groups} at={at} narrow={narrow} full={full} layer={layer} onPick={pick}
+        <SectionsFrame label="Settings" lead={lead} title="Settings" groups={groups} at={at} narrow={narrow} full={full} layer={layer} onPick={pick}
             onList={() => !asked(back) && back()} onClose={close}>
             {panel}
         </SectionsFrame>

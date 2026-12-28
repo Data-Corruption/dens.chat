@@ -235,7 +235,7 @@ export async function openYours(b, port, den, section) {
 // ways into the page's places are screens.mjs's, which the Android walk
 // has without this file.
 export const MANAGE = `document.querySelector('[role=dialog][aria-label^="Manage "]')`;
-export { addDen, addDevice, openDMs, openDen, openManage, openNotes } from './screens.mjs';
+export { addDen, addDevice, oldWay, openDMs, openDen, openManage, openNotes } from './screens.mjs';
 
 // TILE is a den's tile on the rail, as an expression for a page's eval;
 // its data-state is the den's. tileTip is what its tip says with the
@@ -253,7 +253,7 @@ export async function tileTip(b, den) {
     return said;
 }
 
-// The den's name opens its menu, Mark all as read, Manage, Add device and
+// The den's name opens its menu, Mark all as read, Manage, Add a device and
 // staff's rows, and a channel's or a group's ⋯ its menu; a menu's rows are
 // named by their keys. manageFromName opens Manage from the name, and fromMenu picks a
 // row from the menu a button opens, as expressions for a page's eval.

@@ -193,11 +193,16 @@ func installSeal(ctx context.Context, db *sql.DB, v *vault.Vault) ([]byte, error
 	return seal, nil
 }
 
-// setInstallSeal makes seal the one this install starts new dens with.
+// setInstallSeal makes seal the one this install starts new dens with, or
+// with nil leaves it none, so its next join makes one.
 func setInstallSeal(ctx context.Context, db *sql.DB, v *vault.Vault, seal []byte) error {
-	sealed, err := v.Seal(seal, installSealAD)
-	if err != nil {
-		return err
+	var sealed any // NULL with no seal
+	if seal != nil {
+		b, err := v.Seal(seal, installSealAD)
+		if err != nil {
+			return err
+		}
+		sealed = b
 	}
 	res, err := db.ExecContext(ctx, `UPDATE vault SET dm_seal = ? WHERE id = 1`, sealed)
 	if err != nil {

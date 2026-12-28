@@ -23,7 +23,7 @@
 //   settings                 the member's own sections of the den, from the cog under its list
 //   history, hostile, codes  the den's list, a DM, comparing codes
 //   disappearing             a DM's time, from its header to its setting beside it
-//   phone                    the DMs place, adding a den, Add device's code, a member's
+//   phone                    the DMs place, adding a den, Add a device, a member's
 //                            profile, editing one's own, removing a member, a channel's
 //                            and a group's settings
 //   phone                    a profile card's ⋯ as a sheet
@@ -391,16 +391,22 @@ export async function openNotes(b, den, by) {
     await press(b, by, NOTES_ONE, "the notes' row");
 }
 
-// addDevice opens Add device's code for a den, from its menu, leaving the
-// page in the den's own place.
+// addDevice opens Add a device for a den, from its menu, leaving the page in
+// the den's own place. oldWay goes on to the older way's code.
 export async function addDevice(b, den, by) {
-    await fromDenMenu(b, den, 'device', "Add device in the den's menu", by);
+    await fromDenMenu(b, den, 'device', "Add a device in the den's menu", by);
+}
+export async function oldWay(b, by) {
+    await press(b, by, `[...document.querySelectorAll('[role=dialog] button')].find((x) => x.textContent.trim() === 'Sign in another way')`, 'Sign in another way');
 }
 
-// addDen opens Add a den: from the rail's last stop, or with no den
-// joined from the button on the screen that shows then.
-export async function addDen(b, by) {
-    await press(b, by, `(document.querySelector('[data-rail-add]') || ${BUTTON_OF("document.querySelector('[data-no-dens]')", 'Add a den')})`, 'Add a den');
+// addDen opens Add a den at one of its ways in, code, invite or address:
+// from the rail's last stop, or with no den joined from the screen that
+// shows then. With no way named it stops at the choice of them.
+export async function addDen(b, by, way) {
+    const none = await b.eval(`!!document.querySelector('[data-no-dens]')`);
+    if (!none) await press(b, by, `document.querySelector('[data-rail-add]')`, 'Add a den');
+    if (way) await press(b, by, `document.querySelector('${none ? '[data-no-dens]' : '[role=dialog]'} [data-add=${way}]')`, `Add a den's ${way}`);
 }
 
 // One conversation: one person's DMs in several dens, or every den's
@@ -510,12 +516,24 @@ export async function memberScreens(h, ctx) {
         await h.wait(`document.querySelector('[role=dialog][aria-label="Add a den"]')`, 'Add a den');
         await h.snap('add-den');
     });
-    // Add device's code, from the den's menu.
+    // Add a device, from the den's menu: the password, the code, and the
+    // older way's.
     await h.step('add-device', async () => {
         await h.go('/');
         await addDevice(h.b, den, h.click);
-        await h.wait(`document.querySelector('[role=dialog] [data-qr] path')`, "Add device's code");
-        await h.snap('add-device', { scroll: `document.querySelector('[role=dialog]')`, max: 2 });
+        const password = `document.querySelector('[role=dialog] [data-link-start] input[type=password]')`;
+        await h.wait(password, 'Add a device');
+        await h.snap('add-device');
+        await h.ev(`(() => { const el = ${password}; Object.getOwnPropertyDescriptor(el.constructor.prototype, 'value').set.call(el, 'local password');
+            el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+        await h.ev(`${password}.form.requestSubmit(), true`);
+        await h.wait(`document.querySelector('[role=dialog] [data-link-code] [data-qr] path')`, "the device's code");
+        await h.snap('add-device-code', { scroll: `document.querySelector('[role=dialog]')`, max: 2 });
+        await h.click(BUTTON_OF("document.querySelector('[role=dialog]')", 'Cancel'));
+        await addDevice(h.b, den, h.click);
+        await oldWay(h.b, h.click);
+        await h.wait(`document.querySelector('[role=dialog] [data-old-way] [data-qr] path')`, "the older way's code");
+        await h.snap('add-device-old', { scroll: `document.querySelector('[role=dialog]')`, max: 2 });
     });
     // The app's settings alone, from the DMs list's cog: a den's lists its
     // own sections above them.

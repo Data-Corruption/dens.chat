@@ -111,8 +111,8 @@ async function first(h, d, c) {
         await d.type(text);
     };
     const reached = (x, what, ms = 15000) => h.wait(x, what, ms).then(() => true, () => false);
-    // With no den joined the page is one card, which holds Add a den.
-    const ADD = `[...document.querySelectorAll('[data-no-dens] button')].find((e) => e.textContent.trim() === 'Add a den')`;
+    // With no den joined the page is one card, which holds the ways in.
+    const ADD = `[...document.querySelectorAll('[data-no-dens] button')].find((e) => e.textContent.trim() === 'I have an invite')`;
     const step = async (name, fn) => {
         try {
             await fn();
@@ -134,15 +134,21 @@ async function first(h, d, c) {
         await fill(field('input[type=password]', 1), c.local);
         await h.snap('set-password-typed');
         await d.tap(button('Set password'));
-        report(await reached(ADD, 'the page with no den'), 'the local password, set through its form, opens the page with no den, which offers Add a den');
+        report(await reached(ADD, 'the page with no den'), 'the local password, set through its form, opens the page with no den, which takes an invite');
     });
     await step('join', async () => {
         await h.snap('no-dens');
         await d.tap(ADD);
         await h.wait(`document.querySelector('[role=dialog] [data-way=invite] input')`, 'Add a den');
         await h.snap('add-den');
-        // The emulator has no camera, so Add a den offers no Scan.
-        report(!(await h.ev(`!!document.querySelector('[role=dialog] [data-scan]')`)), 'with no camera, Add a den offers no Scan');
+        // The emulator has no camera, so a code is typed there.
+        await d.tap(button('Back'));
+        await d.tap(button('I already use Dens').replace('document', `document.querySelector('[role=dialog]')`));
+        report(await reached(`document.querySelector('[role=dialog] [data-type-secret]')`, "the code's boxes")
+            && !(await h.ev(`!!document.querySelector('[role=dialog] [data-scanner]')`)), 'with no camera, I already use Dens takes the code typed');
+        await d.tap(button('Back'));
+        await d.tap(button('I have an invite').replace('document', `document.querySelector('[role=dialog]')`));
+        await h.wait(`document.querySelector('[role=dialog] [data-way=invite] input')`, "the invite's box");
         await fill(`document.querySelector('[role=dialog] [data-way=invite] input')`, c.invite);
         await d.tap(`[...document.querySelectorAll('[role=dialog] [data-way=invite] button')].find((e) => e.textContent.trim() === 'Continue')`);
         if (!(await reached(button('Join as someone new'), 'the den the invite names'))) throw new Error("the invite didn't show its den");

@@ -1,20 +1,30 @@
-// Sign-in codes on the page: a scanned code's text read as Add
-// device's, a den's address and a username, or as an approving device's
-// digits, by the rules denproto.ReadSignInCode reads by and against the
+// Sign-in codes on the page: a scanned code's text read as Add a
+// device's, a den and the secret that signs in there, as the older way's,
+// a den's address and a username, or as an approving device's digits, by the rules denproto.ReadSignInCode reads by and against the
 // same cases; and the codes the service makes, checked and drawn.
 
 const PREFIX = 'dens-device:';
+const LINK = 'dens-link:';
+// A den's ID is 32 bytes, so its last letter ends in two zero bits.
+const DEN_ID = /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/;
+const SECRET = /^[A-Z2-7]{16}$/;
 const ADDRESS = /^(https?):\/\/(\[::1\]|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*)(?::([1-9][0-9]{0,4}))?$/;
 const LOOPBACK = /^(?:localhost|\[::1\]|127(?:\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3})$/;
 const USERNAME = /^[a-z0-9_]{2,32}$/;
 const DIGITS = /^[0-9]{16}$/;
 
 /** readSignInCode reads a scanned code's text: { kind: 'device', url,
-    username }, { kind: 'digits', digits }, or { kind: '' } for anything
+    username }, { kind: 'link', url, den_id, secret }, { kind: 'digits',
+    digits }, or { kind: '' } for anything
     else, which is all a stranger's code can be. */
 export function readSignInCode(text) {
     if (typeof text !== 'string') return { kind: '' };
     if (DIGITS.test(text)) return { kind: 'digits', digits: text };
+    if (text.startsWith(LINK)) {
+        const [url, id, secret, ...more] = text.slice(LINK.length).split(' ');
+        if (more.length || !denAddress(url) || !DEN_ID.test(id) || !SECRET.test(secret)) return { kind: '' };
+        return { kind: 'link', url, den_id: id, secret };
+    }
     if (!text.startsWith(PREFIX)) return { kind: '' };
     const rest = text.slice(PREFIX.length);
     const space = rest.indexOf(' ');

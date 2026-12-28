@@ -2,7 +2,7 @@
 // link previews in a browser new to Dens, and then Dens itself, chosen
 // from what /api/status says about this browser: the frame, with its rail
 // of dens, or with no den joined the screen that adds one. Over them it
-// holds what anything on the page opens: Add a den, Add device's code,
+// holds what anything on the page opens: Add a den, Add a device,
 // hosting's setup, the settings, a den's Manage dialog, the quick switcher,
 // the list of keys, the picker that links a member's accounts, what an
 // update brought, and where a share from another of the phone's apps goes;
@@ -20,7 +20,8 @@ import { listenForPageKeys, onPageKey } from './core/keys.js';
 import { listenForFocus, underHands } from './core/focus.js';
 import { ShortcutsDialog } from './ui/shortcuts.jsx';
 import { Switcher } from './ui/switcher.jsx';
-import { AddDen, AddDevice, HostDen, NoDens } from './addden.jsx';
+import { AddDen, HostDen, NoDens } from './addden.jsx';
+import { AddDevice } from './private/link.jsx';
 import { asksLinkPreviews, setLinkPreviews } from './chat/links.js';
 import { ALL_PREVIEWS, LinkPreviews, previewsKept } from './chat/linkpreviews.jsx';
 import { ManageDialog } from './manageden.jsx';
@@ -141,7 +142,7 @@ function Screen({ open, children }) {
 
 // Opened is Dens once it's open: the frame, as soon as the dens list holds
 // a den, and with none the screen that adds one, whatever the address.
-// Over either it holds Add a den, Add device's code and hosting's setup,
+// Over either it holds Add a den, Add a device and hosting's setup,
 // and in their place the codes a join gives, a screen only Done closes,
 // since the den gives them once: a dialog would lose them to a tap
 // outside it, Escape or Back. The store behind the list starts here, since
@@ -150,10 +151,11 @@ function Screen({ open, children }) {
 export function Opened({ status, trail, navigate, start }) {
     const list = useDensList();
     // adding is what Add a den starts from while it's open, and the
-    // sign-in it follows once one waits for approval; device the den whose
-    // Add device's code is open; setup says hosting's setup is.
+    // sign-in it follows once one waits for approval; device says Add
+    // a device is open, for the den whose ID it is, or '' for whichever
+    // den can; setup says hosting's setup is.
     const [adding, setAdding] = useState(null);
-    const [device, setDevice] = useState('');
+    const [device, setDevice] = useState(null);
     const [setup, setSetup] = useState(false);
     const [codes, setCodes] = useState(null);
     // landing is the den a join or a sign-in ended in, which the page
@@ -188,10 +190,15 @@ export function Opened({ status, trail, navigate, start }) {
         setLanding('');
         nav().open(`/den/${landing}`);
     }, [landing, list]);
-    const adds = joined.find((d) => d.den_id === device);
     useEffect(() => {
-        if (device && list && !adds) setDevice('');
+        if (list && device !== null && (device ? !joined.some((d) => d.den_id === device) : !joined.length)) setDevice(null);
     }, [device, list]);
+    // A new device that asks to be allowed is answered on any page, one
+    // loaded since the code was shown among them.
+    // shut is the one the member closed, which the list may still hold.
+    const [shut, setShut] = useState('');
+    const link = list?.link?.id === shut ? undefined : list?.link;
+    const asks = link?.stage === 'asking' || link?.stage === 'ready';
 
     const onJoined = (result) => {
         setAdding(null);
@@ -212,7 +219,7 @@ export function Opened({ status, trail, navigate, start }) {
                                 // What was asked for behind the codes
                                 // doesn't open as they go.
                                 setAdding(null);
-                                setDevice('');
+                                setDevice(null);
                                 setSetup(false);
                                 setCodes(null);
                                 if (!codes.stay) setLanding(codes.den.den_id);
@@ -238,7 +245,7 @@ export function Opened({ status, trail, navigate, start }) {
                 <PendingSignIns list={(list.sign_ins || []).filter((p) => p.id !== adding?.pending?.id)}
                     onRecover={(p) => setAdding({ den: p.url, username: p.username, recover: true })} />
                 {setupNeeded(hosting) && <HostDen hosting={hosting} onJoined={onJoined} />}
-                <NoDens offerHosting={offerHosting} onAdd={() => setAdding({})} />
+                <NoDens offerHosting={offerHosting} onAdd={setAdding} />
             </Screen>
         );
     } else {
@@ -260,7 +267,12 @@ export function Opened({ status, trail, navigate, start }) {
                     }}
                     onClose={() => setAdding(null)} onPending={(pending) => setAdding((a) => ({ ...a, pending }))} />
             )}
-            {over && adds && <AddDevice key={adds.den_id} den={adds} onClose={() => setDevice('')} />}
+            {over && joined.length > 0 && (device !== null || asks) && (
+                <AddDevice key={device || ''} dens={joined} denID={device || ''} link={link} carries={list.carries} onClose={() => {
+                    setShut(link?.id || '');
+                    setDevice(null);
+                }} />
+            )}
             {over && setup && joined.length > 0 && setupNeeded(hosting) && <HostDen hosting={hosting} onJoined={onJoined} onClose={() => setSetup(false)} />}
         </>
     );

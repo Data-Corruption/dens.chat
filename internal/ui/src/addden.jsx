@@ -1,11 +1,11 @@
 // Adding a den to this device, and the screen with none yet: Add a den,
-// by scanning another device's code, from the den's address or from an
-// invite; Add device's code, which a new device scans; setting up the den
-// this install hosts, once hosting is on, while it has no owner; and with
-// no den the mark, a line and Add a den. The app holds them, and anything
-// on the page opens the first two (ui/dialogs.js).
+// by another device's code, by an invite, or by the den's address and the
+// member's password there; setting up the den this install hosts, once
+// hosting is on, while it has no owner; and with no den the mark and the
+// ways in. The app holds them, and anything on the page opens the first
+// (ui/dialogs.js).
 
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { api } from './core/api.js';
 import {
     ADDRESS, Actions, Button, DocsTip, ErrorText, Field, Lead, PLAIN, PasswordFields, StatusText, SubmitButton, TextInput, buttonClass, checkPasswords,
@@ -16,8 +16,7 @@ import { CogIcon } from './ui/icons.jsx';
 import { readPasted } from './core/join.js';
 import { Dialog } from './manage.jsx';
 import { SignInSteps } from './private/private.jsx';
-import { QRCode, Scanner, useCamera } from './ui/scan.jsx';
-import { readSignInCode } from './core/signincode.js';
+import { ReadCode } from './private/link.jsx';
 import { coarse } from './core/touch.js';
 
 const PASSWORD_HINT = "You'll need it to sign in on a new device. The den never sees it, so reusing one across dens is safe.";
@@ -38,62 +37,35 @@ function SettingsCog() {
     );
 }
 
-// NoDens is the page with no den joined: the mark, a line and Add a den,
-// with hosting one under it where this install can, and the settings' cog.
+// Ways are the ways in to a den, each a step of Add a den: another device's
+// code, an invite, and, smaller, an address with a password. first says
+// this device is in no den yet, as one new to Dens.
+function Ways({ first, onPick }) {
+    return (
+        <div class="flex w-full flex-col gap-2">
+            <Button kind="primary" size="md" onClick={() => onPick('code')} data-add="code">{first ? 'I already use Dens' : "It's on my other device"}</Button>
+            <Button size="md" onClick={() => onPick('invite')} data-add="invite">I have an invite</Button>
+            <button type="button" class="link link-primary min-h-6 self-center text-sm" onClick={() => onPick('address')} data-add="address">Sign in another way</button>
+        </div>
+    );
+}
+
+// NoDens is the page with no den joined: the mark and the ways in, with
+// hosting one under them where this install can, and the settings' cog.
 export function NoDens({ offerHosting, onAdd }) {
     return (
         <Lead>
             <section class="card relative bg-base-200" data-no-dens>
                 <div class="card-body items-center gap-4 text-center">
                     <div class="absolute right-3 top-3"><SettingsCog /></div>
-                    <p class="text-lg">You're not in a den yet. An invite brings you into one.</p>
-                    <Button kind="primary" size="md" onClick={onAdd}>Add a den</Button>
+                    <p class="text-lg">You're not in a den yet.</p>
+                    <Ways first onPick={(way) => onAdd({ way })} />
                     {offerHosting && (
                         <button type="button" class="link link-primary min-h-6 text-sm" onClick={() => openSettings('system')}>Host one on this computer</button>
                     )}
                 </div>
             </section>
         </Lead>
-    );
-}
-
-// AddDevice shows Add device's code for a den: its address and the
-// member's username there, which a new device scans in Add a den, and
-// both as text under it, for one with no camera. den is its status in the
-// dens list.
-export function AddDevice({ den, onClose }) {
-    const [view, setView] = useState(null);
-    const [error, setError] = useState('');
-    useEffect(() => {
-        api.get(`/api/dens/${den.den_id}/device-code`).then(setView, (e) => setError(e.message));
-    }, [den.den_id]);
-    // The sign-ins waiting as the code opened: a new one closes it, the
-    // request's dialog taking its place.
-    const [before] = useState(() => new Set((den.requests || []).map((r) => r.id)));
-    useEffect(() => {
-        if ((den.requests || []).some((r) => !before.has(r.id))) onClose();
-    }, [den.requests]);
-    return (
-        <Dialog title="Add device" onClose={onClose}>
-            <p class="-mt-2 truncate text-sm text-base-content/70">{den.name}</p>
-            {error ? <ErrorText message={error} /> : !view ? <span class="loading loading-dots loading-sm"></span> : (
-                <div class="flex flex-col gap-3" data-add-device>
-                    <p>
-                        On the new device, open Dens, choose Add a den, then Scan.{' '}
-                        <DocsTip id={`docs-add-device-${den.den_id}`} page="usage/#signing-in-from-another-computer">
-                            How a new device signs in, and why this one approves it.</DocsTip>
-                    </p>
-                    <QRCode code={view.code} label="Code for the new device to scan" />
-                    <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-                        <dt class="text-base-content/70">Address</dt>
-                        <dd class="select-all break-all font-mono" data-code-url>{view.url}</dd>
-                        <dt class="text-base-content/70">Username</dt>
-                        <dd class="select-all font-mono" data-code-username>{view.username}</dd>
-                    </dl>
-                </div>
-            )}
-            <Actions><Button kind="primary" onClick={onClose}>Done</Button></Actions>
-        </Dialog>
     );
 }
 
@@ -133,29 +105,25 @@ function Where({ url }) {
     return url ? <p class="-mt-2 truncate text-sm text-base-content/70" data-den-address>{url}</p> : null;
 }
 
-// Or stands between Add a den's ways in.
-function Or() {
-    return <div class="divider my-0 text-sm text-base-content/60">or</div>;
-}
-
-// AddDen adds a den, a screen at a time, from one of three ways in:
-// Scan, where the page has a camera, which reads Add device's
-// code from another of the member's devices, then signs in; the den's
-// address, which signs in; or an invite, which shows its den and then
-// joins it as someone new or signs in to an account there. A sign-in
+// AddDen adds a den, a screen at a time, from one of three ways in: the
+// code another of the member's devices shows, which signs in to every den
+// that one is in; an invite, which shows its den and then joins it as
+// someone new or signs in to an account there; or the den's address, which
+// signs in with the password there. A sign-in
 // that waits for another device's approval goes on a step at a time, from
 // the service's record of it. Each step past the first is titled with
 // the den's name where it's known, from an invite or a den signed in to
 // before, or else its address's host, the address small under it. Where
 // this install could host a den and doesn't, offerHosting, it leads there
-// too. start is where it opens: {} at its ways in, { den, username, name }
+// too. start is where it opens: {} at its ways in, { way } at one of them,
+// { den, username, name }
 // to sign in to a den again, with recover by a recovery code, and denID
 // for a den another device left to sign in to, whose identity the sign-in
 // pins; or { pending } at a sign-in the service holds. onSignedIn takes
 // the ID of a den the member signed in to, as they close its last step.
 export function AddDen({ start, signIns, dens, offerHosting, onJoined, onSignedIn, onClose, onPending }) {
     const again = !!start.den;
-    const [step, setStep] = useState(again ? 'signin' : 'paste');
+    const [step, setStep] = useState(again ? 'signin' : start.way || 'ways');
     const [address, setAddress] = useState('');
     const [invite, setInvite] = useState('');
     // A sign-in opened at its waiting step goes on from its own den, as by
@@ -169,8 +137,6 @@ export function AddDen({ start, signIns, dens, offerHosting, onJoined, onSignedI
     const [done, setDone] = useState(null);
     // problem is what's wrong with the way in at, address or invite.
     const [problem, setProblem] = useState({ at: '', text: '' });
-    const [scanNote, setScanNote] = useState('');
-    const camera = useCamera();
     const act = useAction();
     // The request's answer shows the sign-in until the service's list has
     // it, and its leaving the list then ends it.
@@ -197,21 +163,6 @@ export function AddDen({ start, signIns, dens, offerHosting, onJoined, onSignedI
             setPreview(data.den);
             setStep('choose');
         });
-    }
-
-    // scanned reads a code the camera found, and signs in with what it
-    // holds, or says what it is and goes on scanning.
-    function scanned(text) {
-        const code = readSignInCode(text);
-        if (code.kind === 'device') {
-            setDen(code.url);
-            set('username', code.username);
-            setScanNote('');
-            setStep('signin');
-            return true;
-        }
-        setScanNote(code.kind === 'digits' ? "That's a sign-in's digits. Scan the code from Add device." : "That code isn't one from Dens.");
-        return false;
     }
 
     function join(e) {
@@ -248,7 +199,6 @@ export function AddDen({ start, signIns, dens, offerHosting, onJoined, onSignedI
     function back(to) {
         act.setError('');
         setProblem({ at: '', text: '' });
-        setScanNote('');
         setStep(to);
     }
 
@@ -266,6 +216,7 @@ export function AddDen({ start, signIns, dens, offerHosting, onJoined, onSignedI
                 </div>
             </Field>
             {problem.at === at && <ErrorText message={problem.text || act.error} />}
+            <Actions><Button kind="quiet" onClick={() => back('ways')}>Back</Button></Actions>
         </form>
     );
 
@@ -273,14 +224,17 @@ export function AddDen({ start, signIns, dens, offerHosting, onJoined, onSignedI
     let body;
     if (start.pending) {
         const p = pending || start.pending;
-        title = dens.find((d) => d.den_id === p.den_id)?.name || start.name || hostOf(p.url);
+        title = dens.find((d) => d.den_id === p.den_id)?.name || p.den_name || start.name || hostOf(p.url);
         body = pending ? (
             <>
-                <Where url={p.url} />
+                {!p.linked && <Where url={p.url} />}
                 <SignInSteps p={pending} onDone={() => (pending.stage === 'done' ? onSignedIn(pending.den_id) : onClose())} onRecover={() => {
                     onPending(null);
                     setRecovering(true);
                     setStep('signin');
+                }} onAgain={() => {
+                    onPending(null);
+                    setStep('code');
                 }} />
             </>
         ) : (
@@ -289,21 +243,10 @@ export function AddDen({ start, signIns, dens, offerHosting, onJoined, onSignedI
                 <Actions><Button kind="quiet" onClick={onClose}>Close</Button></Actions>
             </div>
         );
-    } else if (step === 'paste') {
+    } else if (step === 'ways') {
         body = (
             <div class="flex flex-col gap-3">
-                {camera && (
-                    <>
-                        <div class="flex flex-col items-start gap-1">
-                            <Button size="md" onClick={() => back('scan')} data-scan>Scan a code</Button>
-                            <p class="text-sm text-base-content/70">From Add device in the den's menu, on a device that's in it.</p>
-                        </div>
-                        <Or />
-                    </>
-                )}
-                {way('address', 'Den address', address, setAddress, 'den.example.com', { ...ADDRESS, autofocus: !coarse() })}
-                <Or />
-                {way('invite', 'Invite', invite, setInvite, 'dens1:…', PLAIN)}
+                <Ways first={!dens.length} onPick={back} />
                 <Actions><Button kind="quiet" onClick={onClose}>Cancel</Button></Actions>
                 {offerHosting && (
                     <p class="text-sm text-base-content/70">
@@ -318,15 +261,18 @@ export function AddDen({ start, signIns, dens, offerHosting, onJoined, onSignedI
                 )}
             </div>
         );
-    } else if (step === 'scan') {
+    } else if (step === 'code') {
         body = (
-            <div class="flex flex-col gap-3">
-                <Scanner onCode={scanned} />
-                <p class="text-center text-sm">Point the camera at the code from Add device.</p>
-                {scanNote && <StatusText kind="warning" role="status">{scanNote}</StatusText>}
-                <Actions><Button kind="quiet" onClick={() => back('paste')}>Back</Button></Actions>
-            </div>
+            <ReadCode onPending={onPending} onBack={() => back('ways')} onDevice={(code) => {
+                setDen(code.url);
+                set('username', code.username);
+                setStep('signin');
+            }} />
         );
+    } else if (step === 'invite') {
+        body = way('invite', 'Invite', invite, setInvite, 'dens1:…', { ...PLAIN, autofocus: !coarse() });
+    } else if (step === 'address') {
+        body = way('address', 'Den address', address, setAddress, 'den.example.com', { ...ADDRESS, autofocus: !coarse() });
     } else if (step === 'choose') {
         title = name;
         body = (
@@ -335,7 +281,7 @@ export function AddDen({ start, signIns, dens, offerHosting, onJoined, onSignedI
                 <Actions>
                     <Button kind="primary" onClick={() => back('join')}>Join as someone new</Button>
                     <Button onClick={() => back('signin')}>Sign in to my account there</Button>
-                    <Button kind="quiet" onClick={() => back('paste')}>Back</Button>
+                    <Button kind="quiet" onClick={() => back('invite')}>Back</Button>
                 </Actions>
             </div>
         );
@@ -385,7 +331,7 @@ export function AddDen({ start, signIns, dens, offerHosting, onJoined, onSignedI
                 <ErrorText message={act.error} />
                 <Actions>
                     <SubmitButton busy={act.busy}>Sign in</SubmitButton>
-                    {!again && <Button kind="quiet" disabled={act.busy} onClick={() => back(preview ? 'choose' : 'paste')}>Back</Button>}
+                    {!again && <Button kind="quiet" disabled={act.busy} onClick={() => back(preview ? 'choose' : 'address')}>Back</Button>}
                 </Actions>
             </form>
         );

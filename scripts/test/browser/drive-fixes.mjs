@@ -547,7 +547,7 @@ try {
     c.report(near(onMessage, text) && onMessage.focused && onMessage.items.includes('Copy text') && !onLink && onMember && Math.abs(onMember.y - memberAt[1]) <= 2 &&
         onMember.focused && onMember.items[0] === 'Profile' && onMember.items.includes('Demote to member') && card && took === '[true,false,true,true]',
     `a right click at ${text.map(Math.round)} opened a message's menu there (${JSON.stringify(onMessage)}), left a link's to the browser (page's menu ${onLink}), and one at ${memberAt.map(Math.round)} opened a member's (${JSON.stringify(onMember)}), whose Profile opened their card (${card}); the page took them as ${took}`);
-    c.report(near(onTile, tileAt) && onTile.focused && onTile.items.join('|') === 'Mark all as read|Manage|Add device' && pathAfter === pathBefore,
+    c.report(near(onTile, tileAt) && onTile.focused && onTile.items.join('|') === 'Mark all as read|Manage|Add a device' && pathAfter === pathBefore,
         `a right click on the den's tile at ${tileAt.map(Math.round)} opened its menu there, the page staying at ${pathAfter}: ${JSON.stringify(onTile)}`);
 
     const box = (sel) => b.eval(`JSON.stringify((() => { const r = ${sel}.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); })())`).then(JSON.parse);
@@ -565,7 +565,7 @@ try {
         const focusBack = await b.eval(`document.activeElement === ${TILE(den)}`);
         // The menu opens at the tile: at its middle, or under it.
         const atTile = !!onKey && onKey.x >= tileBox[0] - 2 && onKey.x <= tileBox[2] + 12 && onKey.y >= tileBox[1] - 2 && onKey.y <= tileBox[3] + 6;
-        c.report(keyed === '[true]' && atTile && onKey.focused && onKey.items.join('|') === 'Mark all as read|Manage|Add device' && keyClosed && focusBack,
+        c.report(keyed === '[true]' && atTile && onKey.focused && onKey.items.join('|') === 'Mark all as read|Manage|Add a device' && keyClosed && focusBack,
             `the menu key on the den's tile, focused, reached the page as a menu's event it took (${keyed}), which opened its menu at the tile (${JSON.stringify(tileBox)}): ${
                 JSON.stringify(onKey)}; Escape closed it (${keyClosed}) and gave the tile the focus back (${focusBack})`);
     }

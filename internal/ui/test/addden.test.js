@@ -24,7 +24,9 @@ answers['GET /api/dens'] = list(1);
 
 test('joining as someone new, with the install in a den already, asks the account alone and sends it alone', async () => {
     mount(h(AddDen, { start: {}, signIns: [], dens: [status('a'), status('b')], offerHosting: false, onJoined: none, onSignedIn: none, onClose: none, onPending: none }), root);
-    await until(() => root.find(has('data-way', 'invite')), 'Add a den');
+    await until(() => root.find(has('data-add', 'invite')), 'Add a den');
+    root.find(has('data-add', 'invite')).dispatch('click');
+    await until(() => root.find(has('data-way', 'invite')), "the invite's box");
     const way = root.find(has('data-way', 'invite'));
     type(way.find((n) => n.localName === 'input'), 'dens1:abc');
     await settle(20);

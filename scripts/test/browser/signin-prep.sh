@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The signin check's den: alice's install hosts it, with general, and bob
 # joins from his first device; his laptop, m2e, starts paired, named Bob's
-# laptop and in no den, for him to sign in to it from its page. Bob's first
+# laptop and in no den, for him to sign in to it from its page, and so
+# does his tablet, on m2f, named Bob's tablet. Bob's first
 # device is in two other dens: Second Den, carol's, and Third Den, which
 # dave's install, m2d, hosts and then stops, so it's offline there when
 # the laptop's approval offers to sign it in to his other dens.
@@ -24,6 +25,9 @@ for _ in $(seq 80); do [[ $(state) != connected ]] && break; sleep 0.25; done
 [[ $(state) != connected ]] || { echo "bob's first device never saw Third Den stop" >&2; exit 1; }
 start m2e --port "${PORT[laptop]}"
 pair laptop
+start m2f --port "${PORT[alicelaptop]}"
+pair alicelaptop
+api alicelaptop POST /api/settings '{"deviceName":"Bob'"'"'s tablet"}' >/dev/null
 api laptop POST /api/settings '{"deviceName":"Bob'"'"'s laptop"}' >/dev/null
 echo "DEN=$DEN"
 echo "DEN_URL=$DEN_URL"
