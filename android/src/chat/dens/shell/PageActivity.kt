@@ -392,6 +392,7 @@ class PageActivity : Activity() {
     override fun onStart() {
         super.onStart()
         started = true
+        Confirm.shown(this)
         DensService.inFront(true)
         // The member may have let the app post notifications, or stopped
         // it, in Android's settings meanwhile, or let it reach its network.
@@ -403,6 +404,7 @@ class PageActivity : Activity() {
 
     override fun onStop() {
         started = false
+        Confirm.hidden(this)
         DensService.inFront(false)
         super.onStop()
     }

@@ -33,7 +33,8 @@ import java.util.concurrent.TimeUnit
 // page is, and carries the member's notifications, which the shell posts,
 // the updates Dens readies, which it hands to Android's
 // installer, the page's background, which the bars take,
-// and what Relay wants of Android. A foreground service of the
+// what Relay wants of Android, and the asks for the phone's screen lock.
+// A foreground service of the
 // specialUse type holds the dens' connections while the app isn't on
 // screen, of the microphone's type too while the page has the microphone,
 // as in a call, whose sound it routes, and of media playback's while the
@@ -145,6 +146,9 @@ class DensService : Service() {
             val on = Local.allowed(ctx)
             tell("local", JSONObject().put("on", on).put("refused", !on && Local.asked(ctx)))
         }
+
+        // confirmed answers Dens's ask for the phone's screen lock, by its ID.
+        fun confirmed(id: String, answer: String) = tell("confirmed", JSONObject().put("id", id).put("answer", answer))
 
         // tell sends Dens a line, in turn with the others, off the thread
         // that asks.
@@ -522,6 +526,10 @@ class DensService : Service() {
                         // the member asking the page to install it.
                         "update" -> if (d != null) Updates.offer(this, d.optString("version"), d.optString("apk"))
                         "install" -> if (d != null) Updates.install(this, d.optString("version"), d.optString("apk"))
+                        // Dens wants the member's word, by their screen
+                        // lock, or no longer does.
+                        "confirm" -> if (d != null) main.post { Confirm.ask(this, d.optString("id"), d.optString("act")) }
+                        "unconfirm" -> if (d != null) main.post { Confirm.takeBack(d.optString("id")) }
                         // What Relay wants of Android.
                         "relay" -> {
                             val on = d?.optBoolean("on") == true
@@ -541,6 +549,7 @@ class DensService : Service() {
                 // A Dens that comes back says again what Relay wants; the
                 // page that played went with the last.
                 main.post {
+                    Confirm.takeBack()
                     relaying = false
                     listen(false)
                 }
