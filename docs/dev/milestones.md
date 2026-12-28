@@ -84,6 +84,7 @@ Each milestone ends usable on its own and is tested on Linux and Windows, in Chr
 - *A grant is one act's*: the service asks the shell with a random ID and what for, takes one answer within a minute, and spends it on that act. The page never says the member confirmed.
 - *No screen lock, no act*: Dens says to set one first. An install that has a local password keeps it, and is asked for it as now.
 - *Tried first, before M31.1's code*: the prompt over the page in the emulators' Android 12 and 17 and on the S24, whether the WebView keeps its page behind it, and whether the e2e can type its PIN. If it doesn't hold, the phone asks for a local password at the first of those acts, not at setup, and the borrowed phone is a stated limit.
+- *As built.* The request itself waits for the answer, so there is no grant to keep or spend. Starting a carry and approving by digits ask as adding a device does, and a reset of the DM recovery key asks as showing it does. `dens password` is refused in the app, since it would set a first password without the prompt. The prompt held in both emulators and on the S24, by fingerprint and by PIN.
 - *Link previews start on, asked nowhere on the phone's way in*: a line on the first screen says YouTube and Steam previews are on, with Change. *(proposed)*
 - Computers keep their local password: it opens the Flatpak, and wraps a backup.
 
