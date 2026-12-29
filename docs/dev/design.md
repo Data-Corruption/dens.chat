@@ -245,7 +245,7 @@ Installed copies hold data that every later version reads, so formats move forwa
   | 29 | Each voice channel's room (`den_watch`) and its queue (`den_watch_queue`), tables that start empty and go with their channel | v1.21.0 |
   | 30 | `den_watch_queue` made again without its check that a channel queues a video once, its order, IDs and counter kept; nothing refers to it, so foreign keys stay on | v1.25.0 |
 
-  A test makes each released schema by running its steps alone, v1.6.0's, v1.7.0's, v1.8.0's, v1.9.0's, v1.10.1's, v1.12.0's, v1.14.0's, v1.15.0's, v1.16.0's, v1.18.0's, v1.19.0's and v1.20.0's, puts a row in every table, migrates it, and a backup made of it, and finds every row and table counter as it was, in every column the release had, the new columns at their defaults, but for the group DM's rows and tables, which are gone.
+  A test makes each released schema by running its steps alone, v1.6.0's, v1.7.0's, v1.8.0's, v1.9.0's, v1.10.1's, v1.12.0's, v1.14.0's, v1.15.0's, v1.16.0's, v1.18.0's, v1.19.0's, v1.20.0's and v1.24.0's, puts a row in every table, migrates it, and a backup made of it, and finds every row and table counter as it was, in every column the release had, the new columns at their defaults, but for the group DM's rows and tables, which are gone.
 - `instance.json` and `state.json` decode strictly, so every field a release wrote stays readable, and a change of meaning gets a new field rather than an old one's name. An older binary never meets a newer file, since downgrades are refused.
 - A backup from any release restores, and migrates as the service starts.
 - A change to one of these comes with a test that reads its released form.

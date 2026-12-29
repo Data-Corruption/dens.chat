@@ -124,6 +124,12 @@ func TestCheckWatchState(t *testing.T) {
 	if err := CheckWatchState(full); err != nil {
 		t.Errorf("a full queue: %v", err)
 	}
+	for i := range full.Queue {
+		full.Queue[i].Video = full.Queue[0].Video
+	}
+	if err := CheckWatchState(full); err != nil {
+		t.Errorf("one video all through the queue: %v", err)
+	}
 	crowd := goodWatchState()
 	crowd.Viewers = nil
 	for i := range MaxCallMembers {

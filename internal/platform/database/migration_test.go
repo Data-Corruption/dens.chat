@@ -49,6 +49,8 @@ var releasedSchema = []struct {
 	{"v1.19.0", 27, m28Tables},
 	// v1.20.0 added the animated emoji's size.
 	{"v1.20.0", 28, m28Tables},
+	// v1.21.0 added watch together, and v1.24.0 nothing more.
+	{"v1.24.0", 29, nil},
 }
 
 // m28Tables are the tables v1.21.0's steps add: each voice channel's room
@@ -150,7 +152,9 @@ var retiredKeys = []string{"den_dm_keys", "den_dm_key_members"}
 // them. Animated emoji size adds the den's limit for an animated emoji's
 // size, which starts at the 512 KiB every den held to; a database v1.20.0
 // left, with an owner's size, keeps it. Watch together adds each voice
-// channel's room and its queue, which start empty.
+// channel's room and its queue, which start empty; a database v1.24.0 left,
+// with a queue, keeps its entries and its counter as Repeats in the queue
+// makes the table again.
 func TestMigrationFromReleasedSchemasKeepsEveryRow(t *testing.T) {
 	bi := build.BuildInfo{DefaultLogLevel: "warn"}
 	for _, released := range releasedSchema {
@@ -816,6 +820,13 @@ func fillEveryTable(t *testing.T, db *sql.DB, version int) {
 	if version >= 28 {
 		rows = append(rows, `UPDATE den SET emoji_animated_size = 1048576`)
 	}
+	if version >= 29 {
+		rows = append(rows,
+			`INSERT INTO den_watch (channel_id, position_ms, counter, staff_controls) VALUES (2, 61500, 7, 1)`,
+			`INSERT INTO den_watch_queue (id, channel_id, video, added_by, place) VALUES (4, 2, 'dQw4w9WgXcQ', 1, 2), (6, 2, 'jNQXAC9IVRw', 1, 1)`,
+			`UPDATE sqlite_sequence SET seq = 9 WHERE name = 'den_watch_queue'`,
+		)
+	}
 	for _, q := range rows {
 		if _, err := db.Exec(q); err != nil {
 			t.Fatalf("%s: %v", q, err)
@@ -1170,22 +1181,10 @@ func TestQueueRepeatsMigration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := newMigrator(bi).Upto(28).Run(ctx, old, log); err != nil {
-		t.Fatal(err)
-	}
-	fillEveryTable(t, old, 28)
 	if v, err := newMigrator(bi).Upto(29).Run(ctx, old, log); err != nil || v != 29 {
 		t.Fatalf("make v1.24.0's schema: version %d, %v", v, err)
 	}
-	for _, q := range []string{
-		`INSERT INTO den_watch (channel_id, position_ms, counter, staff_controls) VALUES (2, 61500, 7, 1)`,
-		`INSERT INTO den_watch_queue (id, channel_id, video, added_by, place) VALUES (4, 2, 'dQw4w9WgXcQ', 1, 2), (6, 2, 'jNQXAC9IVRw', 1, 1)`,
-		`UPDATE sqlite_sequence SET seq = 9 WHERE name = 'den_watch_queue'`,
-	} {
-		if _, err := old.Exec(q); err != nil {
-			t.Fatalf("%s: %v", q, err)
-		}
-	}
+	fillEveryTable(t, old, 29)
 	if err := old.Close(); err != nil {
 		t.Fatal(err)
 	}
