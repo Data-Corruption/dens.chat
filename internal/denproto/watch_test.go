@@ -142,7 +142,6 @@ func TestCheckWatchState(t *testing.T) {
 			s.Queue = append(full.Queue, WatchEntry{ID: "999", Video: "zzzzzzzzzzz", By: "1"})
 		},
 		"an entry twice":        func(s *WatchState) { s.Queue[1].ID = s.Queue[0].ID },
-		"a video twice":         func(s *WatchState) { s.Queue[1].Video = s.Queue[0].Video },
 		"a video not an ID":     func(s *WatchState) { s.Queue[0].Video = "javascript:" },
 		"an entry not an ID":    func(s *WatchState) { s.Queue[0].ID = "0" },
 		"an entry by no one":    func(s *WatchState) { s.Queue[0].By = "" },

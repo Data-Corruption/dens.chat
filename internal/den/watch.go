@@ -244,10 +244,6 @@ func (d *Den) watchFrame(ctx context.Context, s *Session, sock *socket, t string
 			return
 		}
 	case *denproto.WatchAdd:
-		if slices.ContainsFunc(stored.queue, func(e watchEntry) bool { return e.video == f.Video }) {
-			refuse(denproto.RefusedQueued)
-			return
-		}
 		if len(stored.queue) >= denproto.MaxWatchQueue {
 			refuse(denproto.RefusedFull)
 			return
@@ -469,13 +465,18 @@ func (d *Den) publishWatchLocked(ctx context.Context, room *callRoom, cid int64,
 	if room.watch.gone {
 		return
 	}
-	subs := map[*Sub]bool{}
+	// older are the sockets whose clients would drop a room with a repeat.
+	subs, older := map[*Sub]bool{}, map[*Sub]bool{}
 	for _, x := range room.members {
 		if sock := x.sock.Load(); sock != nil && sock.sub != nil && (to == nil || sock == to) {
-			subs[sock.sub] = true
+			if sock.repeats.Load() {
+				subs[sock.sub] = true
+			} else {
+				older[sock.sub] = true
+			}
 		}
 	}
-	if len(subs) == 0 {
+	if len(subs)+len(older) == 0 {
 		return
 	}
 	if stored == nil {
@@ -497,9 +498,31 @@ func (d *Den) publishWatchLocked(ctx context.Context, room *callRoom, cid int64,
 			state.Viewers = append(state.Viewers, denproto.FormatID(x.member))
 		}
 	}
-	if err := d.Hub.Ephemeral(denproto.EventWatchState, state, func(sub *Sub) bool { return subs[sub] }); err != nil {
-		d.log.Errorf("announce a room: %v", err)
+	send := func(to map[*Sub]bool) {
+		if len(to) == 0 {
+			return
+		}
+		if err := d.Hub.Ephemeral(denproto.EventWatchState, state, func(sub *Sub) bool { return to[sub] }); err != nil {
+			d.log.Errorf("announce a room: %v", err)
+		}
 	}
+	send(subs)
+	state.Queue = eachOnce(state.Queue)
+	send(older)
+}
+
+// eachOnce is a queue with each video's first entry alone, so the first
+// video stays the one playing.
+func eachOnce(queue []denproto.WatchEntry) []denproto.WatchEntry {
+	out := make([]denproto.WatchEntry, 0, len(queue))
+	seen := map[string]bool{}
+	for _, e := range queue {
+		if !seen[e.Video] {
+			seen[e.Video] = true
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // Hooks of the calls' own changes, each with the registry's lock held.

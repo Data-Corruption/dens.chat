@@ -279,8 +279,8 @@ func TestARoomsEventsReachThePageHoldingTheCall(t *testing.T) {
 		"a video that isn't one": func(s *denproto.WatchState) {
 			s.Queue = []denproto.WatchEntry{{ID: "5", Video: "javascript:", By: "1"}}
 		},
-		"a video twice": func(s *denproto.WatchState) {
-			s.Queue = append(s.Queue, denproto.WatchEntry{ID: "7", Video: s.Queue[0].Video, By: "1"})
+		"an entry twice": func(s *denproto.WatchState) {
+			s.Queue = append(s.Queue, s.Queue[0])
 		},
 		"a viewer twice":                func(s *denproto.WatchState) { s.Viewers = []string{"1", "1"} },
 		"a channel that isn't one":      func(s *denproto.WatchState) { s.ChannelID = "041" },

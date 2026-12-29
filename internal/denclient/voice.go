@@ -157,7 +157,7 @@ func (m *Manager) JoinCall(ctx context.Context, page, denID, channel string, opt
 		}
 	}
 	join := denproto.VoiceJoin{ChannelID: channel, Muted: opts.Marks.Muted, Deafened: opts.Marks.Deafened, Away: opts.Marks.Away,
-		Resume: opts.Resume, Sealed: opts.Sealed}
+		Resume: opts.Resume, Sealed: opts.Sealed, Repeats: true}
 	if err := c.sendFrame(denproto.EventVoiceJoin, join); err != nil {
 		m.note(call, "couldn't ask to %s it: the den isn't connected", asked)
 		if m.takeCall(func(x *activeCall) bool { return x == call }) != nil {

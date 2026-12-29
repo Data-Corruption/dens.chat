@@ -230,6 +230,7 @@ func (d *Den) joinCall(ctx context.Context, s *Session, sock *socket, sub *Sub, 
 	refuse := func(reason string) {
 		sock.voice(denproto.EventVoiceEnded, denproto.VoiceEnded{ChannelID: req.ChannelID, Reason: reason})
 	}
+	sock.repeats.Store(req.Repeats)
 	// A page that doesn't seal would send in the clear what every other
 	// page drops, and hear nothing. A resume takes back only a call
 	// the den holds, which was joined sealed.
