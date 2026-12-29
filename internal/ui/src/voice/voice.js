@@ -1811,6 +1811,7 @@ function hold() {
     // the resume.
     talkers = new Set();
     sounding = '';
+    level(SOUNDBOARD);
     ring();
     if (c.status !== 'reconnecting') {
         c.status = 'reconnecting';

@@ -16,6 +16,7 @@ import { forwardList, shareList, switcherList } from '../src/core/switcher.js';
 import { WINDOW, withNewer, withOlder } from '../src/core/paging.js';
 
 const { dmsElsewhere } = await import('../src/chat/conversation.jsx');
+const { waits } = await import('../src/chat/chat.jsx');
 const { BlockMember, ProfileCard } = await import('../src/people.jsx');
 
 afterEach(fresh);
@@ -71,6 +72,23 @@ test("a channel shows a blocked member's messages as a line a run, Show brings o
     await until(() => shown().length === 5, 'unblocked');
     channel({ members: people(), blocked: ['2'] });
     await until(() => shown().length === 4 || shown().length === 2, 'blocked again');
+});
+
+test("a run shown under one still hidden says whose it is", async () => {
+    serveDen('a', said(['3', '2', '2', '3']));
+    channel({ members: people(), blocked: ['2'], readPosition: '1002', lastMessage: '1004' });
+    await until(() => lines().length === 2, 'a run each side of the New line');
+    click(lines()[1].find((n) => n.localName === 'button'));
+    await until(() => shown().includes('1003'), 'the run after the line');
+    assert.deepEqual(words(), ['1 hidden messageShow']);
+    assert.match(root.find(has('data-id', '1003')).textContent, /Bo/);
+});
+
+test("nothing waits in a den for a blocked member's DM", () => {
+    const only = (blocked) => ({ ...state('a', blocked), read_states: [read('40', 5000)] });
+    assert.equal(waits(only([])), true);
+    assert.equal(waits(only(['2'])), false);
+    assert.equal(waits(state('a', ['2'])), true, "another's DM does");
 });
 
 test('a jump to a hidden message opens its run and goes there', async () => {

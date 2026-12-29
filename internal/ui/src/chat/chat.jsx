@@ -182,6 +182,12 @@ export function hiddenMarks(hidden, reads) {
     return { unread: any, mentions };
 }
 
+// waits says whether anything in a den does, for Mark all as read: a
+// blocked member's DM doesn't.
+export function waits(view, reads = new Map(view.read_states.map((r) => [r.channel_id, r]))) {
+    return view.channels.some((c) => hasMessages(c) && unread(reads.get(c.id)) && !(c.kind === 'dm' && isBlocked(view, partnerOf(c, view.me.id))));
+}
+
 // useKeyed is state that starts again as key changes, as a component's
 // does under a new key.
 function useKeyed(key, init) {
@@ -398,8 +404,7 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
     const typers = channel
         ? [...(typing.get(channel.id)?.keys() || [])].filter((id) => id !== view.me.id && !isBlocked(view, id)).map((id) => members.get(id)).filter(Boolean)
         : [];
-    // Whether anything in the den waits, for Mark all as read.
-    const waiting = view.channels.some((c) => hasMessages(c) && unread(reads.get(c.id)));
+    const waiting = waits(view, reads);
     // What the channel's pane leads back to on the phone layout, and what
     // waits there: the den's other channels. A DM's or the notes' pane
     // counts the DMs list's itself (dmsElsewhere), from the dens of its

@@ -653,7 +653,8 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
             prev = m;
             continue;
         }
-        const compact = continues(prev, m, line, between);
+        // Under a hidden run, whose line names nobody, a message shows its name.
+        const compact = !hidden.has(prev?.id) && continues(prev, m, line, between);
         // The loaded copy is newer than the den's preview, if there is one,
         // and if it's the message a DM's reply names under its seal.
         const target = byId.get(m.reply_to);
