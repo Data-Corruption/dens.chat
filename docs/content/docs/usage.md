@@ -54,7 +54,11 @@ for each den you're in. On a phone it shows beside the channel list.
   den can copy another's: when you need to be sure which den a tile is, hover
   over it for the den's address.
 - **A tile's menu**, on a right click or a long press, has **Mark all as
-  read**, **Manage** and **Add a device**.
+  read**, **Manage** and **Add a device**, and at its end **Sign out**, for
+  this device alone, and **Leave den**.
+- **Your own order.** Drag a tile up or down with a mouse, or pick **Move up**
+  or **Move down** in its menu. The order is this computer's or phone's; your
+  other devices keep their own.
 - **Direct messages**, at the top of the rail, holds your DMs from every den
   in one list (see [Direct messages](#direct-messages)). Its number counts the
   messages waiting in them. **Direct messages button**, under **Settings** →
@@ -298,7 +302,9 @@ soundboard work as you'd expect. What's different:
   beside its ✕, tucks the window into a tab by the call's buttons: the share
   plays on, heard and not seen, until you click the tab. With watch together
   in the window, minimizing takes you out of it until you bring the window
-  back, since YouTube doesn't allow a player you can't see.
+  back, since YouTube doesn't allow a player you can't see. The square
+  beside **Minimize** opens the call again, and the arrow opens it in a
+  window of its own.
   The button at the top right of the call moves it to a window of its own,
   to put on another monitor; close the window to bring the call back. That
   window has no menus: share your screen, turn someone up, play a sound or
@@ -309,6 +315,10 @@ soundboard work as you'd expect. What's different:
   share you're watching ends and they start another within five minutes, you
   watch it without clicking again. While you read a DM or another den, the
   call's box says who is talking.
+  The mute button fills with your voice: green while the call hears you, grey
+  while it doesn't, which means your sensitivity is set too high. Talk while
+  you're muted and Dens says so by the button. **Show my mic level**, under
+  **Settings** → **Voice**, turns the fill off.
   **Away** mutes you and shows everyone who can see the call that you're
   away, until you unmute or push to talk. Calls are end-to-end encrypted:
   the lock among the call's buttons lists who's in the call, to compare
@@ -345,7 +355,7 @@ soundboard work as you'd expect. What's different:
   call, where everyone in the call queues YouTube videos and watches them in
   step. Open it from the tile, which asks to turn YouTube's previews on if
   they're off. The queue button under the video shows the queue: paste a
-  link to add a video, or press **#** to add a text channel's YouTube links
+  link to add a video, as many times as you like, or press **#** to add a text channel's YouTube links
   from the past day or week. Play, pause and seek in YouTube's player, by
   its buttons, its keys or a click on the video, and everyone follows; the
   next button skips to the next video. A video you watch full screen stays
@@ -487,6 +497,30 @@ soundboard work as you'd expect. What's different:
   **What's new**, in **Settings** → **System**, holds every release's notes,
   and the [changelog](../../changelog/) has them too.
 
+### Blocking someone {#blocking}
+
+Click their name, then **⋯** → **Block…**, or use the menu beside them in a
+call. Blocking is yours alone, and works on anyone, the den's owner too:
+
+- They're gone from your member list. In a channel, a line such as "2 hidden
+  messages" stands for theirs, and **Show** brings them back until you leave
+  the channel.
+- Their DM leaves your list, and nothing of theirs notifies you.
+- In a call you see them, marked, and don't hear them.
+- If you [linked their accounts](#linking-accounts), they're blocked in every
+  den you linked them in.
+
+**What it doesn't do.** They still read what you post in channels, hear you in
+calls and can send you DMs, which wait unseen. Someone who joins again under a
+new account isn't blocked.
+
+**Who can tell.** Neither they nor the den is told. Whoever runs the den could
+guess, though: you never read the DMs they send, or open their photos.
+
+Your other devices follow within the hour, while they're connected. To unblock
+someone, open their profile, or **Settings** → **Blocked** on the den's page.
+What they sent meanwhile comes back.
+
 ## Writing messages
 
 The **+** in the message box attaches files, up to ten, lets others edit,
@@ -568,12 +602,14 @@ to turn off, turn down, or replace with a file of your own.
 ## Leaving
 
 On the den's page, open **Settings** from the cog beside your name, and choose
-**Leave den** at the bottom of its sections. You can come back with a new invite, as
+**Leave den** at the bottom of its sections, or in its tile's menu. The den's
+owner can't leave it. You're signed out on every device, and your messages
+stay. You can come back with a new invite, as
 yourself: join with your old username and den password, and your history comes
 back with you. Your notes don't.
 
 If Dens can't reach the den, because its server is gone for good, say,
-**Leave den** offers **Remove from this computer** instead: it deletes your
+**Leave den** offers **Remove from this device** instead: it deletes your
 keys for the den on this computer, and the messages and files it kept. If the
 den comes back, sign in again from **Add a den**.
 

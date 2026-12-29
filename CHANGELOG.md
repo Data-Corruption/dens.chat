@@ -1,5 +1,34 @@
 # Changelog
 
+## [v1.25.0] - 2026-12-29
+
+The Suggestion Box Update
+
+- Block someone: their messages are hidden, their voice is silent, and they aren't told.
+- The mute button shows when the call hears you, and Dens tells you when you talk while muted.
+- Put your dens in your own order.
+
+### Added
+
+- **Block** someone from their profile or their menu in a call: their messages and DMs are hidden, they're silent in calls, and nothing of theirs notifies you, on all your devices within the hour. They aren't told. **Settings** → **Blocked** lists them, with **Unblock**. Whoever runs the den could still guess.
+- The mute button fills with your voice: green while the call hears you, grey while it doesn't. **Show my mic level**, under **Settings** → **Voice**, turns it off.
+- Talk while you're muted, and Dens says so by the mute button.
+- Put your dens in your own order: drag their icons, or use **Move up** and **Move down** in an icon's menu.
+- **Sign out** and **Leave den** in a den icon's menu.
+- The small window a screen share plays in has buttons to open the call, and to open it in a window of its own.
+- Queue a video in watch together more than once, even the one playing. The den needs to be updated.
+
+### Changed
+
+- **Leave den** says what leaving does, and has you tick that you'll need a new invite to come back.
+- A den's address no longer needs `https://` typed before it.
+
+### Fixed
+
+- Your profile was missing under the direct messages list. Since v1.18.0.
+- The name of the person you're writing with was cut to a letter in a narrow window. Since v1.19.0.
+- A den's owner was offered **Leave den**, which the den then refused. Since v1.0.0.
+
 ## [v1.24.0] - 2026-12-28
 
 The Plus One Update
