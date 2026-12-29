@@ -285,6 +285,25 @@ try {
         page: await B.b.eval(`JSON.stringify(['[data-room-watch]', '[data-room-failed]', '[data-room-step]', '[data-room-stage]'].map((s) => [s, document.querySelector(s)?.innerText?.slice(0, 80) ?? null]))`) }));
     report(back.paused === false, `closing the window, bob's player plays on in the page by itself: ${JSON.stringify(back)}`);
 
+    // The video playing, queued again, plays from its start for both once
+    // it's skipped, in the frames they have. A player within the room's
+    // tolerance of the start stays where it is, so both play past it first.
+    await panel(A);
+    if (await A.b.eval(`!!${q('[data-room-from][aria-pressed="true"]')}`)) await press(A, '[data-room-from]');
+    await set(A, '[data-room-link]', `https://www.youtube.com/watch?v=${RICK}`);
+    await press(A, '[data-room-add]');
+    const twice = await waitFor(async () => (await queue(A)).join() === [RICK, RICK].join() && (await queue(B)).join() === [RICK, RICK].join(), 'the same video twice', 10000).catch(() => false);
+    await waitFor(async () => (await frameState(A))?.time > 8 && (await frameState(B))?.time > 8, 'both well past the start', 20000).catch(() => {});
+    const [aFrame, bFrame, was] = [await frameKey(A), await frameKey(B), (await frameState(B))?.time || 0];
+    await press(A, '[data-room-next]');
+    const over = await waitFor(async () => {
+        const [a, b, left] = [await frameState(A), await frameState(B), await queue(B)];
+        return left.length === 1 && a && b && !a.paused && !b.paused && a.time > 0.5 && b.time > 0.5 && b.time < was && { a: a.time, b: b.time };
+    }, 'the copy from its start', 20000).catch(() => false);
+    report(twice === true && !!over && await frameKey(A) === aFrame && await frameKey(B) === bFrame,
+        `the video playing queues again (${twice}), and plays from its start for both after Next, from ${was}: ${JSON.stringify(over)}`);
+    await together(RICK, 'the same video again');
+
     // With Staff only on, bob watches, and his pause in his player is his
     // own, which Catch up ends. A second video queued gives the rows
     // buttons to look for.
@@ -292,7 +311,8 @@ try {
     if (await A.b.eval(`!!${q('[data-room-from][aria-pressed="true"]')}`)) await press(A, '[data-room-from]');
     await set(A, '[data-room-link]', `https://www.youtube.com/watch?v=${ZOO}`);
     await press(A, '[data-room-add]');
-    await waitFor(async () => (await queue(B)).length === 2, 'two in the queue', 10000).catch(() => {});
+    await waitFor(async () => (await queue(B)).length === 2, 'two in the queue', 10000).catch(async () =>
+        report(false, `the second video didn't queue: ${JSON.stringify([await queue(A), await queue(B), await A.b.eval(`${q('[data-room-panel]')}?.innerText.slice(0, 400)`)])}`));
     if (!(await A.b.eval(`!!${q('[data-room-staff]')}`))) await press(A, '[data-room-more]');
     report(await press(A, '[data-room-staff]') === 'clicked', 'alice, the owner, turns Staff only on from More');
     await panel(B);
