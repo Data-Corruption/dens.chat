@@ -9,5 +9,5 @@
     { "typed": "https://den.example.com/", "url": "https://den.example.com" },
     { "typed": "http://127.0.0.1:18585", "url": "http://127.0.0.1:18585" }
   ],
-  "not": ["", "   ", "dens2:abc", "https://", "https://den.example.com/path", "den.example.com/path", "ftp://den.example.com", "not a host."]
+  "not": ["", "   ", "hello", "localhost:8080", "ABCD-EFGH-JKLM-NPQR", "dens2:abc", "https://", "https://den.example.com/path", "den.example.com/path", "ftp://den.example.com", "not a host."]
 }
