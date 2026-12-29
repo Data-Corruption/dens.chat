@@ -64,6 +64,7 @@
 // why.
 
 import { api } from '../core/api.js';
+import { isBlocked } from '../chat/blocked.js';
 import { onConnection, onEvent, sendCall } from '../core/events.js';
 import { nav } from '../core/nav.js';
 import { NO_CALLS, NO_SHARING, autoplays, canCall, canSeal, canShare, here, inApp } from '../core/platform.js';
@@ -302,7 +303,8 @@ function snapshot() {
             stream: share.stream || null, ownSound: !!share.own, app: share.app ? appShown(share.app) : null,
         },
         shareNotice,
-        watched: [...watched.values()].map((w) => ({ ...w })),
+        // A blocked sharer's plays silent, whatever its volume, which stays.
+        watched: [...watched.values()].map((w) => ({ ...w, blocked: isBlocked(denView, w.member) })),
         den: denView,
         sounding,
         board,
@@ -1062,6 +1064,7 @@ export function rings(m, me, ringingNow, soundingNow = '', deafened = false, rin
 // changes.
 function ring() {
     const next = ringing(audible, talkers, denView?.me, talks());
+    for (const id of denView?.blocked || []) next.delete(id);
     if (next.size !== speaking.size || [...next].some((k) => !speaking.has(k))) {
         speaking = next;
         notify();
@@ -1691,7 +1694,8 @@ function dropVoice(member) {
 }
 
 // level plays a member as loud as the member here chose, under the call's
-// volume, and not at all while they're deafened: through the call's
+// volume, and not at all while they're deafened or blocked that member,
+// which leaves the volume chosen as it was: through the call's
 // context where it plays them, with their element muted, and through their
 // element otherwise, or boosted where their own volume is past full,
 // whatever the call's volume makes of it, so the call's never switches
@@ -1701,7 +1705,7 @@ function level(member) {
     const v = voices.get(member);
     const own = volumeIn(volumes, call?.den, member);
     const volume = own * wholeVolume;
-    const deaf = isDeafened();
+    const deaf = isDeafened() || silenced(member);
     const boosted = !v && own > 1 && boost(member, audio?.srcObject);
     if (!boosted) unboost(member);
     if (audio) {
@@ -1714,6 +1718,18 @@ function level(member) {
         b.gain.gain.value = volume;
         b.out.muted = deaf;
     }
+}
+
+// silenced says the member here blocked whose sound a stream carries: a
+// member's own, or on the soundboard's the one whose sound plays now.
+function silenced(member) {
+    return isBlocked(denView, member === SOUNDBOARD ? sounding : member);
+}
+
+// hush applies whom the member blocked to what plays, as that changes.
+function hush() {
+    for (const member of audios.keys()) level(member);
+    ring();
 }
 
 // boost plays a member past full, which an element can't: through a gain
@@ -2409,8 +2425,11 @@ async function loadDen(c) {
             sealed: !!v.sealed_calls,
             seal: !!v.seal,
             identities: v.identities || {},
+            // Whom the member blocked in the den, whom the call plays silent.
+            blocked: v.blocked || [],
             away: !!v.away,
         };
+        hush();
         followDen();
     } catch {
         // It comes again with the stream; sharing waits for it.
@@ -2423,6 +2442,10 @@ function denEvents(events) {
     for (const e of events) {
         if (e.t === 'voice.state') denView = { ...denView, calls: applyCalls(denView.calls, e.d) };
         else if (e.t === 'identities') denView = { ...denView, identities: e.d || {} };
+        else if (e.t === 'blocked') {
+            denView = { ...denView, blocked: e.d || [] };
+            hush();
+        }
         else if (e.t === 'den.updated') {
             denView = {
                 ...denView, limits: e.d.call_limits || denView.limits, soundLimits: readSoundLimits(e.d.sound_limits), sealed: !!e.d.sealed_calls,
@@ -2951,6 +2974,7 @@ function sounded(member) {
         board = { ...board, waitUntil: Date.now() + (denView?.soundLimits?.wait || 0) * 1000 };
     }
     sounding = member;
+    level(SOUNDBOARD);
     notify();
 }
 

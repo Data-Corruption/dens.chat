@@ -16,7 +16,7 @@ const settingsOpeners = new Set();
 // "notifications", "voice", "relay" or "system", from anywhere on the
 // page; with none, at the first, or on the phone layout at the list of
 // them. With denID, they hold that den's sections of the member's own
-// too, "devices", "password", "code", "files" and "leave", as they do on
+// too, "devices", "password", "code", "files", "blocked" and "leave", as they do on
 // its page.
 export function openSettings(section = '', denID = '') {
     settingsOpeners.forEach((fn) => fn({ section, denID }));

@@ -108,6 +108,7 @@ test("a den's events change its state alone, and tell its watchers alone", async
         { t: 'typing', d: { channel_id: '10', member_id: '2' } },
         { t: 'device.added', d: { label: 'Phone' } },
         { t: 'identities', d: { 2: { verified: true } } },
+        { t: 'blocked', d: ['2'] },
     ], { reads: [{ channel_id: '10', mention_count: 3, last_message_id: '9' }] }));
     const a = store.den('a');
     assert.deepEqual([...a.online], ['1', '2']);
@@ -115,6 +116,7 @@ test("a den's events change its state alone, and tell its watchers alone", async
     assert.deepEqual([...a.typing.get('10').keys()], ['2']);
     assert.equal(a.newDevice.label, 'Phone');
     assert.equal(a.view.identities[2].verified, true);
+    assert.deepEqual(a.view.blocked, ['2']);
     assert.equal(a.view.read_states.find((r) => r.channel_id === '10').mention_count, 3);
     assert.equal(store.den('b'), b, 'the other den holds the same object, so nothing of its draws again');
     assert.deepEqual([...new Set(told)], ['a']);

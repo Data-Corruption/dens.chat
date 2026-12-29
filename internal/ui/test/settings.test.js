@@ -315,7 +315,7 @@ test("on a den's page, the member's own sections of it are a group above the app
         const nav = all(root, (n) => n.localName === 'nav' && n.attributes['aria-label'] === 'Sections')[0];
         const read = all(nav, (n) => n.localName === 'p' || n.localName === 'button')
             .map((x) => (x.localName === 'p' ? `[${x.textContent.trim()}]` : x.textContent.trim() + (x.attributes['aria-current'] ? '*' : '')));
-        assert.deepEqual(read, ['Add a device', '[Voice Den]', '[voice.example:8443]', 'Devices', 'Password and recovery', 'Your code*', 'Your files', '[App]', 'Appearance', 'Chat', 'Notifications',
+        assert.deepEqual(read, ['Add a device', '[Voice Den]', '[voice.example:8443]', 'Devices', 'Password and recovery', 'Your code*', 'Your files', 'Blocked', '[App]', 'Appearance', 'Chat', 'Notifications',
             'Voice', 'Relay', 'System', 'Leave den']);
         assert.equal(all(root, (n) => n.localName === 'h2' && n.textContent.trim().startsWith('Your code')).length, 1, 'with the section shown');
     } finally {

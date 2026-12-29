@@ -1,9 +1,9 @@
 // A member's own sections of a den, which the settings hold as that
 // den's group, above the app's, on its page or opened for it: their
 // devices there, their den password, recovery codes and DM recovery key,
-// their code for others to compare, their files, and leaving it, whose
-// dialog its tile's menu opens too, with the one that signs this device
-// out.
+// their code for others to compare, their files, whom they blocked, and
+// leaving it, whose dialog its tile's menu opens too, with the one that
+// signs this device out.
 // Manage keeps what staff manage.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -17,20 +17,27 @@ import { onEvent } from './core/events.js';
 import { addPreview, fileWhere, formatSize, needsPreview, thumbURL, upload } from './chat/files.jsx';
 import { openAt } from './chat/messages.jsx';
 import { leaveOffer } from './core/offline.js';
-import { hostOf } from './core/tile.js';
+import { hostOf, isGone } from './core/tile.js';
+import { useDen } from './chat/denstore.js';
+import { Avatar, DenContext } from './ui/avatar.jsx';
+import { Name } from './appearance/names.jsx';
+import { setBlocked } from './people.jsx';
 import { Dialog } from './manage.jsx';
 import { DMKey, RecoveryCodes } from './private/private.jsx';
 import { openExit } from './ui/dialogs.js';
 
 // YOUR_SECTIONS are the ids of a member's own sections of a den.
-export const YOUR_SECTIONS = ['devices', 'password', 'code', 'files', 'leave'];
+export const YOUR_SECTIONS = ['devices', 'password', 'code', 'files', 'blocked', 'leave'];
 
 // yourSections lists a member's own sections of a den, each [id, name,
-// danger]: all but Leave den need the den connected, and Leave den shows
-// where it offers anything.
+// danger]: Blocked shows while the den takes this device, connected or
+// not, since whom they blocked is this device's to keep; the rest but
+// Leave den need it connected, and Leave den shows where it offers
+// anything.
 export function yourSections(den) {
     const list = [];
     if (den.state === 'connected') list.push(['devices', 'Devices'], ['password', 'Password and recovery'], ['code', 'Your code'], ['files', 'Your files']);
+    if (!isGone(den)) list.push(['blocked', 'Blocked']);
     if (leaveOffer(den)) list.push(['leave', 'Leave den', true]);
     return list;
 }
@@ -76,6 +83,7 @@ export function YourDen({ den, view, at, onClose, navigate }) {
             navigate(to);
         }} />;
     }
+    if (at === 'blocked') return <Blocked den={den} />;
     if (at === 'leave') {
         return (
             <Card title={`Leave ${den.name}`}>
@@ -190,6 +198,40 @@ function Devices({ den, view }) {
                         );
                     })}
                 </ul>
+            )}
+        </Card>
+    );
+}
+
+// Blocked lists whom the member blocked in the den, the latest first, each
+// with Unblock, which unblocks them in every den the member linked them in.
+function Blocked({ den }) {
+    const { view } = useDen(den.den_id);
+    const act = useAction();
+    const members = new Map((view?.members || []).map((m) => [m.id, m]));
+    const blocked = view?.blocked || [];
+    return (
+        <Card title="Blocked">
+            <ErrorText message={act.error} />
+            {view && blocked.length === 0 && <p class="text-sm" data-blocked-none>You haven't blocked anyone here. Block someone from their profile.</p>}
+            {blocked.length > 0 && (
+                <DenContext.Provider value={den.den_id}>
+                    <ul class="flex flex-col divide-y divide-base-300" data-blocked-list>
+                        {blocked.map((id) => {
+                            const m = members.get(id);
+                            return (
+                                <li key={id} class="flex items-center gap-2 py-2 text-sm">
+                                    <Avatar member={m || { id }} size="sm" />
+                                    <span class="flex min-w-0 flex-1 flex-col">
+                                        <span class="truncate font-medium">{m ? <Name member={m} /> : 'Unknown member'}</span>
+                                        {m && <span class="truncate text-xs text-base-content/60">@{m.username}{m.left_at ? ' · left this den' : ''}</span>}
+                                    </span>
+                                    <Button size="xs" disabled={act.busy} data-unblock={id} onClick={() => act.run(() => setBlocked(den.den_id, id, false))}>Unblock</Button>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </DenContext.Provider>
             )}
         </Card>
     );

@@ -104,17 +104,19 @@ export function asSent(p, me, lasts, own) {
 // run starting past the read position with more before it; 'below' it;
 // or '' with none. count is the messages of others the run holds past the
 // read position, more whether others lie beyond it, and since when the
-// first was sent, where it's known.
-export function unreadOf(list, divider, me) {
+// first was sent, where it's known. hidden holds the IDs of the messages
+// drawn as hidden, which aren't counted.
+export function unreadOf(list, divider, me, hidden = new Set()) {
     const none = { lies: '', uid: '', count: 0, more: false, since: 0 };
     const ms = list.messages;
     if (!divider || !list.loaded || !ms.length) return none;
     const at = ms.findIndex((m) => compareIds(m.id, divider) > 0);
     if (at < 0) return { ...none, lies: list.hasNewer ? 'below' : '' };
-    const count = ms.slice(at).filter((m) => m.author_id !== me).length;
+    const others = ms.slice(at).filter((m) => m.author_id !== me && !hidden.has(m.id));
+    const count = others.length;
     if (at === 0 && list.hasOlder) return { ...none, lies: 'above', count, more: true };
     if (ms[at].author_id === me) return none;
-    return { lies: 'drawn', uid: ms[at].id, count, more: list.hasNewer, since: ms[at].created_at };
+    return { lies: 'drawn', uid: ms[at].id, count, more: list.hasNewer, since: (others[0] || ms[at]).created_at };
 }
 
 // continues says whether a message shows under the name of the one before
@@ -173,6 +175,11 @@ export const NOT_THERE = "The original message isn't where this den lists it.";
 // and what the way back to a place says where its row is gone.
 export const NOT_SHOWN = "That message couldn't be shown here.";
 
+// isRow says whether el is the row a uid names: a message's, or the line of
+// a hidden run that holds it, whose uids name every message of the run, as
+// a page can put one before the run's first.
+export const isRow = (el, uid) => el.dataset.uid === uid || !!el.dataset.uids?.split(' ').includes(uid);
+
 // rowsIn lists the rows a list lays out, each named by its uid.
 export function rowsIn(box) {
     return [...box.querySelectorAll('[data-uid]')];
@@ -214,7 +221,7 @@ export function placeAnchor(box, a, over = 0) {
         return;
     }
     const want = a.uid || a.jump;
-    const el = rowsIn(box).find((x) => x.dataset.uid === want);
+    const el = rowsIn(box).find((x) => isRow(x, want));
     if (!el) return;
     const centered = a.jump ? (box.clientHeight - el.offsetHeight) / 2 : a.offset - over;
     box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - centered;

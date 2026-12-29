@@ -7,7 +7,8 @@
 // state on this computer, so only what the member sees is listed; a den
 // that let this device go is listed alone, since the state the service
 // still holds of it is from before. A person whose DMs in several dens are
-// one conversation (threads.js) is listed once. Forward lists the places
+// one conversation (threads.js) is listed once, and a blocked member's DM
+// never. Forward lists the places
 // a message can go from the same states, and a share from another of the
 // phone's apps the places it can go. Every entry that names a den
 // gives its address's host beside its name, since a den's name is its own
@@ -131,6 +132,7 @@ export function switcherList(dens, views, here, query, people = [], now = Date.n
     const found = conversationsOf(dens, people, statesOf(views));
     const person = new Map();
     for (const conv of found.dms) {
+        if (conv.blocked) continue;
         const thread = newestThread(conv.threads, now);
         const e = {
             ...personOf(conv.threads, thread),
@@ -161,6 +163,7 @@ function privatePlaces(dens, views, people, open, choose) {
     const through = new Map();
     const add = (denID, e) => through.set(denID, [...(through.get(denID) || []), e]);
     for (const conv of found.dms) {
+        if (conv.blocked) continue;
         const can = conv.threads.filter((t) => open(t.view, t.channel) && t.partner && !t.partner.left_at);
         if (!can.length) continue;
         const thread = choose(can);

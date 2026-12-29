@@ -54,7 +54,7 @@ const json = (body) => ({ ok: true, status: 200, headers: { get: () => null }, t
 globalThis.fetch = async (url) => {
     if (url === '/api/dens/den1/state') {
         return json({
-            me: { id: '7', role: 'member' }, call_limits: { share_viewers: 8 }, calls: den.calls,
+            me: { id: '7', role: 'member' }, call_limits: { share_viewers: 8 }, calls: den.calls, blocked: den.blocked,
             members: [{ id: '7', display_name: 'Me' }, { id: '8', display_name: 'Bo' }, { id: '9', display_name: 'Cy' }],
         });
     }
@@ -175,7 +175,7 @@ globalThis.Audio = class {
 };
 
 const {
-    closePlayer, joinCall, leaveCall, memberMuted, onCall, setMemberMuted, setShareVolume, setVolume, toggleShareMute, unwatchShare, watchShare,
+    closePlayer, joinCall, leaveCall, memberMuted, onCall, setDeafened, setMemberMuted, setShareVolume, setVolume, toggleShareMute, unwatchShare, watchShare,
 } = await import('../src/voice/voice.js');
 
 let seen = null;
@@ -538,4 +538,39 @@ test('a share that starts again while the den is away is watched once the den ta
     call({ resumed: true });
     assert.deepEqual(watches(at), []);
     leaveCall();
+});
+
+test('a blocked member plays silent, voice, sound and share, rings for nothing, and is back at the volume they had once unblocked', async () => {
+    const event = (e) => deliver({ t: 'den', d: { den: 'den1', events: [e] } });
+    setVolume('den1', '8', 0.5);
+    await join(sharing('8'), ME);
+    const { element } = hears('8');
+    const board = hears('soundboard').element;
+    watch('8', 'Bo');
+    setShareVolume('8', 0.4);
+    const volumes = ['DENS_VOLUMES', 'DENS_SHARE_VOLUMES', 'DENS_SHARE_MUTES'].map((k) => kept.get(k));
+    const share = () => seen.watched.find((w) => w.member === '8');
+    call({ talking: ['8', '9'] });
+    assert.deepEqual([element.muted, element.volume, share().blocked, seen.speaking.has('8')], [false, 0.5, false, true]);
+    event({ t: 'blocked', d: ['8'] });
+    assert.deepEqual([element.muted, share().blocked, share().volume], [true, true, 0.4]);
+    assert.deepEqual([...seen.speaking], ['9'], 'the one who talks and is not blocked');
+    call({ sounding: '8' });
+    assert.equal(board.muted, true, "their sound, on the soundboard's one track");
+    call({ sounding: '9' });
+    assert.equal(board.muted, false, "another's");
+    call({ sounding: '' });
+    setDeafened(true);
+    setDeafened(false);
+    assert.equal(element.muted, true, 'undeafening brings back nobody blocked');
+    event({ t: 'blocked', d: [] });
+    assert.deepEqual([element.muted, element.volume, share().blocked, share().volume], [false, 0.5, false, 0.4]);
+    assert.deepEqual(['DENS_VOLUMES', 'DENS_SHARE_VOLUMES', 'DENS_SHARE_MUTES'].map((k) => kept.get(k)), volumes, 'nothing kept changed');
+    leaveCall();
+    den.blocked = ['8'];
+    await join(ME);
+    assert.equal(hears('8').element.muted, true, 'from their first word in a call joined after');
+    leaveCall();
+    delete den.blocked;
+    setVolume('den1', '8', 1);
 });

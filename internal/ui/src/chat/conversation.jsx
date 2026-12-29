@@ -20,6 +20,7 @@ import { hostOf, isGone, slotCount } from '../core/tile.js';
 import { ProfilePanel } from '../people.jsx';
 import { dmGate, isNotes, isPrivate, notesGate, partnerOf } from '../private/private.js';
 import { VerifiedMark } from '../private/private.jsx';
+import { isBlocked } from './blocked.js';
 import { EmojiContext, denEmoji } from './denemoji.jsx';
 import { dens as denStore, useDen, useDensList } from './denstore.js';
 import { ExpirySetting } from './disappearing.jsx';
@@ -158,13 +159,13 @@ export function usePaneThreads(threads, states, live, linksOf) {
 /** dmsElsewhere is what waits in the DMs list but in the conversation
     shown, as the rail's DMs slot counts it: its mentions, and whether a DM
     is unread. A den that let this device go lists none and counts for
-    none, and a DM closed since is in no count */
+    none, and a DM closed since or a blocked member's is in no count */
 export function dmsElsewhere(dens, threads) {
     let mentions = slotCount(dens);
     let waiting = dens.reduce((n, d) => n + (isGone(d) ? 0 : d.dm_unread || 0), 0);
     for (const t of threads) {
         const r = t.read;
-        if (t.channel.kind !== 'dm' || isGone(t.view) || !r || r.closed) continue;
+        if (t.channel.kind !== 'dm' || isGone(t.view) || !r || r.closed || isBlocked(t.view, partnerOf(t.channel, t.view.me?.id))) continue;
         mentions = Math.max(0, mentions - (r.mention_count || 0));
         if (unread(r)) waiting--;
     }

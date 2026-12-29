@@ -69,11 +69,11 @@ test('roleNames, roleTipText, roleFlipChannels and canSeeChannel behave consiste
 test('cardMenu and memberMenu offer Roles… to staff only when roles are enabled', () => {
     const bob = { id: '2', username: 'bob', display_name: 'Bob', role: 'member', joined_at: 1 };
     const modLabels = cardMenu({ self: false, role: 'moderator', member: bob, kept: null, roles: true }).map((i) => i.label);
-    assert.deepEqual(modLabels, ['Roles…', 'Remove from den…']);
+    assert.deepEqual(modLabels, ['Roles…', 'Block…', 'Remove from den…']);
     const memberLabels = cardMenu({ self: false, role: 'member', member: bob, kept: null, roles: true }).map((i) => i.label);
-    assert.deepEqual(memberLabels, []);
+    assert.deepEqual(memberLabels, ['Block…']);
     const leftLabels = cardMenu({ self: false, role: 'owner', member: { ...bob, left_at: 5 }, kept: null, roles: true }).map((i) => i.label);
-    assert.deepEqual(leftLabels, ['Ban…']);
+    assert.deepEqual(leftLabels, ['Block…', 'Ban…']);
     assert.ok(memberMenu({ self: false, role: 'owner', member: bob, kept: null, roles: true }).some((i) => i.key === 'roles'));
     assert.ok(!memberMenu({ self: false, role: 'owner', member: bob, kept: null, roles: false }).some((i) => i.key === 'roles'));
     assert.ok(sectionsFor({ state: 'connected', role: 'moderator' }).some(([id]) => id === 'roles'));

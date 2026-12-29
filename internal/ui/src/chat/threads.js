@@ -15,6 +15,7 @@
 
 import { isGone } from '../core/tile.js';
 import { isNotes } from '../private/private.js';
+import { isBlocked } from './blocked.js';
 
 // AHEAD is how far past this device's clock a den's time for a message may
 // lie and still say which thread is the newest. A den chooses the times it
@@ -65,7 +66,7 @@ const byDen = (a, b) => (a.denID < b.denID ? -1 : a.denID > b.denID ? 1 : 0);
 // conversationsOf lists the member's conversations, from the dens list's
 // dens and people and what the store holds of each den, by its ID.
 //
-// dms are the DMs, each { key, kind: 'dm', threads }, in no order. A
+// dms are the DMs, each { key, kind: 'dm', threads, blocked }, in no order. A
 // thread is { key, denID, den, view, channel, read, partner, order }: den
 // the dens list's entry, view the den's state, read the channel's read
 // state or null, partner the other member's record there or null, and
@@ -81,7 +82,9 @@ const byDen = (a, b) => (a.denID < b.denID ? -1 : a.denID > b.denID ? 1 : 0);
 // A den whose state isn't in adds nothing, and its threads join as it
 // lands; one that let this device go adds nothing either, and people
 // counts it for nothing. A thread whose other member isn't in its den's
-// members, or has left, is its own conversation.
+// members, or has left, is its own conversation, as is one whose other
+// member is blocked there, which says so, blocked: the lists leave it out,
+// and its address alone still finds it.
 export function conversationsOf(dens, people, states) {
     const person = personOf(people);
     const dms = [];
@@ -105,7 +108,8 @@ export function conversationsOf(dens, people, states) {
             }
             const other = (c.members || []).find((id) => id !== view.me?.id);
             t.partner = members.get(other) || null;
-            const p = t.partner && !t.partner.left_at ? person.get(`${d.den_id}:${other}`) : undefined;
+            const blocked = isBlocked(view, other);
+            const p = t.partner && !t.partner.left_at && !blocked ? person.get(`${d.den_id}:${other}`) : undefined;
             const held = p === undefined ? null : merged.get(p);
             // A den has one DM with a member, so a second there is nothing
             // to merge on.
@@ -113,7 +117,7 @@ export function conversationsOf(dens, people, states) {
                 held.threads.push(t);
                 continue;
             }
-            const conv = { key: '', kind: 'dm', threads: [t] };
+            const conv = { key: '', kind: 'dm', threads: [t], blocked };
             if (p !== undefined && !held) merged.set(p, conv);
             dms.push(conv);
         }

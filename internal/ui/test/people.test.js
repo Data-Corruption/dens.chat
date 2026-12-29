@@ -188,11 +188,11 @@ test("staff's marks show in messages and calls once the member turns them on, an
 test("a right click on a member in the list offers their profile, what their card does, and its ⋯", () => {
     const keys = (args) => memberMenu(args).map((i) => i.label).join(' | ');
     const kept = { verified: false };
-    assert.equal(keys({ self: false, role: 'owner', member: bob, kept, notes: true }), 'Profile | Message | Compare codes | Promote to moderator | Remove from den…');
+    assert.equal(keys({ self: false, role: 'owner', member: bob, kept, notes: true }), 'Profile | Message | Compare codes | Promote to moderator | Block… | Remove from den…');
     assert.equal(keys({ self: true, role: 'owner', member: alice, kept, notes: true }), 'Profile | Edit profile | Notes');
     assert.equal(keys({ self: true, role: 'owner', member: alice, kept, notes: false }), 'Profile | Edit profile');
-    assert.equal(keys({ self: false, role: 'member', member: { ...bob, identity: undefined }, kept: null }), 'Profile | Message');
-    assert.equal(keys({ self: false, role: 'owner', member: { ...bob, left_at: 9 }, kept }), 'Profile | Ban…');
+    assert.equal(keys({ self: false, role: 'member', member: { ...bob, identity: undefined }, kept: null }), 'Profile | Message | Block…');
+    assert.equal(keys({ self: false, role: 'owner', member: { ...bob, left_at: 9 }, kept }), 'Profile | Block… | Ban…');
 });
 
 test("a call's row drags for staff but while its menu is open, whose slider would drag it along, and shows no volume of its own", async () => {
@@ -271,20 +271,21 @@ test("a card's ⋯ holds what the viewer may do beyond the button that stands ou
     const keys = (args) => cardMenu(args).map((i) => i.label).join(' | ');
     const kept = { verified: false };
     // The owner, on a member, a moderator, and one who left.
-    assert.equal(keys({ self: false, role: 'owner', member: bob, kept }), 'Compare codes | Promote to moderator | Remove from den…');
+    assert.equal(keys({ self: false, role: 'owner', member: bob, kept }), 'Compare codes | Promote to moderator | Block… | Remove from den…');
     assert.equal(keys({ self: false, role: 'owner', member: { ...bob, role: 'moderator' }, kept: { verified: true } }),
-        'Compare codes again | Demote to member | Remove from den…');
-    assert.equal(keys({ self: false, role: 'owner', member: { ...bob, left_at: 9 }, kept }), 'Ban…');
+        'Compare codes again | Demote to member | Block… | Remove from den…');
+    assert.equal(keys({ self: false, role: 'owner', member: { ...bob, left_at: 9 }, kept }), 'Block… | Ban…');
     // A moderator acts on members alone, and nobody on the owner.
-    assert.equal(keys({ self: false, role: 'moderator', member: bob, kept: null }), 'Remove from den…');
-    assert.equal(keys({ self: false, role: 'moderator', member: { ...bob, role: 'moderator' }, kept: null }), '');
-    assert.equal(keys({ self: false, role: 'moderator', member: alice, kept }), '');
+    assert.equal(keys({ self: false, role: 'moderator', member: bob, kept: null }), 'Block… | Remove from den…');
+    assert.equal(keys({ self: false, role: 'moderator', member: bob, kept: null, blocked: true }), 'Remove from den…', 'blocked, Unblock stands out on the card instead');
+    assert.equal(keys({ self: false, role: 'moderator', member: { ...bob, role: 'moderator' }, kept: null }), 'Block…');
+    assert.equal(keys({ self: false, role: 'moderator', member: alice, kept }), 'Block…');
     // A member compares codes where their Dens keeps identities, and with
     // a member who publishes one.
-    assert.equal(keys({ self: false, role: 'member', member: bob, kept }), 'Compare codes');
-    assert.equal(keys({ self: false, role: 'member', member: { ...bob, identity: undefined }, kept }), '');
+    assert.equal(keys({ self: false, role: 'member', member: bob, kept }), 'Compare codes | Block…');
+    assert.equal(keys({ self: false, role: 'member', member: { ...bob, identity: undefined }, kept }), 'Block…');
     assert.equal(keys({ self: true, role: 'owner', member: alice, kept }), '');
-    assert.deepEqual(cardMenu({ self: false, role: 'owner', member: bob, kept: null }).map((i) => !!i.danger), [false, true]);
+    assert.deepEqual(cardMenu({ self: false, role: 'owner', member: bob, kept: null }).map((i) => !!i.danger), [false, false, true]);
 });
 
 test("a card shows Message, or one's own Edit profile and Notes, standing out, with the rest under ⋯ and no title", () => {
@@ -305,12 +306,12 @@ test("a card shows Message, or one's own Edit profile and Notes, standing out, w
     for (const hidden of ['Compare codes', 'Promote to moderator', 'Make moderator', 'Remove from den…']) {
         assert.equal(findAll(root, buttonNamed(hidden)).length, 0, `${hidden} waits under ⋯`);
     }
-    // One who left gets no message; the owner can still ban them, and a
-    // member can do nothing with them.
+    // One who left gets no message; the owner can still ban them, and
+    // anyone block them, whose messages stay.
     mount(card({ member: { ...bob, left_at: 9 } }), root);
     assert.ok(!findAll(root, buttonNamed('Message')).length && more() === 1);
     mount(card({ member: { ...bob, left_at: 9 }, role: 'member', me: { ...bob, id: '3' } }), root);
-    assert.ok(!findAll(root, buttonNamed('Message')).length && more() === 0);
+    assert.ok(!findAll(root, buttonNamed('Message')).length && more() === 1);
     mount(null, root);
 });
 

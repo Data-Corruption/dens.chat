@@ -342,8 +342,8 @@ export function Tile({ w, deafened, hidden, many, focused, onFocus, doc = docume
     useEffect(() => {
         const el = video.current;
         el.volume = w.volume;
-        el.muted = w.self || deafened || w.volume === 0;
-    }, [w.volume, w.self, deafened]);
+        el.muted = w.self || deafened || !!w.blocked || w.volume === 0;
+    }, [w.volume, w.self, w.blocked, deafened]);
     useEffect(() => {
         const id = speakerID();
         if (id && video.current.setSinkId) video.current.setSinkId(id).catch(() => {});
@@ -363,7 +363,7 @@ export function Tile({ w, deafened, hidden, many, focused, onFocus, doc = docume
     function play() {
         video.current.play().then(() => setBlocked(false), () => {});
     }
-    const silent = deafened || w.volume === 0;
+    const silent = deafened || w.blocked || w.volume === 0;
     const button = 'flex h-6 w-6 shrink-0 items-center justify-center rounded hover:bg-white/20';
     const sized = (e) => onSize?.(e.currentTarget.videoWidth, e.currentTarget.videoHeight);
     return (
@@ -388,11 +388,11 @@ export function Tile({ w, deafened, hidden, many, focused, onFocus, doc = docume
             <div class="absolute inset-x-0 bottom-0 flex items-center gap-1 bg-linear-to-t from-black/70 to-transparent px-1 pb-1 pt-5 text-white opacity-0 transition-opacity group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 pointer-coarse:opacity-100">
                 <span class="min-w-0 flex-1 truncate px-1 text-xs">{w.label}</span>
                 <div class={`group/volume relative shrink-0 ${w.self ? 'hidden' : 'flex'}`}>
-                    <button type="button" class={button} onClick={() => toggleShareMute(w.member)} disabled={deafened}
-                        title={deafened ? 'Deafened: you hear nothing of the call' : silent ? 'Unmute' : 'Mute'} aria-label={silent ? 'Unmute' : 'Mute'}>
+                    <button type="button" class={button} onClick={() => toggleShareMute(w.member)} disabled={deafened || w.blocked}
+                        title={deafened ? 'Deafened: you hear nothing of the call' : w.blocked ? "Blocked: you don't hear them" : silent ? 'Unmute' : 'Mute'} aria-label={silent ? 'Unmute' : 'Mute'}>
                         <SoundIcon muted={silent} />
                     </button>
-                    <div class="absolute bottom-full left-1/2 hidden -translate-x-1/2 pb-1 group-focus-within/volume:flex group-hover/volume:flex">
+                    <div class={`absolute bottom-full left-1/2 hidden -translate-x-1/2 pb-1 ${w.blocked ? '' : 'group-focus-within/volume:flex group-hover/volume:flex'}`}>
                         <div class="flex rounded bg-black/70 px-1 py-2">
                             <input type="range" class="h-16 w-6 cursor-pointer accent-white [direction:rtl] [writing-mode:vertical-lr]" min="0" max="1"
                                 step="0.05" value={w.volume} onInput={(e) => setShareVolume(w.member, Number(e.currentTarget.value))}

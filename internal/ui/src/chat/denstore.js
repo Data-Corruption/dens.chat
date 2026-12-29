@@ -29,7 +29,7 @@ const STRUCTURAL = new Set([
     'role.created', 'role.updated', 'role.deleted',
 ]);
 // Events a reload on its way may have missed, which go again on top of it.
-const replayed = (t) => t === 'voice.state' || t === 'presence' || t === 'dm.key' || t === 'identities' || t.startsWith('event.') || t.startsWith('collection.');
+const replayed = (t) => t === 'voice.state' || t === 'presence' || t === 'dm.key' || t === 'identities' || t === 'blocked' || t.startsWith('event.') || t.startsWith('collection.');
 
 // What a den's row in the list says that its state holds too.
 const STATUS = ['state', 'error', 'name', 'role', 'url', 'icon'];
@@ -175,6 +175,7 @@ export function createDens({ get, onEvent: listen, now = Date.now, delay = 150, 
                     else if (ev.t === 'presence') present = applyPresence(present, ev.d);
                     else if (ev.t === 'dm.key') view = withKey(view, ev.d);
                     else if (ev.t === 'identities') view = { ...view, identities: ev.d };
+                    else if (ev.t === 'blocked') view = { ...view, blocked: ev.d };
                     else if (ev.t === 'dens') view = withStatus(view, ev.d);
                     else if (ev.t === 'reads') view = applyReads(view, ev.d);
                     else if (ev.t.startsWith('event.')) view = { ...view, events: withEvent(view.events, ev.t, ev.d) };
@@ -235,6 +236,8 @@ export function createDens({ get, onEvent: listen, now = Date.now, delay = 150, 
             } else if (ev.t === 'dm.key') view((v) => withKey(v, ev.d));
             // What this member's Dens kept of identities here.
             else if (ev.t === 'identities') view((v) => ({ ...v, identities: ev.d }));
+            // Whom this member blocked here.
+            else if (ev.t === 'blocked') view((v) => ({ ...v, blocked: ev.d }));
             // The den's events.
             else if (ev.t.startsWith('event.')) view((v) => ({ ...v, events: withEvent(v.events, ev.t, ev.d) }));
             // The den's collections.
