@@ -204,7 +204,7 @@ func (m *Manager) setBlocked(ctx context.Context, accounts []LinkedAccount, at L
 			continue // forgotten since the people were read
 		}
 		c.mu.Lock()
-		b, err := c.setBlockedLocked(a.MemberID, on)
+		b, err := c.setBlockedLocked(a.MemberID, on, a == at)
 		var plain []byte
 		if err == nil && b != nil {
 			changed = append(changed, *b)
@@ -240,8 +240,11 @@ func (m *Manager) setBlocked(ctx context.Context, accounts []LinkedAccount, at L
 }
 
 // setBlockedLocked sets a member's entry in this den's record, or returns
-// nil where it says so already. The caller holds c.mu.
-func (c *conn) setBlockedLocked(member string, on bool) (*blockChange, error) {
+// nil where it says so already. chosen is whether the member chose this
+// account: one they linked with it was checked as they linked it, and what
+// its den says of its members now, or a den away, must hold up no block at
+// another. The caller holds c.mu.
+func (c *conn) setBlockedLocked(member string, on, chosen bool) (*blockChange, error) {
 	was, had := c.ids.Record.Blocked[member]
 	if was.On == on {
 		return nil, nil
@@ -250,11 +253,13 @@ func (c *conn) setBlockedLocked(member string, on bool) (*blockChange, error) {
 		if member == c.meLocked() {
 			return nil, inputError(errors.New("That's your own account."))
 		}
-		if c.den == nil {
+		if chosen && c.den == nil {
 			return nil, inputError(errors.New("That den hasn't loaded yet. Try again in a moment."))
 		}
-		if _, ok := c.den.members[member]; !ok && !had {
-			return nil, inputError(errors.New("That member isn't in the den."))
+		if chosen && !had {
+			if _, ok := c.den.members[member]; !ok {
+				return nil, inputError(errors.New("That member isn't in the den."))
+			}
 		}
 		if !had && len(c.ids.Record.Blocked) >= maxBlocked {
 			return nil, inputError(fmt.Errorf("You can block at most %d people in a den.", maxBlocked))

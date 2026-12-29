@@ -70,30 +70,35 @@ func TestBlockingInTheRecord(t *testing.T) {
 	c.m = &Manager{Now: time.Now}
 	ahead := c.m.wall().UnixMilli() + 1e9
 	c.ids.Record.Blocked = map[string]blockEntry{"2": {At: ahead, On: true}}
-	if b, err := c.setBlockedLocked("2", true); b != nil || err != nil {
+	if b, err := c.setBlockedLocked("2", true, true); b != nil || err != nil {
 		t.Fatalf("blocking again: %+v %v", b, err)
 	}
-	if b, err := c.setBlockedLocked("2", false); err != nil || b.entry != (blockEntry{At: ahead + 1}) {
+	if b, err := c.setBlockedLocked("2", false, true); err != nil || b.entry != (blockEntry{At: ahead + 1}) {
 		t.Fatalf("unblocking under a clock behind: %+v %v", b, err)
 	}
 	for i := range maxBlocked - 1 {
 		c.ids.Record.Blocked[fmt.Sprint(100+i)] = blockEntry{At: 1}
 	}
 	c.den.members["9000"] = denproto.Member{ID: "9000"}
-	if _, err := c.setBlockedLocked("9000", true); err == nil {
+	if _, err := c.setBlockedLocked("9000", true, true); err == nil {
 		t.Error("one more than the most was blocked")
 	}
-	if b, err := c.setBlockedLocked("2", true); err != nil || b == nil {
+	if b, err := c.setBlockedLocked("2", true, true); err != nil || b == nil {
 		t.Errorf("blocking someone with an entry, at the most: %+v %v", b, err)
 	}
 	if added, _ := c.ids.Record.mergeBlocked(map[string]blockEntry{"9000": {At: 5, On: true}}); !slices.Equal(added, []string{"9000"}) || len(c.ids.Record.Blocked) != maxBlocked+1 {
 		t.Errorf("a merge past the most: %v, %d entries", added, len(c.ids.Record.Blocked))
 	}
-	if _, err := c.setBlockedLocked("1", true); err == nil {
+	if _, err := c.setBlockedLocked("1", true, true); err == nil {
 		t.Error("the member blocked themselves")
 	}
-	if _, err := c.setBlockedLocked("123456", true); err == nil {
+	if _, err := c.setBlockedLocked("123456", true, true); err == nil {
 		t.Error("someone not in the den was blocked")
+	}
+	delete(c.ids.Record.Blocked, "100")
+	delete(c.ids.Record.Blocked, "101")
+	if b, err := c.setBlockedLocked("123456", true, false); err != nil || b == nil {
+		t.Errorf("blocking an account the member linked, which its den leaves out: %+v %v", b, err)
 	}
 }
 

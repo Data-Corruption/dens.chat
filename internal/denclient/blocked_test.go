@@ -243,3 +243,28 @@ func TestBlockingAPerson(t *testing.T) {
 		t.Errorf("blocking no one: %v", err)
 	}
 }
+
+// A den that's away, or that leaves someone out of its members, holds up no
+// block of theirs at another: the member's own link says who they are there.
+func TestBlockingAPersonAtADenAway(t *testing.T) {
+	parallel(t)
+	l := newTwoDens(t)
+	a := denclient.LinkedAccount{DenID: l.den1, MemberID: memberAt(t, l.bob, l.den1, "alice")}
+	b := denclient.LinkedAccount{DenID: l.den2, MemberID: memberAt(t, l.bob, l.den2, "alice")}
+	if err := l.bob.LinkPeople(context.Background(), a, b); err != nil {
+		t.Fatal(err)
+	}
+	down := takeDown(t, l.h2, l.bob, l.den2)
+	defer down.Store(false)
+	// Started again with nothing kept of the den away.
+	l.restartBob(t)
+	l.connected(t, l.bob, l.den1)
+	setBlocked(t, l.bob, l.den1, a.MemberID, true)
+	if !blocks(l.bob, l.den1, a.MemberID) || !blocks(l.bob, l.den2, b.MemberID) {
+		t.Fatal("a person wasn't blocked in each den")
+	}
+	// One chosen there by their account alone is still checked.
+	if err := l.bob.SetBlocked(context.Background(), l.den2, "424242", true); !isInput(err) {
+		t.Errorf("blocking someone unknown at a den away: %v", err)
+	}
+}
