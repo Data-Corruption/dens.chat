@@ -63,7 +63,8 @@ func WatchFrame(t string) bool {
 }
 
 const (
-	// MaxWatchQueue is how many videos a room's queue holds, each once.
+	// MaxWatchQueue is how many videos a room's queue holds, a repeat
+	// counting as any does.
 	MaxWatchQueue = 100
 	// MaxWatchPosition bounds a position, in milliseconds: ten million
 	// seconds, past any video's length. A live stream's position, which
@@ -169,7 +170,7 @@ type WatchState struct {
 // Why the den refused a member's change of the room.
 const (
 	RefusedStaffControls = "staff_controls" // staff alone change the room
-	RefusedQueued        = "queued"         // the video is in the queue already
+	RefusedQueued        = "queued"         // a den up to v1.24.0 says the video is in the queue already
 	// RefusedFull, RefusedStaffMuted, VoiceNotFound, VoiceForbidden and
 	// VoiceRateLimited serve as a call's do.
 )
@@ -265,18 +266,18 @@ func CheckWatchState(s WatchState) error {
 	if len(s.Queue) > MaxWatchQueue {
 		return fmt.Errorf("a queue past %d", MaxWatchQueue)
 	}
-	ids, videos := map[string]bool{}, map[string]bool{}
+	ids := map[string]bool{}
 	for _, e := range s.Queue {
 		if _, err := ParseID(e.ID); err != nil || ids[e.ID] {
 			return errors.New("an entry's ID that isn't one, or is there twice")
 		}
-		if !VideoID(e.Video) || videos[e.Video] {
-			return errors.New("a video's ID that isn't one, or is there twice")
+		if !VideoID(e.Video) {
+			return errors.New("a video's ID that isn't one")
 		}
 		if _, err := ParseID(e.By); err != nil {
 			return errors.New("an entry by no member")
 		}
-		ids[e.ID], videos[e.Video] = true, true
+		ids[e.ID] = true
 	}
 	if len(s.Viewers) > MaxCallMembers {
 		return fmt.Errorf("viewers past %d", MaxCallMembers)

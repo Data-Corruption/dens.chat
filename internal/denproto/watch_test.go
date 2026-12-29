@@ -124,6 +124,12 @@ func TestCheckWatchState(t *testing.T) {
 	if err := CheckWatchState(full); err != nil {
 		t.Errorf("a full queue: %v", err)
 	}
+	for i := range full.Queue {
+		full.Queue[i].Video = full.Queue[0].Video
+	}
+	if err := CheckWatchState(full); err != nil {
+		t.Errorf("one video all through the queue: %v", err)
+	}
 	crowd := goodWatchState()
 	crowd.Viewers = nil
 	for i := range MaxCallMembers {
@@ -142,7 +148,6 @@ func TestCheckWatchState(t *testing.T) {
 			s.Queue = append(full.Queue, WatchEntry{ID: "999", Video: "zzzzzzzzzzz", By: "1"})
 		},
 		"an entry twice":        func(s *WatchState) { s.Queue[1].ID = s.Queue[0].ID },
-		"a video twice":         func(s *WatchState) { s.Queue[1].Video = s.Queue[0].Video },
 		"a video not an ID":     func(s *WatchState) { s.Queue[0].Video = "javascript:" },
 		"an entry not an ID":    func(s *WatchState) { s.Queue[0].ID = "0" },
 		"an entry by no one":    func(s *WatchState) { s.Queue[0].By = "" },

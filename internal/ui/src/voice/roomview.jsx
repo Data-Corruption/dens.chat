@@ -522,7 +522,6 @@ function AddRow({ queue, channels, send }) {
         }
         const id = linkVideo(link);
         const refused = !id ? "That isn't a link to a YouTube video."
-            : queue.some((x) => x.video === id) ? 'That video is in the queue already.'
             : queue.length >= MAX_QUEUE ? `The queue is full: it holds ${MAX_QUEUE} videos.` : '';
         if (refused) {
             setCheck(refused);

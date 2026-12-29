@@ -15,8 +15,8 @@ call = {"channel_id", "members": [{"id", "muted"?, "deafened"?, "away"?, "staff_
 Client frames:
 
 ```json
-[{"t": "voice.join", "d": {"channel_id": "41", "muted": false, "deafened": false, "away": false, "sealed": true}}]
-[{"t": "voice.join", "d": {"channel_id": "41", "resume": true, "sealed": true}}]
+[{"t": "voice.join", "d": {"channel_id": "41", "muted": false, "deafened": false, "away": false, "sealed": true, "repeats": true}}]
+[{"t": "voice.join", "d": {"channel_id": "41", "resume": true, "sealed": true, "repeats": true}}]
 [{"t": "voice.answer", "d": {"version": 1, "sdp": "v=0…"}}]
 [{"t": "voice.mute", "d": {"muted": true, "deafened": true, "away": true}}]
 [{"t": "voice.restart", "d": {}}]
@@ -218,7 +218,7 @@ Den events, all ephemeral:
 - `position_ms` is where the first video stands at the sending; a client counts on from the arrival while `playing`. An empty queue never plays.
 - A client drops a room of more than 100 videos, or more viewers than a call holds, so a den that holds more leaves older clients on the last room they read.
 - An end, at the current counter while the room plays, moves to the next video. An unplayable adds the member to the counter's refused; once every viewer whose socket is live has refused, and at least one has, the video is passed over as an end is, and that state alone names it in `passed`.
-- The queue holds 100 videos, each once: an add of a video queued is refused `queued`, and one past 100 `full`. A video that ends, is skipped or is passed over leaves it. Its first doesn't move, and a move before it lands second; `before` left out moves an entry last. An add to an empty queue plays where the room has a viewer. An entry's ID is never given twice; a remove or move of one that's gone is dropped.
+- The queue holds 100 entries, and a video may be in several: an add past 100 is refused `full`. A den up to v1.24.0 refuses an add of a video queued, `queued`. A client that reads a room with a repeat says `"repeats": true` in each `voice.join`; one that doesn't, as those up to v1.24.0, which drop such a room, is sent the queue with each video's first entry alone. A video that ends, is skipped or is passed over leaves it. Its first doesn't move, and a move before it lands second; `before` left out moves an entry last. An add to an empty queue plays where the room has a viewer. An entry's ID is never given twice; a remove or move of one that's gone is dropped.
 - `watch.channel` adds the YouTube videos of a text channel the member sees, from its newest 2,000 messages within the past 1 or 7 days, in the den's own forms, none in code or a spoiler, oldest first, skipping those queued, until the queue is full; `watch.added` tells the sender alone how many it added and left, its `channel_id` the room's. A member who may not change the room is refused that first, before any channel is read; then a channel the member doesn't see, or that doesn't exist, is `not_found`, and a DM, notes or a voice channel `forbidden`.
 - Every refusal goes to the sender alone, `what` its frame's type. A client checks each room event before its page sees it, drops one that fails, which costs the room alone and not the den's connection, so an older client shows the last room it could read of a later den whose room it can't, and calls a reason it doesn't know `failed`.
 - An older den sends no `watch` and no room, and a client shows none. An older client ignores the room's events, and sends none of its frames.

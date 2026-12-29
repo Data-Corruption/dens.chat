@@ -455,9 +455,6 @@ func TestRoomQueue(t *testing.T) {
 	if !s.Playing || s.Counter != 1 {
 		t.Fatalf("four queued: %+v", s)
 	}
-	bob.addVideo(v3)
-	bob.roomRefused(denproto.EventWatchAdd, denproto.RefusedQueued)
-
 	// Nothing moves before the first video, which doesn't move.
 	bob.send(denproto.EventWatchMove, denproto.WatchMove{Entry: entry(t, s, v4), Before: entry(t, s, v1)})
 	s = alice.roomState("v4 second", queueIs(v1, v4, v2, v3))
@@ -625,5 +622,48 @@ func TestCallsWithoutTheRoom(t *testing.T) {
 	var ready denproto.Ready
 	if err := json.Unmarshal(first[0].D, &ready); err != nil || !ready.Den.Watch {
 		t.Fatalf("the den's info doesn't say it has rooms: %v", err)
+	}
+}
+
+// TestRoomRepeats checks a video queued again, the one playing among them:
+// each copy an entry of its own, played in its turn, and a client that
+// drops a room with a repeat, as those up to v1.24.0 do, sent each video
+// once.
+func TestRoomRepeats(t *testing.T) {
+	r := roomCall(t, 0)
+	alice, bob := r.alice, r.bob
+	alice.openRoom(true)
+	for _, v := range []string{v1, v2, v1, v1} {
+		alice.addVideo(v)
+	}
+	s := alice.roomState("v1 three times", queueIs(v1, v2, v1, v1))
+	if s.Queue[0].ID == s.Queue[2].ID || s.Queue[2].ID == s.Queue[3].ID || !s.Playing || s.Counter != 1 {
+		t.Fatalf("v1 queued again: %+v", s)
+	}
+	// The last copy moves up and one goes, no other touched.
+	alice.send(denproto.EventWatchMove, denproto.WatchMove{Entry: s.Queue[3].ID, Before: s.Queue[1].ID})
+	alice.send(denproto.EventWatchRemove, denproto.WatchEntryRef{Entry: s.Queue[2].ID})
+	s = alice.roomState("a copy moved and one removed", queueIs(v1, v1, v2))
+
+	// Bob takes his call back on a client that says nothing of repeats.
+	bob.c.Close(websocket.StatusGoingAway, "")
+	for range bob.events {
+	}
+	older := r.voiceSocket(r.bobToken, bob.caller)
+	older.version, older.answer = bob.version, bob.answer
+	older.send(denproto.EventVoiceJoin, denproto.VoiceJoin{ChannelID: r.lounge.ID, Resume: true, Sealed: true})
+	o := older.roomState("each video once", queueIs(v1, v2))
+	if o.Queue[0].ID != s.Queue[0].ID || o.Counter != s.Counter {
+		t.Fatalf("an older client's room is %+v, of %+v", o, s)
+	}
+
+	// The first ends, and its copy plays from its start for both.
+	alice.send(denproto.EventWatchEnded, denproto.WatchCounter{Counter: s.Counter})
+	next := alice.roomState("the copy plays", queueIs(v1, v2))
+	if !next.Playing || next.Counter != s.Counter+1 || next.Queue[0].ID != s.Queue[1].ID {
+		t.Fatalf("after the first copy's end: %+v", next)
+	}
+	if o = older.roomState("the copy plays for the older client", counterIs(next.Counter)); o.Queue[0].ID != next.Queue[0].ID {
+		t.Fatalf("the older client's copy: %+v", o)
 	}
 }

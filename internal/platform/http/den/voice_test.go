@@ -144,7 +144,7 @@ func (v *voiceSocket) send(t string, data any) {
 }
 
 func (v *voiceSocket) join(channel string) {
-	v.send(denproto.EventVoiceJoin, denproto.VoiceJoin{ChannelID: channel, Sealed: true})
+	v.send(denproto.EventVoiceJoin, denproto.VoiceJoin{ChannelID: channel, Sealed: true, Repeats: true})
 }
 
 // wait reads events until one matches.

@@ -1057,6 +1057,41 @@ func newMigrator(buildInfo build.BuildInfo) *migrator.Migrator {
 		return nil
 	})
 
+	// A video queues more than once. Dropping the table's check takes making
+	// it again, its counter staying where it was, since an entry's ID is
+	// never given twice. Nothing refers to the table, so foreign keys stay
+	// on, which AddRemaking would turn off for every step still pending, the
+	// one that takes the group DMs among them, whose rows go by them.
+	m.Add("Repeats in the queue", func(ctx context.Context, tx *sql.Tx) error {
+		var seq sql.NullInt64
+		err := tx.QueryRowContext(ctx, `SELECT seq FROM sqlite_sequence WHERE name = 'den_watch_queue'`).Scan(&seq)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("read the queue's counter: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `
+			CREATE TABLE den_watch_queue_new (
+				id         INTEGER PRIMARY KEY AUTOINCREMENT,
+				channel_id INTEGER NOT NULL REFERENCES den_channels (id) ON DELETE CASCADE,
+				video      TEXT NOT NULL CHECK (length(video) = 11),
+				added_by   INTEGER NOT NULL REFERENCES den_members (id),
+				place      INTEGER NOT NULL
+			) STRICT;
+			INSERT INTO den_watch_queue_new (id, channel_id, video, added_by, place)
+				SELECT id, channel_id, video, added_by, place FROM den_watch_queue;
+			DROP TABLE den_watch_queue;
+			ALTER TABLE den_watch_queue_new RENAME TO den_watch_queue;
+			CREATE INDEX den_watch_queue_place ON den_watch_queue (channel_id, place);
+		`); err != nil {
+			return fmt.Errorf("let the queue repeat a video: %w", err)
+		}
+		if !seq.Valid {
+			// Copying no rows makes a counter where there was none.
+			_, err := tx.ExecContext(ctx, `DELETE FROM sqlite_sequence WHERE name = 'den_watch_queue'`)
+			return err
+		}
+		return keepCounter(ctx, tx, "den_watch_queue", seq)
+	})
+
 	return m
 }
 
@@ -1064,18 +1099,23 @@ func newMigrator(buildInfo build.BuildInfo) *migrator.Migrator {
 // den_channels was made again, since a channel's ID is never given out
 // twice, even past the channels a restore moved it beyond.
 func keepChannelCounter(ctx context.Context, tx *sql.Tx, seq sql.NullInt64) error {
+	return keepCounter(ctx, tx, "den_channels", seq)
+}
+
+// keepCounter puts back the counter of a table made again.
+func keepCounter(ctx context.Context, tx *sql.Tx, table string, seq sql.NullInt64) error {
 	if !seq.Valid {
 		return nil
 	}
-	res, err := tx.ExecContext(ctx, `UPDATE sqlite_sequence SET seq = ? WHERE name = 'den_channels'`, seq.Int64)
+	res, err := tx.ExecContext(ctx, `UPDATE sqlite_sequence SET seq = ? WHERE name = ?`, seq.Int64, table)
 	if err != nil {
-		return fmt.Errorf("keep the channels' counter: %w", err)
+		return fmt.Errorf("keep the counter of %s: %w", table, err)
 	}
 	if n, err := res.RowsAffected(); err != nil {
 		return err
 	} else if n == 0 {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO sqlite_sequence (name, seq) VALUES ('den_channels', ?)`, seq.Int64); err != nil {
-			return fmt.Errorf("keep the channels' counter: %w", err)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)`, table, seq.Int64); err != nil {
+			return fmt.Errorf("keep the counter of %s: %w", table, err)
 		}
 	}
 	return nil

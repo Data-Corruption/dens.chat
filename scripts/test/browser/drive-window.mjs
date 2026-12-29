@@ -6,7 +6,8 @@
 // text channel; alice's share, watched there, plays on the window's stage
 // and nowhere in the page; a mute pressed there mutes him, and its tip
 // pinned there closes on Escape there; closing the window brings the pane
-// back, the player taking the share while he reads a channel, and so do
+// back, the player taking the share while he reads a channel, whose bar
+// opens the window and the pane too, and so do
 // Bring it back and a reload of the window; his deafen key pressed there
 // deafens him; and leaving from it, or reloading the page, closes it.
 //
@@ -56,9 +57,7 @@ async function openWindow(what) {
     const drawn = opened && await waitFor(() => B.b.windowEval(`!!${PANE} && document.querySelectorAll('[data-call-tile]').length === 2`), `the call in its window, ${what}`, 10000).catch(() => false);
     return pressed === 'clicked' && opened && drawn === true;
 }
-// toVoice opens the call's channel from the list, which shows its pane or
-// the line in its place; toText goes back to the channel shown before.
-const toVoice = () => B.b.eval(`(() => { const r = [...document.querySelectorAll('a, button')].find((x) => /^Lounge\\b/.test(x.getAttribute('aria-label') || '')); if (!r) return false; r.click(); return true; })()`);
+// toText goes back to the channel shown before.
 async function toText() {
     await B.b.eval('(setTimeout(() => history.back()), true)');
     await waitFor(() => B.b.eval(`!${PANE} && !${WINDOWED} && !!document.querySelector('textarea')`), 'bob back in a text channel');
@@ -159,7 +158,20 @@ try {
     await B.b.closeWindow();
     const inPlayer = await waitFor(() => B.b.eval(PLAYS(`${PLAYER}?.querySelector('video')`)), 'the share back in the player', 10000).catch((e) => e.message);
     report(await windows(0) && sized(inPlayer), `closing the window, the player plays alice's screen beside the channel: ${inPlayer}`);
-    report(await toVoice(), "bob opens the call's channel");
+    // The player's bar opens the window again, which takes the share, and
+    // then the call's pane in the page.
+    const bar = JSON.parse(await B.b.eval(`JSON.stringify([...${PLAYER}.querySelectorAll('[data-player-window], [data-player-minimize], [data-player-maximize]')].map((b) => b.title))`));
+    await B.b.shot(`${HOME}/shot-window-${which}-player.png`);
+    await B.b.eval(`${PLAYER}.querySelector('[data-player-window]').click(), true`, true);
+    const popped = await windows(1) && await waitFor(() => B.b.windowEval(PLAYS(`document.querySelector('[data-call-stage] video')`)), 'the share in the window again', 10000).catch((e) => e.message);
+    const gone = await B.b.eval(`!${PLAYER}?.querySelector('video')`);
+    report(bar.join('|') === 'Open the call in a window of its own|Minimize|Open the call' && sized(popped) && gone,
+        `the player's bar, ${bar.join(', ')}, opens the call's window, which plays the share (${popped}), the player gone (${gone})`);
+    await B.b.closeWindow();
+    await windows(0);
+    await waitFor(() => B.b.eval(PLAYS(`${PLAYER}?.querySelector('video')`)), 'the share in the player again', 10000);
+    await B.b.eval(`${PLAYER}.querySelector('[data-player-maximize]').click(), true`);
+    report(await waitFor(() => B.b.eval(`!!${PANE}`), "the call's pane", 5000).catch(() => false) === true, "the player's Open the call opens the call's channel");
     const back = await waitFor(() => B.b.eval(`!!${PANE} && !${WINDOWED} && ${PLAYS(`${PANE}.querySelector('[data-call-stage] video')`)}`), 'the pane back, playing the share', 10000).catch((e) => e.message);
     report(sized(back), `the pane is back, its stage playing alice's screen: ${back}`);
 

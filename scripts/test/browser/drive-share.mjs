@@ -272,7 +272,7 @@ try {
         // Its button's line is level with the ✕ beside it: across the
         // middle of a button at the ✕'s height, and by the ✕'s own ink,
         // as the font draws it here, within two pixels.
-        const level = JSON.parse(await B.b.eval(`(() => { const m = ${PLAYER}.querySelector('[data-player-minimize]'); const x = m.nextElementSibling;
+        const level = JSON.parse(await B.b.eval(`(() => { const m = ${PLAYER}.querySelector('[data-player-minimize]'); const x = m.parentElement.lastElementChild;
             const mid = (r) => r.top + r.height / 2;
             const range = document.createRange(); range.selectNodeContents(x);
             const ctx = document.createElement('canvas').getContext('2d'); ctx.font = getComputedStyle(x).font;

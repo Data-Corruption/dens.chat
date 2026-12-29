@@ -96,6 +96,7 @@ Ideas and fixes no milestone has taken up yet. A lot of these are still loose, a
 - On Windows, whether a host's sleep adds to a playing room's count is unread; Linux's monotonic clock stops with the host.
 - A second sign of a member's act in the room's player, beside the focus: `navigator.userActivation`, set in the page by a click in the frame in Chromium, unmeasured in Firefox. With it, the player acting by itself in the seconds after a click, or while it's fullscreen, would stay the member's own.
 - A member tile's ⋯ menu in the row under the room may open upward over its player, unlooked at in a browser.
+- A den left on v1.9.0 with a message in a group DM can't update straight to v1.16.0 or later: Notes, a remaking step, is pending beside No group DMs, which deletes the group's channel and counts on foreign keys to take its messages, so the check at the end refuses the run and the den keeps its old data. Updating by way of v1.10.0 through v1.15.0 works. The fix has each run of steps that doesn't remake a table keep its foreign keys on.
 
 ## Probably not doing
 

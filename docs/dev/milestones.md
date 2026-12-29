@@ -49,7 +49,9 @@ Each milestone ends usable on its own and is tested on Linux and Windows, in Chr
 | Step | Branch | Merge | Scope |
 | --- | --- | --- | --- |
 | M32.0 Everyday fixes | `m32-everyday-fixes` | Once CI passes | This plan; the microphone's level and the muted tip; the tiles' order and menu; Leave den's dialog; addresses; the DMs place's profile and the portrait survey |
-| M32.1 Blocking | `m32-blocking` | By hand, after its review: v1.25.0 | The block list in the record, what it hides, the Blocked section; the guide; the milestone's review, manual test and release |
+| M32.1 Blocking | `m32-blocking` | By hand, after its review | The block list in the record, what it hides, the Blocked section |
+| M32.2 Share window and repeats | `m32-share-window` | Once CI passes | The share player's pop out and maximize; a video queued more than once |
+| The milestone's end | `m32-release` | By hand: v1.25.0 | The guide; the milestone's review, manual test and release |
 
 **M32 picks: everyday fixes (M32.0).**
 
@@ -91,6 +93,11 @@ Each milestone ends usable on its own and is tested on Linux and Windows, in Chr
 - *Blocked*, a section of the den's settings, lists them with Unblock.
 - *Left out*: hiding one's profile from someone blocked and letting them know. The den would have to enforce it, so its host would learn of the block, and they'd still read the channels.
 
+**M32 picks: the share window and repeats (M32.2).**
+
+- *The share player's bar* gains the call's window and the call's pane, left and right of Minimize, both there already elsewhere. A share that fills the player isn't filled there. The phone's docked player has neither: its call's bar opens the pane.
+- *A video queues more than once*, the one playing too. A released client drops a room with a repeat, so each says at its join that it reads one, and the den sends the others each video once. Options: refusing repeats while an older client is in the call, which nobody could explain; letting the older ones freeze on the last room they read.
+
 **M32.1, the state-machine gate.**
 
 1. *Possible at all.* Yes: it's what the member's own devices show them. It needs no den's word, no other member's and nothing taken back. Two devices agreeing through a den that may lie comes down to a merge both make alike; a den that keeps the record back leaves each device with its own blocks.
@@ -126,4 +133,5 @@ Each milestone ends usable on its own and is tested on Linux and Windows, in Chr
 - *The page, M32.0*: `-js` for the fill's three states, the switch, on in the voice settings v1.24.0 kept, the tip's rules and times against a run of reports, the tile's drop and moves, and which den's profile the DMs place shows; and an `everyday` check of its own in both browsers, for the tiles, their menu and its two dialogs, the DMs place's profile, the fill and the tip on recorded speech, both in the phone's bar at 390 pixels too, and the main screens at the three portrait widths; with `calls`, `drag`, `settings`, `fixes`, `phone` and `move` for what they already held.
 - *Go, M32.1*: the merge of every pair and order of three entries and of a record at any revision, the clock's rule, the cap, the entries carried over a sign-in, and a record too large that keeps its entries; the released record read, and a newer one written over by a copy without the entries, then put back; no notice and no DM count from a blocked member, live and from a snapshot, and no mention live; the block on a second device of the member's; and nothing sent to the den as it's made.
 - *The page, M32.1*: a `blocking` check of its own, two members and a third, in both browsers, for the table above, Show, a jump to a hidden message, a call with the blocked member silent and then back at the volume they had, a linked person in two dens, and Unblock; `phone` for the sheet, the dialog and the section.
+- *M32.2*: the queue v1.24.0 kept, its order, IDs and counter through the migration; a repeat queued, moved, removed and played in its turn, and an older client sent each video once; `window` for the bar in both browsers, `watch` for the video playing queued again, and `share` and `two-shares` for the bar beside what they held.
 - *By hand, at the end*: a call with a real microphone at a sensitivity set too high, then muted; the tiles dragged, and moved on the phone; a portrait monitor; and a friend blocked and unblocked, the phone following within the hour.

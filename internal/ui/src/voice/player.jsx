@@ -11,16 +11,20 @@
 // and fills it from its bar. Minimized, the floating player is out of
 // sight, its shares playing on, until the call's block's tab brings it
 // back; with the room in it, minimizing closes the room for the member.
+// Its bar opens the call's pane too, here or in its window, whose stage
+// takes the shares.
 
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Actions, Button } from '../ui/components.jsx';
+import { Actions, Button, StatusText } from '../ui/components.jsx';
 import { FullIcon, SoundIcon } from '../chat/files.jsx';
 import { Dialog } from '../manage.jsx';
-import { holdLayout, useNarrow } from '../core/nav.js';
+import { holdLayout, nav, useNarrow } from '../core/nav.js';
+import { canPopOut } from '../core/platform.js';
 import {
     callBlocks, forgetRoom, minimizeNote, minimizePlayer, minimizedNow, restorePlayer, setMinimizeNote, useCallBlocks, useMinimizedPlayer,
 } from './minimize.js';
 import { clampBox, defaultBox, dockedShown, nextShown, readPlayer, resizeBox, tileLayout } from './player.js';
+import { BLOCKED, useOpenWindow } from './callpane.jsx';
 import { useCallWindow } from './popout.js';
 import { closePlayer, setPreview, setShareVolume, speakerID, toggleShareMute, unwatchShare } from './voice.js';
 import { useCall } from './voice.jsx';
@@ -85,6 +89,7 @@ export function FloatingPlayer({ call, watched, share, room, den }) {
     const [box, setBox] = useState(keptBox);
     const [focus, setFocus] = useState('');
     const [asking, setAsking] = useState(false);
+    const [blocked, openWindow] = useOpenWindow();
     const drag = useRef(null);
     useEffect(() => {
         const fit = () => setBox((b) => clampBox(b, viewport()));
@@ -181,17 +186,28 @@ export function FloatingPlayer({ call, watched, share, room, den }) {
                         style={{ height: `${BAR}px` }} onPointerDown={(e) => start(e, '')} {...handlers}>
                         <span class="min-w-0 flex-1 truncate text-sm font-medium">{title}</span>
                         {hidden > 0 && <span class="shrink-0 text-xs text-base-content/60">{hidden} more out of sight</span>}
+                        {canPopOut() && (
+                            <button type="button" class="btn btn-ghost btn-xs btn-square" title="Open the call in a window of its own" aria-label="Open the call in a window of its own"
+                                data-player-window onPointerDown={(e) => e.stopPropagation()} onClick={openWindow}>
+                                <WindowIcon />
+                            </button>
+                        )}
                         {blocks > 0 && (
                             <button type="button" class="btn btn-ghost btn-xs btn-square" title="Minimize" aria-label="Minimize" data-player-minimize
                                 onPointerDown={(e) => e.stopPropagation()} onClick={askMinimize}>
                                 <MinimizeIcon />
                             </button>
                         )}
+                        <button type="button" class="btn btn-ghost btn-xs btn-square" title="Open the call" aria-label="Open the call" data-player-maximize
+                            onPointerDown={(e) => e.stopPropagation()} onClick={() => nav().call(call.den, call.channel)}>
+                            <MaximizeIcon />
+                        </button>
                         <button type="button" class="btn btn-ghost btn-xs btn-square" title="Close the player"
                             aria-label={roomHere ? 'Close the player: close the room, stop watching every share, and hide your own'
                                 : 'Close the player: stop watching every share, and hide your own'}
                             onPointerDown={(e) => e.stopPropagation()} onClick={close}>✕</button>
                     </div>
+                    {blocked && <StatusText kind="warning" role="status" class="shrink-0 px-3 py-1">{BLOCKED}</StatusText>}
                     <div class="grid min-h-0 flex-1 gap-px bg-base-300"
                         style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>
                         {roomHere && (
@@ -240,6 +256,15 @@ function MinimizeIcon() {
     return (
         <svg viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
             <path d="M3.5 8h9" />
+        </svg>
+    );
+}
+
+// MaximizeIcon is a window's maximize: a square.
+function MaximizeIcon() {
+    return (
+        <svg viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <rect x="3.5" y="3.5" width="9" height="9" rx="1" />
         </svg>
     );
 }

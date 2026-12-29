@@ -55,6 +55,9 @@ type socket struct {
 	// forGood marks a socket the den closed because its device or member is
 	// done here, whose call ends rather than waits for the device.
 	forGood atomic.Bool
+	// repeats is what the last join on this socket said of its client: that
+	// it reads a room holding a video more than once.
+	repeats atomic.Bool
 }
 
 // voice queues an event of the socket's call. A full queue drops it: an

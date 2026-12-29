@@ -153,6 +153,9 @@ type VoiceJoin struct {
 	Away      bool   `json:"away,omitempty"`
 	Resume    bool   `json:"resume,omitempty"`
 	Sealed    bool   `json:"sealed,omitempty"`
+	// Repeats says the client reads a room whose queue holds a video more
+	// than once. One up to v1.24.0 says nothing, and drops such a room.
+	Repeats bool `json:"repeats,omitempty"`
 }
 
 // VoiceResumed says the den moved a held call to this socket.

@@ -420,6 +420,17 @@ test("the rows up next: each by entry and video, its title as it shows, nothing 
     closeAll(w, root);
 });
 
+test('copies of one video are rows of their own, each moved and removed by its entry', async () => {
+    const queue = [{ id: '31', video: ID, by: '2' }, { id: '32', video: OTHER, by: '2' }, { id: '33', video: OTHER, by: '2' }, { id: '34', video: ID, by: '2' }];
+    const { w, root } = await opened(denOf(), { room: roomOf({ queue }) });
+    const rows = () => findAll(root, attr('data-room-entry'));
+    assert.deepEqual(rows().map((r) => r.attributes['data-room-entry']), ['32', '33', '34']);
+    click(one(rows()[1], 'data-room-up'));
+    click(one(rows()[1], 'data-room-remove'));
+    assert.deepEqual(w.sent, [['watch.move', { entry: '33', before: '32' }], ['watch.remove', { entry: '33' }]]);
+    closeAll(w, root);
+});
+
 test('a link is added once the service says YouTube plays it outside YouTube; a missing one, one that plays only there, or one not checked sends nothing', async () => {
     const NEW = 'ccccccccccc';
     const GONE = 'ddddddddddd';
@@ -441,8 +452,7 @@ test('a link is added once the service says YouTube plays it outside YouTube; a 
     };
     const before = asked.length;
     assert.match(await tries('not a link'), /isn't a link to a YouTube video/);
-    assert.match(await tries(`https://youtu.be/${OTHER}`), /in the queue already/);
-    assert.equal(asked.slice(before).filter((a) => a.includes('/api/youtube/')).length, 0, 'nothing asked of YouTube for either');
+    assert.equal(asked.slice(before).filter((a) => a.includes('/api/youtube/')).length, 0, 'nothing asked of YouTube for it');
     assert.match(await tries(`https://youtu.be/${GONE}`), /YouTube doesn't have this video/);
     assert.match(await tries(`https://www.youtube.com/watch?v=${THERE}&si=x`), /plays only on YouTube/);
     assert.match(await tries(`https://youtu.be/${DOWN}`), /Couldn't ask YouTube/);
@@ -450,6 +460,10 @@ test('a link is added once the service says YouTube plays it outside YouTube; a 
     assert.equal(await tries(`https://m.youtube.com/shorts/${NEW}?feature=share`), '');
     assert.deepEqual(w.sent, [['watch.add', { video: NEW }]]);
     assert.equal(link.value, '');
+    // One the queue holds is added again, as any is.
+    answers[`GET /api/youtube/${OTHER}`] ||= { title: 'Other', playable: true };
+    assert.equal(await tries(`https://youtu.be/${OTHER}`), '');
+    assert.deepEqual(w.sent.at(-1), ['watch.add', { video: OTHER }]);
     closeAll(w, root);
 });
 
