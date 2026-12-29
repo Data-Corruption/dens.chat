@@ -67,7 +67,7 @@ GET /api/me/record                            200 {"revision", "sealed"?}
 PUT /api/me/record  {"revision", "sealed"}    200 {"revision"}
 ```
 
-- The record is what the member's clients kept of others' identities, and whom they verified, sealed by each client with their seal: XChaCha20-Poly1305 under `HKDF-SHA-256(seal, salt = den_id, info = "dens-dm-seal-v1")`, bound to `"dens-record-v1" ‖ den_id ‖ member ‖ revision`, over its length as 4 bytes ‖ its JSON ‖ zeros to 16, 64 or 256 KiB, as nonce ‖ ciphertext. What it holds is the clients' own.
+- The record is what the member's clients kept of others' identities, whom they verified and whom they blocked, sealed by each client with their seal: XChaCha20-Poly1305 under `HKDF-SHA-256(seal, salt = den_id, info = "dens-dm-seal-v1")`, bound to `"dens-record-v1" ‖ den_id ‖ member ‖ revision`, over its length as 4 bytes ‖ its JSON ‖ zeros to 16, 64 or 256 KiB, as nonce ‖ ciphertext. What it holds is the clients' own.
 - `revision` is 0, with nothing sealed, before the first write. A write names the revision it was merged from, and the den keeps it as the next; one written over another gets `409 edit_conflict`, and the client reads, merges and writes again. The den checks only the sealed size.
 - The member's sessions hear of each revision as `record.updated {"revision"}`, so their other clients read it at once.
 - Each connected client writes it every hour whether it changed or not, so the den learns nothing from when, or from its size.

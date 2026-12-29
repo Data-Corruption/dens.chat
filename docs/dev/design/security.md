@@ -192,6 +192,13 @@ Before the first release an audit checked every item here against the code (2026
 - [x] A link names a member by the ID their den gives them, so a den that gives the ID to someone else moves the link with it; the DM's own hold on changed keys is what tells the member.
 - [x] The service links only two accounts in two different dens, neither the member's own, each a member still in a den this device is in, and a person holds one account a den. `people` lists no account of the member's own and none in a den this device is signed out of or removed from. A den's accounts go in the write that forgets a den left or removed, and at start for a den the install no longer keeps.
 
+### Blocking
+
+- [x] Whom a member blocked is kept in their record, sealed on this device and on the den, and written with it every hour whatever changed, so the den learns neither whom nor when, though it could guess from a DM never marked read. No route or event tells a den, and the member blocked hears nothing.
+- [x] An entry counts in its own den's record alone, so no den can block or unblock someone at another. A den that replays an older record changes nothing, since the later choice stands, and one that withholds it keeps a block from the member's other devices alone.
+- [x] An entry read from a record is held to a member's ID and a time in bounds, and a block of someone new is refused past 2,000.
+- [x] Nothing about a block is logged.
+
 ## Messages
 
 ### Emoji
