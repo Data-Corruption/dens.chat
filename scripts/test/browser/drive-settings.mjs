@@ -606,7 +606,7 @@ try {
             const keys = await b.eval(`[...document.querySelectorAll('[data-menu-item]')].map((i) => i.dataset.menuItem)`);
             return keys.length > 0 && keys;
         }, "bob's row's menu").catch(() => []);
-        c.report(items.join() === 'roles,promote,remove', `bob's row opens the menu his card has: ${items.join(', ')}`);
+        c.report(items.join() === 'roles,promote,remove', `bob's row opens staff's part of his card's menu: ${items.join(', ')}`);
         await h.snap('manage-members-menu');
         await b.key('Escape');
         await waitFor(async () => !(await b.eval(`!!document.querySelector('[data-menu-item]')`)), "the row's menu closing");

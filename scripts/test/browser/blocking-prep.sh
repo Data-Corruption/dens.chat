@@ -23,7 +23,7 @@ there=$(api carol GET "/api/dens/$SECOND_DEN/state" | json 'd["me"]["id"]')
 if [[ $(api bob GET /api/dens | json "any({a['member_id'] for a in g} >= {'$here', '$there'} for g in d.get('people') or [])") != True ]]; then
     api bob POST /api/people/link "{\"a\":{\"den_id\":\"$DEN\",\"member_id\":\"$here\"},\"b\":{\"den_id\":\"$SECOND_DEN\",\"member_id\":\"$there\"}}" >/dev/null
 fi
-./node browser/make-sound.mjs ping.ogg 1
+./node browser/make-sound.mjs ping.ogg 1 noise
 api alice POST "/api/dens/$DEN/soundboard" "{\"name\":\"Ping\",\"upload\":\"$(upload alice ping.ogg ping.ogg)\"}" >/dev/null
 DEN=$SECOND_DEN send carol "$second_dm" "carol in the other den" >/dev/null
 send carol "$dm" "carol before the block" >/dev/null

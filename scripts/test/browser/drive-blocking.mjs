@@ -8,7 +8,8 @@
 // run; the Blocked section at each den; a call, where his browser's sound,
 // recorded as it plays, holds nothing of her voice or her soundboard sound,
 // and holds her again, at the volume he had, once her menu there unblocks
-// her; and Unblock from the section, with what she sent meanwhile.
+// her, and then her sound alone, with her muted; and Unblock from the
+// section, with what she sent meanwhile.
 //
 //   run.sh blocking chromium|firefox
 import { spawn } from 'node:child_process';
@@ -200,6 +201,30 @@ try {
     lib('api', 'bob', 'PUT', `/api/dens/${den}/members/${carol}/blocked`, '{"on":false}');
     await pair(hers, CAROL);
     await hers.go(`http://localhost:${CAROL.port}/den/${den}`);
+    // Who's typing, first: there, gone as he blocks her, and there again as
+    // he unblocks her, so what she typed blocked did reach his Dens.
+    const setBlocked = (on) => lib('api', 'bob', 'PUT', `/api/dens/${den}/members/${carol}/blocked`, JSON.stringify({ on }));
+    const typing = () => b.eval(`[...document.querySelectorAll('[aria-live=polite]')].some((e) => /Carol.*typing/.test(e.textContent))`);
+    const types = async (text) => {
+        await hers.eval(`document.querySelector('[data-message-pane] textarea').focus(), true`);
+        await hers.type(text);
+    };
+    await openChannel(general);
+    await hers.go(`http://localhost:${CAROL.port}/den/${den}/${general}`);
+    await waitFor(() => hers.eval(`!!document.querySelector('[data-message-pane] textarea')`), "carol's general");
+    await types('a');
+    const typed = await may(waitFor(typing, 'carol typing', 8000));
+    setBlocked(true);
+    const stopped = await may(waitFor(async () => !(await typing()), 'the line gone', 1500));
+    let slipped = false;
+    for (let i = 0; i < 12; i++) {
+        await types('b');
+        await sleep(400);
+        slipped ||= await typing();
+    }
+    setBlocked(false);
+    const resumed = await may(waitFor(typing, 'carol typing again', 2500));
+    c.report(typed && stopped && !slipped && resumed, `who's typing names her before (${typed}), not while she's blocked (gone ${stopped}, back meanwhile ${slipped}), and again after (${resumed})`);
     await go(`/den/${den}`);
     for (const [on, who] of [[hers, 'carol'], [b, 'bob']]) {
         await press(`document.querySelector('[data-channel-row="${lounge}"] button')`, `${who}'s Lounge`, on);
@@ -223,10 +248,16 @@ try {
     await sleep(1500);
     // Her sound on the soundboard plays into the same silence.
     await press(`document.querySelector('[data-soundboard-button=block]')`, "carol's soundboard", hers);
-    await press(`document.querySelector('[data-soundboard=block] [data-sound-tile]')`, 'Ping', hers);
-    const quiet = await ringing();
+    const plays = async () => {
+        await press(`document.querySelector('[data-soundboard=block] [data-sound-tile]:not([disabled])')`, 'Ping', hers);
+        return !!(await may(waitFor(() => hers.eval(`document.querySelector('[data-board-why]')?.textContent === 'A sound is playing.'`), 'Ping playing', 3000)));
+    };
+    const listening = ringing();
+    await sleep(500);
+    const played = await plays();
+    const quiet = await listening;
     await shot('call');
-    c.report(marked && heard.db > -45 && quiet.db < -70 && quiet.seconds >= 5 && heard.lit && !quiet.lit, `in the call she's listed, marked (${marked}), unlit (${!quiet.lit}, lit before: ${heard.lit}), and silent as she talks and plays a sound: ${heard.db} dB before, ${quiet.db} dB blocked, over ${quiet.seconds} s`);
+    c.report(marked && heard.db > -45 && quiet.db < -70 && quiet.seconds >= 5 && heard.lit && !quiet.lit && played, `in the call she's listed, marked (${marked}), unlit (${!quiet.lit}, lit before: ${heard.lit}), and silent as she talks and plays a sound (${played}): ${heard.db} dB before, ${quiet.db} dB blocked, over ${quiet.seconds} s`);
     await press(options, "carol's menu");
     await waitFor(() => b.eval(`!!${menuRow('unblock')}`), 'Unblock');
     const slider = await b.eval(`!!${SLIDER}`);
@@ -236,6 +267,16 @@ try {
     await sleep(1500);
     const after = await hears();
     c.report(!slider && Math.abs(after.db - heard.db) <= 4 && (await kept()) === volumes, `Unblock, in the volume's place, gives her back at the volume he had: ${after.db} dB, kept ${await kept()}`);
+
+    // The same sound with her muted, so it alone is what he hears now.
+    await press(`document.querySelector('[data-pane-foot] button[aria-label=Mute]')`, "carol's Mute", hers);
+    await sleep(1500);
+    const still = await hears(2000);
+    const pinging = hears(4000);
+    await sleep(500);
+    const replayed = await plays();
+    const ping = await pinging;
+    c.report(replayed && still.db < -70 && ping.db > -45, `and with her muted (${still.db} dB), her sound plays to him again: ${ping.db} dB`);
 
     // Unblocked from the section, with what she sent meanwhile.
     lib('api', 'bob', 'PUT', `/api/dens/${den}/members/${carol}/blocked`, '{"on":true}');
