@@ -163,6 +163,9 @@ try {
     ok(`Leave den says: ${(await text(SETTINGS)).match(/Dens can't reach.*?Add a den\./)?.[0]}`);
     await shot('leave-gone');
     await b.eval(`${button(SETTINGS, 'Remove from this device')}.click(), true`);
+    const EXIT = `document.querySelector('[data-exit=leave]')`;
+    await waitFor(() => b.eval(`!!${EXIT}`), 'the dialog that asks');
+    await b.eval(`${button(EXIT, 'Remove from this device')}.click(), true`);
     await waitFor(() => b.eval(`!${SETTINGS} && !${TILE(den)} && !!document.querySelector('[data-no-dens]')`), 'the den off the rail, and the screen with no den', 30000);
     if (JSON.parse(lib('api', 'alice', 'GET', '/api/dens')).dens.length !== 0) throw new Error('the den is still listed');
     ok('Remove from this device took the den whose server is gone off her computer');

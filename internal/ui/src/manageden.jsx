@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { api } from './core/api.js';
 import {
-    Button, Card, CopyButton, ErrorText, Field, PLAIN, StatusText, SubmitButton, TILE, TextInput, Tip, Toggle, day, dayTime, useAction,
+    ADDRESS, Button, Card, CopyButton, ErrorText, Field, StatusText, SubmitButton, TILE, TextInput, Tip, Toggle, day, dayTime, useAction,
 } from './ui/components.jsx';
 import { ANIMATED_KB, MAX_RETENTION, callFields, callLimitsOf, changed, changesOf, draftOf, hasAnimatedSize, hasBoard, hasEmoji, hasEvents } from './dendraft.js';
 import { ManageEmoji } from './chat/emoji.jsx';
@@ -284,7 +284,7 @@ function General({ den, draft, base, icons, onEdit }) {
                         <Field label={<>Public address{moved && <> <Tip id="moved-tip">Members who were offline, and invites already sent, find the new address through the old one.</Tip></>}</>}
                             hint={moved ? 'Keep the old address pointing at the den for a while.' : 'The address members use to connect.'}>
                             <div class="flex gap-2">
-                                <TextInput type="url" value={draft.url} onInput={(v) => onEdit({ url: v })} required {...PLAIN} />
+                                <TextInput value={draft.url} onInput={(v) => onEdit({ url: v })} autocomplete="off" required {...ADDRESS} />
                                 <Button size="md" busy={check.busy} disabled={moved} title={moved ? 'Save the new address first' : undefined} onClick={test}>Test</Button>
                             </div>
                         </Field>
@@ -329,7 +329,7 @@ function NewAddress({ den }) {
                 <p class="text-sm text-base-content/70">Enter the new address the owner gave it.</p>
                 <p class="text-sm text-base-content/70">Dens uses it only if the den there proves it's the same one.</p>
                 <div class="flex gap-2">
-                    <TextInput type="url" value={url} onInput={setURL} placeholder="https://den.example.com" autocomplete="off" required {...PLAIN} />
+                    <TextInput value={url} onInput={setURL} placeholder="den.example.com" autocomplete="off" required {...ADDRESS} />
                     <SubmitButton busy={act.busy} size="md">Use it</SubmitButton>
                 </div>
                 <ErrorText message={act.error} />

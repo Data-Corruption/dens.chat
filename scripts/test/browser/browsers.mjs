@@ -351,6 +351,46 @@ export function helper(instance = 'm2a') {
     };
 }
 
+// dragOnto drags the element from selects onto the one to selects, near
+// its top, its middle or its foot (where), as each browser can.
+export async function dragOnto(b, from, to, where) {
+    const point = await b.eval(`(() => {
+        const f = ${from}.getBoundingClientRect(), t = ${to}.getBoundingClientRect();
+        const y = ${JSON.stringify(where)} === 'top' ? t.top + 3 : ${JSON.stringify(where)} === 'foot' ? t.bottom - 3 : t.top + t.height / 2;
+        return JSON.stringify({ fx: f.left + f.width / 3, fy: f.top + f.height / 2, tx: t.left + t.width / 3, ty: y });
+    })()`);
+    const { fx, fy, tx, ty } = JSON.parse(point);
+    if (b.name === 'chromium') {
+        await b.cdp('Input.setInterceptDrags', { enabled: true });
+        const mouse = (type, x, y, extra = {}) => b.cdp('Input.dispatchMouseEvent', { type, x, y, ...extra });
+        const seen = b.events.length;
+        await mouse('mouseMoved', fx, fy);
+        await mouse('mousePressed', fx, fy, { button: 'left', clickCount: 1 });
+        await mouse('mouseMoved', fx, fy + 6, { button: 'left', buttons: 1 });
+        await mouse('mouseMoved', (fx + tx) / 2, (fy + ty) / 2, { button: 'left', buttons: 1 });
+        const drag = await waitFor(() => b.events.slice(seen).find((e) => e.method === 'Input.dragIntercepted'), 'the drag to start', 5000);
+        const data = drag.params.data;
+        await b.cdp('Input.dispatchDragEvent', { type: 'dragEnter', x: tx, y: ty, data });
+        await b.cdp('Input.dispatchDragEvent', { type: 'dragOver', x: tx, y: ty, data });
+        await b.cdp('Input.dispatchDragEvent', { type: 'drop', x: tx, y: ty, data });
+        await mouse('mouseReleased', tx, ty, { button: 'left', clickCount: 1 });
+        await b.cdp('Input.setInterceptDrags', { enabled: false });
+        return;
+    }
+    const dropped = await b.eval(`(() => {
+        const from = ${from}, to = ${to};
+        const dt = new DataTransfer();
+        const fire = (el, type, x, y) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: x, clientY: y }));
+        fire(from, 'dragstart', ${fx}, ${fy});
+        fire(to, 'dragenter', ${tx}, ${ty});
+        fire(to, 'dragover', ${tx}, ${ty});
+        const took = !fire(to, 'drop', ${tx}, ${ty});
+        fire(from, 'dragend', ${tx}, ${ty});
+        return took;
+    })()`);
+    if (!dropped) throw new Error('the page took no drop');
+}
+
 // checks collects a driver's results: report prints each, and finish
 // exits with whether all held.
 export function checks() {

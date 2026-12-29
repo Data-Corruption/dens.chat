@@ -86,7 +86,7 @@ const report = (good, what) => {
 // last went to, so a step waits for the rail and taps to where it starts.
 // The DMs list alone holds the settings' cog as a link.
 const RAIL = `document.querySelector('[data-rail]')`;
-const DMS_COG = `document.querySelector('[data-pane=list] a[aria-label="Settings"]')`;
+const DMS_COG = `document.querySelector('[data-pane=list] :is(a, button)[aria-label="Settings"]')`;
 
 // front is whether the app's activity is on top.
 const front = () => new RegExp(`topResumedActivity=[^\\n]*${APP.replaceAll('.', '\\.')}/`).test(adb('shell', 'dumpsys', 'activity', 'activities'));

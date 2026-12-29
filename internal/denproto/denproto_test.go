@@ -10,6 +10,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -152,6 +153,32 @@ func TestNormalizeDenURL(t *testing.T) {
 	} {
 		if _, err := NormalizeDenURL(bad); err == nil {
 			t.Errorf("NormalizeDenURL(%q) accepted", bad)
+		}
+	}
+}
+
+// What someone types is read alike here and by the page's readPasted,
+// which tests against the same cases.
+func TestReadDenURL(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "addresses.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases struct {
+		Read []struct{ Typed, URL string } `json:"read"`
+		Not  []string                      `json:"not"`
+	}
+	if err := json.Unmarshal(raw, &cases); err != nil || len(cases.Read) == 0 || len(cases.Not) == 0 {
+		t.Fatalf("the cases: %v", err)
+	}
+	for _, c := range cases.Read {
+		if got, err := ReadDenURL(c.Typed); err != nil || got != c.URL {
+			t.Errorf("ReadDenURL(%q) = %q, %v; want %q", c.Typed, got, err, c.URL)
+		}
+	}
+	for _, bad := range append(cases.Not, "http://den.example.com", "https://u:p@den.example.com") {
+		if got, err := ReadDenURL(bad); err == nil {
+			t.Errorf("ReadDenURL(%q) = %q, want it refused", bad, got)
 		}
 	}
 }

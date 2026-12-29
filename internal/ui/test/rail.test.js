@@ -4,7 +4,7 @@
 // den stands; and Appearance's choices for it, a tile's calls and the DMs
 // slot's look.
 
-import { answers, asked, browser, click, findAll, has, kept, later, layout, list, settle, status, until, view } from './page.js';
+import { answers, asked, browser, click, findAll, has, kept, later, layout, list, sent, settle, status, until, view } from './page.js';
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { h, render as mount } from 'preact';
@@ -17,7 +17,7 @@ const { dens, useDensList } = await import('../src/chat/denstore.js');
 const { forgetAll, hasDraft, setDraftText } = await import('../src/chat/drafts.js');
 const { nav } = await import('../src/core/nav.js');
 const { LONG_PRESS } = await import('../src/core/touch.js');
-const { onOpenAddDen, onOpenAddDevice, onOpenManage } = await import('../src/ui/dialogs.js');
+const { onOpenAddDen, onOpenAddDevice, onOpenExit, onOpenManage } = await import('../src/ui/dialogs.js');
 
 const root = document.createElement('div');
 after(() => {
@@ -43,6 +43,7 @@ const item = (text) => findAll(root, has('data-menu-item')).find((n) => n.textCo
 // The stops a Tab passes over.
 const untabbed = () => [slot(), ...tiles(), add()].filter((n) => Number(n.attributes.tabIndex ?? 0) < 0)
     .map((n) => n.attributes['data-rail-den'] || ('data-rail-dms' in n.attributes ? 'dms' : 'add'));
+const MOVES = ['Move up', 'Move down'];
 const requests = (key) => asked.filter((k) => k === key).length;
 
 function key(node, name) {
@@ -58,7 +59,8 @@ async function menuOf(id) {
     await until(() => items().length > 0, `the menu of ${id}`);
 }
 
-const opened = { addDen: [], addDevice: [], manage: [] };
+const opened = { addDen: [], addDevice: [], manage: [], exit: [] };
+onOpenExit((what) => opened.exit.push(what));
 onOpenAddDen((start) => opened.addDen.push(start));
 onOpenAddDevice((id) => opened.addDevice.push(id));
 onOpenManage((what) => opened.manage.push(what));
@@ -232,7 +234,7 @@ test("a tile's tip says the den's name, its host, who the member is there and ho
 
 test("a tile's menu holds what its den takes, under the words its name's menu has", { timeout: 4 * (LONG_PRESS + 2000) }, async () => {
     await menuOf('a');
-    assert.deepEqual(items(), ['Mark all as read', 'Manage', 'Add a device'], 'a den whose state says it marks all read');
+    assert.deepEqual(items(), ['Mark all as read', 'Manage', 'Add a device', ...MOVES], 'a den whose state says it marks all read');
     assert.equal(item('Mark all as read').attributes.disabled, undefined);
     assert.ok(!tip(), 'no tip under a menu');
     click(item('Manage'));
@@ -240,13 +242,13 @@ test("a tile's menu holds what its den takes, under the words its name's menu ha
     assert.deepEqual(opened.manage, [{ denID: 'a', section: '' }]);
 
     await menuOf('b');
-    assert.deepEqual(items(), ['Manage', 'Add a device'], 'a den whose state is not in, or does not mark all read');
+    assert.deepEqual(items(), ['Manage', 'Add a device', ...MOVES, 'Sign out', 'Leave den'], 'a den whose state is not in, or does not mark all read');
     click(item('Add a device'));
     await until(() => items().length === 0, 'the menu closed');
     assert.deepEqual(opened.addDevice, ['b']);
 
     await menuOf('d');
-    assert.deepEqual(items(), ['Sign in again', 'Remove from this device'], 'a den that signed this device out');
+    assert.deepEqual(items(), [...MOVES, 'Sign in again', 'Remove from this device'], 'a den that signed this device out');
     click(item('Sign in again'));
     await until(() => items().length === 0, 'the menu closed');
     assert.deepEqual(opened.addDen.at(-1), { den: 'https://d.example', username: 'me', name: 'Old <b>den</b>' });
@@ -268,7 +270,7 @@ test('a den this device was removed from has only the way out, which asks the se
     await until(() => tile('d').attributes['data-state'] === 'removed', 'the list');
     assert.equal(tile('d').attributes['aria-label'], 'Old <b>den</b>, d.example, Not a member');
     await menuOf('d');
-    assert.deepEqual(items(), ['Remove from this device']);
+    assert.deepEqual(items(), [...MOVES, 'Remove from this device']);
     // What the member was writing in another den stays; the den's own
     // goes with it, once the service took it off.
     setDraftText('a', '1', 'kept');
@@ -318,7 +320,7 @@ test("a tile's menu is headed by its den's name and its address's host", { timeo
         assert.equal(heading.find(has('data-menu-host'))?.textContent, 'b.example');
         assert.match(lined(heading)[1].attributes.class, /(^| )break-all( |$)/, 'a long host wraps');
         assert.equal(lined(heading).every(clips), true, "each line clips to its own box, as the tip's do");
-        assert.deepEqual(items(), ['Manage', 'Add a device'], 'the heading is none of the items');
+        assert.deepEqual(items(), ['Manage', 'Add a device', ...MOVES, 'Sign out', 'Leave den'], 'the heading is none of the items');
     } finally {
         await shut();
     }
@@ -519,4 +521,26 @@ test("the DMs slot wears Dens's colours or the member's two, says its look, and 
         draw({ dms: false });
         await settle();
     }
+});
+
+test("a tile's menu moves it and opens the ways out, and the list comes back in the new order", { timeout: 4 * (LONG_PRESS + 2000) }, async () => {
+    answers['GET /api/dens'] = list(20, rows[0], rows[1], rows[2]);
+    dens().refresh();
+    const order = () => tiles().map((n) => n.attributes['data-rail-den']);
+    await until(() => order().join() === 'a,b,c', 'the three');
+    await menuOf('a');
+    assert.equal(!!item('Move up').attributes.disabled, true, 'the first has nowhere up to go');
+    answers['POST /api/dens/order'] = {};
+    answers['GET /api/dens'] = list(21, rows[1], rows[0], rows[2]);
+    click(item('Move down'));
+    await until(() => order().join() === 'b,a,c', 'the order the service gives');
+    assert.deepEqual(sent['POST /api/dens/order'], { dens: ['b', 'a', 'c'] });
+    await shut();
+    await menuOf('b');
+    click(item('Sign out'));
+    await shut();
+    await menuOf('b');
+    click(item('Leave den'));
+    await shut();
+    assert.deepEqual(opened.exit, [{ denID: 'b', way: 'signout' }, { denID: 'b', way: 'leave' }]);
 });

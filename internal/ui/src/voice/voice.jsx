@@ -29,6 +29,7 @@ import { nav, useNarrow } from '../core/nav.js';
 import { RoleMark, isStaff, rank } from '../people.jsx';
 import { canShare } from '../core/platform.js';
 import { VerifiedMark } from '../private/private.jsx';
+import { onMicFill, onMutedHint } from './miclevel.js';
 import { onRelay } from './relay.js';
 import { minimizedIn, minimizedPlayer, restorePlayer, useCallBlock, useMinimizedPlayer } from './minimize.js';
 import { usePaneShown } from './pane.js';
@@ -42,7 +43,7 @@ import { SoundboardButton } from './soundboard.jsx';
 import { useStaffMarks } from '../ui/staffmarks.js';
 import { createHold, useCoarse, useHoldsButton } from '../core/touch.js';
 import {
-    LOUDEST, byName, clearNotice, clearShareNotice, deafenedRings, keysElsewhere, leaveCall, listAppSounds, onCall, openCall, pickAppSound, pressButton,
+    LOUDEST, byName, clearNotice, clearShareNotice, deafenedRings, keysElsewhere, leaveCall, listAppSounds, micLevelShown, onCall, openCall, pickAppSound, pressButton,
     releaseButton, rings, setAway, setDeafened, setMemberMuted, setMuted, setPreview, setVolume, startShare, stopShare, unwatchShare, voiceSettings, volumeIn,
     watchShare,
 } from './voice.js';
@@ -352,9 +353,7 @@ export function CallBarOf({ denID, call, den, sounding, board, speaking }) {
             </button>
             <CallLock call={call} den={den} />
             <SoundboardButton call={call} den={den} board={board} sounding={sounding} where="bar" />
-            <IconButton label={call.muted ? 'Unmute' : 'Mute'} pressed={call.muted} danger={call.muted} onClick={() => setMuted(!call.muted)}>
-                <MicIcon off={call.muted} size="h-[18px] w-[18px]" />
-            </IconButton>
+            <MuteButton call={call} />
             <IconButton label={call.deafened ? 'Undeafen' : 'Deafen'} pressed={call.deafened} danger={call.deafened}
                 onClick={() => setDeafened(!call.deafened)}>
                 <HeadphonesIcon off={call.deafened} size="h-[18px] w-[18px]" />
@@ -651,17 +650,16 @@ function ShareButton({ call, share, den }) {
 // labeled spells out where and how it stands, with the lock, before the
 // buttons, for pages with room for it, a screen's box, which holds the
 // voice settings in the row too, between deafen and leave. They show only
-// what the browser can do: a share where it can share.
-export function CallControls({ denID, call, share, den, sounding, board, labeled }) {
+// what the browser can do: a share where it can share. sample is the row
+// in Appearance's preview, whose call is nobody's.
+export function CallControls({ denID, call, share, den, sounding, board, labeled, sample = false }) {
     const where = call.den === denID ? call.label.channel : `${call.label.channel} in ${call.label.den}`;
     const said = STATUS[call.status](where);
     const color = call.status === 'connected' ? 'text-success' : 'text-warning';
     const sharing = canShare() && <ShareButton call={call} share={share} den={den} />;
     const hearing = (
         <>
-            <IconButton label={call.muted ? 'Unmute' : 'Mute'} pressed={call.muted} danger={call.muted} onClick={() => setMuted(!call.muted)}>
-                <MicIcon off={call.muted} size="h-[18px] w-[18px]" />
-            </IconButton>
+            <MuteButton call={call} still={sample} />
             <IconButton label={call.deafened ? 'Undeafen' : 'Deafen'} pressed={call.deafened} danger={call.deafened}
                 onClick={() => setDeafened(!call.deafened)}>
                 <HeadphonesIcon off={call.deafened} size="h-[18px] w-[18px]" />
@@ -805,11 +803,64 @@ function CallMenu({ at, label, items, onClose, children }) {
     );
 }
 
+// MicLevel fills the mute button it's in with the member's microphone, from
+// its foot: green while it's sent, grey while it's heard and held back,
+// unless they turned that off. It moves at each of the processor's reports,
+// twenty a second, by itself, with nothing drawn again.
+export function MicLevel() {
+    const bar = useRef(null);
+    const on = micLevelShown();
+    useEffect(() => {
+        if (!on) return undefined;
+        return onMicFill(({ part, sent }) => {
+            const el = bar.current;
+            if (!el) return;
+            el.style.height = `${Math.round(part * 100)}%`;
+            el.setAttribute('data-mic-level', part > 0 ? (sent ? 'sent' : 'held') : 'none');
+        });
+    }, [on]);
+    if (!on) return null;
+    return (
+        <span class="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]" aria-hidden="true">
+            <span ref={bar} class="absolute inset-x-0 bottom-0 bg-base-content/25 transition-[height] duration-75 data-[mic-level=sent]:bg-success/50 motion-reduce:transition-none"
+                data-mic-level="none"></span>
+        </span>
+    );
+}
+
+// MutedHint says the member is muted as they talk, for a moment, under the
+// mute button beside it, or over it where up says the window ends there.
+export function MutedHint({ up = false }) {
+    const [shows, setShows] = useState(false);
+    useEffect(() => onMutedHint(setShows), []);
+    if (!shows) return null;
+    return (
+        <span role="status" class={`pointer-events-none absolute left-1/2 z-40 -translate-x-1/2 whitespace-nowrap rounded-lg bg-neutral px-3 py-1.5 text-xs text-neutral-content shadow-lg ${up ? 'bottom-full mb-1' : 'top-full mt-1'}`}
+            data-muted-hint>
+            You're muted
+        </span>
+    );
+}
+
+// MuteButton is mute in the call's block, box and bar; still, as in
+// Appearance's preview, it follows no microphone.
+function MuteButton({ call, still = false }) {
+    return (
+        <span class="relative inline-flex shrink-0">
+            <IconButton label={call.muted ? 'Unmute' : 'Mute'} pressed={call.muted} danger={call.muted} onClick={() => setMuted(!call.muted)}>
+                {!still && <MicLevel />}
+                <span class="relative"><MicIcon off={call.muted} size="h-[18px] w-[18px]" /></span>
+            </IconButton>
+            {!still && <MutedHint />}
+        </span>
+    );
+}
+
 // IconButton is one of the call's buttons. A disabled one says why on
 // hover, through title.
 function IconButton({ label, pressed, danger, disabled, title, onClick, children }) {
     return (
-        <button type="button" class={`btn btn-ghost btn-sm btn-square ${danger ? 'text-error' : ''} ${pressed && !danger ? 'text-success' : ''}`}
+        <button type="button" class={`btn btn-ghost btn-sm btn-square relative ${danger ? 'text-error' : ''} ${pressed && !danger ? 'text-success' : ''}`}
             aria-label={label} title={title || label} aria-pressed={pressed} disabled={disabled} onClick={onClick}>
             {children}
         </button>

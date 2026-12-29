@@ -577,7 +577,7 @@ try {
 
         step("every section of Manage, the owner's");
         await openManage(b, den, 'General');
-        await waitFor(() => b.eval(`!!${MANAGE}?.querySelector('input[type=url]')`), "Manage's General");
+        await waitFor(() => b.eval(`!!${MANAGE}?.querySelector('input[inputmode=url]')`), "Manage's General");
         const manage = await b.eval(`[...document.querySelectorAll('[role=dialog][aria-label^="Manage "] nav button')].map((x) => x.textContent.trim())`);
         c.report(manage.join('|') === 'General|Members|Roles|Invites|Bans|Audit log|Soundboard|Emoji|Events|Limits',
             `Manage lists what staff manage, the owner's Events and Limits last: ${manage.join(', ')}`);

@@ -1202,7 +1202,7 @@ try {
     await waitFor(() => B.b.eval(`!!document.querySelector('[data-rail]')`), `${B.browser} the page at its own address`);
     const landed = await waitFor(() => B.b.eval(`!!document.querySelector('[data-den-menu]') && location.pathname`), `${B.browser} the den it left`, 5000).catch(() => '');
     await openDMs(B.b, den);
-    const DMS_COG = `document.querySelector('[data-pane=list] a[aria-label="Settings"]')`;
+    const DMS_COG = `document.querySelector('[data-pane=list] :is(a, button)[aria-label="Settings"]')`;
     await waitFor(() => B.b.eval(`!!${DMS_COG}`), `${B.browser} the DMs place`);
     // The DMs list's cog sits in its foot beside Do not disturb, the
     // switcher's button in its header, and Add a den at the rail's end.
@@ -1221,7 +1221,7 @@ try {
     await B.b.eval(`([...${SETTINGS}.querySelectorAll('nav button')].find((t) => t.textContent.trim() === 'System').click(), true)`);
     const about = await waitFor(() => B.b.eval(`[...${SETTINGS}.querySelectorAll('section')].find((x) => x.querySelector('h2')?.textContent === 'About')?.innerText || ''`), `${B.browser} About`, 5000).catch(() => '');
     await closeSettings(B, 'close');
-    report(landed === `/den/${den}` && dms.path === '/' && dms.fixed !== 'fixed' && dms.head === 'Direct messages|Find a channel, DM, collection or den' && dms.foot === 'Do not disturb|Settings'
+    report(landed === `/den/${den}` && dms.path === '/' && dms.fixed !== 'fixed' && dms.head === 'Direct messages|Find a channel, DM, collection or den' && /^Edit your profile\|Do not disturb\|Settings$/.test(dms.foot)
         && /^Direct messages(, \d+ unread)?$/.test(dms.slot || '') && dms.add === 'Add a den' && !dms.header && dms.title === 'Dens (m2b)' && dms.label === ''
         && about.includes('instance m2b') && dmsSettings === true,
         `${B.browser} at its own address opens ${landed}; the DMs place: ${JSON.stringify(dms)}, settings ${dmsSettings}, about ${JSON.stringify(about)}`);

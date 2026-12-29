@@ -242,12 +242,20 @@ test("a DM's row has the menu a text channel's has", { timeout: LONG_PRESS + 400
     await until(() => requests('PUT /api/dens/a/channels/40/read') === 1, 'the DM marked read');
 });
 
-test("the DMs place's row of the pane's foot holds the settings' cog, and the list none", () => {
-    const cog = (n) => n.localName === 'a' && n.attributes.href === '/settings' && n.attributes['aria-label'] === 'Settings';
+test("the DMs place's row of the pane's foot holds the member's profile in the den of the DM open, which it names, and the settings' cog, and the list none", () => {
+    const cog = has('aria-label', 'Settings');
     assert.ok(!root.find(cog), 'the list holds no foot of its own');
     const foot = document.createElement('div');
-    mount(h(DMsFoot), foot);
+    const listed = dens().list().dens;
+    const panel = () => foot.find(has('data-user-panel'));
     try {
+        mount(h(DMsFoot, { dens: listed, open: 'b' }), foot);
+        assert.match(panel().textContent, /Me.*Den b/, 'named, with more than one den joined');
+        assert.equal(panel().attributes.title, 'Edit your profile in Den b (b.example)');
+        mount(h(DMsFoot, { dens: listed, open: 'a' }), foot);
+        assert.match(panel().textContent, /Den a/, 'another');
+        mount(h(DMsFoot, { dens: listed.filter((d) => d.den_id === 'a') }), foot);
+        assert.match(panel().textContent, /@me/, 'the one den alone goes unnamed');
         assert.ok(foot.find(cog), "the settings' cog");
         const was = opened.length;
         click(foot.find(cog));

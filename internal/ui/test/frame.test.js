@@ -16,7 +16,7 @@ kept.set('DENS_LAST_PLACE', '/den/b');
 const { App } = await import('../src/app.jsx');
 const { dens } = await import('../src/chat/denstore.js');
 const { nav } = await import('../src/core/nav.js');
-const { openAddDen, openAddDevice } = await import('../src/ui/dialogs.js');
+const { openAddDen, openAddDevice, openExit } = await import('../src/ui/dialogs.js');
 const { joinCall, leaveCall } = await import('../src/voice/voice.js');
 
 const root = document.createElement('div');
@@ -159,14 +159,16 @@ test("the list pane's foot runs under the rail and the list, and its last row is
     assert.ok(held.length === 2 && held[1] === foot(), 'the row of the rail and the list, then the foot');
     assert.ok(!!held[0].find(has('data-rail')) && !!held[0].find(has('data-pane-body')));
     assert.ok(!foot().find(has('data-rail')) && !pane('list').find(has('data-pane-body')).find(has('data-pane-foot')), 'under both, in neither');
-    const cog = (n) => n.localName === 'a' && n.attributes.href === '/settings' && n.attributes['aria-label'] === 'Settings';
-    assert.ok(!!foot().find(cog) && !foot().find(has('aria-label', 'Edit your profile')), "in the DMs place, Do not disturb and the cog");
+    const cog = has('aria-label', 'Settings');
+    const edits = () => foot().find(has('data-user-panel'))?.attributes['aria-label'];
+    assert.ok(!!foot().find(cog));
+    assert.match(edits(), /^Edit your profile in Den b/, "in the DMs place, the member's panel in the den of the DM open");
     click(tiles()[0]);
     await until(() => /general-a/.test(pane('list').textContent), "a den's list");
-    assert.ok(!!foot().find(has('aria-label', 'Edit your profile')) && !foot().find(cog), "in a den, the member's panel there");
+    assert.equal(edits(), 'Edit your profile', "in a den, the member's panel there");
     click(root.find(has('data-rail-dms')));
     await until(() => browser.path() === '/den/b/40' && /Bo of b/.test(pane('chan').textContent), 'the DMs place, at the DM open before');
-    assert.ok(!!foot().find(cog), 'Do not disturb and the cog again');
+    assert.match(edits(), /in Den b/, "the DM's den's again");
     same(before, 'through both');
 });
 
@@ -252,6 +254,31 @@ test('Add a den and Add a device open over the frame by their openers, and the l
     same(before, 'under the list of keys');
     press('/', { ctrlKey: true });
     await until(() => open().length === 0, 'closed by its key');
+});
+
+test('Leave den asks in a dialog that names the den, works once the box is ticked, and takes the den off the page', async () => {
+    const before = frame();
+    const open = () => findAll(root, dialog);
+    openExit('b', 'signout');
+    answers['GET /api/dens/b/devices'] = { devices: [{ key_id: 'k1', label: 'Desk', current: true }], recovery_codes_left: 8 };
+    await until(() => /your only device here/.test(open()[0]?.textContent || ''), 'the warning for an only device');
+    assert.equal(open()[0].attributes['aria-label'], 'Sign out of Den b?');
+    assert.ok(!open()[0].find(button('Sign out')).attributes.disabled);
+    click(open()[0].find(button('Cancel')));
+    await until(() => open().length === 0, 'closed');
+
+    openExit('b', 'leave');
+    await until(() => open()[0]?.attributes['aria-label'] === 'Leave Den b?', 'the dialog');
+    assert.match(open()[0].textContent, /b\.example.*signed out on every device, and your messages stay/);
+    const leave = () => open()[0].find(button('Leave den'));
+    assert.ok(leave().attributes.disabled, 'not before the tick');
+    const tick = open()[0].find(has('data-exit-sure'));
+    tick.dispatch('change', { currentTarget: { checked: true } });
+    await until(() => !leave().attributes.disabled, 'ticked');
+    click(open()[0].find(button('Cancel')));
+    await until(() => open().length === 0, 'closed, the den still there');
+    assert.ok(!asked.some((key) => /\/leave$|^DELETE/.test(key)), 'nothing sent');
+    same(before, 'under both');
 });
 
 test('a den shown that leaves the list sends the page to /, and with no den there is no frame', async () => {

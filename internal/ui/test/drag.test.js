@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DRAG_CHANNEL, DRAG_GROUP, DRAG_MEMBER, channelDrop, dragged, groupDrop, moveTargets } from '../src/core/drag.js';
+import { DRAG_CHANNEL, DRAG_GROUP, DRAG_MEMBER, channelDrop, denDrop, denMoves, dragged, groupDrop, moveTargets } from '../src/core/drag.js';
 
 // A den's list: general and Lounge in no group, Talk's news and its
 // staff-only Staff, and Games' Raid; and a DM, which no list holds.
@@ -83,4 +83,21 @@ test("Move up and Move down send a channel's place one up or down in its list, a
     assert.deepEqual(channelMoves(view, '9'), { up: null, down: null }, 'a DM moves nowhere');
     assert.deepEqual(groupMoves(view, 'g1'), { up: null, down: { position: 1 } });
     assert.deepEqual(groupMoves(view, 'g2'), { up: { position: 0 }, down: null });
+});
+
+test("a den's tile dropped beside another gives the dens' new order, and nothing where it is already", () => {
+    const ids = ['a', 'b', 'c'];
+    assert.deepEqual(denDrop(ids, 'c', { near: 'a' }), ['c', 'a', 'b']);
+    assert.deepEqual(denDrop(ids, 'a', { near: 'c', after: true }), ['b', 'c', 'a']);
+    assert.deepEqual(denDrop(ids, 'a', { near: 'c' }), ['b', 'a', 'c']);
+    assert.equal(denDrop(ids, 'a', { near: 'b' }), null, 'before the one it stands before');
+    assert.equal(denDrop(ids, 'b', { near: 'a', after: true }), null);
+    assert.equal(denDrop(ids, 'a', { near: 'a' }), null, 'beside itself');
+    assert.equal(denDrop(ids, 'x', { near: 'a' }), null, 'a den gone from the list');
+    assert.equal(denDrop(ids, 'a', { near: 'x' }), null);
+    assert.deepEqual(ids, ['a', 'b', 'c'], 'the list itself stays');
+    assert.deepEqual(denMoves(ids, 'b'), { up: ['b', 'a', 'c'], down: ['a', 'c', 'b'] });
+    assert.deepEqual(denMoves(ids, 'a'), { up: null, down: ['b', 'a', 'c'] });
+    assert.deepEqual(denMoves(ids, 'c'), { up: ['a', 'c', 'b'], down: null });
+    assert.deepEqual(denMoves(ids, 'x'), { up: null, down: null });
 });

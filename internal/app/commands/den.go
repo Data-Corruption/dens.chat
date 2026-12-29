@@ -51,12 +51,12 @@ func denCommand(bi build.BuildInfo) *cli.Command {
 				Description: "For a computer with no desktop, as a server. It creates the den with no account on this\n" +
 					"computer, and prints a one-time owner invite: whoever pastes it into Add a den, on their own\n" +
 					"Dens page, becomes the den's owner. ADDRESS is where members reach the den, as\n" +
-					"https://den.example.com, served by Caddy. Hosting must be on.\n\n" +
+					"den.example.com, served by Caddy. Hosting must be on.\n\n" +
 					"On a computer with a desktop, Create your den on Dens's page does this and joins as the owner.",
 				Flags: []cli.Flag{passwordStdinFlag()},
 				Action: func(ctx context.Context, cmd *cli.Command) error {
 					if cmd.Args().Len() != 2 {
-						return errors.New("usage: den create NAME ADDRESS, as: den create \"Our Den\" https://den.example.com")
+						return errors.New("usage: den create NAME ADDRESS, as: den create \"Our Den\" den.example.com")
 					}
 					client, l, err := controlClient(bi, cmd.String("instance"))
 					if err != nil {

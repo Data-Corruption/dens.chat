@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { h, render as mount } from 'preact';
 
-globalThis.window = { innerWidth: 1000, innerHeight: 800, addEventListener() {}, removeEventListener() {} };
+globalThis.window = { innerWidth: 1000, innerHeight: 800, location: { protocol: 'http:', host: 'localhost:1' }, addEventListener() {}, removeEventListener() {} };
 document.addEventListener = () => {};
 document.removeEventListener = () => {};
 const kept = new Map();

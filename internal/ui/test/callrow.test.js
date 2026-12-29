@@ -15,7 +15,16 @@ import { popupAt } from '../src/ui/popup.js';
 // What a popup asks of the page: the window's size, its button's place,
 // and the presses and keys of the whole document.
 const heard = {};
-globalThis.window = { innerWidth: 1000, innerHeight: 800, addEventListener() {}, removeEventListener() {} };
+globalThis.window = { innerWidth: 1000, innerHeight: 800, location: { protocol: 'http:', host: 'localhost:1' }, addEventListener() {}, removeEventListener() {} };
+// The mute button listens to the call, which opens the page's stream: a
+// socket that says nothing.
+globalThis.WebSocket = class {
+    static CONNECTING = 0;
+    static OPEN = 1;
+    readyState = 1;
+    addEventListener() {}
+    send() {}
+};
 document.addEventListener = (type, fn) => (heard[type] = fn);
 document.removeEventListener = (type) => delete heard[type];
 const Node = document.createElement('div').constructor;

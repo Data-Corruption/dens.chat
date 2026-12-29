@@ -228,3 +228,10 @@ test("the mark goes in before anything is removed: storage that refuses it keeps
     assert.deepEqual([...beside.held], [['OTHER', '1'], ['DENS_LAST_PLACE', '/']]);
     assert.equal(newToDens(beside), false);
 });
+
+test('the den last shown goes with its den, and stays while the list holds it', () => {
+    const dens = [{ den_id: 'a' }];
+    assert.deepEqual(staleKeys(['DENS_LAST_DEN'], dens, null, 'a'), []);
+    assert.deepEqual(staleKeys(['DENS_LAST_DEN'], dens, null, 'left'), ['DENS_LAST_DEN']);
+    assert.deepEqual(staleKeys(['DENS_LAST_DEN'], [], null, 'left'), [], 'a list that says nothing');
+});

@@ -359,6 +359,11 @@
 #                               share's mute kept and its restart watched again, a member muted here
 #                               marked and still muted once they rejoin, and who is talking named in
 #                               the DMs place
+#   everyday BROWSER            a tile dragged into another order and put back from its menu; the DMs
+#                               place's profile, of the den last shown and of the DM's; the mute
+#                               buttons filling as he talks, and "You're muted" once he talks muted; the
+#                               main screens at 1080, 864 and 720 pixels wide; and Sign out and Leave
+#                               den from a tile's menu
 # BROWSER is chromium or firefox.
 
 set -euo pipefail

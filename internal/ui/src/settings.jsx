@@ -507,6 +507,8 @@ export function VoiceSettings() {
                 </Field>
                 <Toggle id="rings-deafened" label="Show who's talking while deafened" checked={v.ringsDeafened}
                     onChange={(ringsDeafened) => change({ ringsDeafened })} />
+                <Toggle id="mic-level" label="Show my mic level" hint="On the mute button, grey while it isn't sent."
+                    checked={v.micLevel} onChange={(micLevel) => change({ micLevel })} />
                 <Toggle id="noise" label="Noise suppression" checked={suppression.rnnoise} onChange={pickSuppression}
                     hint="Removes keyboard, fan and background noise."
                     tip="It adds 30 ms of delay and uses a little of this device's processor. Off, the built-in suppression takes out only steady noise, such as a fan's." />

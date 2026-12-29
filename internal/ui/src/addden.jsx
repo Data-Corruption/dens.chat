@@ -374,7 +374,7 @@ export function AddDen({ start, signIns, dens, offerHosting, onJoined, onSignedI
 // makes its owner's account. With onClose it's a dialog over the page, and
 // without, a card on the page with no den.
 export function HostDen({ hosting, onJoined, onClose }) {
-    const [form, set] = useForm({ username: '', displayName: '', password: '', confirm: '', name: '', url: 'https://' });
+    const [form, set] = useForm({ username: '', displayName: '', password: '', confirm: '', name: '', url: '' });
     const { busy, error, setError, run } = useAction();
 
     function submit(e) {
@@ -406,8 +406,8 @@ export function HostDen({ hosting, onJoined, onClose }) {
                         <Field label="Den name">
                             <TextInput value={form.name} onInput={(v) => set('name', v)} required maxlength="32" />
                         </Field>
-                        <Field label="Public address" hint="The address members use to connect, such as https://den.example.com.">
-                            <TextInput type="url" value={form.url} onInput={(v) => set('url', v)} required {...PLAIN} />
+                        <Field label="Public address" hint="The address members use to connect.">
+                            <TextInput value={form.url} onInput={(v) => set('url', v)} placeholder="den.example.com" autocomplete="off" required {...ADDRESS} />
                         </Field>
                     </>
                 )}

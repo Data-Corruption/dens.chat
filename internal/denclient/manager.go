@@ -923,9 +923,9 @@ func (m *Manager) Relocate(ctx context.Context, denID, address string) (Status, 
 	if c.own {
 		return Status{}, inputError(errors.New("this computer hosts that den, and reaches it without an address"))
 	}
-	url, err := denproto.NormalizeDenURL(strings.TrimSpace(address))
+	url, err := denproto.ReadDenURL(address)
 	if err != nil {
-		return Status{}, inputError(errors.New("enter the den's address, such as https://den.example.com"))
+		return Status{}, inputError(errors.New("enter the den's address, such as den.example.com"))
 	}
 	a := &api{base: url, client: m.HTTP, agent: m.agent}
 	if a, _, _, err = a.reach(ctx, c.j.denID, nil); err != nil {

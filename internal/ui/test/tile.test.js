@@ -7,6 +7,7 @@ import './dom.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hostOf, railStep, shownCount, slotCount, tileCalls, tileIcon, tileLabel, tileLetters, tileMarks, tileMenu, tileState, whoThere } from '../src/core/tile.js';
+import { denMoves } from '../src/core/drag.js';
 import { denMenu } from '../src/chat/chat.jsx';
 
 const den = (more = {}) => ({ den_id: 'abc_-9', name: 'Game Club', url: 'https://den.example:8443/', state: 'connected', username: 'ana', display_name: 'Ana', role: 'member', ...more });
@@ -104,18 +105,31 @@ test("a tile's tip lists who is in each call by channel, in the list's order, wh
 
 test("a tile's menu holds what the den's name menu does, under its words, and the way back in for a den that let this device go", () => {
     const keys = (items) => items.map((i) => i.key);
-    assert.deepEqual(keys(tileMenu(den(), null)), ['manage', 'device'], "before the den's state is in");
-    assert.deepEqual(keys(tileMenu(den(), { read_all: false })), ['manage', 'device'], 'a den that marks nothing read');
+    assert.deepEqual(keys(tileMenu(den(), null)), ['manage', 'device', 'signout', 'leave'], "before the den's state is in");
+    assert.deepEqual(keys(tileMenu(den(), { read_all: false })), ['manage', 'device', 'signout', 'leave'], 'a den that marks nothing read');
     const items = tileMenu(den({ unread: 2 }), { read_all: true });
-    assert.deepEqual(keys(items), ['read', 'manage', 'device']);
+    assert.deepEqual(keys(items), ['read', 'manage', 'device', 'signout', 'leave']);
     assert.equal(items[0].disabled, false);
     assert.equal(tileMenu(den(), { read_all: true })[0].disabled, true, 'nothing to mark read');
     const named = new Map(denMenu({ readAll: true, unread: true, device: true }).map((i) => [i.key, i.label]));
-    assert.deepEqual(items.map((i) => i.label), ['read', 'manage', 'device'].map((k) => named.get(k)), "the den's name menu's words");
-    assert.deepEqual(items.map((i) => i.label), ['Mark all as read', 'Manage', 'Add a device']);
+    assert.deepEqual(items.slice(0, 3).map((i) => i.label), ['read', 'manage', 'device'].map((k) => named.get(k)), "the den's name menu's words");
+    assert.deepEqual(items.map((i) => i.label), ['Mark all as read', 'Manage', 'Add a device', 'Sign out', 'Leave den']);
     assert.deepEqual(tileMenu(den({ state: 'revoked' }), { read_all: true }).map((i) => i.label), ['Sign in again', 'Remove from this device']);
     assert.deepEqual(tileMenu(den({ state: 'removed' }), null).map((i) => i.label), ['Remove from this device'], 'no signing in again where the member is out');
-    assert.deepEqual(keys(tileMenu(den({ state: 'offline' }), null)), ['manage', 'device']);
+});
+
+test("a tile's menu ends with the ways out, as its den takes them, and moves the tile where there's another", () => {
+    const menu = (more, moves) => tileMenu(den(more), null, moves).slice(2).map((i) => `${i.label}${i.disabled ? ' (disabled)' : ''}${i.danger ? '!' : ''}`);
+    assert.deepEqual(menu({}), ['Sign out!', 'Leave den!']);
+    for (const state of ['offline', 'connecting']) assert.deepEqual(menu({ state }), ['Sign out (disabled)!', 'Leave den!'], state);
+    assert.deepEqual(menu({ own: true, role: 'owner' }), [], 'none for the den this computer hosts');
+    assert.deepEqual(menu({ role: 'owner' }), ['Sign out!'], "no leaving a den that's theirs");
+    assert.deepEqual(menu({ role: 'owner', state: 'offline' }), ['Sign out (disabled)!', 'Leave den!'], 'whose dialog takes a dead den off this device');
+    const moves = denMoves(['x', 'y'], 'x');
+    assert.deepEqual(menu({}, moves), ['Move up (disabled)', 'Move down', 'Sign out!', 'Leave den!']);
+    assert.deepEqual(menu({ own: true }, denMoves(['x', 'y'], 'y')), ['Move up', 'Move down (disabled)']);
+    assert.deepEqual(menu({}, denMoves(['x'], 'x')), ['Sign out!', 'Leave den!'], 'one den alone has nowhere to go');
+    assert.deepEqual(tileMenu(den({ state: 'revoked' }), null, moves).map((i) => i.key), ['up', 'down', 'signin', 'forget']);
 });
 
 test('the arrow keys move along the rail, Home and End to its ends, and no other key moves', () => {

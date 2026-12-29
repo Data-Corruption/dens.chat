@@ -76,6 +76,10 @@ type Configuration struct {
 	// which its label on every den and in Relay starts with; "" until they
 	// do, for the computer's name or the phone's.
 	DeviceName string `json:"deviceName,omitempty"`
+	// DenOrder is the order the member put their dens in, by den ID, empty
+	// until they move one. A den it doesn't name comes after those it does,
+	// and an ID of a den this install isn't in is passed over.
+	DenOrder []string `json:"denOrder,omitempty"`
 }
 
 // Notifications are the member's choices for what notifies them:

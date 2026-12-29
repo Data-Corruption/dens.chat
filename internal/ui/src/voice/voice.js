@@ -120,7 +120,7 @@ const STREAM_KEPT = 6000;
 const REPLAY_AFTER = 2000;
 // Speaking: a level above this, in dBFS, measured this often, and held
 // this long after it drops.
-const SPEAKING_DB = -50;
+export const SPEAKING_DB = -50;
 const METER_MS = 100;
 const SPEAKING_HOLD = 400;
 // The page sums its call's statistics up for the service's log this often,
@@ -292,7 +292,7 @@ function snapshot() {
     return {
         call: call && {
             den: call.den, channel: call.channel, label: call.label, status: call.status, muted: call.muted, deafened: call.deafened,
-            away: !!call.away, waitingForMic: !!call.waitingForMic, sealed: call.sealed, since: call.since,
+            away: !!call.away, pushed: pushMuted, waitingForMic: !!call.waitingForMic, sealed: call.sealed, since: call.since,
         },
         notice,
         speaking,
@@ -833,8 +833,10 @@ async function reopenMic() {
 // push to talk still does.
 //
 // The browser keeps beside them whether the rings light while the member
-// is deafened (ringsDeafened), off unless they turn it on.
-export const VOICE_DEFAULTS = { mode: 'voice', auto: true, threshold: -50, button: 'toggleMute', releaseDelay: 0, ringsDeafened: false };
+// is deafened (ringsDeafened), off unless they turn it on, and whether the
+// mute buttons fill with their microphone's level (micLevel), on unless
+// they turn it off.
+export const VOICE_DEFAULTS = { mode: 'voice', auto: true, threshold: -50, button: 'toggleMute', releaseDelay: 0, ringsDeafened: false, micLevel: true };
 const KEYS = ['ptt', 'toggleMute', 'pushMute', 'toggleDeafen'];
 
 // KEY_NAMES are the actions' names, as the settings and the list of keys
@@ -870,6 +872,7 @@ export function readVoice(text) {
             ? Math.min(RELEASE_MOST, Math.max(0, Math.round(kept.releaseDelay / RELEASE_STEP) * RELEASE_STEP))
             : VOICE_DEFAULTS.releaseDelay,
         ringsDeafened: typeof kept.ringsDeafened === 'boolean' ? kept.ringsDeafened : VOICE_DEFAULTS.ringsDeafened,
+        micLevel: typeof kept.micLevel === 'boolean' ? kept.micLevel : VOICE_DEFAULTS.micLevel,
     };
 }
 
@@ -938,6 +941,12 @@ export function deafenedRings() {
     return voice.ringsDeafened;
 }
 
+// micLevelShown says whether the mute buttons fill with the member's
+// microphone, read as they draw, likewise.
+export function micLevelShown() {
+    return voice.micLevel;
+}
+
 // keysElsewhere says what the helper does with the keys.
 export function keysElsewhere() {
     watchKeys();
@@ -954,8 +963,8 @@ export function onKeys(fn) {
     return () => keyListeners.delete(fn);
 }
 
-// setVoice changes how the member sends, or whether the rings light while
-// deafened, which takes hold at once, in a call and in the settings'
+// setVoice changes how the member sends, whether the rings light while
+// deafened, or whether their level shows, which takes hold at once, in a call and in the settings'
 // microphone test. A role for the call's button sets the mode with it.
 export function setVoice(changes) {
     const mode = 'button' in changes ? { mode: changes.button === 'ptt' ? 'ptt' : 'voice' } : {};
@@ -1060,7 +1069,8 @@ function ring() {
 }
 
 // The voice processor's reports: its level, RNNoise's estimate of speech,
-// and whether the gate was open, every 50 ms, for the settings' meter.
+// and whether the gate was open, every 50 ms, for the settings' meter and
+// the call's mute buttons (miclevel.js).
 const levelListeners = new Set();
 
 export function onVoiceLevel(fn) {
