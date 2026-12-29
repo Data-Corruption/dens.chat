@@ -34,7 +34,8 @@ import (
 // every connected device of theirs writes every hour whether anything
 // changed or not, merging what the others wrote. So a comparison reaches
 // their other devices within the hour, while the den sees each device
-// write once an hour whatever happened.
+// write once an hour whatever happened. Whom they blocked is in it too
+// (see blocked.go).
 
 // DefaultRecordEvery is how often each device writes the member's record.
 const DefaultRecordEvery = time.Hour
@@ -72,6 +73,10 @@ type keptIdentity struct {
 type identityRecord struct {
 	Members map[string]*keptIdentity `json:"members"`
 	Own     []denproto.Bytes         `json:"own,omitempty"`
+	// Blocked is whom the member blocked or unblocked, by ID. A Dens before
+	// v1.25.0 leaves it out of what it writes, so a missing entry is no
+	// unblock.
+	Blocked map[string]blockEntry `json:"blocked,omitempty"`
 }
 
 // keptIdentities is the record as this device holds it, with the den's
@@ -230,13 +235,13 @@ func (r *identityRecord) meet(member string, hash []byte, now int64, keep bool) 
 // before and the last two changes, then the members kept longest ago go,
 // those neither verified nor held first, since a device that never held
 // learns a hold only from the record. The member's own identities from
-// before stay, for an older Dens of theirs.
+// before stay, for an older Dens of theirs, and so does whom they blocked.
 func (r *identityRecord) encode() ([]byte, error) {
 	out, err := json.Marshal(r)
 	if err != nil || len(out) <= denproto.MaxRecord {
 		return out, err
 	}
-	trimmed := identityRecord{Members: map[string]*keptIdentity{}, Own: r.Own}
+	trimmed := identityRecord{Members: map[string]*keptIdentity{}, Own: r.Own, Blocked: r.Blocked}
 	for id, k := range r.Members {
 		t := k.clone()
 		if len(t.Past) > 1 {
@@ -263,6 +268,9 @@ func (r *identityRecord) encode() ([]byte, error) {
 		out, err = json.Marshal(trimmed)
 		if err != nil || len(out) <= denproto.MaxRecord {
 			return out, err
+		}
+		if len(ids) == 0 {
+			return nil, errors.New("this member's record is too large to write")
 		}
 		over := len(out) - denproto.MaxRecord
 		for over > 0 && len(ids) > 0 {
@@ -301,10 +309,7 @@ func storeIdentities(ctx context.Context, db *sql.DB, v *vault.Vault, denID []by
 	if err != nil {
 		return err
 	}
-	if _, err := db.ExecContext(ctx, `UPDATE joined_dens SET identities = ? WHERE den_id = ?`, sealed, denID); err != nil {
-		return fmt.Errorf("keep the identities kept for a den: %w", err)
-	}
-	return nil
+	return storeSealedIdentities(ctx, db, denID, sealed)
 }
 
 // PageIdentity is a member's identity as the page sees it: whether this
@@ -441,7 +446,10 @@ func (c *conn) publishIdentity(ctx context.Context) error {
 }
 
 // pullRecord reads the member's record from the den, and merges it when
-// it's newer than the one this device last read.
+// it's newer than the one this device last read. Whom the member blocked
+// merges from any that opens: a Dens before v1.25.0 read past the entries
+// and kept the revision, and a den that lost the record counts from 1
+// again. An older one's entries lose to those here, so that's safe.
 func (c *conn) pullRecord(ctx context.Context) (denproto.Record, error) {
 	var rec denproto.Record
 	if err := c.call(ctx, http.MethodGet, "/api/me/record", nil, &rec); err != nil {
@@ -451,15 +459,12 @@ func (c *conn) pullRecord(ctx context.Context) (denproto.Record, error) {
 	revision := c.ids.Revision
 	me, _ := denproto.ParseID(c.meLocked())
 	c.mu.Unlock()
-	if rec.Revision <= revision || rec.Sealed == nil {
-		if rec.Revision != revision {
-			// Starting over took it, and only this device of theirs is
-			// signed in to start it again; or the den sent one older than
-			// this device read, which holds nothing new.
-			c.mu.Lock()
-			c.ids.Revision = rec.Revision
-			c.mu.Unlock()
-		}
+	if rec.Sealed == nil {
+		// Starting over took it, and only this device of theirs is signed
+		// in to start it again.
+		c.mu.Lock()
+		c.ids.Revision = rec.Revision
+		c.mu.Unlock()
 		return rec, nil
 	}
 	var theirs keptIdentities
@@ -476,6 +481,9 @@ func (c *conn) pullRecord(ctx context.Context) (denproto.Record, error) {
 	if err != nil {
 		// Not this seal's, or not a record: nothing in it can be merged,
 		// so this device's goes over it at its next write.
+		if rec.Revision == revision {
+			return rec, nil // said when it was read
+		}
 		c.m.log.Warnf("A den holds a record of this member's that doesn't open: %v", err)
 		c.mu.Lock()
 		c.ids.Revision = rec.Revision
@@ -483,23 +491,33 @@ func (c *conn) pullRecord(ctx context.Context) (denproto.Record, error) {
 		return rec, nil
 	}
 	c.mu.Lock()
-	changed := c.ids.Record.merge(theirs.Record)
-	c.ids.Revision = rec.Revision
-	// What another device kept may differ from what the den gives now.
-	if c.meetLocked() {
-		changed = true
+	added, blocked := c.ids.Record.mergeBlocked(theirs.Record.Blocked)
+	changed := false
+	if rec.Revision > revision {
+		changed = c.ids.Record.merge(theirs.Record)
+		// What another device kept may differ from what the den gives now.
+		changed = c.meetLocked() || changed
 	}
+	c.ids.Revision = rec.Revision
 	c.mu.Unlock()
-	if changed {
+	switch {
+	case changed:
 		c.identitiesChanged(ctx)
-	} else {
+	case blocked || rec.Revision > revision:
 		c.keepRevision(ctx)
+	}
+	if blocked {
+		c.blockedChanged(added)
 	}
 	return rec, nil
 }
 
-// keepRevision keeps the record, and its revision, on this device.
+// keepRevision keeps the record, and its revision, on this device, one
+// save at a time: a copy taken before another's change mustn't land after
+// it.
 func (c *conn) keepRevision(ctx context.Context) {
+	c.m.recordMu.Lock()
+	defer c.m.recordMu.Unlock()
 	c.mu.Lock()
 	plain, err := json.Marshal(c.ids)
 	c.mu.Unlock()

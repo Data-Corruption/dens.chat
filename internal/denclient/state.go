@@ -16,6 +16,9 @@ import (
 // groups, channels and this member's read states. The messages themselves
 // live in the page's windows, fetched from the den as needed.
 type denState struct {
+	// hides says whom the member blocked, nil for no one, and is read with
+	// the connection's mu held, as the rest is.
+	hides    func(member string) bool
 	members  map[string]denproto.Member
 	groups   map[string]denproto.Group
 	channels map[string]denproto.Channel
@@ -134,6 +137,8 @@ type View struct {
 	// member, and KeepsIdentities whether the den keeps identities at all.
 	Identities      map[string]PageIdentity `json:"identities"`
 	KeepsIdentities bool                    `json:"keeps_identities"`
+	// Blocked is whom this member blocked here, by ID, latest first.
+	Blocked []string `json:"blocked"`
 	// Calls are the calls with someone in them.
 	Calls []PageCall `json:"calls"`
 	// Sounds are the den's soundboard's, by name, and SoundLimits its
@@ -1640,12 +1645,12 @@ type marks struct {
 }
 
 // marks counts what the member hasn't read, as the page's list marks it:
-// text channels and DMs, the DMs they closed aside, and nothing in their
-// notes, which are all their own.
+// text channels and DMs, those they closed and those with someone they
+// blocked aside, and nothing in their notes, which are all their own.
 func (s *denState) marks() marks {
 	var m marks
 	for id, r := range s.reads {
-		if c := s.channels[id]; !hasMessages(c) || r.Closed || c.Kind == denproto.KindNotes {
+		if c := s.channels[id]; !hasMessages(c) || r.Closed || c.Kind == denproto.KindNotes || s.hiddenDM(c) {
 			continue
 		}
 		dm := s.channels[id].Kind == denproto.KindDM
@@ -1664,6 +1669,11 @@ func (s *denState) marks() marks {
 		m.inCalls += len(c.Members)
 	}
 	return m
+}
+
+// hiddenDM reports whether a channel is a DM with someone blocked.
+func (s *denState) hiddenDM(c denproto.Channel) bool {
+	return c.Kind == denproto.KindDM && s.hides != nil && slices.ContainsFunc(c.Members, s.hides)
 }
 
 // untimed lists, of the given read states, the DMs and notes whose last
@@ -1692,8 +1702,9 @@ func (s *denState) liveKey(channel string) (denproto.DMKey, bool) {
 // noteMessage keeps unread state current as messages arrive: the channel's
 // last message moves, and a mention of this member counts unless it's
 // their own message, staff's @everyone among them; in a DM, as the
-// den counts, every message does. A page showing the channel marks it
-// read, and the den's read_state.updated resets the count.
+// den counts, every message does, from someone blocked too, so an unblock
+// has the count, but their mention in a channel doesn't. A page showing the
+// channel marks it read, and the den's read_state.updated resets the count.
 func (s *denState) noteMessage(m denproto.Message, me denproto.Member) {
 	r, ok := s.reads[m.ChannelID]
 	if !ok {
@@ -1709,7 +1720,7 @@ func (s *denState) noteMessage(m denproto.Message, me denproto.Member) {
 	// Everything in the member's notes is their own.
 	if m.AuthorID == me.ID || s.channels[m.ChannelID].Kind == denproto.KindNotes {
 		r.ReadPosition = m.ID
-	} else if dm || m.Everyone || slices.Contains(denproto.Mentions(m.Text), strings.ToLower(me.Username)) {
+	} else if dm || (s.hides == nil || !s.hides(m.AuthorID)) && (m.Everyone || slices.Contains(denproto.Mentions(m.Text), strings.ToLower(me.Username))) {
 		r.MentionCount++
 	}
 	s.reads[m.ChannelID] = r

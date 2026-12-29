@@ -28,6 +28,7 @@ func (m *Manager) View(denID string) (View, error) {
 	}
 	v := state.view(status, c.profile.Member)
 	v.Identities = c.pageIdentitiesLocked()
+	v.Blocked = c.blockedLocked()
 	v.HasNotes = c.den != nil && c.den.notes
 	untimed := state.untimed(v.ReadStates)
 	c.mu.Unlock()

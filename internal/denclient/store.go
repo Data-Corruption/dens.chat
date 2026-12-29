@@ -149,8 +149,18 @@ func insertJoined(ctx context.Context, db *sql.DB, v *vault.Vault, j *joined) er
 			return err
 		}
 	}
-	_, err = db.ExecContext(ctx, `INSERT INTO joined_dens (den_id, profile, device_key, joined_at, dm_seal, start_over) VALUES (?, ?, ?, ?, ?, ?)`,
-		[]byte(j.denID), sealedProfile, sealedKey, j.joinedAt.UnixMilli(), sealedSeal, j.startOver)
+	var sealedIdentities any
+	if j.identities != nil {
+		plain, err := json.Marshal(j.identities)
+		if err != nil {
+			return err
+		}
+		if sealedIdentities, err = v.Seal(plain, identitiesAD(j.denID)); err != nil {
+			return err
+		}
+	}
+	_, err = db.ExecContext(ctx, `INSERT INTO joined_dens (den_id, profile, device_key, joined_at, dm_seal, start_over, identities) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		[]byte(j.denID), sealedProfile, sealedKey, j.joinedAt.UnixMilli(), sealedSeal, j.startOver, sealedIdentities)
 	if err != nil {
 		return fmt.Errorf("store joined den: %w", err)
 	}

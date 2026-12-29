@@ -760,6 +760,7 @@ func (c *conn) apply(ctx context.Context, e denproto.Event) (denproto.Event, boo
 			return e, false, err
 		}
 		c.mu.Lock()
+		state.hides = c.ids.Record.blocks
 		c.den = state
 		c.remarkLocked()
 		c.members = &membersCursor{epoch: r.Sync.Epoch, version: r.Sync.Version}

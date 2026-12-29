@@ -165,14 +165,15 @@ func (m *Manager) SignIn(ctx context.Context, req SignInRequest) (SignedIn, erro
 	// start over stays: only the den's check says whether its seal changed
 	// since, and a den's word ends no wait.
 	waits := false
+	var blocks *keptIdentities
 	if c, err := m.find(id.String()); err == nil {
-		waits = c.waiting()
+		waits, blocks = c.waiting(), c.keptBlocks(member.ID)
 		if err := m.forget(ctx, c); err != nil {
 			key.Close()
 			return SignedIn{}, err
 		}
 	}
-	j := &joined{denID: id, profile: Profile{URL: url, Name: name, Member: member}, key: key, joinedAt: time.Now(), startOver: waits}
+	j := &joined{denID: id, profile: Profile{URL: url, Name: name, Member: member}, key: key, joinedAt: time.Now(), startOver: waits, identities: blocks}
 	if err := insertJoined(ctx, m.db, m.v, j); err != nil {
 		key.Close()
 		return SignedIn{}, err

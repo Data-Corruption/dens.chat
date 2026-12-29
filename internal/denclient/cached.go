@@ -700,6 +700,7 @@ func (c *conn) restoreKept() {
 	// A connection restores this as it's made, before the dens list holds
 	// it, so its marks need no telling.
 	c.mu.Lock()
+	s.hides = c.ids.Record.blocks
 	c.den = s
 	c.remarkLocked()
 	if withMembers {
