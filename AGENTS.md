@@ -166,9 +166,11 @@ Do not add code that pretends a downgrade happened.
 `internal/platform/database/migration.go`.** Database steps and the
 `user_version` bump commit together. Non-database side effects in a step must
 be idempotent because an interrupted step can run again. A step that remakes a
-table, as changing a table's checks takes, goes in with `AddRemaking`, whose
-run turns foreign keys off and checks them before it commits: dropping a
-table with them on deletes every row that refers to it.
+table others refer to, as changing a table's checks takes, goes in with
+`AddRemaking`, whose run turns foreign keys off and checks them before it
+commits: dropping a table with them on deletes every row that refers to it.
+They're off for every step pending in that run, and "No group DMs" (21) needs
+them on, so a later remaking step fails a den from before it.
 
 **Released formats move forward.** v1.0.0 shipped, so installed copies hold
 data every later version reads. Add migrations at the end and never change a
