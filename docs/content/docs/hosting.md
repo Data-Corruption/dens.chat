@@ -216,7 +216,7 @@ then on your Dens reaches the den like any member's.
 ```sh
 dens password
 dens den hosting on
-dens den create "My Den" https://den.example.com
+dens den create "My Den" den.example.com
 ```
 
 The last prints the den's **owner invite**. Paste it under **Invite** in

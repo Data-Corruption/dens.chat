@@ -10,6 +10,10 @@ import {
 import { ownFileThumb } from '../src/yourden.jsx';
 import { setFileNames } from '../src/appearance/filenames.js';
 
+// Longer than the 35 ms after which Preact runs effects here, where what
+// draws starts listening, so its timer always comes first.
+const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
+
 function all(node, match, found = []) {
     if (match(node)) found.push(node);
     for (const c of node.childNodes || []) all(c, match, found);
@@ -107,14 +111,14 @@ test("a message's files and their previews are asked for under the message, in i
         .flatMap((n) => [n.attributes.src, n.attributes.poster, n.attributes.href]).filter((a) => a?.startsWith('/api/'));
     const root = document.createElement('div');
     mount(h(Attachments, { denID: 'D', at: placeOf({ id: '42', channel_id: '9' }), files, onOpen() {} }), root);
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await settle();
     const listed = addresses(root);
     for (const id of ['1', '2', '3', '4', '5']) assert.ok(listed.some((a) => a.includes(`/files/${id}`)), `file ${id} in ${listed}`);
     assert.ok(listed.every((a) => /[?&]channel=9&message=42$/.test(a)), listed.join(' '));
     mount(null, root);
 
     mount(h(Viewer, { denID: 'D', at: { channel: '9', message: '42' }, files: files.slice(0, 1), index: 0, onIndex() {}, onClose() {} }), root);
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await settle();
     const viewed = addresses(root);
     assert.ok(viewed.includes('/api/dens/D/files/1?channel=9&message=42') && viewed.includes('/api/dens/D/files/1/thumb?channel=9&message=42'), viewed.join(' '));
     assert.ok(viewed.every((a) => /[?&]channel=9&message=42$/.test(a)), viewed.join(' '));
@@ -172,7 +176,6 @@ test("a message's GIF plays under Always, and under Hover while the pointer is o
     globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
     globalThis.window = { matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {} };
     const gif = { id: 'g1', name: 'dance.gif', type: 'image/gif', size: 4 << 20, width: 480, height: 270, thumb: true, animated: true };
-    const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
     const images = (node, out = []) => {
         if (node.localName === 'img') out.push(node);
         for (const c of node.childNodes || []) images(c, out);
@@ -221,7 +224,6 @@ test("a photo's and a video's name show on hover until File names on hover is of
     Object.assign(document, { addEventListener() {}, removeEventListener() {} });
     const photo = { id: 'p1', name: 'beach.jpg', type: 'image/jpeg', size: 1000, width: 640, height: 480, thumb: true };
     const video = { id: 'v1', name: 'clip.mp4', type: 'video/mp4', size: 1000, width: 640, height: 360, thumb: true, duration_ms: 2000 };
-    const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
     const root = document.createElement('div');
     mount(h(Attachments, { denID: 'D', files: [photo, video], onOpen() {} }), root);
     const titles = () => [

@@ -51,19 +51,25 @@ export function hintable({ call, den }, mode) {
 export function createHint() {
     let talked = 0;
     let shown = -Infinity;
+    let stands = false;
     return {
         hear(report, may, now) {
             if (!may) {
                 talked = 0;
                 // Unmuted, it has done its work; the wait runs on.
+                stands = false;
                 return false;
             }
-            if (now - shown < HINT_SHOWN) return true;
+            stands &&= now - shown < HINT_SHOWN;
+            if (stands) return true;
             const speech = report.speech >= 0 ? report.speech >= SPEECH : report.level > SPEAKING_DB;
-            talked = Math.max(0, talked + (speech ? 1 : -1));
+            // Held at TALKED, or talk through the wait would show it to a
+            // member long quiet.
+            talked = Math.min(TALKED, Math.max(0, talked + (speech ? 1 : -1)));
             if (talked < TALKED || now - shown < HINT_WAIT) return false;
             talked = 0;
             shown = now;
+            stands = true;
             return true;
         },
     };

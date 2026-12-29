@@ -119,11 +119,12 @@ func NormalizeDenURL(raw string) (string, error) {
 }
 
 // ReadDenURL is NormalizeDenURL for an address someone typed, where one
-// with no scheme means https, as dens are served. What a den or a device
-// sends goes through NormalizeDenURL, which takes nothing for granted.
+// with no scheme means https, as dens are served, and needs a dot, so a
+// code put in an address's field isn't looked up as a host. What a den or a
+// device sends goes through NormalizeDenURL, which takes nothing for granted.
 func ReadDenURL(typed string) (string, error) {
 	typed = strings.TrimSpace(typed)
-	if typed != "" && !strings.Contains(typed, "://") {
+	if strings.Contains(typed, ".") && !strings.Contains(typed, "://") {
 		typed = "https://" + typed
 	}
 	return NormalizeDenURL(typed)
