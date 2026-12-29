@@ -8,7 +8,9 @@ import { Avatar, DenContext } from '../src/ui/avatar.jsx';
 import { DenEmoji, EmojiContext } from '../src/chat/denemoji.jsx';
 import { BadgePicture, Banner } from '../src/people.jsx';
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+// Longer than the 35 ms after which Preact runs effects here, where what
+// draws starts listening, so its timer always comes first.
+const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
 
 // system stands in for the browser's storage and its system's asking for
 // less motion, which reduce says.
