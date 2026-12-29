@@ -560,6 +560,11 @@ test('a blocked member plays silent, voice, sound and share, rings for nothing, 
     call({ sounding: '9' });
     assert.equal(board.muted, false, "another's");
     call({ sounding: '' });
+    assert.equal(board.muted, true, 'no one named, since a sound can come before its name or outlast it');
+    inCall({ id: '9' }, ME);
+    assert.equal(board.muted, false, 'and heard whole with nobody blocked in the call');
+    inCall(sharing('8'), { id: '9' }, ME);
+    assert.equal(board.muted, true, 'until one is');
     setDeafened(true);
     setDeafened(false);
     assert.equal(element.muted, true, 'undeafening brings back nobody blocked');

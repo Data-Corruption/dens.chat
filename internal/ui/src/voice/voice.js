@@ -1720,10 +1720,13 @@ function level(member) {
     }
 }
 
-// silenced says the member here blocked whose sound a stream carries: a
-// member's own, or on the soundboard's the one whose sound plays now.
+// silenced says the member here blocked whose sound a stream carries. The
+// soundboard's names nobody, and a sound can come before the den's word on
+// whose it is, or outlast it, so with someone blocked in the call it plays
+// only while that word names another.
 function silenced(member) {
-    return isBlocked(denView, member === SOUNDBOARD ? sounding : member);
+    if (member !== SOUNDBOARD) return isBlocked(denView, member);
+    return sounding ? isBlocked(denView, sounding) : !!myCall().found?.members.some((m) => isBlocked(denView, m.id));
 }
 
 // hush applies whom the member blocked to what plays, as that changes.
@@ -2440,7 +2443,10 @@ async function loadDen(c) {
 function denEvents(events) {
     if (!denView) return;
     for (const e of events) {
-        if (e.t === 'voice.state') denView = { ...denView, calls: applyCalls(denView.calls, e.d) };
+        if (e.t === 'voice.state') {
+            denView = { ...denView, calls: applyCalls(denView.calls, e.d) };
+            level(SOUNDBOARD);
+        }
         else if (e.t === 'identities') denView = { ...denView, identities: e.d || {} };
         else if (e.t === 'blocked') {
             denView = { ...denView, blocked: e.d || [] };
