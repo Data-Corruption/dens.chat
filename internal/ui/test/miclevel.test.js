@@ -74,3 +74,29 @@ test('without noise suppression the hint goes by the level that rings', () => {
     for (let i = 21; i <= 26; i++) shows = hint.hear({ level: -40, speech: -1 }, true, i * 50);
     assert.equal(shows, true);
 });
+
+test('talk during the wait leaves nothing to show once the member is quiet', () => {
+    const hint = createHint();
+    const speech = { level: -30, speech: 0.9 };
+    const quiet = { level: -70, speech: 0 };
+    let now = 0;
+    const hear = (report, n) => {
+        let shown = 0;
+        for (let i = 0; i < n; i++) shown += hint.hear(report, true, now += 50);
+        return shown;
+    };
+    hear(speech, 6);
+    hear(speech, (HINT_WAIT - 1000) / 50);
+    assert.equal(hear(quiet, 10000 / 50), 0, 'quiet since a second before the wait ends');
+});
+
+test('muted again while the hint would still stand, it stays gone until the wait is over', () => {
+    const hint = createHint();
+    const speech = { level: -30, speech: 0.9 };
+    let now = 0;
+    let shows;
+    for (let i = 0; i < 6; i++) shows = hint.hear(speech, true, now += 50);
+    assert.equal(shows, true);
+    assert.equal(hint.hear(speech, false, now += 50), false, 'unmuted');
+    assert.equal(hint.hear({ level: -70, speech: 0 }, true, now += 50), false, 'muted again, and quiet');
+});
