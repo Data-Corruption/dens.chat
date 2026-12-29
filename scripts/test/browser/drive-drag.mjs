@@ -294,7 +294,7 @@ try {
     await dragOnto(alice, bobRow(lounge), row(games), 'middle');
     await waitFor(() => callOf(games).some((m) => m.id === bobID) && callOf(lounge).length === 0, 'bob in Games', 30000);
     await waitFor(() => bob.eval(`!!${row(games)}.querySelector('[data-call-state="connected"]')`), "bob's page connected in Games", 30000);
-    c.report(/^Mute, Move to, .*Games/.test(offered) && !/Mute for everyone|Disconnect/.test(offered),
+    c.report(/^Mute, Block…, Move to, .*Games/.test(offered) && !/Mute for everyone|Disconnect/.test(offered),
         `${aliceBrowser}: carol, a moderator, is offered ${offered} on bob, a moderator, and drags him onto Games (draggable with the menu open: ${draggable})`);
 } catch (e) {
     c.fail(e);

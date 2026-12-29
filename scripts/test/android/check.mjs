@@ -75,12 +75,13 @@ async function send() {
         return [r.left + r.width / 2, r.top + r.height / 2];
     })()`);
     let at = await waitFor(where, 'the send button');
-    // The keyboard a picker's box brought up moves the button as it goes:
-    // the tap is where the button has come to rest.
-    for (let i = 0; i < 20; i++) {
+    // The keyboard moves the button as it comes and goes, and comes up to
+    // 0.6 s after the box takes the focus: the tap is where the button has
+    // rested for longer than that.
+    for (let i = 0, rested = 0; i < 40 && rested < 6; i++) {
         await new Promise((r) => setTimeout(r, 150));
         const now = await where();
-        if (now && now[0] === at[0] && now[1] === at[1]) break;
+        rested = now && now[0] === at[0] && now[1] === at[1] ? rested + 1 : 0;
         if (now) at = now;
     }
     await b.tap(at[0], at[1]);
