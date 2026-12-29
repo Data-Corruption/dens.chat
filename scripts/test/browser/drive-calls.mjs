@@ -638,7 +638,7 @@ try {
     await B.b.eval(`document.getElementById('auto-sensitivity').click(), true`);
     await closeSettings(B, 'close');
 
-    // Staff's menu on Bob: his own Mute first, then staff's, Move to
+    // Staff's menu on Bob: his own Mute and Block… first, then staff's, Move to
     // opening the other voice channels beside it, and Disconnect last.
     await click(A, `document.querySelector('button[aria-label="Options for Bob in the call"]')`);
     await waitFor(() => A.b.eval(`!!document.querySelector('[data-call-menu] [data-menu-item=move]')`), `${A.browser}'s menu on Bob`, 5000);
@@ -648,7 +648,7 @@ try {
         'Move to opened', 5000).catch(() => '');
     const beside = await A.b.eval(`(() => { const f = document.querySelector('[data-flyout=move]'); return !!f && f.getBoundingClientRect().left >= document.querySelector('[data-call-menu]').getBoundingClientRect().right - 1; })()`);
     await A.b.shot(`${HOME}/shot-calls-${A.browser}-move-to.png`).catch((e) => console.log('shot', e.message));
-    report(rows === 'Mute | Mute for everyone | Move to | Disconnect from the call' && targets === 'Games' && beside,
+    report(rows === 'Mute | Block… | Mute for everyone | Move to | Disconnect from the call' && targets === 'Games' && beside,
         `${A.browser}'s menu on Bob: ${rows}; Move to opens ${targets || 'nothing'} ${beside ? 'beside it' : 'not beside it'}`);
     await A.b.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })), true`);
     await sleep(200);
@@ -1062,7 +1062,7 @@ try {
     const tabs = await waitFor(async () => ((await listed()).includes('Leave den') ? listed() : ''), `${B.browser} settings' sections of the den`, 5000).catch(listed);
     await closeSettings(B, 'close');
     // On a den's page they list the member's own sections of it first.
-    report(tabs === 'Add a device|Devices|Password and recovery|Your code|Your files|Appearance|Chat|Notifications|Voice|Screen share|Relay|System|Leave den',
+    report(tabs === 'Add a device|Devices|Password and recovery|Your code|Your files|Blocked|Appearance|Chat|Notifications|Voice|Screen share|Relay|System|Leave den',
         `${B.browser} settings sections: ${tabs}`);
 
     // A join that waits on the microphone, as while the browser asks for
