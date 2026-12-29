@@ -441,8 +441,7 @@ test('a link is added once the service says YouTube plays it outside YouTube; a 
     };
     const before = asked.length;
     assert.match(await tries('not a link'), /isn't a link to a YouTube video/);
-    assert.match(await tries(`https://youtu.be/${OTHER}`), /in the queue already/);
-    assert.equal(asked.slice(before).filter((a) => a.includes('/api/youtube/')).length, 0, 'nothing asked of YouTube for either');
+    assert.equal(asked.slice(before).filter((a) => a.includes('/api/youtube/')).length, 0, 'nothing asked of YouTube for it');
     assert.match(await tries(`https://youtu.be/${GONE}`), /YouTube doesn't have this video/);
     assert.match(await tries(`https://www.youtube.com/watch?v=${THERE}&si=x`), /plays only on YouTube/);
     assert.match(await tries(`https://youtu.be/${DOWN}`), /Couldn't ask YouTube/);
@@ -450,6 +449,10 @@ test('a link is added once the service says YouTube plays it outside YouTube; a 
     assert.equal(await tries(`https://m.youtube.com/shorts/${NEW}?feature=share`), '');
     assert.deepEqual(w.sent, [['watch.add', { video: NEW }]]);
     assert.equal(link.value, '');
+    // One the queue holds is added again, as any is.
+    answers[`GET /api/youtube/${OTHER}`] ||= { title: 'Other', playable: true };
+    assert.equal(await tries(`https://youtu.be/${OTHER}`), '');
+    assert.deepEqual(w.sent.at(-1), ['watch.add', { video: OTHER }]);
     closeAll(w, root);
 });
 

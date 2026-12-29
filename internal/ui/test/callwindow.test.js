@@ -11,7 +11,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { h, render as mount } from 'preact';
 import { callWindow, closeCallWindow, keptPlace, onPopOut, openCallWindow, placeOf, readWindowPlace, windowFeatures } from '../src/voice/popout.js';
-import { CallWindowed, Pane } from '../src/voice/callpane.jsx';
+import { BLOCKED, CallWindowed, Pane } from '../src/voice/callpane.jsx';
+import { FloatingPlayer } from '../src/voice/player.jsx';
 import { setVoice } from '../src/voice/voice.js';
 
 const Node = document.createElement('div').constructor;
@@ -605,6 +606,38 @@ test("a member muted for the member here has a struck speaker on their tile, at 
             mount(null, root);
         }
     } finally {
+        mount(null, root);
+    }
+});
+
+test("the floating player's bar opens the call's window, says why where the browser blocks it, and has no such button on a browser with none", async () => {
+    const root = document.createElement('div');
+    const state = { call: { den: 'd1', channel: '5', status: 'connected', since: 1 }, watched: [{ member: '2', label: 'Bob', stream: null, volume: 1 }], share: null, room: null, den: null };
+    const draw = async () => {
+        mount(h(FloatingPlayer, { ...state }), root);
+        await new Promise((r) => setTimeout(r, 130));
+    };
+    const pop = () => root.find((n) => n.attributes?.['data-player-window'] !== undefined);
+    const press = async (b) => {
+        b.dispatch('click', { target: b, currentTarget: b, preventDefault() {}, stopPropagation() {} });
+        await new Promise((r) => setTimeout(r, 130));
+    };
+    const devices = navigator.mediaDevices.getDisplayMedia;
+    try {
+        await draw();
+        const before = opened.length;
+        next = null;
+        await press(pop());
+        assert.equal(opened.length, before + 1);
+        assert.equal(opened.at(-1).url, '/call-window');
+        assert.ok(root.textContent.includes(BLOCKED), 'the bar says the browser blocked it');
+
+        navigator.mediaDevices.getDisplayMedia = undefined;
+        await draw();
+        assert.equal(pop(), null);
+        assert.ok(root.find((n) => n.attributes?.['data-player-maximize'] !== undefined), 'the pane opens in the page all the same');
+    } finally {
+        navigator.mediaDevices.getDisplayMedia = devices;
         mount(null, root);
     }
 });

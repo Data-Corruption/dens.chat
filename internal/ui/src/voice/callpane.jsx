@@ -48,7 +48,7 @@ const WORDS = { joining: 'Joining…', connecting: 'Connecting…', reconnecting
 // can be.
 const ROOM = 'room';
 // BLOCKED says why the call's window didn't open, for a while.
-const BLOCKED = "This browser didn't open the window: allow pop-ups for Dens, and try again.";
+export const BLOCKED = "This browser didn't open the window: allow pop-ups for Dens, and try again.";
 
 // CallPane is the pane of the page's call, in channel: view is the den's,
 // members its members by ID, and staffMuted whether staff muted this
@@ -82,6 +82,18 @@ function drawCall(win) {
     const body = win.document.body;
     render(<WindowPane win={win} />, body);
     return () => render(null, body);
+}
+
+// useOpenWindow gives a button what opens the call's window, and whether
+// the browser just refused it, for the button's own place to say.
+export function useOpenWindow() {
+    const [blocked, setBlocked] = useState(false);
+    useEffect(() => {
+        if (!blocked) return undefined;
+        const t = setTimeout(() => setBlocked(false), 6000);
+        return () => clearTimeout(t);
+    }, [blocked]);
+    return [blocked, () => !openCallWindow(drawCall) && setBlocked(true)];
 }
 
 // WindowPane is the pane in the call's window. No den's page is around it
@@ -122,7 +134,7 @@ export function Pane({ denID, view, members, channel, staffMuted, lead, onProfil
     const foot = useRef(null);
     const [size, setSize] = useState({ w: 0, h: 0 });
     const [focus, setFocus] = useState('');
-    const [blocked, setBlocked] = useState(false);
+    const [blocked, openWindow] = useOpenWindow();
     const paneShown = usePaneShown();
     const membersShown = useMembersShown();
     const wire = useContext(RoomWire);
@@ -154,11 +166,6 @@ export function Pane({ denID, view, members, channel, staffMuted, lead, onProfil
             setFoot(0);
         };
     }, []);
-    useEffect(() => {
-        if (!blocked) return undefined;
-        const t = setTimeout(() => setBlocked(false), 6000);
-        return () => clearTimeout(t);
-    }, [blocked]);
     // spare is how far from the foot's left edge the last line of the
     // row's buttons starts, which is what Members, standing there, has to
     // itself, in rem, as the classes both stand by are. It's read at each
@@ -227,7 +234,6 @@ export function Pane({ denID, view, members, channel, staffMuted, lead, onProfil
         close: () => openRoom(call, false, wire),
     };
     const box = { width: `${layout.tiles.w}px`, height: `${layout.tiles.h}px` };
-    const openWindow = () => !openCallWindow(drawCall) && setBlocked(true);
     const tiles = (
         <>
             {watch && !roomOpen && <RoomTile call={call} room={room} box={box} />}

@@ -197,7 +197,7 @@ test('minimized, the player keeps its shares and the preview playing out of sigh
         assert.equal(one(root, 'data-player-tab'), null, 'no tab while the player shows');
         const bar = one(root, 'data-player-minimize').parentNode;
         const titles = findAll(bar, (n) => n.localName === 'button').map((b) => b.attributes.title);
-        assert.deepEqual(titles, ['Minimize', 'Close the player'], 'just left of its ✕');
+        assert.deepEqual(titles, ['Minimize', 'Open the call', 'Close the player'], 'as a window has them');
         const min = one(root, 'data-player-minimize');
         assert.equal(min.attributes['aria-label'], 'Minimize');
         let stopped = false;
