@@ -26,6 +26,7 @@ import { useNarrow } from '../core/nav.js';
 import { RoleMark } from '../people.jsx';
 import { canPopOut, canShare } from '../core/platform.js';
 import { openSettings } from '../ui/dialogs.js';
+import { isBlocked } from '../chat/blocked.js';
 import { useDen } from '../chat/denstore.js';
 import { closeCallWindow, openCallWindow, useCallWindow } from './popout.js';
 import { GAP, ROW_ROOM, paneLayout, showMembers, shownCall, useMembersShown, usePaneShown } from './pane.js';
@@ -114,7 +115,7 @@ function observer(el, fn) {
 // Pane is the call's pane while the page's call is known, so what measures
 // it finds it from its first render. win is the call's window, where the
 // pane draws in it.
-export function Pane({ denID, view, members, channel, staffMuted, lead, onProfile, moving, win, call, notice, speaking, sounding, volumes, share, shareNotice, watched, den, board, room, roomSaid }) {
+export function Pane({ denID, view, members, channel, staffMuted, lead, onProfile, onBlock, moving, win, call, notice, speaking, sounding, volumes, share, shareNotice, watched, den, board, room, roomSaid }) {
     const narrow = useNarrow();
     const holds = useHoldsButton();
     const area = useRef(null);
@@ -130,7 +131,7 @@ export function Pane({ denID, view, members, channel, staffMuted, lead, onProfil
     // A change to the voice settings tells the call's listeners, so the
     // rings follow it at once.
     const ringsDeafened = deafenedRings();
-    const menu = useMemberMenu({ denID, members, me, volumes, moving });
+    const menu = useMemberMenu({ denID, members, me, volumes, moving, blocked: view.blocked, onBlock });
     useLayoutEffect(() => {
         const el = area.current;
         // Less its padding, 8 pixels a side.
@@ -232,7 +233,7 @@ export function Pane({ denID, view, members, channel, staffMuted, lead, onProfil
             {watch && !roomOpen && <RoomTile call={call} room={room} box={box} />}
             {inIt.map((m) => (
                 <MemberTile key={m.id} m={m} member={members.get(m.id)} me={me} box={box} big={layout.tiles.h >= 132} watching={!!room?.viewers?.includes(m.id)}
-                    talking={rings(m, me.id, speaking, sounding, !!call.deafened, ringsDeafened)} identities={view.keeps_identities ? view.identities : null}
+                    blocked={isBlocked(view, m.id)} talking={!isBlocked(view, m.id) && rings(m, me.id, speaking, sounding, !!call.deafened, ringsDeafened)} identities={view.keeps_identities ? view.identities : null}
                     mutedHere={volumeIn(volumes || {}, denID, m.id) === 0} since={call.since} menu={win ? null : menu} onProfile={win ? null : onProfile} />
             ))}
             {shares.map((m) => <ShareTile key={`share-${m.id}`} m={m} name={members.get(m.id)?.display_name || 'Someone'} mine={m.id === me.id} box={box} />)}
@@ -323,7 +324,7 @@ function LockMark({ call }) {
 // for their menu, which a right click opens at the pointer, and a long
 // press on a touch screen; the pane draws the menu. In the call's window
 // there's no menu, and their name opens no profile.
-function MemberTile({ m, member, me, box, big, talking, watching, mutedHere, identities, since, menu, onProfile }) {
+function MemberTile({ m, member, me, box, big, talking, blocked, watching, mutedHere, identities, since, menu, onProfile }) {
     const touch = useCoarse();
     const marks = useStaffMarks();
     const press = useRef(null);
@@ -382,7 +383,7 @@ function MemberTile({ m, member, me, box, big, talking, watching, mutedHere, ide
             )}
             {talking && <span class="sr-only">speaking</span>}
             <span class="flex min-h-4 items-center gap-1 text-base-content/70">
-                <MemberMarks m={m} name={name} other={other} identities={identities} since={since} where="tile-" mutedHere={mutedHere} />
+                <MemberMarks m={m} name={name} other={other} identities={identities} since={since} where="tile-" mutedHere={mutedHere} blocked={blocked} />
                 {watching && (
                     <span role="img" class="flex" aria-label="watching together" title="Watching together" data-watching>
                         <PlayIcon size="h-3.5 w-3.5" />

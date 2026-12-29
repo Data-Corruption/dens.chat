@@ -86,29 +86,37 @@ export function withExpired(list, through) {
     return { ...list, messages, hasOlder: list.hasOlder && messages.length === list.messages.length };
 }
 
+// mostOf is the most messages a run holds: WINDOW beside those hides says a
+// blocked member sent, which show as a line a run. Cut to WINDOW with them,
+// a long run of theirs would leave both ends in view, and each page loaded
+// at one would cut the other for good.
+export const mostOf = (messages, hides) => WINDOW + (hides ? messages.filter(hides).length : 0);
+
 // withOlder adds a page from before the run, then cuts the run from below
-// (see farIds) and down to WINDOW from its newest end. A run cut there no
+// (see farIds) and down to mostOf from its newest end. A run cut there no
 // longer holds the newest message.
-export function withOlder(list, page, below) {
+export function withOlder(list, page, below, hides) {
     const merged = mergeIn(list.messages, page.messages);
+    const most = mostOf(merged, hides);
     let messages = cutBelow(merged, below);
-    if (messages.length > WINDOW) messages = messages.slice(0, WINDOW);
+    if (messages.length > most) messages = messages.slice(0, most);
     return { ...list, messages, hasOlder: page.has_older, hasNewer: list.hasNewer || messages.length < merged.length };
 }
 
 // withNewer adds a page from after the run, then cuts the run from above
-// and down to WINDOW from its oldest end.
-export function withNewer(list, page, above) {
+// and down to mostOf from its oldest end.
+export function withNewer(list, page, above, hides) {
     const merged = mergeIn(list.messages, page.messages);
+    const most = mostOf(merged, hides);
     let messages = cutAbove(merged, above);
-    if (messages.length > WINDOW) messages = messages.slice(messages.length - WINDOW);
+    if (messages.length > most) messages = messages.slice(messages.length - most);
     return { ...list, messages, hasOlder: list.hasOlder || messages.length < merged.length, hasNewer: page.has_newer };
 }
 
 // atTail adds a new message to a run the view follows at its newest end,
 // cut as withNewer cuts.
-export function atTail(list, d, above) {
-    return withNewer(list, { messages: [d], has_newer: list.hasNewer }, above);
+export function atTail(list, d, above, hides) {
+    return withNewer(list, { messages: [d], has_newer: list.hasNewer }, above, hides);
 }
 
 // replayed applies again, on top of what a load fetched, the events that

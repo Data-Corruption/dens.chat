@@ -26,7 +26,8 @@ import { sendRelayKey } from '../core/events.js';
 import { AwayIcon, CogIcon, ICON, MenuIcon, SpeakerIcon, StatusIcon } from '../ui/icons.jsx';
 import { MenuItems, SheetItems, menuKeys, ownsMenu, rightClick, usePlaced } from '../ui/menus.jsx';
 import { nav, useNarrow } from '../core/nav.js';
-import { RoleMark, isStaff, rank } from '../people.jsx';
+import { isBlocked } from '../chat/blocked.js';
+import { RoleMark, isStaff, rank, setBlocked } from '../people.jsx';
 import { canShare } from '../core/platform.js';
 import { VerifiedMark } from '../private/private.jsx';
 import { onMicFill, onMutedHint } from './miclevel.js';
@@ -943,8 +944,9 @@ export function LeaveIcon() {
 // muted by staff; away; and, mutedHere, muted for the member here alone,
 // a struck speaker where their own mute is a struck microphone: a mute
 // that outlasts its call with nothing to show reads as their microphone
-// broken. where tells the tips of the list's rows from the pane's tiles'.
-export function MemberMarks({ m, name, other, identities, since, where = '', mutedHere = false }) {
+// broken; or in its place, blocked, that the member here blocked them. where
+// tells the tips of the list's rows from the pane's tiles'.
+export function MemberMarks({ m, name, other, identities, since, where = '', mutedHere = false, blocked = false }) {
     return (
         <>
             {other && identities?.[m.id]?.verified && <VerifiedMark id={`${where}call-verified-${m.id}`} name={name} />}
@@ -969,7 +971,12 @@ export function MemberMarks({ m, name, other, identities, since, where = '', mut
             {m.away && (
                 <Tip id={`${where}away-${m.id}`} label="away" trigger={<span data-away><AwayIcon size="h-3.5 w-3.5" /></span>}>Away</Tip>
             )}
-            {other && mutedHere && (
+            {other && blocked && (
+                <Tip id={`${where}blocked-${m.id}`} label="blocked" trigger={<span data-blocked><MenuIcon name="block" size="h-3.5 w-3.5" /></span>}>
+                    Blocked: you don't hear them
+                </Tip>
+            )}
+            {other && mutedHere && !blocked && (
                 <Tip id={`${where}muted-here-${m.id}`} label="muted for you" trigger={<span data-muted-here><MutedHereIcon /></span>}>
                     Muted for you alone
                 </Tip>
@@ -994,7 +1001,7 @@ function MutedHereIcon() {
 // click opened it, if one did; why staff's action failed; and the menu
 // itself, for the member m. It closes on a click anywhere else, or on
 // Escape; on the phone layout it's a sheet, which closes itself.
-export function useMemberMenu({ denID, members, me, volumes, moving }) {
+export function useMemberMenu({ denID, members, me, volumes, moving, blocked, onBlock }) {
     const [menu, setMenu] = useState(null);
     const [error, setError] = useState('');
     const narrow = useNarrow();
@@ -1027,16 +1034,27 @@ export function useMemberMenu({ denID, members, me, volumes, moving }) {
         }
     }
     // items are what the menu holds under the member's volume, in order:
-    // muting them for the member here alone; for staff who outrank them,
+    // muting them for the member here alone, and blocking them, or for one
+    // blocked, who has no volume, unblocking; for staff who outrank them,
     // muting them for everyone; for staff, moving anyone but the owner to
     // another call, its channels opening beside it; and for staff who
     // outrank them, disconnecting them.
     function items(m, moderate, movable, muted) {
         const targets = movable && moving ? moving.targets(members.get(m.id)) : [];
+        const off = isBlocked({ blocked }, m.id);
         return [
-            { key: 'mute', label: muted ? 'Unmute' : 'Mute', icon: muted ? 'unmute' : 'mute', run: () => {
+            !off && { key: 'mute', label: muted ? 'Unmute' : 'Mute', icon: muted ? 'unmute' : 'mute', run: () => {
                 setMenu(null);
                 setMemberMuted(denID, m.id, !muted);
+            } },
+            off && { key: 'unblock', label: 'Unblock', icon: 'unblock', run: () => {
+                setError('');
+                setMenu(null);
+                setBlocked(denID, m.id, false).catch((e) => setError(e.message));
+            } },
+            !off && onBlock && members.has(m.id) && { key: 'block', label: 'Block…', icon: 'block', run: () => {
+                setMenu(null);
+                onBlock(members.get(m.id));
             } },
             moderate && { key: 'staff-mute', label: m.staff_muted ? 'Unmute for everyone' : 'Mute for everyone', icon: 'micoff',
                 run: () => act(m.id, 'voice-mute', { muted: !m.staff_muted }) },
@@ -1073,17 +1091,18 @@ export function useMemberMenu({ denID, members, me, volumes, moving }) {
         const movable = member && isStaff(me?.role) && member.role !== 'owner';
         const pct = Math.round(volumeIn(volumes || {}, denID, m.id) * 100);
         const label = `Options for ${name} in the call`;
+        const loud = !isBlocked({ blocked }, m.id) && volume(m, name, pct);
         if (narrow) {
             return (
                 <Sheet label={label} title={<span class="font-semibold">{name}</span>} onClose={() => setMenu(null)}>
-                    {volume(m, name, pct)}
+                    {loud}
                     <SheetItems items={items(m, moderate, movable, pct === 0)} picked={() => setMenu(null)} />
                 </Sheet>
             );
         }
         return (
             <CallMenu at={menu.at} label={label} items={items(m, moderate, movable, pct === 0)} onClose={() => setMenu(null)}>
-                {volume(m, name, pct)}
+                {loud}
             </CallMenu>
         );
     }
@@ -1096,9 +1115,9 @@ export function useMemberMenu({ denID, members, me, volumes, moving }) {
 // me; and whoever's sound plays, sounding. A member's name opens
 // their profile through onProfile. Everyone else's row has a menu that sets
 // how loud they play here, from volumes, up to twice as loud as they send,
-// with a mark on the row of one who plays at 0, and gives staff a way to
-// mute or disconnect those they rank above. A
-// member who shares their screen has a LIVE mark, which watches or
+// with a mark on the row of one who plays at 0, or whom the member
+// blocked, and gives staff a way to mute or disconnect those they rank
+// above. A member who shares their screen has a LIVE mark, which watches or
 // stops watching in the page's own call, inCall, and elsewhere joins the
 // call as label names it and watches; watched holds the members whose
 // shares the page watches. The identities this member's Dens
@@ -1109,8 +1128,8 @@ export function useMemberMenu({ denID, members, me, volumes, moving }) {
 // another, but for a row whose menu is open, whose slider would
 // drag the row along. With a mouse, a right click on a row opens its menu
 // at the pointer.
-export function CallMembers({ denID, call, members, me, speaking, sounding, deafened, volumes, onProfile, inCall, label, watched, previewing, identities, since, moving }) {
-    const { menu, setMenu, error, render } = useMemberMenu({ denID, members, me, volumes, moving });
+export function CallMembers({ denID, call, members, me, speaking, sounding, deafened, volumes, blocked, onProfile, onBlock, inCall, label, watched, previewing, identities, since, moving }) {
+    const { menu, setMenu, error, render } = useMemberMenu({ denID, members, me, volumes, moving, blocked, onBlock });
     const narrow = useNarrow();
     const touch = useCoarse();
     const marks = useStaffMarks();
@@ -1125,7 +1144,8 @@ export function CallMembers({ denID, call, members, me, speaking, sounding, deaf
                 {byName(call.members, members).map((m) => {
                     const member = members.get(m.id);
                     const name = member?.display_name || 'Unknown member';
-                    const talking = rings(m, me?.id, speaking, sounding, deafened, ringsDeafened);
+                    const off = isBlocked({ blocked }, m.id);
+                    const talking = !off && rings(m, me?.id, speaking, sounding, deafened, ringsDeafened);
                     // Everyone else's row has a menu, for their volume here,
                     // and for staff's actions: muting and disconnecting when
                     // the member here outranks them, and moving anyone but
@@ -1158,7 +1178,7 @@ export function CallMembers({ denID, call, members, me, speaking, sounding, deaf
                             </button>
                             {talking && <span class="sr-only">speaking</span>}
                             <MemberMarks m={m} name={name} other={other} identities={identities} since={inCall ? since : Infinity}
-                                mutedHere={volumeIn(volumes || {}, denID, m.id) === 0} />
+                                mutedHere={volumeIn(volumes || {}, denID, m.id) === 0} blocked={off} />
                             {m.sharing && (
                                 <LiveMark denID={denID} call={call} member={m} name={name} mine={m.id === me?.id} inCall={inCall} label={label}
                                     watching={!!watched?.has(m.id)} members={members} previewing={previewing} since={since} />

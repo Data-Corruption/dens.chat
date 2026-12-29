@@ -180,7 +180,7 @@ func TestEveryoneArrives(t *testing.T) {
 	})
 	both := send(t, owner, denID, general, "@everyone and @bob")
 	if n := heard.waitMessage(t, both.ID); n != (notify.Message{Den: denID, DenName: "Chat Den", Channel: general, ChannelName: "general",
-		ID: both.ID, Author: "Alice", Mention: true, Everyone: true, Text: "@everyone and @bob"}) {
+		ID: both.ID, AuthorID: both.AuthorID, Author: "Alice", Mention: true, Everyone: true, Text: "@everyone and @bob"}) {
 		t.Errorf("an @everyone naming bob reached his notices as %+v", n)
 	}
 	mine := send(t, member, denID, general, "@everyone from bob")

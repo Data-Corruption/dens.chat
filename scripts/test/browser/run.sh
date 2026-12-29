@@ -364,6 +364,10 @@
 #                               buttons filling as he talks, and "You're muted" once he talks muted; the
 #                               main screens at 1080, 864 and 720 pixels wide; and Sign out and Leave
 #                               den from a tile's menu
+#   blocking BROWSER            bob blocking carol from her card, one person to him in two dens: her
+#                               messages a line a run, Show and a quote's jump, her DMs, mentions and
+#                               place in the lists gone, the Blocked section, her silence in a call as
+#                               his browser plays it, and Unblock giving it all back at the volume he had
 # BROWSER is chromium or firefox.
 
 set -euo pipefail

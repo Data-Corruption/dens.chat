@@ -146,9 +146,10 @@ export function alsoIn(list, denID, memberID, states = null) {
     label and whether it's a danger: comparing codes with a member whose
     Dens publishes an identity, where this member's keeps them; the
     owner's promoting a member or demoting a moderator; and removing
-    someone of a lower rank, or banning one who left. One's own card offers
-    none of them */
-export function cardMenu({ self, role, member, kept, roles = false }) {
+    someone of a lower rank, or banning one who left; and blocking them for
+    oneself, unless they're blocked, whose card has Unblock standing out.
+    One's own card offers none of them */
+export function cardMenu({ self, role, member, kept, roles = false, blocked = false }) {
     if (self) return [];
     const left = !!member.left_at;
     const out = [];
@@ -156,6 +157,7 @@ export function cardMenu({ self, role, member, kept, roles = false }) {
     if (roles && !left && isStaff(role)) out.push({ key: 'roles', label: 'Roles…', icon: 'roles' });
     if (role === 'owner' && !left && member.role === 'member') out.push({ key: 'promote', label: 'Promote to moderator', icon: 'up' });
     if (role === 'owner' && !left && member.role === 'moderator') out.push({ key: 'demote', label: 'Demote to member', icon: 'down' });
+    if (!blocked) out.push({ key: 'block', label: 'Block…', icon: 'block' });
     if (rank(role) > rank(member.role)) out.push({ key: 'remove', label: left ? 'Ban…' : 'Remove from den…', icon: 'ban', danger: true });
     return out;
 }
@@ -200,6 +202,7 @@ export function MemberList({ denID, members, online, card, onProfile }) {
             roles: () => card.onRoles?.(m),
             promote: () => setRole('moderator'),
             demote: () => setRole('member'),
+            block: () => card.onBlock(m),
             remove: () => card.onRemove(m),
         };
         const self = m.id === card.me.id;
@@ -458,8 +461,9 @@ function CompareCodes({ member, kept, onCompare }) {
 // says what other dens they're in, each with Separate; with two or more
 // dens on this device, this one among them, another member still in the
 // den has Link with another account, which opens its picker in the card's
-// place. where, as Profile takes it, names the den of the check.
-export function ProfileCard({ denID, member, me, role, online, kept, roles, hasRoles = false, densList, states = null, where = '', from, onClose, onMessage, onNotes, onCompare, onEdit, onRemove, onRoles }) {
+// place. where, as Profile takes it, names the den of the check. blocked
+// says the member here blocked them, which puts Unblock in Message's place.
+export function ProfileCard({ denID, member, me, role, online, kept, roles, hasRoles = false, densList, states = null, where = '', from, onClose, onMessage, onNotes, onCompare, onEdit, onRemove, onRoles, onBlock, blocked = false }) {
     const narrow = useNarrow();
     const act = useAction();
     const self = member.id === me.id;
@@ -475,11 +479,12 @@ export function ProfileCard({ denID, member, me, role, online, kept, roles, hasR
         roles: () => onRoles?.(member),
         promote: () => setRole('moderator'),
         demote: () => setRole('member'),
+        block: () => onBlock(member),
         remove: () => onRemove(member),
     };
-    const more = cardMenu({ self, role, member, kept, roles: hasRoles }).map((item) => ({
+    const more = cardMenu({ self, role, member, kept, roles: hasRoles, blocked }).map((item) => ({
         ...item,
-        disabled: act.busy && item.key !== 'compare' && item.key !== 'roles',
+        disabled: act.busy && !['compare', 'roles', 'block'].includes(item.key),
         run: run[item.key],
     }));
     const actions = self ? (
@@ -488,9 +493,12 @@ export function ProfileCard({ denID, member, me, role, online, kept, roles, hasR
             {onNotes && <Button data-own-notes onClick={onNotes}>Notes</Button>}
         </>
     ) : (
-        (!left || more.length > 0) && (
+        (!left || blocked || more.length > 0) && (
             <>
-                {!left && <Button kind="primary" onClick={() => onMessage(member)}>Message</Button>}
+                {blocked && (
+                    <Button kind="primary" busy={act.busy} data-unblock={member.id} onClick={() => act.run(() => setBlocked(denID, member.id, false))}>Unblock</Button>
+                )}
+                {!left && !blocked && <Button kind="primary" onClick={() => onMessage(member)}>Message</Button>}
                 {more.length > 0 && <MoreMenu items={more} />}
             </>
         )
@@ -897,6 +905,36 @@ const WINDOWS = [
     [86400, 'The last day'],
     [7 * 86400, 'The last week'],
 ];
+
+/** setBlocked blocks a member of a den for the member here alone, or
+    unblocks them, and with them each account the member linked with theirs */
+export const setBlocked = (denID, id, on) => api.put(`/api/dens/${denID}/members/${id}/blocked`, { on });
+
+// BlockMember asks before a member is blocked, saying what goes, and that
+// they aren't told; linked, the dens they're blocked in too.
+export function BlockMember({ denID, member, linked = [], onClose }) {
+    const act = useAction();
+    return (
+        <Dialog title={`Block @${member.username}?`} onClose={onClose} data-block-dialog="">
+            <div class="flex flex-col gap-2 text-sm">
+                <p>You won't see their messages or DMs, hear them in calls or get notifications from them.</p>
+                {linked.length > 0 && <p data-block-linked>This blocks them in every den you linked them in.</p>}
+                <p>They aren't told, and can still read what you post in channels.</p>
+                <p>Unblock brings back what they sent meanwhile.</p>
+            </div>
+            <ErrorText message={act.error} />
+            <Actions>
+                <Button kind="danger" filled busy={act.busy} onClick={() => act.run(async () => {
+                    await setBlocked(denID, member.id, true);
+                    onClose();
+                })}>
+                    Block
+                </Button>
+                <Button kind="quiet" onClick={onClose}>Cancel</Button>
+            </Actions>
+        </Dialog>
+    );
+}
 
 // RemoveMember takes someone out of the den, and can ban them. Someone who
 // already left can still be banned.

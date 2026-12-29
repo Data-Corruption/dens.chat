@@ -12,7 +12,7 @@ import { Avatar, DenContext } from '../ui/avatar.jsx';
 import { EmojiContext, useDenEmoji } from './denemoji.jsx';
 import { onConnection, sendTyping, showChannel } from '../core/events.js';
 import { openAddDen, openAddDevice, openManage, openSettings } from '../ui/dialogs.js';
-import { Actions, Button, Notice, StatusText, Tip, useNotifications } from '../ui/components.jsx';
+import { Actions, Button, ErrorText, Notice, StatusText, Tip, useAction, useNotifications } from '../ui/components.jsx';
 import { BellIcon, BookmarkIcon, ChevronIcon as OpenIcon, CogIcon, HashIcon, ICON, LockIcon, MenuIcon, PlusIcon, ShieldIcon, SpeakerIcon, TagIcon } from '../ui/icons.jsx';
 import { MenuButton, RowMenu, ownsMenu, rightClick, underOf } from '../ui/menus.jsx';
 import { compareIds, unread } from '../core/ids.js';
@@ -24,7 +24,7 @@ import { nav, useNarrow } from '../core/nav.js';
 import { levelMenu, levelOf, mutedIn, notifying, setLevel, withdraw } from '../core/notify.js';
 import { showsOffline } from '../core/offline.js';
 import { ChannelDialog, GroupDialog } from '../manage.jsx';
-import { EditProfile, MemberList, ProfileCard, RemoveMember, isStaff } from '../people.jsx';
+import { BlockMember, EditProfile, MemberList, ProfileCard, RemoveMember, alsoIn, isStaff, setBlocked } from '../people.jsx';
 import { MemberRolesDialog } from '../roles.jsx';
 import { roleTipText } from '../core/roles.js';
 import { NO_CALLS, canCall } from '../core/platform.js';
@@ -54,6 +54,7 @@ import { SwitcherButton } from '../ui/switcher.jsx';
 import { QuietButton } from '../ui/quiet.jsx';
 import { ownRowNote } from '../core/hosting.js';
 import { hostOf, isGone } from '../core/tile.js';
+import { isBlocked } from './blocked.js';
 import { stepInDMs } from './dmsplace.js';
 import { dens as denStore, useDen, useDensList } from './denstore.js';
 import { draftKey, useDraftMarks } from './drafts.js';
@@ -179,6 +180,12 @@ export function hiddenMarks(hidden, reads) {
         any ||= unread(r);
     }
     return { unread: any, mentions };
+}
+
+// waits says whether anything in a den does, for Mark all as read: a
+// blocked member's DM doesn't.
+export function waits(view, reads = new Map(view.read_states.map((r) => [r.channel_id, r]))) {
+    return view.channels.some((c) => hasMessages(c) && unread(reads.get(c.id)) && !(c.kind === 'dm' && isBlocked(view, partnerOf(c, view.me.id))));
 }
 
 // useKeyed is state that starts again as key changes, as a component's
@@ -395,10 +402,9 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
     if (gone) closed = view.error || 'This den no longer accepts this device.';
     else if (dm?.left_at) closed = `${dm.display_name} is no longer in this den.`;
     const typers = channel
-        ? [...(typing.get(channel.id)?.keys() || [])].filter((id) => id !== view.me.id).map((id) => members.get(id)).filter(Boolean)
+        ? [...(typing.get(channel.id)?.keys() || [])].filter((id) => id !== view.me.id && !isBlocked(view, id)).map((id) => members.get(id)).filter(Boolean)
         : [];
-    // Whether anything in the den waits, for Mark all as read.
-    const waiting = view.channels.some((c) => hasMessages(c) && unread(reads.get(c.id)));
+    const waiting = waits(view, reads);
     // What the channel's pane leads back to on the phone layout, and what
     // waits there: the den's other channels. A DM's or the notes' pane
     // counts the DMs list's itself (dmsElsewhere), from the dens of its
@@ -444,7 +450,8 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
     // a DM or the notes every thread of their conversation, each to its own
     // den, read from the store as the key goes down.
     function readHere() {
-        if (!channel) return;
+        // A blocked member's DM stays unread, as nothing of it shows.
+        if (!channel || (dm && isBlocked(view, dm.id))) return;
         const threads = isPrivate(channel) ? conversationNow(shared, denID, channel.id) : [{ denID, channel, read: reads.get(channel.id) }];
         for (const t of threads) {
             if (unread(t.read)) markRead(t.denID, t.channel, t.read).catch(() => {});
@@ -611,6 +618,7 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
                                 {narrow && <RelayBar look="bar" />}
                                 <CallPane key={denID} denID={denID} view={view} members={members} channel={callChannel} staffMuted={staffMuted(view, myCall)}
                                     lead={<ChannelsButton label={listName} elsewhere={elsewhere} onChannels={() => toPane('list')} />} onProfile={openProfile}
+                                    onBlock={(m) => setDialog({ kind: 'block', member: m })}
                                     moving={staff && !gone && view.move_members ? { targets: (member) => moveTargets(view, member, callChannel.id) } : null} />
                             </>
                         ) : isPrivate(channel) ? (
@@ -646,6 +654,7 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
                                     changes={channel.kind === 'dm' ? view.identities?.[partnerOf(channel, view.me.id)]?.changes : undefined}
                                     onCompare={(m) => setDialog({ kind: 'codes', member: m })}
                                     typing={typers}
+                                    blocked={view.blocked}
                                     closed={closed}
                                     limits={view.limits}
                                     retention={view.retention}
@@ -701,7 +710,7 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
                             {channel?.kind === 'dm' ? (
                                 <ConversationSide denID={denID} channelID={channel.id} live={live} onCompare={(den, m) => setDialog({ kind: 'codes', den, member: m })} />
                             ) : (
-                                <MemberList key={denID} denID={denID} members={view.members} online={online} onProfile={openProfile}
+                                <MemberList key={denID} denID={denID} members={view.members.filter((m) => !isBlocked(view, m.id))} online={online} onProfile={openProfile}
                                     card={{
                                         me: view.me,
                                         role: gone ? 'member' : view.role,
@@ -712,6 +721,7 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
                                         onCompare: (m) => setDialog({ kind: 'codes', member: m }),
                                         onRoles: (m) => setDialog({ kind: 'roles', member: m }),
                                         onEdit: () => setDialog({ kind: 'edit' }),
+                                        onBlock: (m) => setDialog({ kind: 'block', member: m }),
                                         onRemove: (m) => setDialog({ kind: 'remove', member: m }),
                                     }} />
                             )}
@@ -757,6 +767,8 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
                         onCompare={(m) => open({ kind: 'codes', member: m })}
                         onRoles={(m) => open({ kind: 'roles', member: m })}
                         onEdit={() => open({ kind: 'edit' })}
+                        blocked={isBlocked(v, dialog.member.id)}
+                        onBlock={(m) => open({ kind: 'block', member: m })}
                         onRemove={(m) => open({ kind: 'remove', member: m })}
                     />
                 )}
@@ -764,6 +776,7 @@ export function useDenPanes({ denID, channelID, pane, navigate }) {
                 {dialog.kind === 'codes' && <CodesDialog denID={den} member={member} onClose={close} />}
                 {dialog.kind === 'edit' && <EditProfile denID={den} me={ms.get(v.me.id) || v.me} limits={v.limits} nameStyles={!!v.name_styles} statuses={!!v.statuses}
                     onClose={close} />}
+                {dialog.kind === 'block' && <BlockMember denID={den} member={member} linked={alsoIn(all, den, member.id)} onClose={close} />}
                 {dialog.kind === 'remove' && <RemoveMember denID={den} member={dialog.member} onClose={close} />}
             </>
         );
@@ -798,6 +811,7 @@ function ConversationChan({ denID, channelID, live, top, bells, notifications, l
     const here = shown.find((t) => t.den === denID);
     if (!here) return null;
     const merged = shown.length > 1;
+    const blocked = here.dm && isBlocked(threads.find((t) => t.denID === denID)?.view, here.dm.id);
     // With more than one den joined, the header names the dens the
     // conversation goes through, each with its host.
     const dens = merged || (list?.dens.length || 0) > 1 ? shown.map((t) => ({ id: t.den, name: t.name, host: t.host })) : null;
@@ -816,7 +830,7 @@ function ConversationChan({ denID, channelID, live, top, bells, notifications, l
                 onMute={(on) => shown.forEach((t) => muteIn(t.den, t.channel.id, on))}
                 level={null} onChannels={onChannels} onMembers={onMembers} onProfile={(m, from) => onProfile(denID, m, from)} />
             {top}
-            <MessagePane
+            {blocked ? <BlockedDM key={`blocked-${address}`} denID={denID} member={here.dm} /> : <MessagePane
                 key={paneKey}
                 kind={here.channel.kind === 'notes' ? 'notes' : 'dm'}
                 threads={shown}
@@ -825,8 +839,21 @@ function ConversationChan({ denID, channelID, live, top, bells, notifications, l
                 onCompare={onCompare}
                 onTyping={typeIn}
                 onSide={onSide}
-            />
+            />}
         </>
+    );
+}
+
+// BlockedDM stands in a DM's place while its other member is blocked, with
+// the way back to what it holds.
+function BlockedDM({ denID, member }) {
+    const act = useAction();
+    return (
+        <div class="flex min-h-0 flex-1 flex-col items-start gap-3 p-6 text-sm" data-dm-blocked>
+            <p>You blocked @{member.username}. Unblock them to see this DM, with what they sent meanwhile.</p>
+            <ErrorText message={act.error} />
+            <Button kind="primary" busy={act.busy} data-unblock={member.id} onClick={() => act.run(() => setBlocked(denID, member.id, false))}>Unblock</Button>
+        </div>
     );
 }
 
@@ -1292,7 +1319,8 @@ function ChannelList({ denID, view, reads, members, open, alone, staff, gone, mu
                 </div>
                 {voice && (
                     <CallMembers denID={denID} call={calls.get(c.id)} members={members} me={view.me} speaking={inCall ? speaking : null}
-                        sounding={inCall ? sounding : ''} deafened={inCall && !!call?.deafened} volumes={volumes} onProfile={(m, from) => onDialog({ kind: 'profile', member: m, from })} inCall={inCall} label={label}
+                        sounding={inCall ? sounding : ''} deafened={inCall && !!call?.deafened} volumes={volumes} blocked={view.blocked}
+                        onProfile={(m, from) => onDialog({ kind: 'profile', member: m, from })} onBlock={(m) => onDialog({ kind: 'block', member: m })} inCall={inCall} label={label}
                         watched={watching} previewing={!!share?.preview} identities={view.keeps_identities ? view.identities : null} since={call?.since}
                         moving={moves ? {
                             targets: (member) => moveTargets(view, member, c.id),

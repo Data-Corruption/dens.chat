@@ -17,7 +17,7 @@ import { compareIds } from '../core/ids.js';
 import { channelLinkTo, linkTo } from './links.js';
 import { canSeeChannel } from '../core/roles.js';
 import { OFFLINE_NOTE } from '../core/offline.js';
-import { PAGE, REACTIONS, WINDOW, atTail, fromPage, mergeIn, repliesTo, replayed, withDelete, withExpired, withNewer, withOlder, withUpdate } from '../core/paging.js';
+import { PAGE, REACTIONS, atTail, fromPage, mergeIn, mostOf, repliesTo, replayed, withDelete, withExpired, withNewer, withOlder, withUpdate } from '../core/paging.js';
 import { withReaction } from './reactions.js';
 import { RemoveReactions } from './reactions.jsx';
 import { keptFor } from '../core/retention.js';
@@ -32,14 +32,18 @@ import { Forward } from './forward.jsx';
 import { SavePicker } from './collections.jsx';
 import { NEW_ROOM, NOT_SHOWN, NOT_THERE, READ_EVERY, asSent, continues, dividerAt, editable, jumpers, opensAt, readTarget, unreadOf, viewed } from './messagelist.js';
 import { name } from './messageparts.jsx';
-import { DayDivider, DeleteDialog, EditorsDialog, MessageRow, NewDivider, PendingRow, ReactingPicker } from './messagerow.jsx';
+import { DayDivider, DeleteDialog, EditorsDialog, MessageRow, NewDivider, HiddenRun, PendingRow, ReactingPicker } from './messagerow.jsx';
 import { threadKey } from './threads.js';
+import { hiddenRuns } from './blocked.js';
 import { DraftComposer } from './composer.jsx';
 import { addDraftFiles, changeDraft, changeFile, draftOf, refreshDraft, removeFile, switchVersions, takeDraft, useDraft } from './drafts.js';
 import {
     NO_ROOM, NewBar, PresentBar, discard, edges, noteReaction, outgoing, postMessage, roomFor, useAnchor, useDrop, useDue, useEndPinned, useFoot, useOverlays,
     useScroll, useWhere,
 } from './pane.jsx';
+
+// NOBODY is blocked, the same list at each draw.
+const NOBODY = [];
 
 // boxParts is what of a draft the pane draws: the box's text and poll are the
 // box's own to draw.
@@ -51,11 +55,18 @@ const boxParts = (d) => ({ reply: d.reply, files: d.files, editors: d.editors })
 // the den's upload limits, and retention the days it keeps a message, 0
 // for ever. lastMessage is the channel's newest, as its read state has it,
 // and denURL the den's address, which links to its messages start with.
+// blocked are the members blocked here, whose messages show as a line a run.
 export function ChannelPane({ denID, denURL, channel, me, members, readPosition, lastMessage, role, dm, keys, gate = '', changes,
-    typing, closed, limits, retention, offline, spoilers, hasCollections = false, collections = [], channels = null, onProfile, onCompare, onTyping }) {
+    typing, closed, limits, retention, offline, spoilers, hasCollections = false, collections = [], channels = null, blocked = NOBODY, onProfile, onCompare, onTyping }) {
     const [list, setList] = useState({ messages: [], hasOlder: false, hasNewer: false, loaded: false });
     const [pending, setPending] = useState([]);
     const [newCount, setNewCount] = useState(0);
+    // The hidden messages the member asked to see, until they leave the
+    // channel, or block or unblock someone.
+    const blockedKey = blocked.join(' ');
+    const [opened, setOpened] = useState({ key: '', ids: new Set() });
+    const openedIDs = opened.key === blockedKey ? opened.ids : new Set();
+    const showHidden = (ids) => setOpened((o) => ({ key: blockedKey, ids: new Set([...(o.key === blockedKey ? o.ids : []), ...ids]) }));
     // What the box holds is the channel's draft, which outlasts the pane:
     // the reply being written, its files, each this channel's, and the
     // other editors picked.
@@ -115,7 +126,17 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
     const where = useWhere(scroll, listRef, () => [threadKey(denID, channel.id)]);
     // unread is where the New line lies and what the bar over it says, as
     // the list is drawn.
-    const unread = unreadOf(list, divider, me.id);
+    const runs = hiddenRuns(list.messages, blocked, openedIDs, divider);
+    const hidden = new Set([...runs.values()].flat().map((m) => m.id));
+    const unread = unreadOf(list, divider, me.id, hidden);
+    // hides says a message is one of theirs that isn't open, for what runs
+    // between draws and before its run is worked out.
+    const hidesNow = useRef(null);
+    hidesNow.current = (m) => blocked.includes(m.author_id) && !openedIDs.has(m.id);
+    const hides = (m) => hidesNow.current(m);
+    // The effects below keep the first draw's jumpTo.
+    const showNow = useRef(null);
+    showNow.current = showHidden;
     const unreadRef = useRef(unread);
     unreadRef.current = unread;
     // While the den is offline, the note over the messages says why
@@ -213,7 +234,7 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
             if (!got) return;
             const { below } = far();
             captureAnchor();
-            setList((l) => replayed(withOlder(l, got.page, below), got.since));
+            setList((l) => replayed(withOlder(l, got.page, below, hides), got.since));
         } catch (e) {
             if (!offlineRef.current) setError(e.message);
         } finally {
@@ -230,7 +251,7 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
             if (!got) return;
             const { above } = far();
             captureAnchor();
-            setList((l) => replayed(withNewer(l, got.page, above), got.since));
+            setList((l) => replayed(withNewer(l, got.page, above, hides), got.since));
             if (!got.page.has_newer) setNewCount(0);
         } catch (e) {
             if (!offlineRef.current) setError(e.message);
@@ -264,6 +285,8 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
             setError(NOT_THERE);
             return;
         }
+        // One a blocked member sent opens its run.
+        if (row && hides(row)) showNow.current([id]);
         anchor.current = { jump: id };
         where.went(from);
         if (next) {
@@ -439,22 +462,22 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
             const l = listRef.current;
             if (l.hasNewer) {
                 if (mine) loadNewest();
-                else setNewCount((n) => n + 1);
+                else if (!hides(d)) setNewCount((n) => n + 1);
                 return;
             }
             const follow = atBottom.current || mine;
             const { above, below } = far();
-            if (!follow && (below || l.messages.length >= WINDOW)) {
+            if (!follow && (below || l.messages.length >= mostOf(l.messages, hides))) {
                 // The member is reading further up a run that's full: rather
                 // than grow it, the list lets go of the live tail, as after a
                 // jump, and the bar or scrolling down brings it back.
                 setList((cur) => ({ ...cur, hasNewer: true }));
-                setNewCount((n) => n + 1);
+                if (!hides(d)) setNewCount((n) => n + 1);
                 return;
             }
             anchor.current = follow ? { bottom: true } : null;
-            if (!follow) setNewCount((n) => n + 1);
-            setList((cur) => (follow ? atTail(cur, d, above) : { ...cur, messages: mergeIn(cur.messages, [d]) }));
+            if (!follow && !hides(d)) setNewCount((n) => n + 1);
+            setList((cur) => (follow ? atTail(cur, d, above, hides) : { ...cur, messages: mergeIn(cur.messages, [d]) }));
             if (follow) setTimeout(markRead, 0);
         } else if (e.t === 'message.updated') {
             // A swap or a delete changes what the viewer may show.
@@ -570,7 +593,7 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
             if (!listRef.current.hasNewer) {
                 anchor.current = { bottom: true };
                 const { above } = far();
-                setList((cur) => atTail(cur, m, above));
+                setList((cur) => atTail(cur, m, above, hides));
             } else {
                 loadNewest();
             }
@@ -616,10 +639,22 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
         for (const x of changed.before.get(m.id) || []) rows.push(changeLine(x));
         for (const x of expiry.before.get(m.id) || []) rows.push(expiryLine(x));
         const between = rows.length > rowsBefore;
-        if (divider && compareIds(m.id, divider) > 0 && (!prev || compareIds(prev.id, divider) <= 0) && m.author_id !== me.id) {
+        if (divider && compareIds(m.id, divider) > 0 && (!prev || compareIds(prev.id, divider) <= 0) && m.author_id !== me.id && unread.count > 0) {
             rows.push(<NewDivider key="unread" />);
         }
-        const compact = continues(prev, m, line, between);
+        if (hidden.has(m.id)) {
+            const run = runs.get(m.id);
+            if (run) rows.push(<HiddenRun key={`hidden-${m.id}`} run={run} onShow={() => {
+                captureAnchor();
+                toggled();
+                showHidden(run.map((x) => x.id));
+                setList((l) => ({ ...l }));
+            }} />);
+            prev = m;
+            continue;
+        }
+        // Under a hidden run, whose line names nobody, a message shows its name.
+        const compact = !hidden.has(prev?.id) && continues(prev, m, line, between);
         // The loaded copy is newer than the den's preview, if there is one,
         // and if it's the message a DM's reply names under its seal.
         const target = byId.get(m.reply_to);
@@ -635,6 +670,7 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
                 author={members.get(m.author_id)}
                 replied={replied}
                 repliedAuthor={replied ? members.get(replied.author_id) : null}
+                repliedHidden={!!replied && blocked.includes(replied.author_id) && (!target || hidden.has(target.id))}
                 me={me}
                 highlighted={highlight?.id === m.id && highlight.ref === m.ref}
                 editing={editing === m.id}
@@ -794,7 +830,7 @@ export function ChannelPane({ denID, denURL, channel, me, members, readPosition,
                         onCompare={setComparing}
                         onCancelReply={() => setReplyTo(null)}
                         candidates={candidates}
-                        mentionable={sealed ? null : candidates}
+                        mentionable={sealed ? null : candidates.filter((x) => !blocked.includes(x.id))}
                         channels={denURL ? channels : null}
                         channelLink={(id) => channelLinkTo(denURL, denID, id)}
                         polls={polls}

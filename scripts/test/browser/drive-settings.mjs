@@ -606,7 +606,7 @@ try {
             const keys = await b.eval(`[...document.querySelectorAll('[data-menu-item]')].map((i) => i.dataset.menuItem)`);
             return keys.length > 0 && keys;
         }, "bob's row's menu").catch(() => []);
-        c.report(items.join() === 'roles,promote,remove', `bob's row opens the menu his card has: ${items.join(', ')}`);
+        c.report(items.join() === 'roles,promote,remove', `bob's row opens staff's part of his card's menu: ${items.join(', ')}`);
         await h.snap('manage-members-menu');
         await b.key('Escape');
         await waitFor(async () => !(await b.eval(`!!document.querySelector('[data-menu-item]')`)), "the row's menu closing");
@@ -670,10 +670,10 @@ try {
         // The den's address's host, on a line of its own under the name
         // the den chose.
         const host = await b.eval(`(async () => new URL((await (await fetch('/api/dens')).json()).dens.find((d) => d.den_id === ${JSON.stringify(den)}).url).host)()`);
-        c.report(/^Add a device\|\[[^\]]+\]\|\[[^\]]+\]\|Devices\|Password and recovery\|Your code\|Your files\|\[App\]\|Appearance\|Chat\|Notifications\|Voice\|Screen share\|Relay\|System$/.test(listedSections)
+        c.report(/^Add a device\|\[[^\]]+\]\|\[[^\]]+\]\|Devices\|Password and recovery\|Your code\|Your files\|Blocked\|\[App\]\|Appearance\|Chat\|Notifications\|Voice\|Screen share\|Relay\|System$/.test(listedSections)
             && listedSections.split('|')[2] === `[${host}]`,
             `on the den's page the settings list her own sections of it first, under its name and its address's host (${host}), then the app's; the den she hosts has no Leave den: ${listedSections}`);
-        for (const name of ['Devices', 'Password and recovery', 'Your code', 'Your files']) {
+        for (const name of ['Devices', 'Password and recovery', 'Your code', 'Your files', 'Blocked']) {
             await openSettings(b, name);
             await sleep(900);
             await h.snap(`settings-den-${slug(name)}`, { scroll: PANEL, max: 4 });

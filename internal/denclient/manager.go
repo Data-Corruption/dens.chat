@@ -212,8 +212,11 @@ type Manager struct {
 	// so what waits for it holds nothing a den has already taken that
 	// isn't kept yet, or runs off the page's request. It's taken after
 	// joinMu. peopleMu holds one change to the person links at a time.
+	// recordMu holds one save of any den's record at a time, a block's of
+	// several at once among them, and is taken before a connection's mu.
 	startOverMu sync.Mutex
 	peopleMu    sync.Mutex
+	recordMu    sync.Mutex
 
 	// TempDir holds files while they're prepared for sending, sealed with
 	// keys that live only in memory.

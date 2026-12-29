@@ -17,6 +17,7 @@ import (
 	"github.com/Data-Corruption/dens.chat/internal/platform/database/vaultstore"
 	"github.com/Data-Corruption/dens.chat/internal/vault"
 	"github.com/Data-Corruption/dens.chat/pkg/xlog"
+	"github.com/go-chi/chi/v5"
 )
 
 // installOf is an install's database, vault and log, with no den joined
@@ -112,5 +113,27 @@ func TestTheStartOverRoutes(t *testing.T) {
 	// The den comes from the path, which a handler called alone has none of.
 	if w := post(rt.handleFinishStartOver, "/", `{"password":"a den's password"}`); w.Code != http.StatusNotFound {
 		t.Errorf("a finish at a den this install isn't in: %d %s", w.Code, w.Body)
+	}
+}
+
+// The block's route answers a member's ID that is none, and a den this
+// install isn't in, in the page's words.
+func TestTheBlockedRoute(t *testing.T) {
+	r := chi.NewRouter()
+	peopleRouter(t).mountMembers(r)
+	den := denproto.Bytes(denproto.Random(denproto.IDSize)).String()
+	for _, tc := range []struct {
+		path, body string
+		code       int
+	}{
+		{"/api/dens/" + den + "/members/2/blocked", `{"on":true}`, http.StatusNotFound},
+		{"/api/dens/" + den + "/members/x/blocked", `{"on":true}`, http.StatusBadRequest},
+		{"/api/dens/" + den + "/members/2/blocked", `[]`, http.StatusBadRequest},
+	} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodPut, tc.path, strings.NewReader(tc.body)))
+		if w.Code != tc.code {
+			t.Errorf("%s %s: %d %s, want %d", tc.path, tc.body, w.Code, w.Body, tc.code)
+		}
 	}
 }

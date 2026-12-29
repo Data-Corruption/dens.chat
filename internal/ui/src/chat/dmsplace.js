@@ -47,7 +47,8 @@ function rowOf(conv, open, now) {
 // dmRows is what the DMs place lists, from the dens list's dens and
 // people, what the store holds of each den, by its ID, and open, { den, id }
 // of the address. rows are the DMs of the dens whose state is in, a row a
-// conversation, newest first by its threads' newest last_message_at, a den
+// conversation, but for a blocked member's, newest first by its threads'
+// newest last_message_at, a den
 // that sends none after those that do, in its own order; one whose every
 // thread is closed keeps out unless one of them is open. A row is drawn
 // from thread, its newest, whose den, channel, read and partner it
@@ -82,7 +83,7 @@ export function dmRows(dens, states, open = null, people = [], now = Date.now())
     });
     const found = conversationsOf(dens, people, states);
     const rows = found.dms
-        .filter((conv) => conv.threads.some((t) => !t.read?.closed || isAt(t, open)))
+        .filter((conv) => !conv.blocked && conv.threads.some((t) => !t.read?.closed || isAt(t, open)))
         .map((conv) => rowOf(conv, open, now));
     rows.sort((a, b) => b.at - a.at || a.order - b.order ||
         compareIds(b.read?.last_message_id, a.read?.last_message_id) || compareIds(b.channel.id, a.channel.id));

@@ -45,6 +45,7 @@ func (n *notices) note(format string, args ...any) {
 
 func (n *notices) Cleared(den, channel, through string) { n.note("cleared %s %s", channel, through) }
 func (n *notices) Deleted(den, channel, message string) { n.note("deleted %s %s", channel, message) }
+func (n *notices) Blocked(den, author string)           { n.note("blocked %s", author) }
 func (n *notices) EventOver(den, event string)          { n.note("over %s", event) }
 func (n *notices) ChannelGone(den, channel string)      { n.note("gone %s", channel) }
 func (n *notices) Forgot(den string)                    { n.note("forgot") }
@@ -102,7 +103,7 @@ func TestNotices(t *testing.T) {
 
 	mentioned := send(t, owner, denID, general, "hey @Bob, look")
 	m := heard.waitMessage(t, mentioned.ID)
-	want := notify.Message{Den: denID, DenName: "Chat Den", Channel: general, ChannelName: "general", ID: mentioned.ID,
+	want := notify.Message{Den: denID, DenName: "Chat Den", Channel: general, ChannelName: "general", ID: mentioned.ID, AuthorID: "1",
 		Author: "Alice", Mention: true, Text: "hey @Bob, look"}
 	if m != want {
 		t.Fatalf("the mention's notice is %+v, want %+v", m, want)

@@ -671,12 +671,13 @@ func (m *Manager) finishSignIn(ctx context.Context, p *pendingSignIn) {
 	// waits carries the den's wait for a start over across the sign-in,
 	// where the seal handed over is the one this device kept for the den.
 	waits := false
+	var blocks *keptIdentities
 	if c, err := m.find(p.denID.String()); err == nil {
 		if !gone(c) {
 			fail(ErrAlreadyJoined.Error())
 			return
 		}
-		was, waits = c.heldSeal(), c.waitsStill(seal)
+		was, waits, blocks = c.heldSeal(), c.waitsStill(seal), c.keptBlocks(member.ID)
 		if err := m.forget(ctx, c); err != nil {
 			fail("Dens couldn't replace this den's old sign-in.")
 			return
@@ -689,7 +690,7 @@ func (m *Manager) finishSignIn(ctx context.Context, p *pendingSignIn) {
 	}
 	// The device key now belongs to the joined den.
 	kept = true
-	j := &joined{denID: p.denID, profile: Profile{URL: p.url, Name: name, Member: member}, key: key, joinedAt: time.Now(), seal: secret, startOver: waits}
+	j := &joined{denID: p.denID, profile: Profile{URL: p.url, Name: name, Member: member}, key: key, joinedAt: time.Now(), seal: secret, startOver: waits, identities: blocks}
 	if err := insertJoined(ctx, m.db, m.v, j); err != nil {
 		j.close()
 		fail("Dens couldn't keep the sign-in.")

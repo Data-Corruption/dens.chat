@@ -72,7 +72,7 @@ proto.querySelectorAll = function all(selector) {
     if (!lays(this)) return plain.all.call(this, selector);
     const box = this;
     return laid(box).map((n, i) => ({
-        dataset: { uid: n.attributes['data-uid'], den: n.attributes['data-den'] },
+        dataset: { uid: n.attributes['data-uid'], uids: n.attributes['data-uids'], den: n.attributes['data-den'] },
         offsetHeight: view.row,
         getBoundingClientRect: () => ({ top: over(box) + i * view.row - box.scrollTop, bottom: over(box) + (i + 1) * view.row - box.scrollTop, height: view.row }),
     }));

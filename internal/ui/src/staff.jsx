@@ -86,7 +86,9 @@ export function Members({ denID, view, role, onChanged }) {
             demote: () => setRole('member'),
             remove: () => setRemoving(m),
         };
+        // Manage is staff's for the den; blocking is one's own, on the card.
         const items = cardMenu({ self: m.id === view.me.id, role, member: m, kept: null, roles: !!view.has_roles })
+            .filter((item) => item.key !== 'block')
             .map((item) => ({ ...item, disabled: act.busy, run: run[item.key] }));
         if (m.id === view.me.id && view.has_roles && isStaff(role) && !m.left_at) {
             items.unshift({ key: 'roles', label: 'Roles…', icon: 'roles', disabled: act.busy, run: run.roles });

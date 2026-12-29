@@ -56,7 +56,7 @@ type Message struct {
 	Channel, ChannelName string
 	DM                   bool
 	ID                   string
-	Author               string
+	AuthorID, Author     string
 	// Mention is whether it mentions the member by name, and Everyone
 	// whether it's staff's @everyone, which notifies as a mention
 	// unless the member silenced it.
@@ -214,12 +214,13 @@ type page struct {
 	seen    uint64
 }
 
-// shown is a notification out: its message, whether it's for a DM, and
-// where it shows, a page's ID, or the helper or the shell, or "" for a page
-// that's gone, or a message whose sound played alone, which shows nowhere.
-// An event's start names the event alone.
+// shown is a notification out: its message and who sent it, whether it's
+// for a DM, and where it shows, a page's ID, or the helper or the shell, or
+// "" for a page that's gone, or a message whose sound played alone, which
+// shows nowhere. An event's start names the event alone.
 type shown struct {
 	den, channel, message string
+	author                string
 	event                 string
 	dm                    bool
 	// mention and everyone are what the message was, which a change to
@@ -761,7 +762,7 @@ func (h *Hub) Message(m Message) {
 		h.log.Debugf("Do not disturb held message %s in den %s's channel %s", m.ID, m.Den, m.Channel)
 		return
 	}
-	rec := shown{den: m.Den, channel: m.Channel, message: m.ID, dm: m.DM, mention: m.Mention, everyone: m.Everyone}
+	rec := shown{den: m.Den, channel: m.Channel, message: m.ID, author: m.AuthorID, dm: m.DM, mention: m.Mention, everyone: m.Everyone}
 	n := compose(m, h.settings.HideText)
 	switch at := h.deliverLocked(key, rec, n, last, had); at {
 	case atSound:
@@ -950,6 +951,12 @@ func (h *Hub) Cleared(den, channel, through string) {
 // Deleted takes back a deleted message's notification.
 func (h *Hub) Deleted(den, channel, message string) {
 	h.clear(func(s shown) bool { return s.den == den && s.channel == channel && s.message == message })
+}
+
+// Blocked takes back the notifications of messages from someone the member
+// just blocked in a den.
+func (h *Hub) Blocked(den, author string) {
+	h.clear(func(s shown) bool { return s.den == den && s.author != "" && s.author == author })
 }
 
 // clear takes back the notifications gone says to.

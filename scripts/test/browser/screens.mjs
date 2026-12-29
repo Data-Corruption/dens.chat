@@ -626,7 +626,7 @@ export async function memberScreens(h, ctx) {
         await h.click(`document.querySelector('button[aria-label="Settings"]')`, "the den's cog");
         await h.wait(`document.querySelector('${SETTINGS_FRAME} [data-section=devices]')`, "the den's sections");
         if (await h.has(`document.querySelector('${SETTINGS_FRAME} nav li')`)) await h.snap('settings-den-list');
-        for (const s of ['Devices', 'Password and recovery', 'Your code', 'Your files', 'Leave den']) {
+        for (const s of ['Devices', 'Password and recovery', 'Your code', 'Your files', 'Blocked', 'Leave den']) {
             await openSection(h, SETTINGS_FRAME, s);
             await sleep(500);
             await h.snap(`settings-den-${s.toLowerCase().replace(/[^a-z]+/g, '-')}`, { scroll: PANEL, max: 3 });
@@ -867,6 +867,33 @@ export async function ownerScreens(h, ctx) {
         await h.snap('profile-more');
         await h.click(`[...document.querySelectorAll('[role=menuitem]')].find((b) => /Remove/.test(b.textContent))`, 'Remove from den…');
         await h.snap('remove-member', { scroll: `document.querySelector('[role=dialog]')`, max: 2 });
+    });
+    // Blocking him from the same sheet, his line in the settings' Blocked,
+    // and what stands in a channel for his messages, until Unblock there.
+    await h.step('block', async () => {
+        await h.go(`/den/${den}/${general}`);
+        await openMembers(h);
+        await h.click(`[...document.querySelectorAll('nav[aria-label=Members] button')].find((b) => b.textContent.includes('Bob'))`);
+        await h.click(`document.querySelector('[role=dialog] [data-profile-more]')`, "the card's ⋯");
+        await h.click(`document.querySelector('[data-menu-item=block]')`, 'Block…');
+        await h.wait(`document.querySelector('[role=dialog][aria-label^="Block @"]')`, 'the dialog');
+        await h.snap('block-member');
+        await h.click(`[...document.querySelectorAll('[role=dialog][aria-label^="Block @"] button')].find((b) => b.textContent.trim() === 'Block')`, 'Block');
+        await h.go(`/den/${den}/${general}`);
+        await h.wait(`document.querySelector('[data-hidden-run]')`, "bob's hidden messages");
+        // The page opens the members' pane again, over the channel.
+        if (await h.ev(MEMBERS_SHOWN)) await h.click(h.label('Close the member list'));
+        await sleep(600);
+        await h.snap('hidden-messages');
+        await h.go(`/den/${den}`);
+        await h.click(`document.querySelector('button[aria-label="Settings"]')`, "the den's cog");
+        await openSection(h, SETTINGS_FRAME, 'Blocked');
+        await h.wait(`document.querySelector('[data-blocked-list]')`, 'the list');
+        await h.snap('settings-den-blocked-one');
+        await h.click(`document.querySelector('[data-blocked-list] [data-unblock]')`, 'Unblock');
+        await h.wait(`document.querySelector('[data-blocked-none]')`, 'nobody blocked');
+        await h.escape();
+        await h.escape();
     });
     // The den's events, with + Event, the form as a sheet, and a card's
     // Edit, Cancel and End now.
@@ -1836,12 +1863,12 @@ export async function pages(h, ctx, d, report) {
     await walk(MANAGE_FRAME, 'Manage', '');
     // On a den's page, the settings list the member's own sections of it
     // first, each a page of its own.
-    const yours = ['Devices', 'Password and recovery', 'Your code', 'Your files', 'Leave den'];
+    const yours = ['Devices', 'Password and recovery', 'Your code', 'Your files', 'Blocked', 'Leave den'];
     await h.go(`/den/${den}`);
     await h.wait(`document.querySelector('[data-pane=list] button[aria-label="Settings"]')`, "the den's cog");
     await d.tap(`document.querySelector('[data-pane=list] button[aria-label="Settings"]')`);
     const den$ = await until(SETTINGS_FRAME, (s) => s.open && s.rows.includes('Devices'), "the den's settings");
-    did(JSON.stringify(den$?.rows.slice(0, 4)) === JSON.stringify(yours.slice(0, 4)) && den$?.rows.at(-1) === 'Leave den',
+    did(JSON.stringify(den$?.rows.slice(0, 5)) === JSON.stringify(yours.slice(0, 5)) && den$?.rows.at(-1) === 'Leave den',
         `on the den's page the settings list its sections first, and Leave den last: ${JSON.stringify(den$?.rows)}`);
     await walk(SETTINGS_FRAME, "the den's settings", '', null, { only: yours, path: `/den/${den}` });
 

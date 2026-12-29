@@ -12,7 +12,7 @@ import (
 // Notices hears what the dens' events say of the member's notifications:
 // each message another member sends, as it arrives, and what
 // takes a notification back, the member reading the channel, from any of
-// their devices, or the message, its channel or its den going; and
+// their devices, or the message, its channel or its den going, or its author blocked; and
 // each event the member is interested in as it starts, and its end.
 // It's notify.Hub, or nil, as in most tests.
 type Notices interface {
@@ -20,19 +20,20 @@ type Notices interface {
 	Started(notify.Start)
 	Cleared(den, channel, through string)
 	Deleted(den, channel, message string)
+	Blocked(den, author string)
 	EventOver(den, event string)
 	ChannelGone(den, channel string)
 	Forgot(den string)
 }
 
 // noticeLocked is what a message that just arrived may notify the member
-// of, or nil for one of their own, one already read, as when the den sends
+// of, or nil for one of their own or of someone they blocked, one already read, as when the den sends
 // it again after the connection drops, or one whose time to disappear came.
 // locked is a DM's message this device couldn't open. The caller
 // holds c.mu.
 func (c *conn) noticeLocked(m denproto.Message, locked bool) *notify.Message {
 	me := c.profile.Member
-	if c.m.Notices == nil || c.den == nil || m.AuthorID == me.ID || c.m.pastTime(m) {
+	if c.m.Notices == nil || c.den == nil || m.AuthorID == me.ID || c.ids.Record.blocks(m.AuthorID) || c.m.pastTime(m) {
 		return nil
 	}
 	// Nothing in the member's notes notifies them, being all their own.
@@ -48,7 +49,7 @@ func (c *conn) noticeLocked(m denproto.Message, locked bool) *notify.Message {
 		author = "A member"
 	}
 	n := &notify.Message{Den: c.j.denID.String(), DenName: c.profile.Name, Channel: m.ChannelID, ChannelName: ch.Name,
-		DM: isSealed(ch), ID: m.ID, Author: author, Text: m.Text, Files: len(m.Attachments)}
+		DM: isSealed(ch), ID: m.ID, AuthorID: m.AuthorID, Author: author, Text: m.Text, Files: len(m.Attachments)}
 	if locked {
 		n.Text = ""
 	} else {

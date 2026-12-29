@@ -1186,6 +1186,7 @@ func (m *Manager) keepCarried(ctx context.Context, in *carryIn, d *carriedDen, a
 		}
 	}()
 	waits := false
+	var blocks *keptIdentities
 	if c, err := m.find(den.String()); err == nil {
 		if !gone(c) {
 			signOut()
@@ -1194,7 +1195,7 @@ func (m *Manager) keepCarried(ctx context.Context, in *carryIn, d *carriedDen, a
 			m.carryMu.Unlock()
 			return false
 		}
-		was, waits = c.heldSeal(), c.waitsStill(d.box.Seal)
+		was, waits, blocks = c.heldSeal(), c.waitsStill(d.box.Seal), c.keptBlocks(d.box.Member)
 		if err := m.forget(ctx, c); err != nil {
 			signOut()
 			m.carryLeft(in, d)
@@ -1215,7 +1216,7 @@ func (m *Manager) keepCarried(ctx context.Context, in *carryIn, d *carriedDen, a
 	// den's first ready gives its own.
 	j := &joined{denID: den, profile: Profile{URL: url, Name: d.box.Name, Member: denproto.Member{
 		ID: d.box.Member, Username: d.box.Username, DisplayName: d.box.DisplayName, Role: d.box.Role,
-	}}, key: key, joinedAt: time.Now(), seal: secret, startOver: waits}
+	}}, key: key, joinedAt: time.Now(), seal: secret, startOver: waits, identities: blocks}
 	if err := insertJoined(ctx, m.db, m.v, j); err != nil {
 		secret.Close()
 		signOut()

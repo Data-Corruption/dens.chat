@@ -10,6 +10,7 @@ import { Avatar } from '../ui/avatar.jsx';
 import { copyText } from '../core/clipboard.js';
 import { Actions, Button, ErrorText, StatusText, SubmitButton, buttonClass, dayTime, useAction } from '../ui/components.jsx';
 import { Attachments, formatSize, placeOf } from './files.jsx';
+import { hiddenWords } from './blocked.js';
 import { reactionOf } from './reactions.js';
 import { QuickReactions, ReactionPicker, Reactions, useChips } from './reactions.jsx';
 import { Markdown, sends } from './markdown.jsx';
@@ -45,6 +46,18 @@ export function NewDivider() {
     return <div class="divider divider-error my-0 cursor-default select-none text-xs text-error" data-new-line>New</div>;
 }
 
+// HiddenRun is the line a run of blocked members' messages shows as, with
+// Show, which brings them back until the channel is left.
+export function HiddenRun({ run, onShow }) {
+    return (
+        <div class="mt-1 flex cursor-default select-none items-center gap-2 px-2 text-xs text-base-content/60" data-hidden-run
+            data-uid={run[0].id} data-uids={run.map((m) => m.id).join(' ')}>
+            <span>{hiddenWords(run.length)}</span>
+            <button type="button" class="link link-primary relative inline-flex min-h-6 items-center touch-room" aria-label={`Show ${hiddenWords(run.length)}`} onClick={onShow}>Show</button>
+        </div>
+    );
+}
+
 export function clock(ms) {
     // A 12-hour clock without its leading zero, as 6:09 PM; a 24-hour
     // locale keeps its two digits by itself.
@@ -53,9 +66,9 @@ export function clock(ms) {
 
 // MessageRow is a message in the list, with its ⋯ menu of what the member
 // may do with it: link is the link to it, for Copy message link, and note
-// a word on what was just done with it, as Forward's. A
-// finger's long press opens the menu in the ⋯'s place, which a touch
-// screen has none of, and on the phone layout, narrow, it's a sheet;
+// a word on what was just done with it, as Forward's; repliedHidden says a
+// blocked member sent the message it replies to. A finger's long press
+// opens the menu in the ⋯'s place, which a touch screen has none of, and on the phone layout, narrow, it's a sheet;
 // a mouse's right click opens it at the pointer, menuAt. compact
 // is a run's later message, under its first's name; line is Compact's row,
 // each a line of its own. children go under its files, as
@@ -63,7 +76,7 @@ export function clock(ms) {
 // every den's, and in a conversation den is its den. pending is a message
 // still on its way, drawn as it will be but dimmed, with nothing to do to
 // it and no cover of a link's, which its den hasn't taken yet.
-export function MessageRow({ uid, den, m, pending = false, compact, line, marks = false, author, replied, repliedAuthor, me, highlighted, editing, canReply, canEdit, canShare = false, canForward = false, canSave = false, canDelete, link, note = '', menuOpen, menuAt, narrow, touch, editorNames, canReact, canRemoveReactions, nameOf, onReact, onReactPick, onRemoveReactions, onUpdated, onPolled, onMenu, onReply, onEdit, onEditors, onForward, onSave, onEditDone, onDelete, onJump, onView, onProfile, onToggle, denID, channelID, children }) {
+export function MessageRow({ uid, den, m, pending = false, compact, line, marks = false, author, replied, repliedAuthor, repliedHidden = false, me, highlighted, editing, canReply, canEdit, canShare = false, canForward = false, canSave = false, canDelete, link, note = '', menuOpen, menuAt, narrow, touch, editorNames, canReact, canRemoveReactions, nameOf, onReact, onReactPick, onRemoveReactions, onUpdated, onPolled, onMenu, onReply, onEdit, onEditors, onForward, onSave, onEditDone, onDelete, onJump, onView, onProfile, onToggle, denID, channelID, children }) {
     const [error, setError] = useState('');
     // copied says for a moment what the member just copied.
     const [copied, setCopied] = useState('');
@@ -204,7 +217,14 @@ export function MessageRow({ uid, den, m, pending = false, compact, line, marks 
             }}
         >
             {/* In Compact the quote sits over the name, past the time. */}
-            {m.reply_to && replied && (
+            {m.reply_to && replied && repliedHidden && (
+                <button type="button" class={`flex w-fit items-center gap-1 text-left text-xs italic text-base-content/60 hover:text-base-content ${line ? 'pl-14' : 'pl-2'}`}
+                    data-quote data-quote-hidden onClick={() => onJump(m.reply_to)}>
+                    <Spine />
+                    Hidden message
+                </button>
+            )}
+            {m.reply_to && replied && !repliedHidden && (
                 <button type="button" class={`flex w-fit min-w-0 max-w-full items-center gap-1 text-left text-xs text-base-content/60 hover:text-base-content ${line ? 'pl-14' : 'pl-2'}`}
                     data-quote onClick={() => onJump(m.reply_to)}>
                     <Spine />

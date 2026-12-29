@@ -254,6 +254,29 @@ func TestOnceAndReplaced(t *testing.T) {
 	}
 }
 
+// Blocking a member takes back what they sent, in a DM or a channel of that
+// den, and nothing of anyone else's.
+func TestBlockingTakesItBack(t *testing.T) {
+	helper := &place{can: true}
+	h, _ := newHub(t, types.Notifications{DMs: true, Mentions: true}, helper, false)
+	theirs, others := dm("100"), mention("101")
+	theirs.AuthorID, others.AuthorID = "2", "3"
+	h.Message(theirs)
+	h.Message(others)
+	h.Blocked("d2", "2")
+	if len(helper.withdrawn) != 0 {
+		t.Fatalf("a block at another den took back %v", helper.withdrawn)
+	}
+	h.Blocked("d1", "2")
+	if !slices.Equal(helper.withdrawn, []string{"d1/7"}) {
+		t.Fatalf("the block took back %v, want d1/7", helper.withdrawn)
+	}
+	h.Blocked("d1", "3")
+	if !slices.Equal(helper.withdrawn, []string{"d1/7", "d1/5"}) {
+		t.Fatalf("the other's block took back %v", helper.withdrawn)
+	}
+}
+
 func TestReadingTakesItBack(t *testing.T) {
 	helper := &place{can: true}
 	h, _ := newHub(t, types.Notifications{DMs: true, Mentions: true}, helper, false)

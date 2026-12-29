@@ -21,6 +21,7 @@ func (rt *router) mountMembers(r chi.Router) {
 	r.Get("/api/dens/{den}/members/{member}/code", rt.handleCode)
 	r.Post("/api/dens/{den}/members/{member}/compare", rt.handleCompare)
 	r.Post("/api/dens/{den}/members/{member}/send-anyway", rt.handleSendAnyway)
+	r.Put("/api/dens/{den}/members/{member}/blocked", rt.handleSetBlocked)
 	r.Get("/api/dens/{den}/bans", rt.handleBans)
 	r.Get("/api/dens/{den}/audit", rt.handleAuditLog)
 	r.Get("/api/dens/{den}/seen", rt.handleMembersSeen)
@@ -271,6 +272,22 @@ func (rt *router) handleCompare(w http.ResponseWriter, r *http.Request) {
 // this member verified them take messages again.
 func (rt *router) handleSendAnyway(w http.ResponseWriter, r *http.Request) {
 	if err := rt.a.Dens.SendAnyway(r.Context(), chi.URLParam(r, "den"), chi.URLParam(r, "member")); err != nil {
+		rt.denError(w, r, err)
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true})
+}
+
+// handleSetBlocked blocks a member here, or unblocks them, which no den is
+// told of.
+func (rt *router) handleSetBlocked(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		On bool `json:"on"`
+	}
+	if !decodeJSON(w, r, &body) {
+		return
+	}
+	if err := rt.a.Dens.SetBlocked(r.Context(), chi.URLParam(r, "den"), chi.URLParam(r, "member"), body.On); err != nil {
 		rt.denError(w, r, err)
 		return
 	}
